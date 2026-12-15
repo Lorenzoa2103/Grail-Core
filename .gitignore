@@ -361,3 +361,26 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+
+# Segreti e config locali
+.env
+*.local.json
+appsettings.Development.json
+
+# Dati locali
+*.db
+*.sqlite
