@@ -1,1 +1,11 @@
-<Solution />
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GeminiForWindows.App/GeminiForWindows.App.csproj" />
+    <Project Path="src/GeminiForWindows.Core/GeminiForWindows.Core.csproj" />
+    <Project Path="src/GeminiForWindows.McpServer/GeminiForWindows.McpServer.csproj" />
+    <Project Path="src/GeminiForWindows.Tools/GeminiForWindows.Tools.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GeminiForWindows.Tests/GeminiForWindows.Tests.csproj" />
+  </Folder>
+</Solution>
