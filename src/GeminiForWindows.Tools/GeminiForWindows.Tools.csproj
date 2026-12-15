@@ -4,4 +4,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\GeminiForWindows.Core\GeminiForWindows.Core.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -6,4 +6,9 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\GeminiForWindows.Core\GeminiForWindows.Core.csproj" />
+    <ProjectReference Include="..\GeminiForWindows.Tools\GeminiForWindows.Tools.csproj" />
+  </ItemGroup>
+
 </Project>

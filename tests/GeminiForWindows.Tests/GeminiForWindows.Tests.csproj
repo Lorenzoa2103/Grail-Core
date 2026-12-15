@@ -16,4 +16,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GeminiForWindows.Core\GeminiForWindows.Core.csproj" />
+    <ProjectReference Include="..\..\src\GeminiForWindows.Tools\GeminiForWindows.Tools.csproj" />
+    <ProjectReference Include="..\..\src\GeminiForWindows.McpServer\GeminiForWindows.McpServer.csproj" />
+  </ItemGroup>
+
 </Project>
