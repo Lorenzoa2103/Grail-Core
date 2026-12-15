@@ -3,7 +3,7 @@
 Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 0 — Fondamenta
-- [ ] 1. `todo` — Solution Visual Studio: progetti App (WPF), Core, Tools, McpServer, Tests. Build pulita, README con istruzioni di avvio.
+- [ ] 1. `review` — Solution Visual Studio: progetti App (WPF), Core, Tools, McpServer, Tests. Build pulita, README con istruzioni di avvio.
 - [ ] 2. `todo` — Configurazione chiave Gemini API da variabile d'ambiente/DPAPI, mai nel repo. Test di connessione con modello free tier.
 - [ ] 3. `todo` — Chat testuale minima nell'app WPF collegata a Gemini API, con storico in SQLite.
 - [ ] 4. `todo` — Function calling con 3 strumenti di sola lettura: stato sistema (CPU/RAM/dischi), lista processi, lista servizi.
