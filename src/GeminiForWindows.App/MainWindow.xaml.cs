@@ -12,6 +12,7 @@ using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Policy;
+using GeminiForWindows.Core.Settings;
 using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Storage;
 using GeminiForWindows.Core.Sync;
@@ -20,6 +21,7 @@ using GeminiForWindows.Core.Voice;
 using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Audio;
 using GeminiForWindows.Tools.Security;
+using GeminiForWindows.Tools.Settings;
 using GeminiForWindows.Tools.Snapshot;
 using GeminiForWindows.Tools.System;
 
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
     private readonly AntigravityCliService _antigravityCliService;
+    private readonly ReversibleSettingsService _settingsService;
 private readonly AgentLinkBridgeService _agentLinkService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
@@ -93,7 +96,12 @@ private readonly AgentLinkBridgeService _agentLinkService;
             chatStore,
             sharedKillSwitch: _sharedKillSwitch,
             activeApiKeyProvider: () => _keyStore.ResolveApiKey().ApiKey);
-        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService);
+        _settingsService = new ReversibleSettingsService(
+            new HkcuDwordRegistryBackend(),
+            policyEngine,
+            chatStore,
+            _sharedKillSwitch);
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService, _settingsService);
 _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
             new HttpAgentLinkTransport(SharedHttpClient),
@@ -137,7 +145,9 @@ _agentLinkService = new AgentLinkBridgeService(
         bool isKeyConfigured = RefreshStatus();
         RefreshSyncUiState();
         RefreshAntigravityUiState();
-RefreshAgentLinkUiState();
+        RefreshAgentLinkUiState();
+        SettingsComboBox.ItemsSource = ReversibleSettingsCatalog.All;
+        SettingsComboBox.SelectedIndex = 0;
         _agentLinkService.StartAutoPolling();
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
@@ -1101,6 +1111,55 @@ RefreshAgentLinkUiState();
         TestConnectionButton.IsEnabled = allow;
         VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
         RunAgyTaskButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        ApplySettingButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        UndoSettingButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+    }
+
+    private void SettingsComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (SettingsComboBox.SelectedItem is not ReversibleSettingDefinition def)
+        {
+            return;
+        }
+
+        SettingValueComboBox.ItemsSource = def.Options.Select(o => o.Label).ToList();
+        SettingValueComboBox.SelectedIndex = 0;
+        SettingCurrentState? state = _settingsService.GetCurrentStates().FirstOrDefault(s => s.Definition.Id == def.Id);
+        SettingsStatusText.Text = $"{def.DisplayName}: valore attuale '{state?.EffectiveLabel ?? "?"}'.";
+    }
+
+    private async void ApplySetting_Click(object sender, RoutedEventArgs e)
+    {
+        if (SettingsComboBox.SelectedItem is not ReversibleSettingDefinition def ||
+            SettingValueComboBox.SelectedItem is not string label)
+        {
+            return;
+        }
+
+        ApplySettingButton.IsEnabled = false;
+        try
+        {
+            SettingsOperationResult result = await _settingsService.ApplyAsync(def.Id, label, "ui");
+            SettingsStatusText.Text = $"{result.Outcome}: {result.Message}";
+        }
+        finally
+        {
+            ApplySettingButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
+    private async void UndoSetting_Click(object sender, RoutedEventArgs e)
+    {
+        UndoSettingButton.IsEnabled = false;
+        try
+        {
+            SettingsOperationResult result = await _settingsService.UndoAsync(changeId: null, "ui");
+            SettingsStatusText.Text = $"{result.Outcome}: {result.Message}";
+        }
+        finally
+        {
+            UndoSettingButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
     }
 
     private sealed class WpfConfirmationHandler(Window owner) : IActionConfirmationHandler

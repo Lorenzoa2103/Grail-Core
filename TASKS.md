@@ -29,6 +29,6 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 16. `done` — Chiamata ad Antigravity CLI (`agy`) per compiti di codice, con permessi stretti.
 
 ## Fase 5 — Potenza con cautela
-- [ ] 17. `todo` — Impostazioni Windows reversibili con undo.
+- [ ] 17. `review` — Impostazioni Windows reversibili con undo.
 - [ ] 18. `todo` — Helper elevato separato via named pipe con ACL.
 - [ ] 19. `todo` — UI Automation (FlaUI); Computer Use con screenshot solo come fallback con conferma.

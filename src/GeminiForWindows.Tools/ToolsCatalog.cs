@@ -1,7 +1,9 @@
 using GeminiForWindows.Core.Antigravity;
+using GeminiForWindows.Core.Settings;
 using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Tools.Actions;
+using GeminiForWindows.Tools.Settings;
 using GeminiForWindows.Tools.Snapshot;
 using GeminiForWindows.Tools.System;
 
@@ -20,7 +22,8 @@ public static class ToolsCatalog
 
     public static ToolRegistry CreateDefaultRegistry(
         SystemSnapshotService? snapshotService = null,
-        AntigravityCliService? antigravityCliService = null)
+        AntigravityCliService? antigravityCliService = null,
+        ReversibleSettingsService? settingsService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -44,6 +47,13 @@ public static class ToolsCatalog
         if (antigravityCliService is not null)
         {
             tools.Add(new RunAntigravityCliTool(antigravityCliService));
+        }
+
+        if (settingsService is not null)
+        {
+            tools.Add(new ListWindowsSettingsTool(settingsService));
+            tools.Add(new SetWindowsSettingTool(settingsService));
+            tools.Add(new UndoWindowsSettingTool(settingsService));
         }
 
         return new ToolRegistry(tools);
