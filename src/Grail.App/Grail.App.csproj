@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Grail.Core\Grail.Core.csproj" />
     <ProjectReference Include="..\Grail.Tools\Grail.Tools.csproj" />
     <ProjectReference Include="..\Grail.ElevatedHelper\Grail.ElevatedHelper.csproj" />

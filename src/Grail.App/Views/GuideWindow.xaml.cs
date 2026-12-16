@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using Wpf.Ui.Controls;
 
 namespace Grail.App.Views;
 
-public partial class GuideWindow : Window
+public partial class GuideWindow : FluentWindow
 {
     private readonly string? _guideFilePath;
 

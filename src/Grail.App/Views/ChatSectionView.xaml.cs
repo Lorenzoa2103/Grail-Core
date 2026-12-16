@@ -466,7 +466,9 @@ public partial class ChatSectionView : UserControl
 
         SetInputEnabled(false);
         MessageInputBox.Clear();
-        ChatStatusText.Text = "Invio in corso...";
+        ChatResponseSkeleton.Caption = "Gemini sta preparando la risposta...";
+        ChatResponseSkeleton.Visibility = Visibility.Visible;
+        ChatStatusText.Text = "Richiesta inviata a Gemini...";
 
         try
         {
@@ -487,6 +489,7 @@ public partial class ChatSectionView : UserControl
         }
         finally
         {
+            ChatResponseSkeleton.Visibility = Visibility.Collapsed;
             SetInputEnabled(true);
             RefreshKeyStatus();
             StatusChanged?.Invoke(this, EventArgs.Empty);

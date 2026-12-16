@@ -1,89 +1,104 @@
 <UserControl x:Class="Grail.App.Views.TopStatusBarControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Border Background="#F8FAFC" BorderBrush="#D8E0E8" BorderThickness="0,0,0,1" Padding="14,8">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Border Background="{DynamicResource GrailTopbarBackgroundBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="14,8">
         <DockPanel LastChildFill="True">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
                 <Button x:Name="KillSwitchButton"
                         Content="Stop emergenza"
-                        Padding="10,4"
+                        Padding="12,5"
                         FontSize="12"
                         FontWeight="SemiBold"
                         Foreground="White"
-                        Background="#B71C1C"
+                        Background="#DC2626"
                         BorderThickness="0"
                         Margin="0,0,8,0"
                         Cursor="Hand"
                         ToolTip="Ferma subito tutte le operazioni di Grail e la voce (scorciatoie: Ctrl+Alt+K oppure Ctrl+Shift+Esc)."
                         Click="KillSwitchButton_Click" />
-                <Button x:Name="HelpGuideButton"
-                        Content="?"
-                        Width="28"
-                        Height="28"
-                        FontSize="14"
-                        FontWeight="Bold"
-                        Background="#FFFFFF"
-                        BorderBrush="#CBD5E1"
-                        BorderThickness="1"
-                        Foreground="#1E293B"
-                        Cursor="Hand"
-                        ToolTip="Apri la guida all'uso di Grail con spiegazioni semplici e passaggi di configurazione."
-                        Click="HelpGuideButton_Click" />
+                <ui:Button x:Name="QuickSettingsButton"
+                           Appearance="Secondary"
+                           Icon="{ui:SymbolIcon Settings20}"
+                           Height="30"
+                           Width="32"
+                           Padding="0"
+                           Margin="0,0,6,0"
+                           Cursor="Hand"
+                           ToolTip="Apri il menu rapido Impostazioni e tema (chiaro/scuro)."
+                           Click="QuickSettingsButton_Click" />
+                <ui:Button x:Name="HelpGuideButton"
+                           Appearance="Secondary"
+                           Icon="{ui:SymbolIcon QuestionCircle20}"
+                           Height="30"
+                           Width="32"
+                           Padding="0"
+                           Cursor="Hand"
+                           ToolTip="Apri la guida all'uso di Grail con spiegazioni semplici."
+                           Click="HelpGuideButton_Click" />
             </StackPanel>
 
             <WrapPanel VerticalAlignment="Center" Orientation="Horizontal">
-                <TextBlock Text="Grail" FontWeight="Bold" FontSize="15" Foreground="#0F172A"
-                           VerticalAlignment="Center" Margin="0,0,14,0" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <ui:SymbolIcon Symbol="Sparkle20" Foreground="{DynamicResource GrailAccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="Grail"
+                               FontWeight="Bold"
+                               FontSize="15"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
 
-                <Border x:Name="FrontendPill" CornerRadius="11" Padding="8,3" Margin="0,2,6,2"
-                        Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1">
+                <Border x:Name="FrontendPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="FrontendDot" Width="9" Height="9" Fill="#C62828" Margin="0,0,5,0" />
-                        <TextBlock x:Name="FrontendLabel" Text="Frontend" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" />
+                        <Ellipse x:Name="FrontendDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
+                        <TextBlock x:Name="FrontendLabel" Text="Dashboard" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="BackendPill" CornerRadius="11" Padding="8,3" Margin="0,2,6,2"
-                        Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1">
+                <Border x:Name="BackendPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="BackendDot" Width="9" Height="9" Fill="#C62828" Margin="0,0,5,0" />
-                        <TextBlock x:Name="BackendLabel" Text="Backend" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" />
+                        <Ellipse x:Name="BackendDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
+                        <TextBlock x:Name="BackendLabel" Text="Server" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="GeminiPill" CornerRadius="11" Padding="8,3" Margin="0,2,6,2"
-                        Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1">
+                <Border x:Name="GeminiPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="GeminiDot" Width="9" Height="9" Fill="#C62828" Margin="0,0,5,0" />
-                        <TextBlock x:Name="GeminiLabel" Text="Gemini API" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" />
+                        <Ellipse x:Name="GeminiDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
+                        <TextBlock x:Name="GeminiLabel" Text="Gemini" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="GitHubSyncPill" CornerRadius="11" Padding="8,3" Margin="0,2,6,2"
-                        Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1">
+                <Border x:Name="GitHubSyncPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="GitHubSyncDot" Width="9" Height="9" Fill="#C62828" Margin="0,0,5,0" />
-                        <TextBlock x:Name="GitHubSyncLabel" Text="Sync GitHub" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" />
+                        <Ellipse x:Name="GitHubSyncDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
+                        <TextBlock x:Name="GitHubSyncLabel" Text="Backup GitHub" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="AgyPill" CornerRadius="11" Padding="8,3" Margin="0,2,6,2"
-                        Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1">
+                <Border x:Name="AgyPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="AgyDot" Width="9" Height="9" Fill="#C62828" Margin="0,0,5,0" />
-                        <TextBlock x:Name="AgyLabel" Text="AGY CLI" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" />
+                        <Ellipse x:Name="AgyDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
+                        <TextBlock x:Name="AgyLabel" Text="AGY" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="AgentLinkPill" CornerRadius="11" Padding="8,3" Margin="0,2,0,2"
-                        Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1">
+                <Border x:Name="AgentLinkPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,0,2"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="AgentLinkDot" Width="9" Height="9" Fill="#C62828" Margin="0,0,5,0" />
-                        <TextBlock x:Name="AgentLinkLabel" Text="AgentLink" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" />
+                        <Ellipse x:Name="AgentLinkDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
+                        <TextBlock x:Name="AgentLinkLabel" Text="Muse" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
             </WrapPanel>
         </DockPanel>
     </Border>
 </UserControl>
-

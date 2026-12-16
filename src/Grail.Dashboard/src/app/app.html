@@ -1,80 +1,181 @@
-<div class="app-shell">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-dot" [class.connected]="session.isConfigured()"></span>
+<div class="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 p-4 sm:p-5">
+  <header class="grail-card relative flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+    <div class="flex items-center gap-3">
+      <span
+        class="h-3 w-3 rounded-full transition-all duration-200"
+        [class.bg-emerald-500]="session.isConfigured()"
+        [class.shadow-[0_0_10px_rgba(34,197,94,0.75)]]="session.isConfigured()"
+        [class.bg-slate-400]="!session.isConfigured()"
+      ></span>
       <div>
-        <h1>Grail</h1>
-        <span class="subtitle">Dashboard remota · Zero-cleartext</span>
+        <h1 class="m-0 text-lg font-bold tracking-tight text-[var(--fg-primary)]">Grail</h1>
+        <span class="block text-xs text-[var(--fg-secondary)]">Dashboard personale · Dati protetti</span>
       </div>
     </div>
 
-    <nav class="nav-tabs" aria-label="Sezioni dashboard">
-      <a routerLink="/status" routerLinkActive="active">Stato PC</a>
-      <a routerLink="/reports" routerLinkActive="active">Report</a>
-      <a routerLink="/diff" routerLinkActive="active">Diff</a>
-      <a routerLink="/audit" routerLinkActive="active">Audit</a>
-    </nav>
+    <div class="flex flex-wrap items-center gap-2">
+      <nav class="nav-tabs flex flex-wrap items-center gap-1" aria-label="Sezioni dashboard">
+        <a
+          routerLink="/status"
+          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
+          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
+        >Stato PC</a>
+        <a
+          routerLink="/reports"
+          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
+          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
+        >Report</a>
+        <a
+          routerLink="/diff"
+          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
+          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
+        >Diff</a>
+        <a
+          routerLink="/audit"
+          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
+          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
+        >Audit</a>
+      </nav>
+
+      <!-- Pulsante Impostazioni origin-aware -->
+      <div class="relative">
+        <button
+          type="button"
+          class="grail-btn px-3 py-1.5 text-sm"
+          aria-label="Apri impostazioni rapide"
+          [attr.aria-expanded]="settingsMenuOpen()"
+          (click)="toggleSettingsMenu()"
+        >
+          <span aria-hidden="true">⚙</span>
+          <span class="hidden sm:inline">Impostazioni</span>
+        </button>
+
+        @if (settingsMenuOpen()) {
+          <div
+            class="fixed inset-0 z-30"
+            aria-hidden="true"
+            (click)="closeSettingsMenu()"
+          ></div>
+          <div
+            class="origin-menu-panel grail-card absolute right-0 top-11 z-40 w-72 p-3.5 shadow-xl"
+            style="background: var(--surface-solid)"
+            role="dialog"
+            aria-label="Impostazioni rapide dashboard"
+          >
+            <div class="mb-2.5 flex items-center justify-between">
+              <span class="text-sm font-semibold text-[var(--fg-primary)]">Aspetto e sessione</span>
+              <button
+                type="button"
+                class="rounded-md px-1.5 py-0.5 text-xs text-[var(--fg-secondary)] hover:bg-[var(--surface-alt)]"
+                (click)="closeSettingsMenu()"
+              >✕</button>
+            </div>
+
+            <div class="mb-3">
+              <span class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-secondary)]">
+                Tema
+              </span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  class="grail-btn py-1.5 text-xs"
+                  [class.grail-btn-primary]="theme.mode() === 'system'"
+                  (click)="theme.setMode('system')"
+                >Sistema</button>
+                <button
+                  type="button"
+                  class="grail-btn py-1.5 text-xs"
+                  [class.grail-btn-primary]="theme.mode() === 'light'"
+                  (click)="theme.setMode('light')"
+                >Chiaro</button>
+                <button
+                  type="button"
+                  class="grail-btn py-1.5 text-xs"
+                  [class.grail-btn-primary]="theme.mode() === 'dark'"
+                  (click)="theme.setMode('dark')"
+                >Scuro</button>
+              </div>
+            </div>
+
+            <div class="my-2.5 h-px bg-[var(--border)]" brnSeparator decorative></div>
+
+            <app-squash-toggle
+              [checked]="persistSessionInput()"
+              (checkedChange)="persistSessionInput.set($event)"
+              label="Ricorda accesso in questa scheda"
+              hint="Se disattivato la chiave resta solo fino al ricaricamento della pagina."
+            />
+          </div>
+        }
+      </div>
+    </div>
   </header>
 
-  <section class="connection-panel" aria-label="Connessione al backend">
-    <form class="conn-form" (ngSubmit)="applyAndVerify()">
-      <label class="field grow">
-        <span>Backend URL</span>
+  <section class="grail-card p-4 sm:p-5" aria-label="Collegamento al server">
+    <form class="flex flex-wrap items-end gap-3" (ngSubmit)="applyAndVerify()">
+      <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
+        <span>Indirizzo server</span>
         <input
+          class="grail-input"
           type="url"
           name="backendUrl"
           [ngModel]="urlInput()"
           (ngModelChange)="urlInput.set($event)"
-          placeholder="http://localhost:5080 oppure https://tuo-backend.onrender.com"
+          placeholder="http://localhost:5080 oppure https://tuo-server.onrender.com"
           autocomplete="off"
         />
       </label>
 
-      <label class="field grow">
-        <span>API Key Client (<code>X-Api-Key</code>, mai in URL o nel repo)</span>
+      <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
+        <span>Chiave di accesso dashboard</span>
         <input
+          class="grail-input"
           type="password"
           name="apiKey"
           [ngModel]="apiKeyInput()"
           (ngModelChange)="apiKeyInput.set($event)"
-          placeholder="Inserisci una volta per sessione (solo header X-Api-Key)"
+          placeholder="Inserisci la tua chiave una sola volta per questa sessione"
           autocomplete="off"
         />
       </label>
 
-      <label class="field narrow">
-        <span>Device ID (opz.)</span>
+      <label class="flex w-40 flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
+        <span>Nome PC (facoltativo)</span>
         <input
+          class="grail-input"
           type="text"
           name="deviceId"
           [ngModel]="deviceIdInput()"
           (ngModelChange)="deviceIdInput.set($event)"
-          placeholder="default-pc"
+          placeholder="primary-pc"
           autocomplete="off"
         />
       </label>
 
-      <label class="checkbox-field" title="Se disattivato la chiave resta solo in RAM fino al refresh">
-        <input
-          type="checkbox"
-          name="persistSession"
-          [ngModel]="persistSessionInput()"
-          (ngModelChange)="persistSessionInput.set($event)"
+      <div class="pb-1.5">
+        <app-squash-toggle
+          [checked]="persistSessionInput()"
+          (checkedChange)="persistSessionInput.set($event)"
+          label="Ricorda nella sessione"
+          hint="Se disattivato la chiave viene dimenticata al ricaricamento della pagina."
         />
-        <span>Mantieni in <code>sessionStorage</code></span>
-      </label>
+      </div>
 
-      <div class="conn-actions">
-        <button class="btn primary" type="submit" [disabled]="checking()">
-          {{ checking() ? 'Verifica...' : 'Connetti' }}
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="grail-btn grail-btn-primary" type="submit" [disabled]="checking()">
+          {{ checking() ? 'Collegamento...' : 'Connetti' }}
         </button>
-        <button class="btn" type="button" (click)="disconnect()">Disconnetti</button>
+        <app-hold-to-confirm-button
+          label="Disconnetti"
+          hint="Tieni premuto per 1 secondo per scollegarti e rimuovere chiave e frase segreta."
+          (confirmed)="disconnect()"
+        />
       </div>
     </form>
 
     @if (connectionBanner(); as banner) {
       <div
-        class="alert mt-sm"
+        class="alert mt-3"
         [class.alert-ok]="banner.kind === 'ok'"
         [class.alert-warn]="banner.kind === 'warn'"
         [class.alert-danger]="banner.kind === 'danger'"
@@ -84,11 +185,11 @@
     }
   </section>
 
-  <main class="content">
+  <main class="page-enter flex-1">
     <router-outlet />
   </main>
 
-  <footer class="footer">
-    <span>Nessun segreto nel bundle · API key solo in header <code>X-Api-Key</code> · Decifratura AES-256-GCM client-side</span>
+  <footer class="py-2 text-center text-xs text-[var(--fg-secondary)]">
+    <span>Grail Dashboard · I tuoi report vengono aperti e letti solo sul tuo dispositivo</span>
   </footer>
 </div>

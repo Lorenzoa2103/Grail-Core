@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 25 — Design moderno (2026-12-16)
+- Va bene: WPF-UI Fluent con Mica e tema di sistema, Spartan+Tailwind in dashboard senza PrimeNG, toggle squash, hold-to-confirm 1s sui distruttivi con Stop emergenza immediato, skeleton chat/AGY e viste dashboard, menu impostazioni origin-aware, gergo tecnico rimosso dai testi visibili, deploy Cloudflare invariato, 129/129 .NET e 17/17 Angular riportati. Fase 8 chiusa con questo merge.
+- Da correggere: niente di bloccante. Verifica visuale a Lorenzo; il riallineamento solo-online è il Task 25B.
+- Prossimo task consigliato: Task 25B riallineamento solo-online con rimozione codice locale inutilizzato.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 24 — Impostazioni guidate (2026-12-16)
 - Va bene: rotella ingranaggio con 4 configurazioni guidate (Gemini con link AI Studio, sync GitHub con spiegazione, AGY con percorso auto-rilevato e creazione workspace, AgentLink con URL precompilato, generazione chiave e chiave dimenticata ricreata), stato e motivo inattività per sezione con pulsante Configura ora, invia errore alla chat con redazione segreti, chat che invoca AGY CLI con conferme invariate, 127/127 test riportati.
 - Da correggere: niente di bloccante. Build incrociata Release/Debug dichiarata onestamente per processi attivi sul PC.

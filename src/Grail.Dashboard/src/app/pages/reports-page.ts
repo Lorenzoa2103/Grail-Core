@@ -11,139 +11,137 @@ import {
 import { BackendApiService } from '../services/backend-api.service';
 import { ReportCryptoService } from '../services/report-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
+import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
 @Component({
   selector: 'app-reports-page',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule],
+  imports: [DatePipe, DecimalPipe, FormsModule, SkeletonCardComponent],
   template: `
-    <section class="page-header">
-      <div>
-        <h2>Elenco Report Cifrati</h2>
-        <p class="muted">
-          Metadati della catena hash salvati sul backend (<code>GET /api/reports</code>). Nessun
-          report in chiaro viene mai trasmesso.
-        </p>
-      </div>
-      <div class="actions">
-        <button class="btn primary" type="button" (click)="loadReports()" [disabled]="loading()">
-          {{ loading() ? 'Caricamento...' : 'Ricarica elenco' }}
+    <div class="page-enter space-y-4">
+      <section class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">Elenco Report</h2>
+          <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
+            Tutti i report protetti ricevuti dal tuo PC. Puoi aprirne uno in qualsiasi momento con la tua frase segreta.
+          </p>
+        </div>
+        <button class="grail-btn grail-btn-primary" type="button" (click)="loadReports()" [disabled]="loading()">
+          {{ loading() ? 'Caricamento...' : 'Aggiorna elenco' }}
         </button>
-      </div>
-    </section>
+      </section>
 
-    @if (error(); as err) {
-      <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
-        <strong>{{ err.errorCode }}</strong>: {{ err.message }}
-      </div>
-    }
-
-    <article class="card">
-      @if (reports().length === 0 && !loading()) {
-        <p class="muted">
-          Nessun report cifrato disponibile. Verifica la connessione (URL + API key ruolo
-          <code>client</code>) o sincronizza uno snapshot dall'app PC.
-        </p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Seq</th>
-                <th>Dispositivo</th>
-                <th>Snapshot ID</th>
-                <th>Catturato UTC</th>
-                <th>Dimensione</th>
-                <th>Chain Hash</th>
-                <th>Azioni</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (item of reports(); track item.id) {
-                <tr>
-                  <td><span class="badge badge-neutral">#{{ item.sequence }}</span></td>
-                  <td><code>{{ item.device_id }}</code></td>
-                  <td><code>{{ item.snapshot_id }}</code></td>
-                  <td class="nowrap">{{ item.captured_utc | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</td>
-                  <td>{{ (item.payload_bytes / 1024) | number: '1.1-1' }} KB</td>
-                  <td><code>{{ item.chain_hash.slice(0, 14) }}…</code></td>
-                  <td class="nowrap">
-                    <button class="btn btn-sm" type="button" (click)="inspectReport(item)">
-                      Ispeziona
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+      @if (error(); as err) {
+        <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
+          {{ err.message }}
         </div>
       }
-    </article>
 
-    @if (selectedRecord(); as rec) {
-      <article class="card mt">
-        <div class="card-head">
-          <h3>Dettaglio Report #{{ rec.envelope.sequence }} (<code>{{ rec.envelope.snapshot_id }}</code>)</h3>
-          <div class="actions">
-            @if (reports().length >= 2) {
-              <button class="btn btn-sm" type="button" (click)="openInDiff(rec.id)">
-                Apri in Diff
-              </button>
-            }
-            <button class="btn btn-sm" type="button" (click)="closeDetail()">Chiudi</button>
+      @if (loading() && reports().length === 0) {
+        <app-skeleton-card caption="Recupero elenco report dal server..." [rows]="4" />
+      } @else {
+        <article class="grail-card p-5">
+          @if (reports().length === 0) {
+            <p class="m-0 text-sm text-[var(--fg-secondary)]">
+              Nessun report disponibile. Verifica il collegamento in alto o crea un nuovo report dall'app Grail sul tuo PC.
+            </p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>N.</th>
+                    <th>Dispositivo</th>
+                    <th>Codice report</th>
+                    <th>Data</th>
+                    <th>Dimensione</th>
+                    <th>Azioni</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of reports(); track item.id) {
+                    <tr>
+                      <td><span class="badge badge-neutral">#{{ item.sequence }}</span></td>
+                      <td><code>{{ item.device_id }}</code></td>
+                      <td><code>{{ item.snapshot_id }}</code></td>
+                      <td class="whitespace-nowrap">{{ item.captured_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC</td>
+                      <td>{{ (item.payload_bytes / 1024) | number: '1.1-1' }} KB</td>
+                      <td class="whitespace-nowrap">
+                        <button class="grail-btn px-2.5 py-1 text-xs" type="button" (click)="inspectReport(item)">
+                          Apri dettaglio
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      }
+
+      @if (selectedRecord(); as rec) {
+        <article class="grail-card p-5">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">
+              Report #{{ rec.envelope.sequence }} (<code>{{ rec.envelope.snapshot_id }}</code>)
+            </h3>
+            <div class="flex items-center gap-2">
+              @if (reports().length >= 2) {
+                <button class="grail-btn px-2.5 py-1 text-xs" type="button" (click)="openInDiff(rec.id)">
+                  Confronta modifiche
+                </button>
+              }
+              <button class="grail-btn px-2.5 py-1 text-xs" type="button" (click)="closeDetail()">Chiudi</button>
+            </div>
           </div>
-        </div>
 
-        <dl class="kv">
-          <dt>ID Backend</dt>
-          <dd><code>{{ rec.id }}</code></dd>
-          <dt>Ricevuto UTC</dt>
-          <dd>{{ rec.received_utc | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC</dd>
-          <dt>Content SHA-256</dt>
-          <dd><code>{{ rec.envelope.content_sha256 }}</code></dd>
-          <dt>Previous Chain Hash</dt>
-          <dd><code>{{ rec.envelope.previous_chain_hash }}</code></dd>
-          <dt>Chain Hash</dt>
-          <dd><code>{{ rec.envelope.chain_hash }}</code></dd>
-        </dl>
-
-        <form class="inline-form mt-sm" (ngSubmit)="decryptSelected()">
-          <input
-            type="password"
-            name="reportPassphrase"
-            [ngModel]="passphraseInput()"
-            (ngModelChange)="passphraseInput.set($event)"
-            placeholder="Passphrase di recovery (decifratura locale)"
-            autocomplete="off"
-          />
-          <button class="btn primary" type="submit" [disabled]="decrypting()">
-            {{ decrypting() ? 'Decifratura...' : 'Decifra in locale' }}
-          </button>
-        </form>
-
-        @if (decryptError(); as derr) {
-          <div class="alert alert-danger mt-sm">{{ derr }}</div>
-        }
-
-        @if (decryptedSnapshot(); as snap) {
-          <div class="alert alert-ok mt-sm">
-            Decifratura AES-256-GCM e verifica SHA-256 / hash chain completate in locale.
-          </div>
-          <dl class="kv mt-sm">
-            <dt>Windows</dt>
-            <dd>{{ snap.windows_build.product_name }} {{ snap.windows_build.display_version }} (Build {{ snap.windows_build.current_build }})</dd>
-            <dt>CPU</dt>
-            <dd>{{ snap.hardware.cpu_name }}</dd>
-            <dt>Conteggi</dt>
-            <dd>
-              {{ snap.installed_apps.length }} app · {{ snap.services.length }} servizi ·
-              {{ snap.drivers.length }} driver · {{ snap.disks.length }} dischi ·
-              {{ snap.recent_errors.length }} errori recenti
-            </dd>
+          <dl class="m-0 grid grid-cols-[135px_1fr] gap-x-3 gap-y-1.5 text-sm">
+            <dt class="text-[var(--fg-secondary)]">Ricevuto il</dt>
+            <dd class="m-0">{{ rec.received_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC</dd>
+            <dt class="text-[var(--fg-secondary)]">Firma integrità</dt>
+            <dd class="m-0 break-all"><code>{{ rec.envelope.chain_hash.slice(0, 24) }}…</code></dd>
           </dl>
-        }
-      </article>
-    }
+
+          <form class="mt-4 flex flex-wrap items-center gap-2.5" (ngSubmit)="decryptSelected()">
+            <input
+              class="grail-input min-w-[240px] flex-1"
+              type="password"
+              name="reportPassphrase"
+              [ngModel]="passphraseInput()"
+              (ngModelChange)="passphraseInput.set($event)"
+              placeholder="Inserisci la frase segreta di recupero"
+              autocomplete="off"
+            />
+            <button class="grail-btn grail-btn-primary" type="submit" [disabled]="decrypting()">
+              {{ decrypting() ? 'Apertura...' : 'Apri report' }}
+            </button>
+          </form>
+
+          @if (decryptError(); as derr) {
+            <div class="alert alert-danger mt-3">{{ derr }}</div>
+          }
+
+          @if (decryptedSnapshot(); as snap) {
+            <div class="alert alert-ok mt-3">
+              Report aperto e verificato correttamente sul tuo dispositivo.
+            </div>
+            <dl class="m-0 mt-3 grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt class="text-[var(--fg-secondary)]">Windows</dt>
+              <dd class="m-0">{{ snap.windows_build.product_name }} {{ snap.windows_build.display_version }} (Build {{ snap.windows_build.current_build }})</dd>
+              <dt class="text-[var(--fg-secondary)]">Processore</dt>
+              <dd class="m-0">{{ snap.hardware.cpu_name }}</dd>
+              <dt class="text-[var(--fg-secondary)]">Elementi</dt>
+              <dd class="m-0">
+                {{ snap.installed_apps.length }} app · {{ snap.services.length }} servizi ·
+                {{ snap.drivers.length }} driver · {{ snap.disks.length }} dischi ·
+                {{ snap.recent_errors.length }} errori recenti
+              </dd>
+            </dl>
+          }
+        </article>
+      }
+    </div>
   `,
 })
 export class ReportsPage implements OnInit {
@@ -209,7 +207,7 @@ export class ReportsPage implements OnInit {
       const res = await this.crypto.decryptAndVerify(rec.envelope, pass);
       if (!res.ok || !res.snapshot) {
         this.decryptedSnapshot.set(null);
-        this.decryptError.set(res.errorMessage ?? 'Decifratura fallita.');
+        this.decryptError.set(res.errorMessage ?? 'Impossibile aprire il report: controlla la frase segreta.');
         return;
       }
       this.session.setRecoveryPassphrase(pass);
@@ -229,4 +227,3 @@ export class ReportsPage implements OnInit {
     this.decryptError.set(null);
   }
 }
-

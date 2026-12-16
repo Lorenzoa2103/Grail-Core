@@ -8,6 +8,7 @@ public partial class TopStatusBarControl : UserControl
 {
     public event EventHandler? KillSwitchToggleRequested;
     public event EventHandler? HelpGuideRequested;
+    public event EventHandler<FrameworkElement>? SettingsMenuRequested;
 
     public TopStatusBarControl()
     {
@@ -67,7 +68,7 @@ public partial class TopStatusBarControl : UserControl
             default:
                 pill.Background = UiStatusPalette.GrayBg;
                 pill.BorderBrush = UiStatusPalette.GrayBorder;
-                dot.Fill = UiStatusPalette.RedDot;
+                dot.Fill = UiStatusPalette.GrayDot;
                 label.Foreground = UiStatusPalette.GrayText;
                 break;
         }
@@ -78,5 +79,12 @@ public partial class TopStatusBarControl : UserControl
 
     private void HelpGuideButton_Click(object sender, RoutedEventArgs e) =>
         HelpGuideRequested?.Invoke(this, EventArgs.Empty);
-}
 
+    private void QuickSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement anchor)
+        {
+            SettingsMenuRequested?.Invoke(this, anchor);
+        }
+    }
+}

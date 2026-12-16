@@ -6,9 +6,12 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using Grail.App.Native;
 using Grail.App.Views;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Background;
@@ -38,7 +41,7 @@ using Grail.Tools.UiAutomation;
 
 namespace Grail.App;
 
-public partial class MainWindow : Window
+public partial class MainWindow : FluentWindow
 {
     private static readonly HttpClient SharedHttpClient = new()
     {
@@ -74,6 +77,7 @@ public partial class MainWindow : Window
     {
         _startedWithWindows = startedWithWindows;
         InitializeComponent();
+        SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, true);
 
         var dpapiProtector = new DpapiByteProtector();
         _keyStore = new GeminiApiKeyStore(dpapiProtector);
@@ -208,6 +212,7 @@ public partial class MainWindow : Window
         // Collega gli eventi della Topbar e dei controlli di sezione
         TopStatusBar.KillSwitchToggleRequested += (_, _) => ToggleKillSwitch();
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
+        TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
 
         ChatView.Initialize(_keyStore, _chatService, _voiceService, _snapshotService, _syncService);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
@@ -372,6 +377,13 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && SettingsOriginOverlay.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            CloseOriginAwareSettingsMenu();
+            return;
+        }
+
         if (e.Key == Key.Escape &&
             (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
         {
@@ -386,10 +398,140 @@ public partial class MainWindow : Window
 
     private void NavSection_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string sectionKey })
+        if (sender is System.Windows.Controls.Button { Tag: string sectionKey })
         {
+            CloseOriginAwareSettingsMenu(immediate: true);
             SelectSection(sectionKey);
         }
+    }
+
+    private void NavSettingsMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement anchor)
+        {
+            ToggleOriginAwareSettingsMenu(anchor);
+        }
+    }
+
+    private void ToggleOriginAwareSettingsMenu(FrameworkElement anchor)
+    {
+        if (SettingsOriginOverlay.Visibility == Visibility.Visible)
+        {
+            CloseOriginAwareSettingsMenu();
+            return;
+        }
+
+        OpenOriginAwareSettingsMenu(anchor);
+    }
+
+    private void OpenOriginAwareSettingsMenu(FrameworkElement anchor)
+    {
+        UpdateThemeSelectorButtons();
+        SettingsOriginOverlay.Visibility = Visibility.Visible;
+        SettingsMenuCard.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        double cardWidth = SettingsMenuCard.Width;
+        double cardHeight = Math.Max(SettingsMenuCard.DesiredSize.Height, 290);
+        double hostWidth = Math.Max(RootHostGrid.ActualWidth, Width);
+        double hostHeight = Math.Max(RootHostGrid.ActualHeight, Height);
+
+        Point origin = anchor.TransformToAncestor(RootHostGrid).Transform(new Point(0, 0));
+        bool fromRight = origin.X > hostWidth * 0.5;
+        bool fromBottom = origin.Y > hostHeight * 0.5;
+
+        double left = fromRight
+            ? origin.X + anchor.ActualWidth - cardWidth
+            : origin.X;
+        double top = fromBottom
+            ? origin.Y - cardHeight - 8
+            : origin.Y + anchor.ActualHeight + 8;
+
+        left = Math.Clamp(left, 12, Math.Max(12, hostWidth - cardWidth - 12));
+        top = Math.Clamp(top, 40, Math.Max(40, hostHeight - cardHeight - 12));
+
+        Canvas.SetLeft(SettingsMenuCard, left);
+        Canvas.SetTop(SettingsMenuCard, top);
+
+        // Origin-aware pivot: animation scales out from the exact corner near the invoking button.
+        SettingsMenuCard.RenderTransformOrigin = new Point(fromRight ? 1.0 : 0.0, fromBottom ? 1.0 : 0.0);
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var scaleDuration = TimeSpan.FromMilliseconds(210);
+        var fadeDuration = TimeSpan.FromMilliseconds(170);
+
+        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.84, 1.0, scaleDuration) { EasingFunction = ease });
+        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.84, 1.0, scaleDuration) { EasingFunction = ease });
+        SettingsMenuTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromBottom ? 10 : -10, 0, scaleDuration) { EasingFunction = ease });
+        SettingsMenuCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, fadeDuration) { EasingFunction = ease });
+    }
+
+    private void CloseOriginAwareSettingsMenu(bool immediate = false)
+    {
+        if (SettingsOriginOverlay.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        if (immediate)
+        {
+            SettingsOriginOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var duration = TimeSpan.FromMilliseconds(130);
+        var fade = new DoubleAnimation(1.0, 0.0, duration) { EasingFunction = ease };
+        fade.Completed += (_, _) => SettingsOriginOverlay.Visibility = Visibility.Collapsed;
+
+        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.0, 0.90, duration) { EasingFunction = ease });
+        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.0, 0.90, duration) { EasingFunction = ease });
+        SettingsMenuCard.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private void SettingsOriginOverlay_MouseDown(object sender, MouseButtonEventArgs e) =>
+        CloseOriginAwareSettingsMenu();
+
+    private void SettingsMenuCard_MouseDown(object sender, MouseButtonEventArgs e) =>
+        e.Handled = true;
+
+    private void OriginMenuStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { Tag: string stepKey })
+        {
+            CloseOriginAwareSettingsMenu(immediate: true);
+            OpenGuidedSettingsStep(stepKey);
+        }
+    }
+
+    private void OriginMenuOpenAll_Click(object sender, RoutedEventArgs e)
+    {
+        CloseOriginAwareSettingsMenu(immediate: true);
+        SelectSection("settings");
+    }
+
+    private void ThemeSystem_Click(object sender, RoutedEventArgs e)
+    {
+        App.ApplyThemePreference(App.ThemePreference.System);
+        UpdateThemeSelectorButtons();
+    }
+
+    private void ThemeLight_Click(object sender, RoutedEventArgs e)
+    {
+        App.ApplyThemePreference(App.ThemePreference.Light);
+        UpdateThemeSelectorButtons();
+    }
+
+    private void ThemeDark_Click(object sender, RoutedEventArgs e)
+    {
+        App.ApplyThemePreference(App.ThemePreference.Dark);
+        UpdateThemeSelectorButtons();
+    }
+
+    private void UpdateThemeSelectorButtons()
+    {
+        ThemeSystemButton.Appearance = App.CurrentThemePreference == App.ThemePreference.System ? ControlAppearance.Primary : ControlAppearance.Secondary;
+        ThemeLightButton.Appearance = App.CurrentThemePreference == App.ThemePreference.Light ? ControlAppearance.Primary : ControlAppearance.Secondary;
+        ThemeDarkButton.Appearance = App.CurrentThemePreference == App.ThemePreference.Dark ? ControlAppearance.Primary : ControlAppearance.Secondary;
     }
 
     private void SelectSection(string sectionKey)
@@ -410,10 +552,23 @@ public partial class MainWindow : Window
         ApplyNavButtonState(NavFrontendButton, sectionKey == "frontend");
         ApplyNavButtonState(NavSettingsButton, sectionKey == "settings");
 
+        AnimateSectionEntrance();
+
         if (sectionKey == "settings")
         {
             GuidedSettingsView.RefreshAllFields(prefillDetectedValues: true);
         }
+    }
+
+    private void AnimateSectionEntrance()
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        SectionSlideTransform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
+        SectionContentHost.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
     }
 
     private void OpenGuidedSettingsStep(string stepKey)
@@ -445,11 +600,10 @@ public partial class MainWindow : Window
         RefreshAllTopBarStatuses();
     }
 
-    private static void ApplyNavButtonState(Button button, bool isActive)
+    private static void ApplyNavButtonState(System.Windows.Controls.Button button, bool isActive)
     {
         button.Background = isActive ? UiStatusPalette.NavActiveBg : Brushes.Transparent;
         button.BorderBrush = isActive ? UiStatusPalette.NavActiveBorder : Brushes.Transparent;
-        button.Foreground = isActive ? UiStatusPalette.NavActiveText : UiStatusPalette.NavInactiveText;
         button.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
     }
 
@@ -496,25 +650,38 @@ public partial class MainWindow : Window
 
     private void UpdateSidebarStatuses(BackgroundSupervisorSnapshot bgSnapshot)
     {
-        ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, GuidedSetupHelper.EvaluateGeminiStatus(_keyStore));
-        ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService));
-        ApplySidebarItemStatus(NavAgyButton, NavAgyDot, NavAgySub, GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService));
-        ApplySidebarItemStatus(NavAgentLinkButton, NavAgentLinkDot, NavAgentLinkSub, GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService));
-        ApplySidebarItemStatus(NavFrontendButton, NavFrontendDot, NavFrontendSub, GuidedSetupHelper.EvaluateFrontendStatus(bgSnapshot));
+        FeatureStatusReport gemini = GuidedSetupHelper.EvaluateGeminiStatus(_keyStore);
+        FeatureStatusReport github = GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService);
+        FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
+        FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
+        FeatureStatusReport frontend = GuidedSetupHelper.EvaluateFrontendStatus(bgSnapshot);
+
+        ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, gemini);
+        ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, github);
+        ApplySidebarItemStatus(NavAgyButton, NavAgyDot, NavAgySub, agy);
+        ApplySidebarItemStatus(NavAgentLinkButton, NavAgentLinkDot, NavAgentLinkSub, agentLink);
+        ApplySidebarItemStatus(NavFrontendButton, NavFrontendDot, NavFrontendSub, frontend);
+
+        MenuGeminiDot.Fill = MapHealthDot(gemini.State);
+        MenuGitHubDot.Fill = MapHealthDot(github.State);
+        MenuAgyDot.Fill = MapHealthDot(agy.State);
+        MenuAgentLinkDot.Fill = MapHealthDot(agentLink.State);
     }
 
-    private static void ApplySidebarItemStatus(Button button, Ellipse dot, TextBlock subLabel, FeatureStatusReport report)
+    private static void ApplySidebarItemStatus(System.Windows.Controls.Button button, Ellipse dot, System.Windows.Controls.TextBlock subLabel, FeatureStatusReport report)
     {
         subLabel.Text = report.ShortStatusLabel;
         button.ToolTip = $"{report.ShortStatusLabel} — {report.DetailedReason}";
-        dot.Fill = report.State switch
-        {
-            FeatureHealthState.Active => UiStatusPalette.GreenDot,
-            FeatureHealthState.Misconfigured => UiStatusPalette.AmberDot,
-            FeatureHealthState.NotConfigured => UiStatusPalette.RedDot,
-            _ => UiStatusPalette.GrayDot
-        };
+        dot.Fill = MapHealthDot(report.State);
     }
+
+    private static SolidColorBrush MapHealthDot(FeatureHealthState state) => state switch
+    {
+        FeatureHealthState.Active => UiStatusPalette.GreenDot,
+        FeatureHealthState.Misconfigured => UiStatusPalette.AmberDot,
+        FeatureHealthState.NotConfigured => UiStatusPalette.RedDot,
+        _ => UiStatusPalette.GrayDot
+    };
 
     private void UpdateGeminiTopBarStatus()
     {
@@ -763,15 +930,15 @@ public partial class MainWindow : Window
                     $"Dettagli: {request.ArgumentsPreview}\n\n" +
                     $"Vuoi autorizzare questa operazione?";
 
-                MessageBoxResult choice = MessageBox.Show(
+                System.Windows.MessageBoxResult choice = System.Windows.MessageBox.Show(
                     owner,
                     prompt,
                     "Grail — Conferma richiesta",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning,
-                    MessageBoxResult.No);
+                    System.Windows.MessageBoxButton.YesNo,
+                    System.Windows.MessageBoxImage.Warning,
+                    System.Windows.MessageBoxResult.No);
 
-                return choice == MessageBoxResult.Yes;
+                return choice == System.Windows.MessageBoxResult.Yes;
             });
         }
     }
