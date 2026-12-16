@@ -10,6 +10,7 @@ using GeminiForWindows.Core.Antigravity;
 using GeminiForWindows.Core.AgentLink;
 using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
+using GeminiForWindows.Core.Elevated;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Policy;
 using GeminiForWindows.Core.Settings;
@@ -20,6 +21,7 @@ using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Core.Voice;
 using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Audio;
+using GeminiForWindows.Tools.Elevated;
 using GeminiForWindows.Tools.Security;
 using GeminiForWindows.Tools.Settings;
 using GeminiForWindows.Tools.Snapshot;
@@ -56,6 +58,7 @@ public partial class MainWindow : Window
     private readonly EncryptedReportSyncService _syncService;
     private readonly AntigravityCliService _antigravityCliService;
     private readonly ReversibleSettingsService _settingsService;
+    private readonly ElevatedHelperClientService _elevatedHelperService;
 private readonly AgentLinkBridgeService _agentLinkService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
@@ -101,7 +104,12 @@ private readonly AgentLinkBridgeService _agentLinkService;
             policyEngine,
             chatStore,
             _sharedKillSwitch);
-        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService, _settingsService);
+        _elevatedHelperService = new ElevatedHelperClientService(
+            new NamedPipeElevatedHelperTransport(),
+            policyEngine,
+            chatStore,
+            _sharedKillSwitch);
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService, _settingsService, _elevatedHelperService);
 _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
             new HttpAgentLinkTransport(SharedHttpClient),
@@ -147,6 +155,8 @@ _agentLinkService = new AgentLinkBridgeService(
         RefreshAntigravityUiState();
         RefreshAgentLinkUiState();
         SettingsComboBox.ItemsSource = ReversibleSettingsCatalog.All;
+        ElevatedServiceComboBox.ItemsSource = ElevatedHelperCatalog.Services;
+        ElevatedServiceComboBox.SelectedIndex = 0;
         SettingsComboBox.SelectedIndex = 0;
         _agentLinkService.StartAutoPolling();
         ConfigExpander.IsExpanded = !isKeyConfigured;
@@ -1159,6 +1169,38 @@ _agentLinkService = new AgentLinkBridgeService(
         finally
         {
             UndoSettingButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
+
+    private async void ElevatedStatus_Click(object sender, RoutedEventArgs e) =>
+        await RunElevatedUiAsync(ElevatedOperation.GetServiceStatus).ConfigureAwait(true);
+
+    private async void ElevatedRestart_Click(object sender, RoutedEventArgs e) =>
+        await RunElevatedUiAsync(ElevatedOperation.RestartService).ConfigureAwait(true);
+
+    private async void ElevatedFlushDns_Click(object sender, RoutedEventArgs e) =>
+        await RunElevatedUiAsync(ElevatedOperation.FlushDnsCache).ConfigureAwait(true);
+
+    private async Task RunElevatedUiAsync(ElevatedOperation operation)
+    {
+        string? serviceId = ElevatedServiceComboBox.SelectedItem is ElevatedServiceDefinition def ? def.Id : null;
+        ElevatedStatusButton.IsEnabled = false;
+        ElevatedRestartButton.IsEnabled = false;
+        ElevatedFlushDnsButton.IsEnabled = false;
+        try
+        {
+            ElevatedOperationResult result = await _elevatedHelperService
+                .ExecuteAsync(operation.ToString(), serviceId, "ui")
+                .ConfigureAwait(true);
+            ElevatedStatusText.Text = $"{result.Outcome}: {result.Message}";
+        }
+        finally
+        {
+            bool enabled = !_chatService.KillSwitch.IsEngaged;
+            ElevatedStatusButton.IsEnabled = enabled;
+            ElevatedRestartButton.IsEnabled = enabled;
+            ElevatedFlushDnsButton.IsEnabled = enabled;
         }
     }
 

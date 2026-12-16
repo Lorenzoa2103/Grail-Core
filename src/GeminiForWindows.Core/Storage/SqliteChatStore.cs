@@ -1,6 +1,7 @@
 using System.Globalization;
 using GeminiForWindows.Core.AgentLink;
 using GeminiForWindows.Core.Antigravity;
+using GeminiForWindows.Core.Elevated;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Settings;
 using GeminiForWindows.Core.Tools;
@@ -1200,6 +1201,49 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>Metadata-only audit for elevated helper operations (no payloads, no secrets).</summary>
+    public void AppendElevatedAuditEntry(string operation, string triggerSource, string? serviceId, string outcome, string summary)
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO elevated_audit_log (timestamp_utc, operation, trigger_source, service_id, outcome, summary)
+            VALUES ($ts, $op, $trigger, $service, $outcome, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$service", (object?)serviceId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$outcome", outcome);
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ElevatedAuditEntry> GetRecentElevatedAuditEntries(int limit = 20)
+    {
+        var entries = new List<ElevatedAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, trigger_source, service_id, outcome, summary
+            FROM elevated_audit_log ORDER BY id DESC LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ElevatedAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                TriggerSource: reader.GetString(3),
+                ServiceId: reader.IsDBNull(4) ? null : reader.GetString(4),
+                Outcome: reader.GetString(5),
+                Summary: reader.GetString(6)));
+        }
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1419,6 +1463,19 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_settings_audit_log_ts
                 ON settings_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS elevated_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                service_id TEXT NULL,
+                outcome TEXT NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_elevated_audit_log_ts
+                ON elevated_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

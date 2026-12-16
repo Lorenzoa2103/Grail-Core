@@ -15,6 +15,7 @@ Solution: `GeminiForWindows.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarn
 - `src/GeminiForWindows.Dashboard` — Dashboard web Angular SPA (stato PC, elenco report cifrati, diff client-side, audit log; deploy statico gratuito).
 - `src/GeminiForWindows.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
 - `src/GeminiForWindows.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
+- `src/GeminiForWindows.ElevatedHelper` — Helper elevato separato (`net10.0-windows`, manifest `requireAdministrator`): unica parte che si eleva, una richiesta da lista chiusa via named pipe con ACL utente corrente, poi esce.
 - `src/GeminiForWindows.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad Antigravity con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
 - `tests/GeminiForWindows.Tests` — Test automatici xUnit (`net10.0-windows`).
 
@@ -216,3 +217,14 @@ Gestione sicura e reversibile di una lista chiusa di impostazioni utente corrent
 - **Lista chiusa tipizzata**: `apps_theme`, `system_theme`, `transparency_effects`, `file_extensions`, `hidden_files`, `taskbar_alignment`, `toast_notifications`, ciascuna con valori ammessi espliciti e controllo del tipo `DWORD` esistente.
 - **Backup preventivo e undo esplicito**: prima di ogni scrittura il valore precedente (o la sua assenza) viene salvato in SQLite (`settings_change_journal`, stato `Pending` → `Applied`); l'undo ripristina il valore esatto (o rimuove la chiave se assente) e rifiuta di sovrascrivere se rileva modifiche esterne (`BlockedConflict`).
 - **PolicyEngine, Kill Switch e audit**: conferma locale fail-closed via `PolicyEngine` per ogni modifica e ogni undo, rispetto del Kill Switch globale (in-process e `SharedKillSwitchState` cross-process) e audit solo-metadati in `settings_audit_log` (mai valori o percorsi del registro).
+
+## Helper elevato separato (Task 18)
+
+Operazioni amministrative da lista chiusa tramite processo separato `GeminiForWindows.ElevatedHelper.exe`: l'app/agente non gira mai come admin, solo l'helper si eleva (richiesta UAC) per una singola richiesta e poi si chiude. Dall'app WPF (expander **Helper elevato**) o dallo strumento `elevated_helper` (`DestructiveOrAdmin`):
+
+- **Lista chiusa**: stato e riavvio di pochi servizi Windows non critici (Spooler di stampa, Windows Search, Windows Update, BITS, Client DNS) e svuotamento cache DNS. Nessuna shell, nessun servizio arbitrario, nessun percorso o parametro libero.
+- **Conferma + elevazione**: le operazioni che modificano richiedono conferma locale via `PolicyEngine` prima ancora di avviare l'helper, poi l'approvazione UAC di Windows. Kill switch rispettato prima e dopo la conferma.
+- **Named pipe con ACL**: pipe per-richiesta con DACL ristretta al SID dell'utente corrente e rifiuto client remoti; l'helper valida la richiesta come input non fidato (schema chiuso, limite 8 KB, operazioni e servizi solo da allowlist).
+- **Timeout e audit**: timeout con terminazione dell'helper, audit soli metadati lato app (`elevated_audit_log` in SQLite) e lato helper (`%LOCALAPPDATA%\GeminiForWindows\elevated_helper_audit.log`).
+- **Build**: l'eseguibile helper deve trovarsi accanto all'app (`GeminiForWindows.ElevatedHelper.exe` nella stessa cartella di output) perché il trasporto lo cerca lì.
+
