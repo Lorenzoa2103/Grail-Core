@@ -41,6 +41,15 @@ public sealed record ToolAuditEntry(
     int OutputLength,
     string Summary);
 
+public sealed record PolicyAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string? ConversationId,
+    string ToolName,
+    string RiskLevel,
+    string Decision,
+    string ReasonCode);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
@@ -344,6 +353,60 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    public void AppendPolicyAuditEntry(
+        string? conversationId,
+        string toolName,
+        ToolRiskLevel riskLevel,
+        string decision,
+        string reasonCode)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO policy_audit_log (timestamp_utc, conversation_id, tool_name, risk_level, decision, reason_code)
+            VALUES ($ts, $convId, $tool, $risk, $decision, $reason);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$convId", (object?)conversationId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$tool", toolName);
+        cmd.Parameters.AddWithValue("$risk", riskLevel.ToString());
+        cmd.Parameters.AddWithValue("$decision", decision);
+        cmd.Parameters.AddWithValue("$reason", reasonCode);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<PolicyAuditEntry> GetRecentPolicyAuditEntries(int limit = 20)
+    {
+        var entries = new List<PolicyAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, conversation_id, tool_name, risk_level, decision, reason_code
+            FROM policy_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new PolicyAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                ConversationId: reader.IsDBNull(2) ? null : reader.GetString(2),
+                ToolName: reader.GetString(3),
+                RiskLevel: reader.GetString(4),
+                Decision: reader.GetString(5),
+                ReasonCode: reader.GetString(6)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -401,6 +464,19 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_tool_audit_log_ts
                 ON tool_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS policy_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                conversation_id TEXT NULL,
+                tool_name TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                reason_code TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_policy_audit_log_ts
+                ON policy_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }
