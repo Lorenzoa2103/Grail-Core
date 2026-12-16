@@ -56,8 +56,9 @@ Per verificare la connessione free tier:
 
 Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, eventuale troncamento) — mai la chiave API né contenuti o argomenti/output grezzi.
 
-## Strumenti Windows tipizzati e Policy Engine (Fase 0)
+## Strumenti Windows tipizzati e Policy Engine
 
-In sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera): `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM con filtro opzionale), `list_services` (servizi Windows filtrati per stato e nome). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
+- **Sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera)**: `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM), `list_services` (servizi Windows), `read_event_log` (Application/System), `list_installed_apps` (registro Uninstall), `list_startup_items` (chiavi Run e cartelle Startup).
+- **Azioni controllate con conferma obbligatoria via `PolicyEngine`**: `start_app` (`ReversibleWrite`, allowlist chiusa senza shell: `notepad`, `calc`, `mspaint`, `explorer`, `taskmgr`, `mstsc`, `snippingtool`) e `kill_process` (`DestructiveOrAdmin`, blocca PID `<= 4`, il processo stesso e processi critici di sistema). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
 
 `PolicyEngine` v1 applica una policy fail-closed per livello di rischio (`ReadOnly` consentito automaticamente, `ReversibleWrite` e `DestructiveOrAdmin` bloccati senza conferma esplicita `IActionConfirmationHandler` nell'app WPF) e un `KillSwitch` globale (pulsante **Kill Switch (STOP)** e scorciatoia `Ctrl+Shift+Esc` nella finestra) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
