@@ -14,8 +14,10 @@ public partial class FrontendSectionView : UserControl
     private StartupEmailConfigStore? _startupEmailConfigStore;
     private StartupEmailNotificationService? _startupEmailService;
     private WindowsStartupManager? _startupManager;
+    private string? _lastError;
 
     public event EventHandler<BackgroundSupervisorSnapshot>? BackgroundStateUpdated;
+    public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public FrontendSectionView()
     {
@@ -79,7 +81,7 @@ public partial class FrontendSectionView : UserControl
         }
         catch (Exception ex)
         {
-            BgServicesStatusText.Text = $"Impossibile aprire il browser su {targetUri.AbsoluteUri}: {ex.Message}";
+            SetError($"Impossibile aprire il browser su {targetUri.AbsoluteUri}: {ex.Message}", isBgStatus: true);
         }
     }
 
@@ -373,12 +375,49 @@ public partial class FrontendSectionView : UserControl
         try
         {
             StartupEmailSendResult result = await _startupEmailService.SendTestEmailAsync();
-            StartupEmailStatusText.Text = result.Message;
+            if (result.IsSuccess)
+            {
+                ClearError();
+                StartupEmailStatusText.Text = result.Message;
+            }
+            else
+            {
+                SetError(result.Message, isBgStatus: false);
+            }
         }
         finally
         {
             SendStartupEmailTestButton.IsEnabled = true;
         }
+    }
+
+    private void SendErrorToChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Frontend e Dashboard", _lastError));
+        }
+    }
+
+    private void SetError(string message, bool isBgStatus)
+    {
+        _lastError = message;
+        if (isBgStatus)
+        {
+            BgServicesStatusText.Text = message;
+        }
+        else
+        {
+            StartupEmailStatusText.Text = message;
+        }
+
+        SendErrorToChatButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearError()
+    {
+        _lastError = null;
+        SendErrorToChatButton.Visibility = Visibility.Collapsed;
     }
 
     private static string FormatServiceStateLabel(BackgroundServiceState state) => state switch

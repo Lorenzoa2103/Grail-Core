@@ -1,0 +1,607 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using Grail.Core.AgentLink;
+using Grail.Core.Antigravity;
+using Grail.Core.Background;
+using Grail.Core.Chat;
+using Grail.Core.Config;
+using Grail.Core.Gemini;
+using Grail.Core.Sync;
+
+namespace Grail.App.Views;
+
+public partial class GuidedSettingsSectionView : UserControl
+{
+    private GeminiApiKeyStore? _keyStore;
+    private ChatService? _chatService;
+    private EncryptedReportSyncService? _syncService;
+    private PeriodicReportBackupScheduler? _backupScheduler;
+    private AntigravityCliService? _agyService;
+    private AgentLinkBridgeService? _agentLinkService;
+    private BackgroundServicesSupervisor? _backgroundSupervisor;
+
+    private string? _lastGeminiError;
+    private string? _lastGitHubError;
+    private string? _lastAgyError;
+    private string? _lastAgentLinkError;
+
+    public event EventHandler? SettingsChanged;
+    public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
+
+    public GuidedSettingsSectionView()
+    {
+        InitializeComponent();
+    }
+
+    public void Initialize(
+        GeminiApiKeyStore keyStore,
+        ChatService chatService,
+        EncryptedReportSyncService syncService,
+        PeriodicReportBackupScheduler backupScheduler,
+        AntigravityCliService agyService,
+        AgentLinkBridgeService agentLinkService,
+        BackgroundServicesSupervisor backgroundSupervisor)
+    {
+        _keyStore = keyStore;
+        _chatService = chatService;
+        _syncService = syncService;
+        _backupScheduler = backupScheduler;
+        _agyService = agyService;
+        _agentLinkService = agentLinkService;
+        _backgroundSupervisor = backgroundSupervisor;
+
+        NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
+        RefreshAllFields(prefillDetectedValues: true);
+    }
+
+    public void OpenStep(string stepKey)
+    {
+        RefreshAllFields(prefillDetectedValues: true);
+        WizardTabs.SelectedItem = stepKey switch
+        {
+            "github" => GitHubTab,
+            "agy" => AgyTab,
+            "agentlink" => AgentLinkTab,
+            _ => GeminiTab
+        };
+    }
+
+    public void PrefillBackendUrlIfEmpty(string backendUrl)
+    {
+        if (string.IsNullOrWhiteSpace(backendUrl))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(AgentLinkUrlBox.Text))
+        {
+            AgentLinkUrlBox.Text = backendUrl;
+        }
+    }
+
+    public void RefreshAllFields(bool prefillDetectedValues = false)
+    {
+        if (_keyStore is not null)
+        {
+            FeatureStatusReport gemini = GuidedSetupHelper.EvaluateGeminiStatus(_keyStore);
+            GeminiCurrentStatusText.Text = $"Stato attuale: {gemini.ShortStatusLabel} — {gemini.DetailedReason}";
+        }
+
+        if (_syncService is not null)
+        {
+            ReportSyncSettings s = _syncService.GetSettings();
+            GitHubEnabledCheckBox.IsChecked = s.Enabled;
+            GitHubOwnerBox.Text = s.Owner;
+            GitHubRepoBox.Text = s.Repository;
+            GitHubBranchBox.Text = string.IsNullOrWhiteSpace(s.Branch) ? "main" : s.Branch;
+        }
+
+        if (_agyService is not null)
+        {
+            AntigravityCliSettings agy = _agyService.LoadSettings();
+            AgyEnabledCheckBox.IsChecked = agy.Enabled;
+            string exePath = agy.ExecutablePath;
+            if (string.IsNullOrWhiteSpace(exePath) && prefillDetectedValues)
+            {
+                string? detected = GuidedSetupHelper.TryDetectAgyExecutable();
+                if (!string.IsNullOrWhiteSpace(detected))
+                {
+                    exePath = detected;
+                    AgyFeedbackText.Text = "Percorso AGY rilevato automaticamente: controlla e clicca 'Salva configurazione AGY'.";
+                }
+            }
+
+            AgyExePathBox.Text = exePath;
+            AgyTimeoutBox.Text = agy.DefaultTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+            AgyWorkspacesBox.Text = string.Join(Environment.NewLine, agy.EffectiveAllowedWorkspaces);
+        }
+
+        if (_agentLinkService is not null)
+        {
+            AgentLinkSettings al = _agentLinkService.GetSettings();
+            AgentLinkEnabledCheckBox.IsChecked = al.Enabled;
+            AgentLinkAutoPollCheckBox.IsChecked = al.AutoPollEnabled;
+            string url = al.BackendBaseUrl;
+            if (string.IsNullOrWhiteSpace(url) && prefillDetectedValues && _backgroundSupervisor is not null)
+            {
+                BackgroundSupervisorSnapshot bg = _backgroundSupervisor.GetSnapshot();
+                if (bg.Backend.State is BackgroundServiceState.Running or BackgroundServiceState.Starting)
+                {
+                    url = bg.Backend.LocalUrl;
+                }
+                else
+                {
+                    url = _backgroundSupervisor.CurrentSettings.GetBackendLocalUrl();
+                }
+            }
+
+            AgentLinkUrlBox.Text = url;
+            AgentLinkDeviceIdBox.Text = string.IsNullOrWhiteSpace(al.DeviceId) ? "primary-pc" : al.DeviceId;
+            AgentLinkPollSecBox.Text = al.PollIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    // --- 1) Gemini API ---
+    private void OpenGoogleAiStudio_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(GuidedSetupHelper.GoogleAiStudioApiKeyUrl, SetGeminiError);
+
+    private void SaveGeminiKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_keyStore is null)
+        {
+            return;
+        }
+
+        string raw = GeminiApiKeyBox.Password;
+        GeminiApiKeyBox.Clear();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            SetGeminiError("Inserisci prima una chiave Gemini API valida.");
+            return;
+        }
+
+        try
+        {
+            _keyStore.SaveToDpapi(raw);
+            ClearGeminiError("Chiave Gemini salvata in modo sicuro sul tuo account Windows.");
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetGeminiError($"Errore durante il salvataggio della chiave: {ex.Message}");
+        }
+    }
+
+    private void ClearGeminiKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_keyStore is null)
+        {
+            return;
+        }
+
+        _keyStore.ClearDpapi();
+        ClearGeminiError("Chiave Gemini rimossa da questo PC.");
+        RefreshAllFields();
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void TestGeminiConnection_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        TestGeminiButton.IsEnabled = false;
+        ClearGeminiError("Verifica connessione con Gemini in corso...");
+        try
+        {
+            GeminiConnectionResult result = await _chatService.TestConnectionAsync();
+            if (result.IsSuccess)
+            {
+                ClearGeminiError(string.IsNullOrWhiteSpace(result.ReplyPreview)
+                    ? result.Message
+                    : $"{result.Message} Risposta: {result.ReplyPreview}");
+            }
+            else
+            {
+                SetGeminiError(result.Message);
+            }
+        }
+        finally
+        {
+            TestGeminiButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // --- 2) GitHub Sync ---
+    private void ToggleGitHubHelp_Click(object sender, RoutedEventArgs e)
+    {
+        GitHubHelpPanel.Visibility = GitHubHelpPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void OpenGitHubNewRepo_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(GuidedSetupHelper.GitHubNewRepoUrl, SetGitHubError);
+
+    private void OpenGitHubTokenPage_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(GuidedSetupHelper.GitHubFineGrainedTokensUrl, SetGitHubError);
+
+    private void SaveGitHubConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            ReportSyncSettings current = _syncService.GetSettings();
+            var updated = new ReportSyncSettings(
+                Enabled: GitHubEnabledCheckBox.IsChecked == true,
+                Owner: GitHubOwnerBox.Text.Trim(),
+                Repository: GitHubRepoBox.Text.Trim(),
+                Branch: string.IsNullOrWhiteSpace(GitHubBranchBox.Text) ? "main" : GitHubBranchBox.Text.Trim(),
+                AutoBackupEnabled: current.AutoBackupEnabled,
+                AutoBackupIntervalHours: current.AutoBackupIntervalHours);
+            _syncService.UpdateSettings(updated, triggerSource: "guided_ui_save");
+
+            string token = GitHubTokenBox.Password.Trim();
+            if (!string.IsNullOrEmpty(token))
+            {
+                _syncService.SaveGitHubToken(token, triggerSource: "guided_ui_save");
+                GitHubTokenBox.Clear();
+            }
+
+            string passphrase = GitHubPassphraseBox.Password;
+            if (!string.IsNullOrWhiteSpace(passphrase))
+            {
+                _syncService.SetRecoveryPassphrase(passphrase, triggerSource: "guided_ui_save");
+                GitHubPassphraseBox.Clear();
+            }
+
+            _backupScheduler?.RefreshSchedule();
+            ClearGitHubError("Configurazione GitHub salvata in modo sicuro.");
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetGitHubError($"Errore durante il salvataggio: {ex.Message}");
+        }
+    }
+
+    private void ClearGitHubToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncService is null)
+        {
+            return;
+        }
+
+        _syncService.ClearGitHubToken(triggerSource: "guided_ui_clear");
+        GitHubTokenBox.Clear();
+        _backupScheduler?.RefreshSchedule();
+        ClearGitHubError("Token GitHub rimosso da questo PC.");
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // --- 3) AGY CLI ---
+    private void AutoDetectAgy_Click(object sender, RoutedEventArgs e)
+    {
+        string? detected = GuidedSetupHelper.TryDetectAgyExecutable();
+        if (!string.IsNullOrWhiteSpace(detected))
+        {
+            AgyExePathBox.Text = detected;
+            ClearAgyError($"Trovato automaticamente: {detected}");
+        }
+        else
+        {
+            SetAgyError("AGY non trovato automaticamente nei percorsi standard. Inserisci a mano il percorso completo di agy.exe.");
+        }
+    }
+
+    private void CreateWorkspaceFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string createdPath = GuidedSetupHelper.CreateWorkspaceDirectory(
+                NewWorkspaceParentBox.Text,
+                NewWorkspaceNameBox.Text);
+
+            var existing = AgyWorkspacesBox.Text
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            if (!existing.Contains(createdPath, StringComparer.OrdinalIgnoreCase))
+            {
+                existing.Add(createdPath);
+            }
+
+            AgyWorkspacesBox.Text = string.Join(Environment.NewLine, existing);
+            NewWorkspaceNameBox.Clear();
+            ClearAgyError($"Cartella creata e aggiunta alle cartelle autorizzate: {createdPath}. Clicca 'Salva configurazione AGY' per confermare.");
+        }
+        catch (Exception ex)
+        {
+            SetAgyError($"Impossibile creare la cartella workspace: {ex.Message}");
+        }
+    }
+
+    private void SaveAgyConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agyService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            int timeout = int.TryParse(AgyTimeoutBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                ? parsed
+                : AntigravityCliDefaults.DefaultTimeoutSeconds;
+
+            string[] workspaces = AgyWorkspacesBox.Text
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            _agyService.SaveSettings(new AntigravityCliSettings(
+                Enabled: AgyEnabledCheckBox.IsChecked == true,
+                ExecutablePath: AgyExePathBox.Text.Trim(),
+                AllowedWorkspaces: workspaces,
+                DefaultTimeoutSeconds: timeout));
+
+            ClearAgyError("Configurazione AGY salvata correttamente.");
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetAgyError($"Errore durante il salvataggio AGY: {ex.Message}");
+        }
+    }
+
+    // --- 4) Muse / AgentLink ---
+    private void GenerateAgentLinkKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string generated = GuidedSetupHelper.GenerateSecureApiKey();
+            _agentLinkService.SaveApiKey(generated, triggerSource: "guided_ui_generate");
+            GeneratedKeyTextBox.Text = generated;
+            GeneratedKeyPanel.Visibility = Visibility.Visible;
+            ForgotKeyPanel.Visibility = Visibility.Collapsed;
+            ClearAgentLinkError("Nuova chiave creata e salvata in Grail. Copiala e aggiornala nel backend.");
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetAgentLinkError($"Errore durante la creazione della chiave: {ex.Message}");
+        }
+    }
+
+    private void CopyGeneratedKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(GeneratedKeyTextBox.Text))
+        {
+            Clipboard.SetText(GeneratedKeyTextBox.Text);
+            ClearAgentLinkError("Chiave copiata negli appunti. Incollala nella variabile GRAIL_BACKEND_AGENTLINK_API_KEY.");
+        }
+    }
+
+    private void ToggleForgotKeyPanel_Click(object sender, RoutedEventArgs e)
+    {
+        ForgotKeyPanel.Visibility = ForgotKeyPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void OpenWindowsEnvVars_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "rundll32.exe",
+                Arguments = "sysdm.cpl,EditEnvironmentVariables",
+                UseShellExecute = true
+            });
+            ClearAgentLinkError("Finestra delle variabili d'ambiente Windows aperta.");
+        }
+        catch (Exception ex)
+        {
+            SetAgentLinkError($"Impossibile aprire le variabili d'ambiente Windows: {ex.Message}");
+        }
+    }
+
+    private void SaveAgentLinkConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        string rawKey = AgentLinkKeyBox.Password;
+        AgentLinkKeyBox.Clear();
+
+        try
+        {
+            int pollSec = int.TryParse(AgentLinkPollSecBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                ? parsed
+                : AgentLinkSettings.DefaultPollIntervalSeconds;
+
+            var updated = new AgentLinkSettings(
+                Enabled: AgentLinkEnabledCheckBox.IsChecked == true,
+                BackendBaseUrl: AgentLinkUrlBox.Text.Trim(),
+                DeviceId: AgentLinkDeviceIdBox.Text.Trim(),
+                PollIntervalSeconds: pollSec,
+                AutoPollEnabled: AgentLinkAutoPollCheckBox.IsChecked == true);
+
+            _agentLinkService.UpdateSettings(updated, triggerSource: "guided_ui_save");
+            if (!string.IsNullOrWhiteSpace(rawKey))
+            {
+                _agentLinkService.SaveApiKey(rawKey, triggerSource: "guided_ui_save");
+            }
+
+            if (updated.Enabled && updated.AutoPollEnabled)
+            {
+                _agentLinkService.StartAutoPolling();
+            }
+            else
+            {
+                _agentLinkService.StopAutoPolling();
+            }
+
+            ClearAgentLinkError("Configurazione Muse / AgentLink salvata.");
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetAgentLinkError(ex.Message);
+        }
+    }
+
+    private async void RevokeAgentLinkKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        RevokeAgentLinkButton.IsEnabled = false;
+        ClearAgentLinkError("Revoca chiave in corso...");
+        try
+        {
+            AgentLinkOperationResult result = await _agentLinkService.RevokeApiKeyAsync(triggerSource: "guided_ui_revoke");
+            GeneratedKeyTextBox.Clear();
+            GeneratedKeyPanel.Visibility = Visibility.Collapsed;
+            if (result.IsSuccess)
+            {
+                ClearAgentLinkError(result.Message);
+            }
+            else
+            {
+                SetAgentLinkError(result.Message);
+            }
+
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            RevokeAgentLinkButton.IsEnabled = true;
+        }
+    }
+
+    // --- Error-to-chat helpers ---
+    private void SetGeminiError(string error)
+    {
+        _lastGeminiError = error;
+        GeminiFeedbackText.Text = error;
+        GeminiSendErrorButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearGeminiError(string status)
+    {
+        _lastGeminiError = null;
+        GeminiFeedbackText.Text = status;
+        GeminiSendErrorButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void SetGitHubError(string error)
+    {
+        _lastGitHubError = error;
+        GitHubFeedbackText.Text = error;
+        GitHubSendErrorButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearGitHubError(string status)
+    {
+        _lastGitHubError = null;
+        GitHubFeedbackText.Text = status;
+        GitHubSendErrorButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void SetAgyError(string error)
+    {
+        _lastAgyError = error;
+        AgyFeedbackText.Text = error;
+        AgySendErrorButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearAgyError(string status)
+    {
+        _lastAgyError = null;
+        AgyFeedbackText.Text = status;
+        AgySendErrorButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void SetAgentLinkError(string error)
+    {
+        _lastAgentLinkError = error;
+        AgentLinkFeedbackText.Text = error;
+        AgentLinkSendErrorButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearAgentLinkError(string status)
+    {
+        _lastAgentLinkError = null;
+        AgentLinkFeedbackText.Text = status;
+        AgentLinkSendErrorButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void GeminiSendError_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastGeminiError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni Gemini API", _lastGeminiError));
+        }
+    }
+
+    private void GitHubSendError_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastGitHubError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni Sync GitHub", _lastGitHubError));
+        }
+    }
+
+    private void AgySendError_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastAgyError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni AGY CLI", _lastAgyError));
+        }
+    }
+
+    private void AgentLinkSendError_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastAgentLinkError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni Muse / AgentLink", _lastAgentLinkError));
+        }
+    }
+
+    private static void OpenExternalUrl(string url, Action<string> onError)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            onError($"Impossibile aprire il browser su {url}: {ex.Message}");
+        }
+    }
+}
+

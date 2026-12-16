@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using Grail.App.Native;
 using Grail.App.Views;
 using Grail.Core.AgentLink;
@@ -209,13 +210,18 @@ public partial class MainWindow : Window
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
 
         ChatView.Initialize(_keyStore, _chatService, _voiceService, _snapshotService, _syncService);
-        ChatView.StatusChanged += (_, _) => RefreshAllTopBarStatuses();
+        ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
+        ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
 
         GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler);
-        GitHubSyncView.StatusChanged += (_, _) => RefreshAllTopBarStatuses();
+        GitHubSyncView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
+        GitHubSyncView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        GitHubSyncView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         AgyView.Initialize(_antigravityCliService, killSwitch);
-        AgyView.StatusChanged += (_, _) => RefreshAllTopBarStatuses();
+        AgyView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
+        AgyView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        AgyView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         AgentLinkView.Initialize(
             _agentLinkService,
@@ -224,9 +230,11 @@ public partial class MainWindow : Window
         AgentLinkView.StatusChanged += (_, _) =>
         {
             UpdateKillSwitchVisuals();
-            RefreshAllTopBarStatuses();
+            RefreshAllStatusesAndViews();
         };
         AgentLinkView.GuidanceTurnExecuted += (_, turn) => ChatView.AppendExternalTurn(turn);
+        AgentLinkView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        AgentLinkView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         WindowsSettingsView.Initialize(
             _settingsService,
@@ -242,6 +250,18 @@ public partial class MainWindow : Window
             _startupEmailService,
             _startupManager);
         FrontendView.BackgroundStateUpdated += (_, bgSnapshot) => UpdateBackgroundServicesVisuals(bgSnapshot);
+        FrontendView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
+
+        GuidedSettingsView.Initialize(
+            _keyStore,
+            _chatService,
+            _syncService,
+            _backupScheduler,
+            _antigravityCliService,
+            _agentLinkService,
+            _backgroundSupervisor);
+        GuidedSettingsView.SettingsChanged += (_, _) => RefreshAllStatusesAndViews(syncSectionViews: true);
+        GuidedSettingsView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         // Sezione iniziale: Chat Gemini aperta di default
         SelectSection("chat");
@@ -380,6 +400,7 @@ public partial class MainWindow : Window
         AgentLinkView.Visibility = sectionKey == "agentlink" ? Visibility.Visible : Visibility.Collapsed;
         WindowsSettingsView.Visibility = sectionKey == "windows" ? Visibility.Visible : Visibility.Collapsed;
         FrontendView.Visibility = sectionKey == "frontend" ? Visibility.Visible : Visibility.Collapsed;
+        GuidedSettingsView.Visibility = sectionKey == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
         ApplyNavButtonState(NavChatButton, sectionKey == "chat");
         ApplyNavButtonState(NavGitHubButton, sectionKey == "github");
@@ -387,6 +408,41 @@ public partial class MainWindow : Window
         ApplyNavButtonState(NavAgentLinkButton, sectionKey == "agentlink");
         ApplyNavButtonState(NavWindowsButton, sectionKey == "windows");
         ApplyNavButtonState(NavFrontendButton, sectionKey == "frontend");
+        ApplyNavButtonState(NavSettingsButton, sectionKey == "settings");
+
+        if (sectionKey == "settings")
+        {
+            GuidedSettingsView.RefreshAllFields(prefillDetectedValues: true);
+        }
+    }
+
+    private void OpenGuidedSettingsStep(string stepKey)
+    {
+        SelectSection("settings");
+        GuidedSettingsView.OpenStep(stepKey);
+    }
+
+    private async Task SendErrorToChatAsync(string sectionName, string errorMessage)
+    {
+        string prompt = GuidedSetupHelper.BuildExplainErrorPrompt(
+            sectionName,
+            errorMessage,
+            CollectActiveLocalSecrets());
+        SelectSection("chat");
+        await ChatView.AskErrorExplanationAsync(prompt);
+    }
+
+    private void RefreshAllStatusesAndViews(bool syncSectionViews = false)
+    {
+        if (syncSectionViews)
+        {
+            ChatView.RefreshKeyStatus();
+            GitHubSyncView.RefreshUiState();
+            AgyView.RefreshUiState();
+            AgentLinkView.RefreshUiState();
+        }
+
+        RefreshAllTopBarStatuses();
     }
 
     private static void ApplyNavButtonState(Button button, bool isActive)
@@ -435,6 +491,29 @@ public partial class MainWindow : Window
         UpdateGitHubSyncTopBarStatus();
         UpdateAgyTopBarStatus();
         UpdateAgentLinkTopBarStatus();
+        UpdateSidebarStatuses(_backgroundSupervisor.GetSnapshot());
+    }
+
+    private void UpdateSidebarStatuses(BackgroundSupervisorSnapshot bgSnapshot)
+    {
+        ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, GuidedSetupHelper.EvaluateGeminiStatus(_keyStore));
+        ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService));
+        ApplySidebarItemStatus(NavAgyButton, NavAgyDot, NavAgySub, GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService));
+        ApplySidebarItemStatus(NavAgentLinkButton, NavAgentLinkDot, NavAgentLinkSub, GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService));
+        ApplySidebarItemStatus(NavFrontendButton, NavFrontendDot, NavFrontendSub, GuidedSetupHelper.EvaluateFrontendStatus(bgSnapshot));
+    }
+
+    private static void ApplySidebarItemStatus(Button button, Ellipse dot, TextBlock subLabel, FeatureStatusReport report)
+    {
+        subLabel.Text = report.ShortStatusLabel;
+        button.ToolTip = $"{report.ShortStatusLabel} — {report.DetailedReason}";
+        dot.Fill = report.State switch
+        {
+            FeatureHealthState.Active => UiStatusPalette.GreenDot,
+            FeatureHealthState.Misconfigured => UiStatusPalette.AmberDot,
+            FeatureHealthState.NotConfigured => UiStatusPalette.RedDot,
+            _ => UiStatusPalette.GrayDot
+        };
     }
 
     private void UpdateGeminiTopBarStatus()
@@ -569,6 +648,14 @@ public partial class MainWindow : Window
 
         _trayIcon.UpdateBackgroundServicesState(snapshot);
         FrontendView.UpdateBackgroundStatus(snapshot);
+        UpdateSidebarStatuses(snapshot);
+
+        if (snapshot.Backend.State is BackgroundServiceState.Running or BackgroundServiceState.Starting &&
+            !string.IsNullOrWhiteSpace(snapshot.Backend.LocalUrl))
+        {
+            AgentLinkView.PrefillBackendUrlIfEmpty(snapshot.Backend.LocalUrl);
+            GuidedSettingsView.PrefillBackendUrlIfEmpty(snapshot.Backend.LocalUrl);
+        }
     }
 
     private static StatusDotTone MapServiceTone(BackgroundServiceState state) => state switch

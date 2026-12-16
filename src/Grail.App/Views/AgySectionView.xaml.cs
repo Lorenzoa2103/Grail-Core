@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.Antigravity;
+using Grail.Core.Config;
 using Grail.Core.Policy;
 
 namespace Grail.App.Views;
@@ -10,8 +11,11 @@ public partial class AgySectionView : UserControl
 {
     private AntigravityCliService? _antigravityCliService;
     private KillSwitch? _killSwitch;
+    private string? _lastError;
 
     public event EventHandler? StatusChanged;
+    public event EventHandler<string>? OpenGuidedSettingsRequested;
+    public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public AgySectionView()
     {
@@ -39,9 +43,19 @@ public partial class AgySectionView : UserControl
 
         AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
         AgyEnabledCheckBox.IsChecked = settings.Enabled;
-        AgyExecutableTextBox.Text = settings.ExecutablePath;
+        string exePath = settings.ExecutablePath;
+        if (string.IsNullOrWhiteSpace(exePath))
+        {
+            exePath = GuidedSetupHelper.TryDetectAgyExecutable() ?? string.Empty;
+        }
+
+        AgyExecutableTextBox.Text = exePath;
         AgyTimeoutTextBox.Text = settings.DefaultTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
         AgyWorkspacesTextBox.Text = string.Join(Environment.NewLine, settings.EffectiveAllowedWorkspaces);
+
+        FeatureStatusReport report = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
+        AgyStatusBanner.Visibility = report.State == FeatureHealthState.Active ? Visibility.Collapsed : Visibility.Visible;
+        AgyBannerText.Text = $"{report.ShortStatusLabel}: {report.DetailedReason}";
         AgyStatusText.Text = settings.Enabled
             ? $"AGY attivo • {settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate • tempo massimo {settings.DefaultTimeoutSeconds}s."
             : "AGY disattivato.";
@@ -108,19 +122,34 @@ public partial class AgySectionView : UserControl
 
             if (result.IsSuccess)
             {
+                _lastError = null;
+                SendErrorToChatButton.Visibility = Visibility.Collapsed;
                 string preview = string.IsNullOrWhiteSpace(result.Output) ? "(nessuna risposta testuale)" : result.Output;
                 AgyOutputTextBox.Text = $"Completato ({result.WorkspaceName}, {result.DurationMs} ms{(result.WasTruncated ? ", testo abbreviato" : string.Empty)}):\n{preview}";
                 AgyStatusText.Text = $"Ultima esecuzione riuscita in {result.DurationMs} ms.";
             }
             else
             {
-                AgyOutputTextBox.Text = $"Non eseguito: {result.ErrorMessage}";
+                _lastError = result.ErrorMessage ?? $"Esecuzione AGY non riuscita ({result.Outcome}).";
+                SendErrorToChatButton.Visibility = Visibility.Visible;
+                AgyOutputTextBox.Text = $"Non eseguito: {_lastError}";
                 AgyStatusText.Text = $"Ultima esecuzione non riuscita ({result.Outcome}).";
             }
         }
         finally
         {
             RunAgyTaskButton.IsEnabled = _killSwitch is null || !_killSwitch.IsEngaged;
+        }
+    }
+
+    private void OpenGuidedAgy_Click(object sender, RoutedEventArgs e) =>
+        OpenGuidedSettingsRequested?.Invoke(this, "agy");
+
+    private void SendErrorToChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("AGY CLI", _lastError));
         }
     }
 }

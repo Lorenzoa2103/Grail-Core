@@ -5,7 +5,18 @@
         <StackPanel Margin="0,0,4,12">
             <TextBlock Text="Muse / AgentLink" FontSize="20" FontWeight="Bold" Foreground="#0F172A" />
             <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse (Adolf Muser) e controlla le sue indicazioni. Grail non apre porte sul PC e non esegue mai nulla senza il tuo consenso."
-                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,12" />
+                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,10" />
+
+            <!-- Banner stato AgentLink con accesso rapido configurazione guidata -->
+            <Border x:Name="AgentLinkStatusBanner" Visibility="Collapsed" CornerRadius="8" Padding="10,8" Margin="0,0,0,12"
+                    Background="#FFF8E1" BorderBrush="#FFE082" BorderThickness="1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Configura ora" Padding="10,5" Margin="10,0,0,0"
+                            ToolTip="Apre la configurazione guidata per Muse / AgentLink (URL automatico, generazione chiave e variabili Windows)."
+                            Click="OpenGuidedAgentLink_Click" />
+                    <TextBlock x:Name="AgentLinkBannerText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" Foreground="#8D6E00" />
+                </DockPanel>
+            </Border>
 
             <!-- Azioni principali -->
             <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
@@ -122,8 +133,14 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock x:Name="AgentLinkStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
-                       Text="Collegamento Muse / AgentLink disattivato." />
+            <DockPanel>
+                <Button x:Name="SendErrorToChatButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                        Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                        ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
+                        Click="SendErrorToChat_Click" />
+                <TextBlock x:Name="AgentLinkStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155" VerticalAlignment="Center"
+                           Text="Collegamento Muse / AgentLink disattivato." />
+            </DockPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

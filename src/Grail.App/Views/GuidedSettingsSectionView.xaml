@@ -1,0 +1,330 @@
+<UserControl x:Class="Grail.App.Views.GuidedSettingsSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="Impostazioni guidate" FontSize="20" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Text="Configura passo passo ogni funzione di Grail. I campi disponibili sul tuo PC vengono compilati automaticamente quando possibile."
+                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <TabControl x:Name="WizardTabs" Grid.Row="1" Background="#FFFFFF" BorderBrush="#DCE3EC">
+            <!-- 1) Chiave Gemini API -->
+            <TabItem x:Name="GeminiTab" Header="1. Chiave Gemini API"
+                     ToolTip="Configura la chiave gratuita di Google AI Studio per parlare con Gemini.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 1 — Collega Gemini API" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A" />
+                        <TextBlock Text="Per usare la chat e la voce di Grail ti serve una chiave gratuita di Google AI Studio."
+                                   FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,10" />
+
+                        <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Come ottenerla in 30 secondi:" FontWeight="SemiBold" Foreground="#1E3A8A" Margin="0,0,0,4" />
+                                <TextBlock Text="1. Clicca 'Apri Google AI Studio' qui sotto e accedi col tuo account Google." FontSize="12" Foreground="#1E40AF" />
+                                <TextBlock Text="2. Crea una chiave API gratuita e copiala." FontSize="12" Foreground="#1E40AF" />
+                                <TextBlock Text="3. Incollala qui sotto e clicca 'Salva chiave', poi 'Verifica connessione'." FontSize="12" Foreground="#1E40AF" Margin="0,0,0,8" />
+                                <Button Content="Apri Google AI Studio"
+                                        HorizontalAlignment="Left"
+                                        Padding="12,6"
+                                        FontWeight="SemiBold"
+                                        ToolTip="Apre nel browser la pagina ufficiale di Google AI Studio per creare la chiave API."
+                                        Click="OpenGoogleAiStudio_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="GeminiCurrentStatusText" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E293B" Margin="0,0,0,6" />
+                        <TextBlock Text="Incolla la chiave Gemini API (salvata in modo sicuro solo per il tuo account Windows):"
+                                   FontSize="12" Margin="0,0,0,4" />
+                        <PasswordBox x:Name="GeminiApiKeyBox" Height="28" Padding="6,4" Margin="0,0,0,10" />
+
+                        <WrapPanel Margin="0,0,0,10">
+                            <Button Content="Salva chiave" Padding="12,6" Margin="0,0,8,4" FontWeight="SemiBold"
+                                    Click="SaveGeminiKey_Click" />
+                            <Button Content="Rimuovi chiave" Padding="12,6" Margin="0,0,8,4"
+                                    Click="ClearGeminiKey_Click" />
+                            <Button x:Name="TestGeminiButton" Content="Verifica connessione" Padding="12,6" Margin="0,0,0,4"
+                                    Click="TestGeminiConnection_Click" />
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <Button x:Name="GeminiSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                    Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                    ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
+                                    Click="GeminiSendError_Click" />
+                            <TextBlock x:Name="GeminiFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="#334155" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 2) Sincronizzazione cifrata su GitHub -->
+            <TabItem x:Name="GitHubTab" Header="2. Sync GitHub"
+                     ToolTip="Configura il salvataggio cifrato dei report del PC sul tuo repository GitHub privato.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,4">
+                            <Button x:Name="GitHubWhyHelpButton" DockPanel.Dock="Right" Content="? A cosa serve?"
+                                    Padding="10,4" FontWeight="SemiBold"
+                                    ToolTip="Mostra una spiegazione semplice passo passo su come funziona il backup cifrato su GitHub."
+                                    Click="ToggleGitHubHelp_Click" />
+                            <TextBlock Text="Passo 2 — Backup cifrato dei report su GitHub" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <Border x:Name="GitHubHelpPanel" Visibility="Collapsed" Background="#FFFBEB" BorderBrush="#FDE68A"
+                                BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,6,0,10">
+                            <StackPanel>
+                                <TextBlock Text="A cosa serve e come configurarlo:" FontWeight="SemiBold" Foreground="#92400E" Margin="0,0,0,4" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#78350F"
+                                           Text="• Grail crea report sullo stato del tuo PC (app installate, driver, servizi, errori) e li cifra sul tuo computer PRIMA di caricarli su GitHub.&#x0a;• Se Windows si blocca, puoi recuperare l'ultimo report anche da un altro dispositivo usando solo la tua frase segreta di recupero.&#x0a;• Passi: 1) Crea un repository privato chiamato ad esempio Grail-Reports. 2) Crea un token GitHub limitato solo a quel repository (permesso Contents: Read and write). 3) Inserisci i dati qui sotto, scegli una frase segreta robusta e salva." />
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel Margin="0,6,0,10">
+                            <Button Content="Crea repository su GitHub" Padding="10,5" Margin="0,0,8,4"
+                                    ToolTip="Apre GitHub per creare un nuovo repository privato dedicato ai report."
+                                    Click="OpenGitHubNewRepo_Click" />
+                            <Button Content="Crea token su GitHub" Padding="10,5" Margin="0,0,0,4"
+                                    ToolTip="Apre la pagina GitHub per creare un token di accesso limitato al solo repository dei report."
+                                    Click="OpenGitHubTokenPage_Click" />
+                        </WrapPanel>
+
+                        <CheckBox x:Name="GitHubEnabledCheckBox" Content="Abilita sincronizzazione cifrata su GitHub"
+                                  FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="120" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Nome utente GitHub:" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="GitHubOwnerBox" Height="28" Padding="6,4" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Nome repository privato:" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="GitHubRepoBox" Height="28" Padding="6,4" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Branch:" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="GitHubBranchBox" Height="28" Padding="6,4" Text="main" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Token GitHub (salvato in modo sicuro solo per il tuo account Windows):" FontSize="11.5" Margin="0,0,0,2" />
+                        <PasswordBox x:Name="GitHubTokenBox" Height="28" Padding="6,4" Margin="0,0,0,8" />
+
+                        <TextBlock Text="Frase segreta di recupero (conservala anche fuori dal PC):" FontSize="11.5" Margin="0,0,0,2" />
+                        <PasswordBox x:Name="GitHubPassphraseBox" Height="28" Padding="6,4" Margin="0,0,0,10" />
+
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Salva configurazione GitHub" Padding="12,6" Margin="0,0,8,4" FontWeight="SemiBold"
+                                    Click="SaveGitHubConfig_Click" />
+                            <Button Content="Rimuovi token" Padding="12,6" Margin="0,0,0,4"
+                                    Click="ClearGitHubToken_Click" />
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <Button x:Name="GitHubSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                    Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                    Click="GitHubSendError_Click" />
+                            <TextBlock x:Name="GitHubFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="#334155" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 3) AGY CLI -->
+            <TabItem x:Name="AgyTab" Header="3. AGY CLI (Codice)"
+                     ToolTip="Configura Antigravity CLI (AGY) con rilevamento automatico del percorso e creazione cartella workspace.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 3 — AGY CLI per scrivere codice e fare domande" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A" />
+                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente nella Chat Gemini (con la stessa conferma locale prima dell'avvio)."
+                                   FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,10" />
+
+                        <CheckBox x:Name="AgyEnabledCheckBox" Content="Abilita AGY CLI (chiede sempre conferma prima di avviarsi)"
+                                  FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Percorso del programma AGY (rilevato automaticamente quando trovato):" FontSize="11.5" Margin="0,0,0,2" />
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="AgyExePathBox" Grid.Column="0" Height="28" Padding="6,4" />
+                            <Button Grid.Column="2" Content="Rileva automaticamente" Padding="10,5"
+                                    ToolTip="Cerca automaticamente agy.exe nelle cartelle standard del tuo PC."
+                                    Click="AutoDetectAgy_Click" />
+                        </Grid>
+
+                        <!-- Crea nuova cartella workspace -->
+                        <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Crea e nomina una nuova cartella workspace" FontWeight="SemiBold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Cartella principale:" FontSize="11" Margin="0,0,0,2" />
+                                        <TextBox x:Name="NewWorkspaceParentBox" Height="26" Padding="6,3" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Nome nuova cartella:" FontSize="11" Margin="0,0,0,2" />
+                                        <TextBox x:Name="NewWorkspaceNameBox" Height="26" Padding="6,3"
+                                                 ToolTip="Scrivi il nome della nuova cartella progetto (es. MioProgetto)." />
+                                    </StackPanel>
+                                    <Button Grid.Column="4" Content="Crea e aggiungi" VerticalAlignment="Bottom" Height="26" Padding="10,0"
+                                            ToolTip="Crea la cartella su disco e la aggiunge subito alle cartelle autorizzate per AGY."
+                                            Click="CreateWorkspaceFolder_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="130" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Cartelle workspace autorizzate (una per riga):" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="AgyWorkspacesBox" Height="64" Padding="6,4" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Tempo massimo (s):" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="AgyTimeoutBox" Height="28" Padding="6,4" Text="120" />
+                            </StackPanel>
+                        </Grid>
+
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Salva configurazione AGY" Padding="12,6" FontWeight="SemiBold"
+                                    Click="SaveAgyConfig_Click" />
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <Button x:Name="AgySendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                    Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                    Click="AgySendError_Click" />
+                            <TextBlock x:Name="AgyFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="#334155" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 4) Ponte Muse / AgentLink -->
+            <TabItem x:Name="AgentLinkTab" Header="4. Muse / AgentLink"
+                     ToolTip="Configura il collegamento con Muse (Adolf Muser), genera la chiave e apri le variabili d'ambiente Windows.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 4 — Ponte Muse / AgentLink" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A" />
+                        <TextBlock Text="Collega Grail al tuo backend personale per inviare riepiloghi sicuri a Muse e ricevere indicazioni."
+                                   FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,10" />
+
+                        <WrapPanel Margin="0,0,0,10">
+                            <CheckBox x:Name="AgentLinkEnabledCheckBox" Content="Abilita collegamento Muse / AgentLink"
+                                      FontWeight="SemiBold" Margin="0,0,16,4" />
+                            <CheckBox x:Name="AgentLinkAutoPollCheckBox" Content="Controlla automaticamente nuove indicazioni"
+                                      Margin="0,0,0,4" />
+                        </WrapPanel>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="100" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Indirizzo backend (compilato automaticamente se attivo):" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="AgentLinkUrlBox" Height="28" Padding="6,4" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Nome di questo PC:" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="AgentLinkDeviceIdBox" Height="28" Padding="6,4" Text="primary-pc" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Controllo (s):" FontSize="11.5" Margin="0,0,0,2" />
+                                <TextBox x:Name="AgentLinkPollSecBox" Height="28" Padding="6,4" Text="60" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Chiave di accesso AgentLink (puoi incollarla oppure crearne una nuova dall'app):" FontSize="11.5" Margin="0,0,0,2" />
+                        <PasswordBox x:Name="AgentLinkKeyBox" Height="28" Padding="6,4" Margin="0,0,0,8" />
+
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Genera nuova chiave" Padding="10,5" Margin="0,0,8,4" FontWeight="SemiBold"
+                                    ToolTip="Crea una nuova chiave sicura, la salva in Grail e ti permette di copiarla per il backend."
+                                    Click="GenerateAgentLinkKey_Click" />
+                            <Button Content="Chiave dimenticata?" Padding="10,5" Margin="0,0,8,4"
+                                    ToolTip="Spiega come sostituire una chiave persa (non è possibile recuperare una chiave dimenticata)."
+                                    Click="ToggleForgotKeyPanel_Click" />
+                            <Button Content="Variabili d'ambiente Windows" Padding="10,5" Margin="0,0,0,4"
+                                    ToolTip="Apre la finestra delle variabili d'ambiente del tuo account Windows per aggiornare GRAIL_BACKEND_AGENTLINK_API_KEY."
+                                    Click="OpenWindowsEnvVars_Click" />
+                        </WrapPanel>
+
+                        <!-- Box temporaneo mostra nuova chiave generata una sola volta -->
+                        <Border x:Name="GeneratedKeyPanel" Visibility="Collapsed" Background="#ECFDF5" BorderBrush="#A7F3D0"
+                                BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Nuova chiave generata e salvata in Grail — copiala ora per il backend:"
+                                           FontWeight="SemiBold" FontSize="12" Foreground="#065F46" Margin="0,0,0,4" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <Button DockPanel.Dock="Right" Content="Copia chiave" Padding="10,4" Margin="8,0,0,0"
+                                            Click="CopyGeneratedKey_Click" />
+                                    <TextBox x:Name="GeneratedKeyTextBox" IsReadOnly="True" Height="26" Padding="6,3"
+                                             FontFamily="Consolas" Background="#FFFFFF" />
+                                </DockPanel>
+                                <TextBlock Text="Imposta questo valore nella variabile GRAIL_BACKEND_AGENTLINK_API_KEY (su Windows o sul tuo backend Render) e riavvia il backend."
+                                           FontSize="11.5" Foreground="#047857" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Pannello guidato "Chiave dimenticata?" -->
+                        <Border x:Name="ForgotKeyPanel" Visibility="Collapsed" Background="#FFFBEB" BorderBrush="#FDE68A"
+                                BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Chiave dimenticata? Ecco come fare:" FontWeight="SemiBold" Foreground="#92400E" Margin="0,0,0,4" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#78350F" Margin="0,0,0,8"
+                                           Text="Per sicurezza una chiave persa non può essere recuperata. Devi crearne una nuova e aggiornarla nel backend:&#x0a;1. Clicca 'Genera chiave sostitutiva' qui sotto (Grail salva subito quella nuova).&#x0a;2. Clicca 'Copia chiave'.&#x0a;3. Apri 'Variabili d'ambiente Windows' (o il pannello Render) e aggiorna GRAIL_BACKEND_AGENTLINK_API_KEY, poi riavvia il backend." />
+                                <Button Content="Genera chiave sostitutiva" HorizontalAlignment="Left" Padding="10,5" FontWeight="SemiBold"
+                                        Click="GenerateAgentLinkKey_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Salva configurazione AgentLink" Padding="12,6" Margin="0,0,8,4" FontWeight="SemiBold"
+                                    Click="SaveAgentLinkConfig_Click" />
+                            <Button x:Name="RevokeAgentLinkButton" Content="Revoca chiave" Padding="12,6" Margin="0,0,0,4"
+                                    Click="RevokeAgentLinkKey_Click" />
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <Button x:Name="AgentLinkSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                    Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                    Click="AgentLinkSendError_Click" />
+                            <TextBlock x:Name="AgentLinkFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="#334155" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>
+

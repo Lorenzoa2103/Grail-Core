@@ -26,6 +26,7 @@ public partial class ChatSectionView : UserControl
     private bool _suppressSessionSelection;
 
     public event EventHandler? StatusChanged;
+    public event EventHandler<string>? OpenGuidedSettingsRequested;
 
     public string ActiveConversationId => _activeConversationId;
 
@@ -144,6 +145,27 @@ public partial class ChatSectionView : UserControl
         RefreshSessionsList(_activeConversationId);
         ScrollToLatestMessage();
     }
+
+    public async Task AskErrorExplanationAsync(string prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            return;
+        }
+
+        MessageInputBox.Text = prompt;
+        if (_chatService is null || _chatService.KillSwitch.IsEngaged || !SendButton.IsEnabled)
+        {
+            ChatStatusText.Text = "Errore preparato nella casella di testo: premi Invia quando sei pronto.";
+            MessageInputBox.Focus();
+            return;
+        }
+
+        await SendTextMessageAsync(prompt);
+    }
+
+    private void OpenGuidedGeminiSetup_Click(object sender, RoutedEventArgs e) =>
+        OpenGuidedSettingsRequested?.Invoke(this, "gemini");
 
     private void LoadActiveConversationAndSessions()
     {
@@ -426,13 +448,18 @@ public partial class ChatSectionView : UserControl
 
     private async void SendMessage_Click(object sender, RoutedEventArgs e)
     {
-        if (_chatService is null)
+        string text = MessageInputBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(text))
         {
             return;
         }
 
-        string text = MessageInputBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(text))
+        await SendTextMessageAsync(text);
+    }
+
+    private async Task SendTextMessageAsync(string text)
+    {
+        if (_chatService is null)
         {
             return;
         }

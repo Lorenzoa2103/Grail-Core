@@ -10,16 +10,27 @@
             <!-- Stato connessione con check verde -->
             <Border x:Name="ConnectionBanner" CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
                     Background="#FFF8E1" BorderBrush="#FFE082" BorderThickness="1">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="ConnectionIconText" Text="○" FontSize="16" FontWeight="Bold"
-                               Foreground="#8D6E00" Margin="0,0,10,0" VerticalAlignment="Center" />
-                    <StackPanel>
-                        <TextBlock x:Name="ConnectionTitleText" Text="Repository GitHub non ancora connesso"
-                                   FontSize="14" FontWeight="SemiBold" Foreground="#8D6E00" />
-                        <TextBlock x:Name="ConnectionSubtitleText" FontSize="12" Foreground="#5D4037" TextWrapping="Wrap"
-                                   Text="Attiva la sincronizzazione e completa i dati del repository qui sotto." />
+                <DockPanel>
+                    <Button x:Name="OpenGuidedGitHubButton"
+                            DockPanel.Dock="Right"
+                            Content="Configura ora"
+                            Padding="10,5"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed"
+                            ToolTip="Apre la configurazione guidata per GitHub nelle Impostazioni."
+                            Click="OpenGuidedGitHub_Click" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="ConnectionIconText" Text="○" FontSize="16" FontWeight="Bold"
+                                   Foreground="#8D6E00" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <StackPanel>
+                            <TextBlock x:Name="ConnectionTitleText" Text="Repository GitHub non ancora connesso"
+                                       FontSize="14" FontWeight="SemiBold" Foreground="#8D6E00" />
+                            <TextBlock x:Name="ConnectionSubtitleText" FontSize="12" Foreground="#5D4037" TextWrapping="Wrap"
+                                       Text="Attiva la sincronizzazione e completa i dati del repository qui sotto." />
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </Border>
 
             <!-- Azioni rapide -->
@@ -130,8 +141,19 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock x:Name="SyncStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
-                       Text="Sincronizzazione su GitHub disattivata." />
+            <DockPanel>
+                <Button x:Name="SendErrorToChatButton"
+                        DockPanel.Dock="Right"
+                        Content="Invia errore alla chat"
+                        Padding="10,4"
+                        Margin="8,0,0,0"
+                        Visibility="Collapsed"
+                        ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
+                        Click="SendErrorToChat_Click" />
+                <TextBlock x:Name="SyncStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
+                           VerticalAlignment="Center"
+                           Text="Sincronizzazione su GitHub disattivata." />
+            </DockPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

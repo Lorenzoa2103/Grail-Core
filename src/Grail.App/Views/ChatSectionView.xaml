@@ -122,9 +122,13 @@
                                     ToolTip="Rimuove la chiave salvata su questo PC."
                                     Click="ClearKey_Click" />
                             <Button x:Name="TestConnectionButton" Content="Verifica connessione"
-                                    Padding="10,5"
+                                    Padding="10,5" Margin="0,0,8,0"
                                     ToolTip="Invia una breve prova a Gemini per verificare che la chiave funzioni."
                                     Click="TestConnection_Click" />
+                            <Button Content="Configurazione guidata"
+                                    Padding="10,5"
+                                    ToolTip="Apre la guida passo passo con il link diretto a Google AI Studio."
+                                    Click="OpenGuidedGeminiSetup_Click" />
                         </WrapPanel>
 
                         <TextBlock x:Name="ConfigStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
