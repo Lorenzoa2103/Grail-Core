@@ -1,0 +1,355 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using Grail.Core.AgentLink;
+using Grail.Core.Chat;
+using Grail.Core.Snapshot;
+
+namespace Grail.App.Views;
+
+public partial class AgentLinkSectionView : UserControl
+{
+    private readonly ObservableCollection<AgentLinkReplyViewItem> _replies = [];
+
+    private AgentLinkBridgeService? _agentLinkService;
+    private SystemSnapshotService? _snapshotService;
+    private Func<string, CancellationToken, Task<ChatTurnResult>>? _sendChatTurn;
+
+    public event EventHandler? StatusChanged;
+    public event EventHandler<ChatTurnResult>? GuidanceTurnExecuted;
+
+    public AgentLinkSectionView()
+    {
+        InitializeComponent();
+        AgentLinkRepliesList.ItemsSource = _replies;
+    }
+
+    public void Initialize(
+        AgentLinkBridgeService agentLinkService,
+        SystemSnapshotService snapshotService,
+        Func<string, CancellationToken, Task<ChatTurnResult>> sendChatTurn)
+    {
+        _agentLinkService = agentLinkService;
+        _snapshotService = snapshotService;
+        _sendChatTurn = sendChatTurn;
+        RefreshUiState();
+    }
+
+    public void RefreshUiState()
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        AgentLinkSettings settings = _agentLinkService.GetSettings();
+        AgentLinkEnabledCheckBox.IsChecked = settings.Enabled;
+        AgentLinkAutoPollCheckBox.IsChecked = settings.AutoPollEnabled;
+        AgentLinkUrlTextBox.Text = settings.BackendBaseUrl;
+        AgentLinkDeviceIdTextBox.Text = settings.DeviceId;
+        AgentLinkPollSecondsTextBox.Text = settings.PollIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+
+        string keyState;
+        try
+        {
+            AgentLinkApiKeyResolution key = _agentLinkService.ResolveApiKey();
+            keyState = key.Source switch
+            {
+                AgentLinkApiKeySource.EnvironmentVariable => "presente nelle variabili Windows",
+                AgentLinkApiKeySource.Dpapi => "salvata su questo PC",
+                _ => "mancante"
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            keyState = "non leggibile (reinseriscila)";
+        }
+
+        AgentLinkStatusText.Text = settings.Enabled
+            ? $"Collegamento attivo • PC: {settings.DeviceId} • Controllo: {(settings.AutoPollEnabled ? $"automatico ogni {settings.PollIntervalSeconds}s" : "manuale")} • Chiave: {keyState}."
+            : $"Collegamento disattivato • Chiave: {keyState}.";
+    }
+
+    public void UpdateRepliesUi(AgentLinkPollResult result)
+    {
+        AgentLinkStatusText.Text = result.Message;
+        if (!result.IsSuccess)
+        {
+            return;
+        }
+
+        _replies.Clear();
+        foreach (AgentLinkReply reply in result.Replies)
+        {
+            _replies.Add(AgentLinkReplyViewItem.From(reply));
+        }
+    }
+
+    private AgentLinkSettings ReadSettingsFromUi()
+    {
+        int pollSeconds = int.TryParse(AgentLinkPollSecondsTextBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+            ? parsed
+            : AgentLinkSettings.DefaultPollIntervalSeconds;
+
+        return new AgentLinkSettings(
+            Enabled: AgentLinkEnabledCheckBox.IsChecked == true,
+            BackendBaseUrl: AgentLinkUrlTextBox.Text.Trim(),
+            DeviceId: AgentLinkDeviceIdTextBox.Text.Trim(),
+            PollIntervalSeconds: pollSeconds,
+            AutoPollEnabled: AgentLinkAutoPollCheckBox.IsChecked == true);
+    }
+
+    private void AgentLinkEnabledCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        AgentLinkSettings updated = ReadSettingsFromUi();
+        _agentLinkService.UpdateSettings(updated, triggerSource: "ui_toggle");
+        ApplyAutoPolling(updated);
+        RefreshUiState();
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void AgentLinkAutoPollCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        AgentLinkSettings updated = ReadSettingsFromUi();
+        _agentLinkService.UpdateSettings(updated, triggerSource: "ui_toggle_autopoll");
+        ApplyAutoPolling(updated);
+        RefreshUiState();
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SaveAgentLinkConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        string rawKey = AgentLinkApiKeyPasswordBox.Password;
+        AgentLinkApiKeyPasswordBox.Clear();
+
+        try
+        {
+            AgentLinkSettings updated = ReadSettingsFromUi();
+            _agentLinkService.UpdateSettings(updated, triggerSource: "ui_save");
+
+            if (!string.IsNullOrWhiteSpace(rawKey))
+            {
+                _agentLinkService.SaveApiKey(rawKey, triggerSource: "ui_save");
+            }
+
+            ApplyAutoPolling(updated);
+            RefreshUiState();
+            AgentLinkStatusText.Text += " Configurazione salvata.";
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            AgentLinkStatusText.Text = ex.Message;
+        }
+    }
+
+    private async void RevokeAgentLinkKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        RevokeAgentLinkKeyButton.IsEnabled = false;
+        AgentLinkStatusText.Text = "Revoca della chiave in corso...";
+
+        try
+        {
+            AgentLinkOperationResult result = await _agentLinkService.RevokeApiKeyAsync(triggerSource: "ui_revoke");
+            _replies.Clear();
+            RefreshUiState();
+            AgentLinkStatusText.Text = result.Message;
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            RevokeAgentLinkKeyButton.IsEnabled = true;
+        }
+    }
+
+    private async void SendAgentLinkReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null || _snapshotService is null)
+        {
+            return;
+        }
+
+        SendAgentLinkReportButton.IsEnabled = false;
+        AgentLinkStatusText.Text = "Invio del riepilogo sicuro dell'ultimo report PC in corso...";
+
+        try
+        {
+            IReadOnlyList<SnapshotChainEntry> chain = await _snapshotService.GetChainEntriesAsync();
+            if (chain.Count == 0)
+            {
+                AgentLinkStatusText.Text = "Nessun report PC trovato: crea prima un report dalla Chat Gemini o dalla scheda Report GitHub.";
+                return;
+            }
+
+            SnapshotChainEntry latestEntry = chain[^1];
+            SystemSnapshot? latestSnapshot = await _snapshotService.LoadSnapshotByIdAsync(latestEntry.SnapshotId);
+            if (latestSnapshot is null)
+            {
+                AgentLinkStatusText.Text = "Impossibile leggere il report più recente.";
+                return;
+            }
+
+            AgentLinkOperationResult result = await _agentLinkService.SendRedactedSnapshotSummaryAsync(
+                latestSnapshot,
+                latestEntry,
+                severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
+                triggerSource: "ui_send_report");
+
+            AgentLinkStatusText.Text = result.IsSuccess
+                ? $"Riepilogo inviato correttamente a Muse (report #{latestEntry.Sequence})."
+                : result.Message;
+        }
+        finally
+        {
+            SendAgentLinkReportButton.IsEnabled = true;
+        }
+    }
+
+    private async void PollAgentLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        PollAgentLinkButton.IsEnabled = false;
+        AgentLinkStatusText.Text = "Controllo nuove indicazioni da Muse in corso...";
+
+        try
+        {
+            AgentLinkPollResult result = await _agentLinkService.PollPendingGuidanceAsync(limit: 20, triggerSource: "ui_poll");
+            UpdateRepliesUi(result);
+        }
+        finally
+        {
+            PollAgentLinkButton.IsEnabled = true;
+        }
+    }
+
+    private async void ApplyAgentLinkReply_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null || _sendChatTurn is null ||
+            sender is not Button { Tag: AgentLinkReply reply } button)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        AgentLinkStatusText.Text = $"Verifica sicurezza per l'indicazione '{reply.Title}'...";
+
+        try
+        {
+            AgentLinkGuidanceExecutionResult result = await _agentLinkService.ApplyGuidanceWithPolicyAsync(
+                reply,
+                _sendChatTurn,
+                triggerSource: "ui_apply_guidance");
+
+            if (result.ChatTurn is not null)
+            {
+                GuidanceTurnExecuted?.Invoke(this, result.ChatTurn);
+            }
+
+            if (result.AcknowledgedOnBackend || result.ErrorKind == AgentLinkErrorKind.Expired)
+            {
+                AgentLinkReplyViewItem? existing = _replies.FirstOrDefault(x => x.Reply.Id == reply.Id);
+                if (existing is not null)
+                {
+                    _replies.Remove(existing);
+                }
+            }
+
+            AgentLinkStatusText.Text = result.Message;
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
+    private async void AckAgentLinkReply_Click(object sender, RoutedEventArgs e)
+    {
+        if (_agentLinkService is null || sender is not Button { Tag: AgentLinkReply reply } button)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        try
+        {
+            AgentLinkOperationResult result = await _agentLinkService.AcknowledgeGuidanceAsync(
+                reply.Id,
+                outcome: "acknowledged",
+                triggerSource: "ui_ack");
+
+            if (result.IsSuccess)
+            {
+                AgentLinkReplyViewItem? existing = _replies.FirstOrDefault(x => x.Reply.Id == reply.Id);
+                if (existing is not null)
+                {
+                    _replies.Remove(existing);
+                }
+
+                AgentLinkStatusText.Text = "Indicazione segnata come letta.";
+            }
+            else
+            {
+                AgentLinkStatusText.Text = result.Message;
+            }
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
+    private void ApplyAutoPolling(AgentLinkSettings settings)
+    {
+        if (_agentLinkService is null)
+        {
+            return;
+        }
+
+        if (settings.Enabled && settings.AutoPollEnabled)
+        {
+            _agentLinkService.StartAutoPolling();
+        }
+        else
+        {
+            _agentLinkService.StopAutoPolling();
+        }
+    }
+
+    private sealed record AgentLinkReplyViewItem(AgentLinkReply Reply, string HeaderText, string PreviewText)
+    {
+        public static AgentLinkReplyViewItem From(AgentLinkReply reply)
+        {
+            string confirmBadge = reply.IsHighRiskOrRequiresConfirmation ? " • richiede conferma" : string.Empty;
+            string header = $"{reply.Title}{confirmBadge} • valida fino al {reply.ExpiresUtc.ToLocalTime():dd/MM HH:mm}";
+            string preview = reply.Instruction.Length > 180 ? reply.Instruction[..180] + "..." : reply.Instruction;
+            return new AgentLinkReplyViewItem(reply, header, preview);
+        }
+    }
+}
+

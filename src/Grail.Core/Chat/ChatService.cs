@@ -41,6 +41,12 @@ public sealed class ChatService(
     public ChatConversation StartNewConversation(string? title = null) =>
         _store.CreateConversation(title);
 
+    public IReadOnlyList<ChatConversation> GetConversations(int limit = 50) =>
+        _store.GetConversations(limit);
+
+    public ChatConversation? GetConversation(string conversationId) =>
+        _store.GetConversation(conversationId);
+
     public IReadOnlyList<ChatMessage> GetMessages(string conversationId) =>
         _store.GetMessages(conversationId);
 
@@ -149,6 +155,15 @@ public sealed class ChatService(
             ?? throw new InvalidOperationException("Conversazione non trovata nello storico locale.");
 
         ChatMessage savedUserMessage = _store.AddMessage(conversation.Id, "user", userMessage);
+        if (string.Equals(conversation.Title, "Nuova chat", StringComparison.OrdinalIgnoreCase))
+        {
+            string autoTitle = BuildConversationTitle(savedUserMessage.Content);
+            if (!string.IsNullOrWhiteSpace(autoTitle))
+            {
+                _store.UpdateConversationTitle(conversation.Id, autoTitle);
+            }
+        }
+
         string model = _keyStore.ResolveModel();
 
         if (_policyEngine.KillSwitch.IsEngaged)
@@ -352,5 +367,18 @@ public sealed class ChatService(
         }
 
         return results;
+    }
+
+    private static string BuildConversationTitle(string message)
+    {
+        string singleLine = string.Join(
+            ' ',
+            message.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (singleLine.Length <= 48)
+        {
+            return singleLine;
+        }
+
+        return singleLine[..47].TrimEnd() + "…";
     }
 }

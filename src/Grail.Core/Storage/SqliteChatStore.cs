@@ -208,6 +208,50 @@ public sealed class SqliteChatStore : IBackgroundServiceAuditSink, IStartupEmail
         return reader.Read() ? ReadConversation(reader) : null;
     }
 
+    public IReadOnlyList<ChatConversation> GetConversations(int limit = 50)
+    {
+        int effectiveLimit = Math.Clamp(limit, 1, 200);
+        var conversations = new List<ChatConversation>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, title, last_interaction_id, created_utc, updated_utc
+            FROM conversations
+            ORDER BY updated_utc DESC, rowid DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", effectiveLimit);
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            conversations.Add(ReadConversation(reader));
+        }
+
+        return conversations;
+    }
+
+    public void UpdateConversationTitle(string conversationId, string title)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId) || string.IsNullOrWhiteSpace(title))
+        {
+            return;
+        }
+
+        string cleanTitle = title.Trim();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE conversations
+            SET title = $title
+            WHERE id = $convId;
+            """;
+        cmd.Parameters.AddWithValue("$title", cleanTitle);
+        cmd.Parameters.AddWithValue("$convId", conversationId);
+        cmd.ExecuteNonQuery();
+    }
+
     public ChatMessage AddMessage(string conversationId, string role, string content, string? model = null)
     {
         if (string.IsNullOrWhiteSpace(conversationId))

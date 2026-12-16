@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 23 — Nuova UI con sidebar (2026-12-16)
+- Va bene: sidebar nell'ordine richiesto con chat e sessioni aperta di default, topbar con 6 pallini e tooltip, pulsante guida, sezioni separate in controlli modulari con MainWindow ridotta a shell, backup automatici periodici opt-in con intervallo, testi semplici, funzioni esistenti tutte raggiungibili, 121/121 test riportati.
+- Da correggere: niente di bloccante. Verifica visuale della finestra a Lorenzo dopo il merge.
+- Prossimo task consigliato: Task 24 impostazioni a ingranaggio con configurazioni guidate.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 22 — Cloudflare Pages ed email accensione (2026-12-16)
 - Va bene: preparazione deploy Pages senza segreti nel bundle, runtime-config con sola origine backend validata, CORS backend fail-closed in produzione con sole origini HTTPS esatte, dashboard con URL precompilato e chiave ricordata in sessionStorage mai in GET, email solo ad avvio automatico con deduplicazione per boot, password SMTP in DPAPI, TLS forzato, audit soli metadati, 118/118 test riportati. Fase 7 chiusa con questo merge.
 - Da correggere: niente di bloccante. Deploy effettivo Pages/Render e prova email a Lorenzo seguendo la guida.

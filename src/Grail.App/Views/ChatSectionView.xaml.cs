@@ -1,0 +1,489 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Grail.Core.Chat;
+using Grail.Core.Config;
+using Grail.Core.Gemini;
+using Grail.Core.Snapshot;
+using Grail.Core.Storage;
+using Grail.Core.Sync;
+using Grail.Core.Voice;
+
+namespace Grail.App.Views;
+
+public partial class ChatSectionView : UserControl
+{
+    private readonly ObservableCollection<ChatSessionViewItem> _sessions = [];
+    private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
+
+    private GeminiApiKeyStore? _keyStore;
+    private ChatService? _chatService;
+    private VoiceSessionService? _voiceService;
+    private SystemSnapshotService? _snapshotService;
+    private EncryptedReportSyncService? _syncService;
+    private string _activeConversationId = string.Empty;
+    private bool _suppressSessionSelection;
+
+    public event EventHandler? StatusChanged;
+
+    public string ActiveConversationId => _activeConversationId;
+
+    public ChatSectionView()
+    {
+        InitializeComponent();
+        SessionsList.ItemsSource = _sessions;
+        MessagesList.ItemsSource = _messages;
+    }
+
+    public void Initialize(
+        GeminiApiKeyStore keyStore,
+        ChatService chatService,
+        VoiceSessionService voiceService,
+        SystemSnapshotService snapshotService,
+        EncryptedReportSyncService syncService)
+    {
+        _keyStore = keyStore;
+        _chatService = chatService;
+        _voiceService = voiceService;
+        _snapshotService = snapshotService;
+        _syncService = syncService;
+
+        bool isKeyConfigured = RefreshKeyStatus();
+        GeminiConfigExpander.IsExpanded = !isKeyConfigured;
+        LoadActiveConversationAndSessions();
+    }
+
+    public bool RefreshKeyStatus()
+    {
+        if (_keyStore is null)
+        {
+            return false;
+        }
+
+        ModelText.Text = $"Modello attivo: {_keyStore.ResolveModel()}";
+
+        try
+        {
+            ApiKeyResolution resolution = _keyStore.ResolveApiKey();
+            KeySourceText.Text = resolution.Source switch
+            {
+                ApiKeySource.EnvironmentVariable => "Chiave attiva: trovata nelle variabili di sistema Windows",
+                ApiKeySource.Dpapi => "Chiave attiva: salvata in modo sicuro sul tuo account Windows",
+                _ => "Chiave non ancora configurata"
+            };
+            return resolution.IsConfigured;
+        }
+        catch (InvalidOperationException ex)
+        {
+            KeySourceText.Text = "Chiave non leggibile: reinseriscila e salvala di nuovo";
+            ConfigStatusText.Text = ex.Message;
+            return false;
+        }
+    }
+
+    public void SetChatStatus(string message)
+    {
+        ChatStatusText.Text = message;
+    }
+
+    public void SetInputEnabled(bool enabled)
+    {
+        bool allow = enabled && (_chatService is null || !_chatService.KillSwitch.IsEngaged);
+        SendButton.IsEnabled = allow;
+        NewChatButton.IsEnabled = allow;
+        MessageInputBox.IsEnabled = allow;
+        TestConnectionButton.IsEnabled = allow;
+        VoiceToggleButton.IsEnabled = _chatService is null || !_chatService.KillSwitch.IsEngaged;
+    }
+
+    public void UpdateVoiceVisuals(VoiceStateSnapshot snapshot)
+    {
+        if (snapshot.IsMicrophoneActive)
+        {
+            MicIndicatorBorder.Background = UiStatusPalette.RedBg;
+            MicIndicatorBorder.BorderBrush = UiStatusPalette.RedBorder;
+            MicIndicatorDot.Fill = UiStatusPalette.RedDot;
+            MicIndicatorText.Text = "MICROFONO ATTIVO";
+            MicIndicatorText.Foreground = UiStatusPalette.RedText;
+            VoiceToggleButton.Content = "Ferma voce";
+        }
+        else if (snapshot.State == VoiceSessionState.Connecting)
+        {
+            MicIndicatorBorder.Background = UiStatusPalette.AmberBg;
+            MicIndicatorBorder.BorderBrush = UiStatusPalette.AmberBorder;
+            MicIndicatorDot.Fill = UiStatusPalette.AmberDot;
+            MicIndicatorText.Text = "Connessione voce...";
+            MicIndicatorText.Foreground = UiStatusPalette.AmberText;
+            VoiceToggleButton.Content = "Annulla voce";
+        }
+        else
+        {
+            MicIndicatorBorder.Background = UiStatusPalette.GrayBg;
+            MicIndicatorBorder.BorderBrush = UiStatusPalette.GrayBorder;
+            MicIndicatorDot.Fill = UiStatusPalette.GrayDot;
+            MicIndicatorText.Text = "Microfono spento";
+            MicIndicatorText.Foreground = UiStatusPalette.GrayText;
+            VoiceToggleButton.Content = "Avvia voce";
+        }
+
+        if (!string.IsNullOrWhiteSpace(snapshot.StatusMessage))
+        {
+            ChatStatusText.Text = snapshot.StatusMessage;
+        }
+    }
+
+    public void AppendExternalTurn(ChatTurnResult turn)
+    {
+        _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
+        if (turn.AssistantMessage is not null)
+        {
+            _messages.Add(ChatMessageViewItem.From(turn.AssistantMessage));
+        }
+
+        RefreshSessionsList(_activeConversationId);
+        ScrollToLatestMessage();
+    }
+
+    private void LoadActiveConversationAndSessions()
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        ChatConversation active = _chatService.EnsureActiveConversation();
+        _activeConversationId = active.Id;
+        RefreshSessionsList(_activeConversationId);
+        ReloadMessages();
+    }
+
+    private void RefreshSessionsList(string? selectConversationId = null)
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        _suppressSessionSelection = true;
+        try
+        {
+            _sessions.Clear();
+            foreach (ChatConversation conv in _chatService.GetConversations(50))
+            {
+                _sessions.Add(ChatSessionViewItem.From(conv));
+            }
+
+            string targetId = selectConversationId ?? _activeConversationId;
+            ChatSessionViewItem? selected = _sessions.FirstOrDefault(s => s.Id == targetId);
+            if (selected is not null)
+            {
+                SessionsList.SelectedItem = selected;
+            }
+        }
+        finally
+        {
+            _suppressSessionSelection = false;
+        }
+    }
+
+    private void ReloadMessages()
+    {
+        if (_chatService is null || string.IsNullOrWhiteSpace(_activeConversationId))
+        {
+            return;
+        }
+
+        _messages.Clear();
+        foreach (ChatMessage msg in _chatService.GetMessages(_activeConversationId))
+        {
+            _messages.Add(ChatMessageViewItem.From(msg));
+        }
+
+        ScrollToLatestMessage();
+    }
+
+    private void ScrollToLatestMessage()
+    {
+        if (_messages.Count > 0)
+        {
+            MessagesList.ScrollIntoView(_messages[^1]);
+        }
+    }
+
+    private void SessionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressSessionSelection || SessionsList.SelectedItem is not ChatSessionViewItem selected)
+        {
+            return;
+        }
+
+        if (string.Equals(_activeConversationId, selected.Id, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _activeConversationId = selected.Id;
+        ReloadMessages();
+        ChatStatusText.Text = $"Sessione aperta: {selected.Title}";
+    }
+
+    private void NewChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        ChatConversation conversation = _chatService.StartNewConversation();
+        _activeConversationId = conversation.Id;
+        _messages.Clear();
+        RefreshSessionsList(_activeConversationId);
+        ChatStatusText.Text = "Nuova conversazione avviata.";
+        MessageInputBox.Focus();
+    }
+
+    private void SaveKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_keyStore is null)
+        {
+            return;
+        }
+
+        string rawKey = ApiKeyPasswordBox.Password;
+        ApiKeyPasswordBox.Clear();
+
+        if (string.IsNullOrWhiteSpace(rawKey))
+        {
+            ConfigStatusText.Text = "Inserisci prima una chiave API valida.";
+            return;
+        }
+
+        _keyStore.SaveToDpapi(rawKey);
+        RefreshKeyStatus();
+        ConfigStatusText.Text = "Chiave salvata in modo sicuro sul tuo account Windows.";
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ClearKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_keyStore is null)
+        {
+            return;
+        }
+
+        _keyStore.ClearDpapi();
+        RefreshKeyStatus();
+        ConfigStatusText.Text = "Chiave rimossa da questo PC.";
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void TestConnection_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        TestConnectionButton.IsEnabled = false;
+        ConfigStatusText.Text = "Verifica della connessione a Gemini in corso...";
+
+        try
+        {
+            GeminiConnectionResult result = await _chatService.TestConnectionAsync();
+            ConfigStatusText.Text = string.IsNullOrWhiteSpace(result.ReplyPreview)
+                ? result.Message
+                : $"{result.Message} Risposta: {result.ReplyPreview}";
+        }
+        finally
+        {
+            TestConnectionButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+            RefreshKeyStatus();
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private async void VoiceToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_voiceService is null || _chatService is null)
+        {
+            return;
+        }
+
+        VoiceToggleButton.IsEnabled = false;
+        try
+        {
+            if (_voiceService.State is VoiceSessionState.Connecting or VoiceSessionState.Listening)
+            {
+                await _voiceService.StopSessionAsync("UserStopped");
+            }
+            else
+            {
+                VoiceSessionStartResult result = await _voiceService.StartSessionAsync();
+                ChatStatusText.Text = result.Message;
+            }
+        }
+        finally
+        {
+            VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
+    private async void Snapshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshotService is null || _syncService is null)
+        {
+            return;
+        }
+
+        SnapshotButton.IsEnabled = false;
+        ChatStatusText.Text = "Creazione del report dello stato del PC in corso...";
+
+        try
+        {
+            SnapshotGenerationResult result = await _snapshotService.CaptureAndSaveAsync(triggerSource: "manual_ui");
+            if (result.IsSuccess)
+            {
+                ChatStatusText.Text =
+                    $"Report PC creato ({result.FileName}): {result.DriversCount} driver, {result.AppsCount} app, " +
+                    $"{result.ServicesCount} servizi, {result.DisksCount} dischi, {result.RecentErrorsCount} errori recenti.";
+
+                if (_syncService.GetSettings().Enabled)
+                {
+                    SyncUploadOperationResult syncResult = await _syncService.EnqueueAndSyncSnapshotAsync(
+                        _snapshotService,
+                        snapshotId: result.SnapshotId,
+                        triggerSource: "snapshot_ui");
+                    ChatStatusText.Text += syncResult.IsSuccess
+                        ? $" Salvataggio su GitHub riuscito ({syncResult.UploadedCount} inviati)."
+                        : $" Salvataggio su GitHub in attesa ({syncResult.PendingCount} in coda).";
+                }
+
+                StatusChanged?.Invoke(this, EventArgs.Empty);
+            }
+            else
+            {
+                ChatStatusText.Text = result.ErrorMessage ?? "Errore durante la creazione del report PC.";
+            }
+        }
+        finally
+        {
+            SnapshotButton.IsEnabled = true;
+        }
+    }
+
+    private async void SnapshotDiff_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshotService is null)
+        {
+            return;
+        }
+
+        SnapshotDiffButton.IsEnabled = false;
+        ChatStatusText.Text = "Controllo integrità e confronto tra gli ultimi report in corso...";
+
+        try
+        {
+            SnapshotChainVerificationResult chain = await _snapshotService.VerifyChainAsync(triggerSource: "manual_ui");
+            string chainStatus = chain.IsValid
+                ? $"Report integri ({chain.VerifiedEntries}/{chain.TotalEntries})"
+                : $"Attenzione: rilevate {chain.Issues.Count} anomalie su {chain.TotalEntries} report";
+
+            if (chain.TotalEntries < 2)
+            {
+                ChatStatusText.Text = $"{chainStatus}. Crea almeno 2 report PC per confrontare le modifiche.";
+                return;
+            }
+
+            SnapshotDiffOperationResult diffResult = await _snapshotService.CompareLatestAsync(triggerSource: "manual_ui");
+            if (diffResult.IsSuccess && diffResult.Diff is not null)
+            {
+                string summary = string.Join(" | ", diffResult.Diff.Highlights.Take(4));
+                ChatStatusText.Text = $"{chainStatus} • Modifiche ({diffResult.Diff.TotalChangesCount}): {summary}";
+            }
+            else
+            {
+                ChatStatusText.Text = $"{chainStatus} • Confronto non disponibile: {diffResult.ErrorMessage}";
+            }
+        }
+        finally
+        {
+            SnapshotDiffButton.IsEnabled = true;
+        }
+    }
+
+    private void MessageInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            e.Handled = true;
+            if (SendButton.IsEnabled)
+            {
+                SendMessage_Click(sender, e);
+            }
+        }
+    }
+
+    private async void SendMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        string text = MessageInputBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        SetInputEnabled(false);
+        MessageInputBox.Clear();
+        ChatStatusText.Text = "Invio in corso...";
+
+        try
+        {
+            ChatTurnResult turn = await _chatService.SendMessageAsync(_activeConversationId, text);
+            _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
+            if (turn.AssistantMessage is not null)
+            {
+                _messages.Add(ChatMessageViewItem.From(turn.AssistantMessage));
+            }
+
+            RefreshSessionsList(_activeConversationId);
+            ScrollToLatestMessage();
+            ChatStatusText.Text = turn.ApiResult.Message;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            ChatStatusText.Text = ex.Message;
+        }
+        finally
+        {
+            SetInputEnabled(true);
+            RefreshKeyStatus();
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+            if (MessageInputBox.IsEnabled)
+            {
+                MessageInputBox.Focus();
+            }
+        }
+    }
+
+    private sealed record ChatSessionViewItem(string Id, string Title, string UpdatedLabel)
+    {
+        public static ChatSessionViewItem From(ChatConversation conversation) => new(
+            Id: conversation.Id,
+            Title: string.IsNullOrWhiteSpace(conversation.Title) ? "Nuova chat" : conversation.Title,
+            UpdatedLabel: conversation.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"));
+    }
+
+    private sealed record ChatMessageViewItem(string RoleLabel, string TimestampText, string Content)
+    {
+        public static ChatMessageViewItem From(ChatMessage message) => new(
+            RoleLabel: message.Role == "user" ? "Tu" : $"Gemini ({message.Model ?? "assistente"})",
+            TimestampText: message.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"),
+            Content: message.Content);
+    }
+}
+

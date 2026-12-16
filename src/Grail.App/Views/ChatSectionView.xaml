@@ -1,0 +1,198 @@
+<UserControl x:Class="Grail.App.Views.ChatSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" MinWidth="170" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Colonna sessioni / cronologia chat -->
+        <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="10">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button x:Name="NewChatButton"
+                            DockPanel.Dock="Right"
+                            Content="+ Nuova"
+                            Padding="10,4"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            ToolTip="Avvia una nuova conversazione vuota con Gemini."
+                            Click="NewChat_Click" />
+                    <TextBlock Text="Sessioni" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <TextBlock DockPanel.Dock="Top"
+                           Text="Le tue conversazioni salvate su questo PC"
+                           FontSize="11"
+                           Foreground="#64748B"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,8" />
+
+                <ListBox x:Name="SessionsList"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         HorizontalContentAlignment="Stretch"
+                         ToolTip="Seleziona una sessione precedente per rileggerla o continuarla."
+                         SelectionChanged="SessionsList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="8,6" Margin="0,0,0,4" CornerRadius="6" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E293B" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding UpdatedLabel}" FontSize="10.5" Foreground="#64748B" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Area principale chat -->
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Intestazione Chat + Voce + Report rapidi -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="SnapshotButton"
+                            Content="Report PC"
+                            Padding="10,5"
+                            Margin="0,0,6,0"
+                            ToolTip="Crea un report aggiornato dello stato del PC (hardware, app, servizi ed errori, senza dati privati)."
+                            Click="Snapshot_Click" />
+                    <Button x:Name="SnapshotDiffButton"
+                            Content="Controlla modifiche"
+                            Padding="10,5"
+                            Margin="0,0,6,0"
+                            ToolTip="Controlla che i report salvati non siano stati alterati e mostra cosa è cambiato rispetto al precedente."
+                            Click="SnapshotDiff_Click" />
+                    <Button x:Name="VoiceToggleButton"
+                            Content="Avvia voce"
+                            Padding="10,5"
+                            ToolTip="Attiva o ferma la conversazione vocale con Gemini. Il microfono si accende solo quando premi questo pulsante."
+                            Click="VoiceToggle_Click" />
+                </WrapPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Chat Gemini" FontSize="18" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" />
+                    <Border x:Name="MicIndicatorBorder" CornerRadius="10" Padding="8,3" Margin="10,0,0,0"
+                            Background="#F1F3F5" BorderBrush="#D0D7DE" BorderThickness="1" VerticalAlignment="Center"
+                            ToolTip="Indica se il microfono è acceso o spento.">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="MicIndicatorDot" Width="9" Height="9" Fill="#9E9E9E" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="MicIndicatorText" Text="Microfono spento" FontSize="11.5" FontWeight="SemiBold" Foreground="#495057" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Configurazione chiave Gemini (collapsabile, aperta solo se manca la chiave) -->
+            <Expander x:Name="GeminiConfigExpander"
+                      Grid.Row="1"
+                      Header="Connessione Gemini API (chiave di accesso e verifica)"
+                      Margin="0,0,0,8"
+                      ToolTip="Apri questa sezione per inserire o cambiare la chiave API di Gemini e verificare la connessione.">
+                <Border BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,6,0,0" Background="#F8FAFC">
+                    <StackPanel>
+                        <TextBlock x:Name="KeySourceText" FontSize="12" Foreground="#1E293B" Margin="0,0,0,2" />
+                        <TextBlock x:Name="ModelText" FontSize="12" Foreground="#475569" Margin="0,0,0,8" />
+
+                        <TextBlock Text="Chiave API di Google AI Studio (salvata in modo sicuro solo per il tuo account Windows):"
+                                   FontSize="12" Margin="0,0,0,4" />
+                        <PasswordBox x:Name="ApiKeyPasswordBox" Height="28" Padding="6,3" Margin="0,0,0,8"
+                                     ToolTip="Incolla qui la chiave API gratuita di Google AI Studio." />
+
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button x:Name="SaveKeyButton" Content="Salva chiave"
+                                    Padding="10,5" Margin="0,0,8,0"
+                                    ToolTip="Salva la chiave in modo sicuro sul tuo PC senza scriverla nel codice."
+                                    Click="SaveKey_Click" />
+                            <Button x:Name="ClearKeyButton" Content="Rimuovi chiave"
+                                    Padding="10,5" Margin="0,0,8,0"
+                                    ToolTip="Rimuove la chiave salvata su questo PC."
+                                    Click="ClearKey_Click" />
+                            <Button x:Name="TestConnectionButton" Content="Verifica connessione"
+                                    Padding="10,5"
+                                    ToolTip="Invia una breve prova a Gemini per verificare che la chiave funzioni."
+                                    Click="TestConnection_Click" />
+                        </WrapPanel>
+
+                        <TextBlock x:Name="ConfigStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
+                                   Text="Pronto. Inserisci la tua chiave Gemini per iniziare a chattare." />
+                    </StackPanel>
+                </Border>
+            </Expander>
+
+            <!-- Elenco messaggi -->
+            <ListBox x:Name="MessagesList"
+                     Grid.Row="2"
+                     BorderBrush="#DCE3EC"
+                     BorderThickness="1"
+                     Background="#FFFFFF"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     HorizontalContentAlignment="Stretch"
+                     Padding="8">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6"
+                                Padding="10,8" Margin="0,0,0,8" Background="#F8FAFC">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
+                                               FontSize="11" Foreground="#64748B" />
+                                    <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12" Foreground="#0F172A" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="#1E293B" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Barra invio messaggio -->
+            <Grid Grid.Row="3" Margin="0,10,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="MessageInputBox"
+                         Grid.Column="0"
+                         MinHeight="44"
+                         MaxHeight="110"
+                         Padding="10,8"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         ToolTip="Scrivi una domanda o una richiesta per Gemini. Premi Invio per inviare, Shift+Invio per andare a capo."
+                         PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
+                <Button x:Name="SendButton"
+                        Grid.Column="1"
+                        Content="Invia"
+                        Margin="8,0,0,0"
+                        Padding="20,0"
+                        MinHeight="44"
+                        FontWeight="SemiBold"
+                        ToolTip="Invia il messaggio a Gemini."
+                        Click="SendMessage_Click" />
+            </Grid>
+
+            <TextBlock x:Name="ChatStatusText"
+                       Grid.Row="4"
+                       FontSize="12"
+                       Foreground="#475569"
+                       TextWrapping="Wrap"
+                       Text="Pronto. Le conversazioni vengono salvate sul tuo PC." />
+        </Grid>
+    </Grid>
+</UserControl>
+

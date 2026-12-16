@@ -1,0 +1,107 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+
+namespace Grail.App.Views;
+
+public partial class GuideWindow : Window
+{
+    private readonly string? _guideFilePath;
+
+    public GuideWindow()
+    {
+        InitializeComponent();
+        _guideFilePath = FindGuideFilePath();
+
+        if (!string.IsNullOrWhiteSpace(_guideFilePath) && File.Exists(_guideFilePath))
+        {
+            GuideSourceText.Text = $"Guida caricata da: {Path.GetFileName(_guideFilePath)}";
+            GuideContentTextBox.Text = File.ReadAllText(_guideFilePath);
+            OpenExternalFileButton.IsEnabled = true;
+        }
+        else
+        {
+            GuideSourceText.Text = "Guida integrata di Grail";
+            GuideContentTextBox.Text = BuildFallbackGuideText();
+            OpenExternalFileButton.IsEnabled = false;
+        }
+    }
+
+    private static string? FindGuideFilePath()
+    {
+        string[] roots =
+        [
+            AppContext.BaseDirectory,
+            Environment.CurrentDirectory
+        ];
+
+        foreach (string root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                continue;
+            }
+
+            DirectoryInfo? dir = new DirectoryInfo(root);
+            for (int depth = 0; depth < 8 && dir is not null; depth++)
+            {
+                string candidate = Path.Combine(dir.FullName, "GUIDA_ALL_USO.md");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                dir = dir.Parent;
+            }
+        }
+
+        return null;
+    }
+
+    private static string BuildFallbackGuideText() => """
+        Benvenuto in Grail — il tuo assistente personale sicuro per Windows.
+
+        COME FUNZIONA LA BARRA LATERALE:
+        1. Chat Gemini: parla o scrivi a Gemini, sfoglia le sessioni precedenti, usa la voce o crea report dello stato del PC.
+        2. Report GitHub: salva copie cifrate dei report del PC sul tuo repository privato GitHub, esegui sincronizzazioni manuali o backup automatici periodici e verifica il ripristino.
+        3. AGY (Codice): chiedi ad Antigravity CLI di scrivere codice o rispondere a domande tecniche solo nelle cartelle autorizzate, sempre con conferma prima dell'avvio.
+        4. Muse / AgentLink: invia riepiloghi sicuri del PC a Muse (Adolf Muser) e controlla eventuali indicazioni in arrivo (mai eseguite senza il tuo consenso).
+        5. Impostazioni Windows: modifica impostazioni sicure del tuo account con possibilità di annullare l'ultima modifica, gestisci l'avvio con Windows, i servizi e l'ispezione delle finestre.
+        6. Frontend (Dashboard): apri la dashboard web, gestisci i servizi in background e l'email informativa all'accensione del PC.
+
+        PALLINI IN ALTO:
+        - Verde: attivo e pronto.
+        - Giallo: avvio o connessione in corso.
+        - Rosso: non attivo, non ancora configurato o fermo.
+        Passa il mouse sopra ogni pallino per leggere i dettagli.
+
+        SICUREZZA:
+        - Ogni azione rischiosa chiede sempre la tua conferma esplicita.
+        - Puoi fermare tutto all'istante con "Stop emergenza" o con la scorciatoia Ctrl+Alt+K.
+        - Con Ctrl+Alt+G puoi mostrare o nascondere rapidamente la finestra di Grail.
+        """;
+
+    private void OpenExternalFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_guideFilePath) || !File.Exists(_guideFilePath))
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _guideFilePath,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore shell open error; text is already visible inside the window.
+        }
+    }
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+}
+

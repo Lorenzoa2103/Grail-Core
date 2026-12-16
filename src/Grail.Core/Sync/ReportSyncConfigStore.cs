@@ -59,7 +59,9 @@ public sealed class ReportSyncConfigStore
                 Enabled: loaded.Enabled,
                 Owner: loaded.Owner?.Trim() ?? string.Empty,
                 Repository: loaded.Repository?.Trim() ?? string.Empty,
-                Branch: string.IsNullOrWhiteSpace(loaded.Branch) ? "main" : loaded.Branch.Trim());
+                Branch: string.IsNullOrWhiteSpace(loaded.Branch) ? "main" : loaded.Branch.Trim(),
+                AutoBackupEnabled: loaded.AutoBackupEnabled,
+                AutoBackupIntervalHours: ReportSyncSettings.NormalizeAutoBackupIntervalHours(loaded.AutoBackupIntervalHours));
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
@@ -75,7 +77,9 @@ public sealed class ReportSyncConfigStore
             Enabled: settings.Enabled,
             Owner: settings.Owner?.Trim() ?? string.Empty,
             Repository: settings.Repository?.Trim() ?? string.Empty,
-            Branch: string.IsNullOrWhiteSpace(settings.Branch) ? "main" : settings.Branch.Trim());
+            Branch: string.IsNullOrWhiteSpace(settings.Branch) ? "main" : settings.Branch.Trim(),
+            AutoBackupEnabled: settings.AutoBackupEnabled,
+            AutoBackupIntervalHours: ReportSyncSettings.NormalizeAutoBackupIntervalHours(settings.AutoBackupIntervalHours));
 
         Directory.CreateDirectory(ConfigDirectory);
         byte[] bytes = Utf8NoBom.GetBytes(JsonSerializer.Serialize(normalized, SerializerOptions));
