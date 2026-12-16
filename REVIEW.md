@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 14 — Server MCP locale (2026-12-16)
+- Va bene: trasporto solo stdio, nessuna porta di rete; stessi registry chiuso, policy fail-closed, conferme con default No e kill switch condiviso cross-process con l'app; output redatti e troncati come nel function calling; audit MCP con soli metadati; modalità read-only/deny fail-closed; 71/71 test riportati e smoke end-to-end via pipe.
+- Da correggere: niente di bloccante. Collegamento live da Antigravity e dialogo di conferma interattivo a Lorenzo.
+- Prossimo task consigliato: Task 15 ponte AgentLink con Adolf Muser: report in uscita e indicazioni in entrata via backend Task 12, chiave dedicata revocabile, indicazioni mai eseguite senza conferma locale se rischiose.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 12 — Backend ASP.NET Core (2026-12-16)
 - Va bene: auth fail-closed header-only con confronto constant-time, ruoli client/agentlink separati, revoca env+runtime, PayloadSecurityGuard che rifiuta chiaro/chiavi/token/passphrase, backend che non vede mai report in chiaro, rate limiting con Retry-After, audit soli metadati, 65/65 test riportati con integrazione HTTP end-to-end.
 - Da correggere: niente di bloccante nel codice. Attenzione al deploy: su Render Free il disco è effimero, SQLite si azzera a ogni redeploy/riavvio; per i report cifrati la fonte durevole resta il repo Grail-Reports del Task 11, il backend è canale/scratch finché non c'è storage persistente. Deploy reale a Lorenzo con chiavi da env del provider.
