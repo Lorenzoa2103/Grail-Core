@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 12 — Backend ASP.NET Core (2026-12-16)
+- Va bene: auth fail-closed header-only con confronto constant-time, ruoli client/agentlink separati, revoca env+runtime, PayloadSecurityGuard che rifiuta chiaro/chiavi/token/passphrase, backend che non vede mai report in chiaro, rate limiting con Retry-After, audit soli metadati, 65/65 test riportati con integrazione HTTP end-to-end.
+- Da correggere: niente di bloccante nel codice. Attenzione al deploy: su Render Free il disco è effimero, SQLite si azzera a ogni redeploy/riavvio; per i report cifrati la fonte durevole resta il repo Grail-Reports del Task 11, il backend è canale/scratch finché non c'è storage persistente. Deploy reale a Lorenzo con chiavi da env del provider.
+- Prossimo task consigliato: Task 13 dashboard Angular (stato PC, report, diff, audit) che consuma queste API con la stessa auth, nessun segreto nel bundle.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 11 — Sync cifrata report (2026-12-16)
 - Va bene: AES-256-GCM con DEK casuale e nonce per report, key wrapping con KEK da passphrase PBKDF2-HMAC-SHA256 600k iterazioni, recovery con sola passphrase senza DPAPI e senza chiaro su disco, token fine-grained in DPAPI con redazione automatica github_pat/Bearer, coda offline ordinata per sequenza, conflitti sha e retry con backoff, opt-in di default spento, audit con soli metadati, 60/60 test riportati con HTTP mockato. Fase 2 chiusa con questo merge.
 - Da correggere: niente di bloccante. Verifica live a Lorenzo con repo/token/passphrase reali: sync, poi restore con passphrase e prova passphrase sbagliata.
