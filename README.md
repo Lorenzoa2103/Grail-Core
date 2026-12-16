@@ -11,6 +11,7 @@ Vedi `PLAN.md` per piano e decisioni, `TASKS.md` per i task, `AGENTS.md` per le 
 Solution: `GeminiForWindows.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarningsAsErrors` attivo in `Directory.Build.props`).
 
 - `src/GeminiForWindows.App` — App desktop WPF (`net10.0-windows`, progetto di avvio).
+- `src/GeminiForWindows.Backend` — Backend ASP.NET Core Web API (`net10.0`, cross-platform/Docker ready per deploy su free tier).
 - `src/GeminiForWindows.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
 - `src/GeminiForWindows.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
 - `src/GeminiForWindows.McpServer` — Server MCP per esporre gli strumenti PC ad Antigravity (`net10.0-windows`, stub per Fase 4).
@@ -88,3 +89,41 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 - **Cifratura client-side prima dell'upload**: ogni report è cifrato con **AES-256-GCM** usando una chiave dati casuale (DEK 256-bit) e nonce casuale a 12 byte per report; la DEK è avvolta (key wrapping AES-256-GCM con AAD sui metadati della catena) con una KEK derivata dalla passphrase di recovery tramite **PBKDF2-HMAC-SHA256** (600.000 iterazioni, salt 16 byte). Sul PC la KEK derivata e il fine-grained PAT GitHub (limitato a Contents R/W sul solo repo report) sono protetti in DPAPI (`%LOCALAPPDATA%\GeminiForWindows\`); il recovery da un altro dispositivo funziona con la **sola passphrase**.
 - **Contenuto remoto minimo e coda offline**: nel repo remoto vengono caricati solo blob cifrati (`blobs/<seq>-<hashprefix>.enc.json`) e `latest.json` con metadati minimi (versione formato, timestamp, hash catena). L'upload via GitHub Contents API (`IReportSyncTransport` astratta per estensioni future) gestisce conflitti `sha` (HTTP 409/422), retry con backoff esponenziale e coda offline persistente in `%LOCALAPPDATA%\GeminiForWindows\sync\sync-queue.json` in ordine di catena senza perdere snapshot.
 - **Restore e verifica**: scarica `latest.json` e l'ultimo blob, decifra in memoria con la sola passphrase, verifica tag AES-GCM e integrità della hash chain SHA-256; passphrase errata o blob manomesso falliscono chiaramente senza scrivere nulla in chiaro su disco. Ogni esito è registrato in `report_sync_audit_log` con soli metadati e redazione automatica dei token negli errori.
+
+## Backend ASP.NET Core (Free Tier & AgentLink)
+
+Il progetto `src/GeminiForWindows.Backend` (`net10.0`, pronto per Linux/Docker) espone la Web API di ricezione report cifrati e il ponte AgentLink con Adolf Muser:
+
+- **Health check pubblico**: `GET /health` (verifica anche la connettività SQLite, senza esporre segreti).
+- **Autenticazione con API key dedicata e revocabile** (`X-Api-Key` in header, mai in query string; confronto constant-time SHA-256; fail-closed se nessuna chiave è configurata):
+  - Ruolo `client` (`BACKEND_CLIENT_API_KEY`): upload/lettura report cifrati (`POST /api/reports`, `GET /api/reports`, `GET /api/reports/latest`), lettura audit (`GET /api/audit`), invio report/messaggi AgentLink (`POST /agentlink/reports`, `POST /agentlink/messages`), polling/ack indicazioni in entrata (`GET /agentlink/replies`, `POST /agentlink/replies/{id}/ack`) e revoca chiavi (`POST /api/auth/revoke`).
+  - Ruolo `agentlink` (`BACKEND_AGENTLINK_API_KEY`): lettura inbox (`GET /agentlink/inbox`, `POST /agentlink/inbox/{id}/ack`) e invio indicazioni con scadenza e flag `requires_local_confirmation` (`POST /agentlink/replies`).
+  - Rotazione e revoca: `BACKEND_API_KEYS` supporta chiavi multiple (`keyId:role:secret` separate da `;`), `BACKEND_REVOKED_KEY_IDS` revoca per ID via env var e `POST /api/auth/revoke` revoca subito a runtime in SQLite.
+- **Zero report in chiaro e zero segreti**: `PayloadSecurityGuard` accetta su `POST /api/reports` solo envelope `AES-256-GCM` validi (`format_version: "1.0"`) e rifiuta (`400 Bad Request`) campi di snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, chiavi private PEM o passphrase su qualsiasi endpoint.
+- **Rate limiting e audit solo-metadati**: fixed-window rate limiter per `key_id` (`BACKEND_RATE_LIMIT_PERMITS`, default `60`; `BACKEND_RATE_LIMIT_WINDOW_SECONDS`, default `60`, risposta `429` con `Retry-After`) e tabella `backend_audit_log` con soli metadati (metodo, path, `key_id`, ruolo, status, esito e summary breve — mai chiavi grezze né payload).
+
+### Avvio locale del backend
+
+```powershell
+$env:BACKEND_CLIENT_API_KEY = "<genera-chiave-casuale-client>"
+$env:BACKEND_AGENTLINK_API_KEY = "<genera-chiave-casuale-agentlink>"
+dotnet run --project src/GeminiForWindows.Backend
+```
+
+### Deploy sul free tier scelto (Render — Free Web Service con Docker)
+
+Scelta consigliata a costo **0 €** (nessuna carta richiesta, HTTPS automatico, deploy da GitHub):
+
+1. Crea un nuovo **Web Service** su [Render](https://render.com) collegando il repository `Grail-Core` sul branch `master`.
+2. Imposta **Language / Runtime** su **Docker**, **Dockerfile Path** su `src/GeminiForWindows.Backend/Dockerfile`, **Docker Build Context Directory** su `.` (root del repo) e **Instance Type** su **Free**.
+3. Imposta **Health Check Path** su `/health`.
+4. Nella sezione **Environment Variables** di Render aggiungi (usando chiavi casuali lunghe generate localmente, **mai** salvate nel repo):
+   - `BACKEND_CLIENT_API_KEY` = `<chiave-casuale-client>`
+   - `BACKEND_AGENTLINK_API_KEY` = `<chiave-casuale-agentlink>`
+   - `BACKEND_DB_PATH` = `/tmp/geminiforwindows-backend.db` (opzionale, già default nel Dockerfile)
+   - `BACKEND_RATE_LIMIT_PERMITS` = `60` (opzionale)
+   - `BACKEND_RATE_LIMIT_WINDOW_SECONDS` = `60` (opzionale)
+   - `BACKEND_REVOKED_KEY_IDS` = *(vuoto; aggiungi uno o più `key_id` separati da virgola per revocare una chiave via redeploy)*
+5. Avvia il deploy e verifica `GET https://<tuo-servizio>.onrender.com/health` (`200 OK`, `"status": "healthy"`).
+
+> **Nota sul free tier Render**: il filesystem `/tmp` del piano Free è effimero (si azzera a ogni redeploy/sleep). La persistenza a lungo termine dei report cifrati resta garantita dal repo GitHub privato del Task 11, mentre il backend funge da gateway API, coda AgentLink e vista di stato; in seguito potrà essere collegato a uno storage persistente esterno senza cambiare gli endpoint.

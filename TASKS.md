@@ -17,10 +17,10 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 2 — Report e recovery
 - [x] 9. `done` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
 - [x] 10. `done` — Diff tra snapshot e hash chain dei report.
-- [ ] 11. `review` — Sync cifrata del report su cloud gratuito.
+- [x] 11. `done` — Sync cifrata del report su cloud gratuito.
 
 ## Fase 3 — Backend e dashboard
-- [ ] 12. `todo` — Backend ASP.NET Core: autenticazione, ricezione report, API AgentLink.
+- [ ] 12. `review` — Backend ASP.NET Core: autenticazione, ricezione report, API AgentLink.
 - [ ] 13. `todo` — Dashboard Angular: stato PC, report, diff, audit.
 
 ## Fase 4 — Collegamenti
