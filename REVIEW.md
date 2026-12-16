@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 24 — Impostazioni guidate (2026-12-16)
+- Va bene: rotella ingranaggio con 4 configurazioni guidate (Gemini con link AI Studio, sync GitHub con spiegazione, AGY con percorso auto-rilevato e creazione workspace, AgentLink con URL precompilato, generazione chiave e chiave dimenticata ricreata), stato e motivo inattività per sezione con pulsante Configura ora, invia errore alla chat con redazione segreti, chat che invoca AGY CLI con conferme invariate, 127/127 test riportati.
+- Da correggere: niente di bloccante. Build incrociata Release/Debug dichiarata onestamente per processi attivi sul PC.
+- Prossimo task consigliato: Task 25 design moderno WPF-UI Fluent + Spartan/Tailwind con toggle squash, hold-to-confirm 1s, skeleton e menu origin-aware.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 23 — Nuova UI con sidebar (2026-12-16)
 - Va bene: sidebar nell'ordine richiesto con chat e sessioni aperta di default, topbar con 6 pallini e tooltip, pulsante guida, sezioni separate in controlli modulari con MainWindow ridotta a shell, backup automatici periodici opt-in con intervallo, testi semplici, funzioni esistenti tutte raggiungibili, 121/121 test riportati.
 - Da correggere: niente di bloccante. Verifica visuale della finestra a Lorenzo dopo il merge.
