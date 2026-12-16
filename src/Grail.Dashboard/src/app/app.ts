@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { BackendApiService } from './services/backend-api.service';
@@ -22,6 +22,22 @@ export class App {
 
   readonly connectionBanner = signal<{ kind: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   readonly checking = signal(false);
+
+  constructor() {
+    effect(() => {
+      const configuredUrl = this.session.backendUrl();
+      if (configuredUrl && !this.urlInput().trim()) {
+        this.urlInput.set(configuredUrl);
+      }
+    });
+
+    if (this.session.stripForbiddenUrlSecrets()) {
+      this.connectionBanner.set({
+        kind: 'warn',
+        text: 'Parametri sensibili rimossi dall\'URL: la API key non va mai passata in GET o nell\'indirizzo, inseriscila solo nel campo qui sopra.',
+      });
+    }
+  }
 
   async applyAndVerify(): Promise<void> {
     this.connectionBanner.set(null);
@@ -52,7 +68,7 @@ export class App {
       await this.api.listReports(1);
       this.connectionBanner.set({
         kind: 'ok',
-        text: `Connesso a ${health.service} v${health.version} (${health.status}). Chiave client attiva solo in ${this.session.persistInSessionStorage() ? 'sessionStorage' : 'memoria'}.`,
+        text: `Connesso a ${health.service} v${health.version} (${health.status}). Chiave client ricordata solo in ${this.session.persistInSessionStorage() ? 'sessionStorage (sessione browser)' : 'memoria RAM'}.`,
       });
     } catch (err) {
       const normalized = this.api.normalizeError(err);
@@ -67,10 +83,10 @@ export class App {
 
   disconnect(): void {
     this.session.clearAll();
-    this.urlInput.set('');
+    this.urlInput.set(this.session.backendUrl());
     this.apiKeyInput.set('');
     this.deviceIdInput.set('');
-    this.persistSessionInput.set(false);
+    this.persistSessionInput.set(this.session.persistInSessionStorage());
     this.connectionBanner.set({
       kind: 'ok',
       text: 'Sessione pulita: API key e passphrase rimosse da memoria e sessionStorage.',

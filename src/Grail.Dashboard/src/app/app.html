@@ -25,19 +25,19 @@
           name="backendUrl"
           [ngModel]="urlInput()"
           (ngModelChange)="urlInput.set($event)"
-          placeholder="http://localhost:5000 oppure https://tuo-backend.onrender.com"
+          placeholder="http://localhost:5080 oppure https://tuo-backend.onrender.com"
           autocomplete="off"
         />
       </label>
 
       <label class="field grow">
-        <span>API Key Client (<code>X-Api-Key</code>, mai salvata nel repo)</span>
+        <span>API Key Client (<code>X-Api-Key</code>, mai in URL o nel repo)</span>
         <input
           type="password"
           name="apiKey"
           [ngModel]="apiKeyInput()"
           (ngModelChange)="apiKeyInput.set($event)"
-          placeholder="Inserisci a runtime (solo memoria / sessionStorage)"
+          placeholder="Inserisci una volta per sessione (solo header X-Api-Key)"
           autocomplete="off"
         />
       </label>

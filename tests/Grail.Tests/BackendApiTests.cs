@@ -474,9 +474,65 @@ public sealed class BackendApiTests
         Assert.Equal(HttpStatusCode.NotFound, missingRes.StatusCode);
     }
 
+    [Fact]
+    public async Task ProductionCors_IsFailClosedWithoutConfig_AndRestrictsToExactHttpsPagesOrigin()
+    {
+        // 1. Production with no GRAIL_BACKEND_CORS_ALLOWED_ORIGINS -> fail-closed (even localhost blocked).
+        using (var failClosedHarness = CreateHarness(
+            extraConfig: new Dictionary<string, string?>
+            {
+                ["GRAIL_BACKEND_CORS_ALLOWED_ORIGINS"] = string.Empty
+            },
+            environmentName: "Production"))
+        using (var client = failClosedHarness.CreateClient())
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+            req.Headers.Add("Origin", "http://localhost:4200");
+            req.Headers.Add("Access-Control-Request-Method", "GET");
+            var res = await client.SendAsync(req);
+            Assert.False(res.Headers.Contains("Access-Control-Allow-Origin"));
+        }
+
+        // 2. Production with Cloudflare Pages origin + invalid/wildcard/non-HTTPS candidates -> only exact HTTPS origin allowed.
+        const string pagesOrigin = "https://grail-dashboard.pages.dev";
+        using (var pagesHarness = CreateHarness(
+            extraConfig: new Dictionary<string, string?>
+            {
+                ["GRAIL_BACKEND_CORS_ALLOWED_ORIGINS"] =
+                    $"*, https://*.pages.dev, http://grail-dashboard.pages.dev, {pagesOrigin}/subpath, {pagesOrigin}/"
+            },
+            environmentName: "Production"))
+        using (var client = pagesHarness.CreateClient())
+        {
+            using var okPreflight = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+            okPreflight.Headers.Add("Origin", pagesOrigin);
+            okPreflight.Headers.Add("Access-Control-Request-Method", "GET");
+            okPreflight.Headers.Add("Access-Control-Request-Headers", ApiKeyAuthenticator.ApiKeyHeaderName);
+            var okRes = await client.SendAsync(okPreflight);
+            Assert.Equal(HttpStatusCode.NoContent, okRes.StatusCode);
+            Assert.True(okRes.Headers.TryGetValues("Access-Control-Allow-Origin", out var allowed));
+            Assert.Contains(pagesOrigin, allowed);
+
+            foreach (var blockedOrigin in new[]
+            {
+                "http://grail-dashboard.pages.dev",
+                "https://preview.pages.dev",
+                "https://evil.example.test"
+            })
+            {
+                using var badPreflight = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+                badPreflight.Headers.Add("Origin", blockedOrigin);
+                badPreflight.Headers.Add("Access-Control-Request-Method", "GET");
+                var badRes = await client.SendAsync(badPreflight);
+                Assert.False(badRes.Headers.Contains("Access-Control-Allow-Origin"));
+            }
+        }
+    }
+
     private static BackendTestHarness CreateHarness(
         bool configureKeys = true,
-        Dictionary<string, string?>? extraConfig = null)
+        Dictionary<string, string?>? extraConfig = null,
+        string environmentName = "Testing")
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "grail-backend-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
@@ -501,23 +557,25 @@ public sealed class BackendApiTests
             }
         }
 
-        return new BackendTestHarness(tempDir, config);
+        return new BackendTestHarness(tempDir, config, environmentName);
     }
 
     private sealed class BackendTestHarness : WebApplicationFactory<BackendApiEntryPoint>
     {
         private readonly string _tempDir;
         private readonly Dictionary<string, string?> _config;
+        private readonly string _environmentName;
 
-        public BackendTestHarness(string tempDir, Dictionary<string, string?> config)
+        public BackendTestHarness(string tempDir, Dictionary<string, string?> config, string environmentName)
         {
             _tempDir = tempDir;
             _config = config;
+            _environmentName = environmentName;
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Testing");
+            builder.UseEnvironment(_environmentName);
             builder.ConfigureAppConfiguration((_, configBuilder) =>
             {
                 configBuilder.AddInMemoryCollection(_config);

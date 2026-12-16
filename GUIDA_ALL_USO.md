@@ -75,6 +75,14 @@ l'app è ancora viva in tray: chiudila da lì o con
   (default: **Backend `5080`**, **Frontend `4200`**). Nessuna chiave o segreto viene
   passato nei comandi di avvio (le chiavi backend restano nelle variabili d'ambiente
   utente). Kill Switch e *Esci* dalla tray chiudono in modo pulito tutti i processi figli.
+- **Email informativa all'accensione PC (opt-in)**: expander dedicato nell'app.
+  Quando attivo (insieme ad *Avvia automaticamente con Windows*), invia un'email
+  informativa con il link HTTPS della dashboard Cloudflare Pages **solo all'avvio
+  automatico col PC (`--background`)**, al massimo una volta per accensione (mai
+  all'apertura manuale dell'app). Usa SMTP con TLS/STARTTLS (es. `smtp.gmail.com:587`
+  con App Password Google): nessuna password in chiaro, salvata solo in DPAPI o
+  variabile d'ambiente `GRAIL_STARTUP_EMAIL_SMTP_PASSWORD`. Pulsante *Invia email di
+  test* per verificare la configurazione. Vedi sezione 5.2.
 - **Voce (Gemini Live)**: pulsante Avvia/Ferma Voce esplicito, badge visibile
   **MICROFONO ATTIVO** quando il microfono è aperto. Gli strumenti vocali passano
   dalle stesse policy e conferme della chat. Modello sovrascrivibile con
@@ -194,9 +202,59 @@ Viste: **Stato** (health e ultimo report), **Report** (elenco envelope cifrati),
 operazioni). Errori mostrati in chiaro: 401 chiave mancante/invalida/revocata, 403
 ruolo errato, 429 con tempo di attesa, rete/CORS.
 
-Deploy statico gratuito previsto: Render Static Site o Cloudflare Pages, con
-`GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` sul backend impostata all'origine della dashboard
-(in produzione il CORS è fail-closed: senza configurazione, nessuna origine passa).
+Deploy statico gratuito scelto: **Cloudflare Pages** (frontend) + **Render Free**
+(backend). Vedi le istruzioni passo passo nella sezione 5.1 qui sotto.
+
+### 5.1 Deploy pubblico: Backend su Render Free + Dashboard su Cloudflare Pages
+
+Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta sola:
+
+#### Parte A — Pubblica il backend su Render Free
+1. Accedi a Render → **New + → Web Service** → collega il repo GitHub `Grail-Core` (branch `master`).
+2. Configura:
+   - **Runtime**: `Docker`
+   - **Dockerfile Path**: `src/Grail.Backend/Dockerfile`
+   - **Docker Build Context Directory**: `.` (root del repo)
+   - **Instance Type**: `Free`
+   - **Health Check Path**: `/health`
+3. In **Environment Variables** imposta (generando chiavi lunghe casuali e **distinte**, mai nel repo):
+   - `GRAIL_BACKEND_CLIENT_API_KEY` = `<chiave-client-lunga-casuale>`
+   - `GRAIL_BACKEND_AGENTLINK_API_KEY` = `<chiave-agentlink-lunga-casuale-diversa>`
+   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (la compilerai al punto C appena hai il dominio Pages; finché è vuota il backend in produzione è **fail-closed** e blocca ogni origine browser).
+4. Avvia il deploy e annota l'URL pubblico del backend (es. `https://grail-backend.onrender.com`). Verifica `https://<tuo-backend>.onrender.com/health`.
+
+#### Parte B — Pubblica la dashboard su Cloudflare Pages
+1. Accedi a Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
+2. Seleziona il repo GitHub `Grail-Core` (branch di produzione `master`).
+3. Imposta la build:
+   - **Root directory**: `src/Grail.Dashboard`
+   - **Build command**: `npm run build:pages`
+   - **Build output directory**: `dist/grail-dashboard/browser`
+4. In **Environment variables (Production)** aggiungi (nessun segreto!):
+   - `NODE_VERSION` = `22`
+   - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com` (solo origine, senza path o parametri)
+5. Avvia il deploy: Cloudflare Pages pubblica la dashboard su `https://<tuo-progetto>.pages.dev` con redirect SPA (`_redirects`), header di sicurezza (`_headers`) e `runtime-config.json` con URL backend precompilato.
+
+#### Parte C — Restringi il CORS sul backend al solo dominio Pages
+1. Torna su Render → **Environment Variables** del backend.
+2. Imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, niente `*`, niente path).
+3. Salva e riavvia il servizio Render.
+4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono: il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata in `sessionStorage` per la sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+
+### 5.2 Email informativa all'accensione del PC (opt-in)
+
+Per ricevere un'email con il link della dashboard a ogni accensione del PC (e **solo** all'avvio automatico con Windows, non quando apri Grail manualmente):
+
+1. **Prepara una App Password SMTP** (esempio con Gmail — nessuna password principale dell'account):
+   - Vai su Account Google → **Sicurezza** → attiva la **Verifica in 2 passaggi** (se non già attiva) → **Password per le app**.
+   - Crea una nuova password chiamata `Grail PC` e copia il codice di 16 caratteri.
+2. **Configura in `Grail.App`**:
+   - Apri l'expander **Email Informativa all'Accensione PC (Dashboard Cloudflare Pages — Opt-in)**.
+   - Attiva la spunta di opt-in.
+   - Compila **Email destinatario**, **Link Dashboard HTTPS** (`https://<tuo-progetto>.pages.dev`, senza chiavi o parametri), **Host SMTP** (`smtp.gmail.com`), **Porta** (`587`, TLS/STARTTLS sempre forzato) e **Utente SMTP** (la tua email).
+   - Incolla la App Password nel campo password e clicca **Salva impostazioni email** (viene cifrata in DPAPI per l'utente corrente in `%LOCALAPPDATA%\Grail\startup_email_password.dpapi`; in alternativa puoi usare la variabile d'ambiente `GRAIL_STARTUP_EMAIL_SMTP_PASSWORD`).
+3. Clicca **Invia email di test** per verificare l'invio immediato.
+4. Assicurati che sia attiva anche la spunta **Avvia automaticamente con Windows** (con `--background`): alla prossima accensione del PC riceverai l'email informativa (al massimo una per accensione, auditata solo con metadati in SQLite).
 
 ## 6. Server MCP per Antigravity
 

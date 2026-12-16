@@ -15,6 +15,7 @@ using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
 using Grail.Core.Gemini;
+using Grail.Core.Notifications;
 using Grail.Core.Policy;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
@@ -27,6 +28,7 @@ using Grail.Tools;
 using Grail.Tools.Audio;
 using Grail.Tools.Background;
 using Grail.Tools.Elevated;
+using Grail.Tools.Notifications;
 using Grail.Tools.Security;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
@@ -84,6 +86,9 @@ public partial class MainWindow : Window
     private readonly AgentLinkBridgeService _agentLinkService;
     private readonly ProcessTreeBackgroundLauncher _backgroundLauncher;
     private readonly BackgroundServicesSupervisor _backgroundSupervisor;
+    private readonly StartupEmailConfigStore _startupEmailConfigStore;
+    private readonly StartupEmailNotificationService _startupEmailService;
+    private readonly bool _startedWithWindows;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly SharedKillSwitchState _sharedKillSwitch = new();
@@ -94,8 +99,9 @@ public partial class MainWindow : Window
     private HwndSource? _hwndSource;
     private bool _isExplicitExit;
 
-    public MainWindow()
+    public MainWindow(bool startedWithWindows = false)
     {
+        _startedWithWindows = startedWithWindows;
         InitializeComponent();
         var dpapiProtector = new DpapiByteProtector();
         _keyStore = new GeminiApiKeyStore(dpapiProtector);
@@ -176,6 +182,14 @@ _agentLinkService = new AgentLinkBridgeService(
         _backgroundSupervisor.StateChanged += (_, bgSnapshot) =>
             Dispatcher.BeginInvoke(() => UpdateBackgroundServicesVisuals(bgSnapshot));
 
+        _startupEmailConfigStore = new StartupEmailConfigStore(dpapiProtector);
+        _startupEmailService = new StartupEmailNotificationService(
+            _startupEmailConfigStore,
+            new SmtpStartupEmailTransport(),
+            killSwitch,
+            chatStore,
+            _sharedKillSwitch);
+
         _startupManager = new WindowsStartupManager(
             onAudit: (decision, reason) =>
                 _chatService.RecordPolicyEvent("windows_startup", ToolRiskLevel.ReversibleWrite, decision, reason));
@@ -197,12 +211,17 @@ _agentLinkService = new AgentLinkBridgeService(
         RefreshAntigravityUiState();
         RefreshAgentLinkUiState();
         RefreshBackgroundServicesUiState();
+        RefreshStartupEmailUiState();
         SettingsComboBox.ItemsSource = ReversibleSettingsCatalog.All;
         ElevatedServiceComboBox.ItemsSource = ElevatedHelperCatalog.Services;
         ElevatedServiceComboBox.SelectedIndex = 0;
         SettingsComboBox.SelectedIndex = 0;
         _agentLinkService.StartAutoPolling();
         _ = StartBackgroundServicesIfEnabledAsync();
+        if (_startedWithWindows)
+        {
+            _ = NotifyStartupEmailOnBootAsync();
+        }
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
         UpdateBackgroundServicesVisuals(_backgroundSupervisor.GetSnapshot());
@@ -1417,10 +1436,45 @@ _agentLinkService = new AgentLinkBridgeService(
 
     private void OpenDashboard_Click(object sender, RoutedEventArgs e)
     {
-        string url = _backgroundSupervisor.CurrentSettings.GetFrontendLocalUrl();
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || !uri.IsLoopback || uri.Scheme != Uri.UriSchemeHttp)
+        BackgroundSupervisorSnapshot snapshot = _backgroundSupervisor.GetSnapshot();
+        Uri? targetUri = null;
+
+        if (snapshot.Frontend.State == BackgroundServiceState.Running)
         {
-            BgServicesStatusText.Text = "URL dashboard locale non valido.";
+            string localUrl = _backgroundSupervisor.CurrentSettings.GetFrontendLocalUrl();
+            if (Uri.TryCreate(localUrl, UriKind.Absolute, out Uri? localUri) &&
+                localUri.IsLoopback &&
+                localUri.Scheme == Uri.UriSchemeHttp)
+            {
+                targetUri = localUri;
+            }
+        }
+
+        if (targetUri is null)
+        {
+            StartupEmailSettings emailSettings = _startupEmailConfigStore.LoadSettings();
+            if (StartupEmailNotificationService.TryNormalizeDashboardUrl(emailSettings.DashboardUrl, out string remoteUrl, out _) &&
+                Uri.TryCreate(remoteUrl, UriKind.Absolute, out Uri? remoteUri) &&
+                remoteUri.Scheme == Uri.UriSchemeHttps)
+            {
+                targetUri = remoteUri;
+            }
+        }
+
+        if (targetUri is null)
+        {
+            string fallbackUrl = _backgroundSupervisor.CurrentSettings.GetFrontendLocalUrl();
+            if (Uri.TryCreate(fallbackUrl, UriKind.Absolute, out Uri? fallbackUri) &&
+                fallbackUri.IsLoopback &&
+                fallbackUri.Scheme == Uri.UriSchemeHttp)
+            {
+                targetUri = fallbackUri;
+            }
+        }
+
+        if (targetUri is null)
+        {
+            BgServicesStatusText.Text = "URL dashboard non valido.";
             return;
         }
 
@@ -1428,13 +1482,142 @@ _agentLinkService = new AgentLinkBridgeService(
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = uri.AbsoluteUri,
+                FileName = targetUri.AbsoluteUri,
                 UseShellExecute = true
             });
         }
         catch (Exception ex)
         {
-            BgServicesStatusText.Text = $"Impossibile aprire il browser su {uri.AbsoluteUri}: {ex.Message}";
+            BgServicesStatusText.Text = $"Impossibile aprire il browser su {targetUri.AbsoluteUri}: {ex.Message}";
+        }
+    }
+
+    private async Task NotifyStartupEmailOnBootAsync()
+    {
+        try
+        {
+            StartupEmailSendResult result = await _startupEmailService.NotifyOnAppStartupAsync(
+                isAutoStartWithWindows: _startedWithWindows);
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (result.Outcome is not (StartupEmailOutcome.SkippedDisabled or StartupEmailOutcome.SkippedNotAutoStart))
+                {
+                    StartupEmailStatusText.Text = result.Message;
+                }
+            });
+        }
+        catch
+        {
+            // Startup email errors must never crash app startup.
+        }
+    }
+
+    private void RefreshStartupEmailUiState()
+    {
+        StartupEmailSettings settings = _startupEmailConfigStore.LoadSettings();
+        StartupEmailEnabledCheckBox.IsChecked = settings.Enabled;
+        StartupEmailRecipientTextBox.Text = settings.RecipientEmail;
+        StartupEmailDashboardUrlTextBox.Text = settings.DashboardUrl;
+        StartupEmailSmtpHostTextBox.Text = settings.SmtpHost;
+        StartupEmailSmtpPortTextBox.Text = settings.SmtpPort.ToString(CultureInfo.InvariantCulture);
+        StartupEmailSmtpUserTextBox.Text = settings.SmtpUsername;
+
+        StartupEmailPasswordSource source;
+        try
+        {
+            source = _startupEmailConfigStore.ResolvePassword().Source;
+        }
+        catch
+        {
+            source = StartupEmailPasswordSource.None;
+        }
+
+        string passwordLabel = source switch
+        {
+            StartupEmailPasswordSource.EnvironmentVariable => $"Password SMTP: variabile d'ambiente ({StartupEmailConfigStore.SmtpPasswordEnvVar})",
+            StartupEmailPasswordSource.Dpapi => "Password SMTP: cifrata in DPAPI (utente corrente)",
+            _ => "Password SMTP: non configurata"
+        };
+
+        StartupEmailStatusText.Text =
+            $"Opt-in: {(settings.Enabled ? "ATTIVO (solo avvio automatico con Windows)" : "disattivo")} • {passwordLabel}.";
+    }
+
+    private void SaveStartupEmailConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(StartupEmailSmtpPortTextBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int smtpPort))
+        {
+            StartupEmailStatusText.Text = "Inserisci una porta SMTP numerica valida (es. 587).";
+            return;
+        }
+
+        string username = StartupEmailSmtpUserTextBox.Text.Trim();
+        var updated = new StartupEmailSettings(
+            Enabled: StartupEmailEnabledCheckBox.IsChecked == true,
+            RecipientEmail: StartupEmailRecipientTextBox.Text.Trim(),
+            DashboardUrl: StartupEmailDashboardUrlTextBox.Text.Trim(),
+            SmtpHost: StartupEmailSmtpHostTextBox.Text.Trim(),
+            SmtpPort: smtpPort,
+            SmtpUsername: username,
+            SenderEmail: username);
+
+        if (updated.Enabled)
+        {
+            var (isValid, error) = StartupEmailNotificationService.ValidateSettings(updated);
+            if (!isValid)
+            {
+                StartupEmailStatusText.Text = error ?? "Impostazioni email non valide.";
+                return;
+            }
+        }
+
+        try
+        {
+            _startupEmailConfigStore.SaveSettings(updated);
+
+            string enteredPassword = StartupEmailPasswordBox.Password;
+            if (!string.IsNullOrWhiteSpace(enteredPassword))
+            {
+                _startupEmailConfigStore.SavePassword(enteredPassword);
+                StartupEmailPasswordBox.Clear();
+            }
+
+            RefreshStartupEmailUiState();
+            StartupEmailStatusText.Text += " • Impostazioni salvate.";
+        }
+        catch (Exception ex)
+        {
+            StartupEmailStatusText.Text = $"Errore salvataggio impostazioni email: {ex.Message}";
+        }
+    }
+
+    private void ClearStartupEmailPassword_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _startupEmailConfigStore.ClearPassword();
+            StartupEmailPasswordBox.Clear();
+            RefreshStartupEmailUiState();
+            StartupEmailStatusText.Text += " • Password DPAPI rimossa.";
+        }
+        catch (Exception ex)
+        {
+            StartupEmailStatusText.Text = $"Errore rimozione password DPAPI: {ex.Message}";
+        }
+    }
+
+    private async void SendStartupEmailTest_Click(object sender, RoutedEventArgs e)
+    {
+        SendStartupEmailTestButton.IsEnabled = false;
+        StartupEmailStatusText.Text = "Invio email di test in corso (SMTP TLS)...";
+        try
+        {
+            StartupEmailSendResult result = await _startupEmailService.SendTestEmailAsync();
+            StartupEmailStatusText.Text = result.Message;
+        }
+        finally
+        {
+            SendStartupEmailTestButton.IsEnabled = true;
         }
     }
 
