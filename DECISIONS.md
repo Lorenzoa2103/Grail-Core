@@ -26,3 +26,6 @@ Decisioni prese da Lorenzo il 15 dicembre 2026:
 
 ## 2026-12-16 — Architettura solo-online
 - Sul PC solo Grail app in background all'accensione: raccoglie e invia stato/report cifrati al backend Render, riceve indicazioni. Backend Render e dashboard Cloudflare sempre online. Rimossi avvio automatico locale backend/frontend, pallini locali ed email link a ogni accensione; codice inutilizzato da eliminare (Task 25B).
+
+## 2026-12-16 — Scala AI Grail Chat
+- Chat rinominata Grail Chat. Cascata: Groq free tier (gpt-oss-120b) -> Gemini 3.8 Flash -> Gemini 3.5 Flash-Lite, tutta gratuita; Grok xAI escluso perché senza free tier. Scala automatica su errore/quota, modello usato sempre mostrato, tool su tutti i modelli (Task 25C).
