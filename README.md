@@ -208,3 +208,11 @@ Integrazione opt-in con permessi stretti per affidare compiti di codice ad Antig
 - **Conferma locale obbligatoria**: `run_antigravity_cli` è classificato `DestructiveOrAdmin`; ogni avvio (da UI o da chat/voce) richiede conferma locale esplicita tramite `PolicyEngine` con anteprima redatta.
 - **Timeout + Kill Switch globale**: timeout configurabile (`5..600s`, default `120s`) e Kill Switch globale (in-process + `SharedKillSwitchState` cross-process) terminano immediatamente l'intero albero processi (`Process.Kill(entireProcessTree: true)`).
 - **Output e audit sicuri**: stdout/stderr catturati in modo limitato, redatti (`SecretRedactor` + `ToolOutputSanitizer` + PEM) e troncati; tabella SQLite `antigravity_cli_audit_log` con soli metadati (mai prompt, output, percorsi utente completi o segreti).
+
+## Impostazioni Windows reversibili con undo (Task 17)
+
+Gestione sicura e reversibile di una lista chiusa di impostazioni utente corrente (`HKCU`, nessun privilegio admin, nessuna shell e nessun accesso libero al registro) dall'app WPF (expander **Impostazioni Windows reversibili**) e tramite gli strumenti `list_windows_settings` (`ReadOnly`), `set_windows_setting` (`ReversibleWrite`) e `undo_windows_setting` (`ReversibleWrite`):
+
+- **Lista chiusa tipizzata**: `apps_theme`, `system_theme`, `transparency_effects`, `file_extensions`, `hidden_files`, `taskbar_alignment`, `toast_notifications`, ciascuna con valori ammessi espliciti e controllo del tipo `DWORD` esistente.
+- **Backup preventivo e undo esplicito**: prima di ogni scrittura il valore precedente (o la sua assenza) viene salvato in SQLite (`settings_change_journal`, stato `Pending` → `Applied`); l'undo ripristina il valore esatto (o rimuove la chiave se assente) e rifiuta di sovrascrivere se rileva modifiche esterne (`BlockedConflict`).
+- **PolicyEngine, Kill Switch e audit**: conferma locale fail-closed via `PolicyEngine` per ogni modifica e ogni undo, rispetto del Kill Switch globale (in-process e `SharedKillSwitchState` cross-process) e audit solo-metadati in `settings_audit_log` (mai valori o percorsi del registro).

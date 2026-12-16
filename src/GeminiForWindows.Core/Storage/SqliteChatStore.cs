@@ -1,5 +1,8 @@
 using System.Globalization;
+using GeminiForWindows.Core.AgentLink;
+using GeminiForWindows.Core.Antigravity;
 using GeminiForWindows.Core.Gemini;
+using GeminiForWindows.Core.Settings;
 using GeminiForWindows.Core.Tools;
 using Microsoft.Data.Sqlite;
 
@@ -1043,6 +1046,160 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Inserts a settings change journal row (written BEFORE the registry is modified, holds the previous value for undo).
+    /// </summary>
+    public void InsertSettingsChange(SettingsChangeRecord change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO settings_change_journal (
+                change_id, setting_id, previous_existed, previous_value, new_value,
+                status, trigger_source, created_utc, undone_utc)
+            VALUES ($id, $setting, $prevExisted, $prev, $new, $status, $trigger, $created, $undone);
+            """;
+        cmd.Parameters.AddWithValue("$id", change.ChangeId);
+        cmd.Parameters.AddWithValue("$setting", change.SettingId);
+        cmd.Parameters.AddWithValue("$prevExisted", change.PreviousExisted ? 1 : 0);
+        cmd.Parameters.AddWithValue("$prev", change.PreviousValue.HasValue ? change.PreviousValue.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$new", change.NewValue);
+        cmd.Parameters.AddWithValue("$status", change.Status.ToString());
+        cmd.Parameters.AddWithValue("$trigger", change.TriggerSource);
+        cmd.Parameters.AddWithValue("$created", change.CreatedUtc.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$undone", change.UndoneUtc.HasValue
+            ? change.UndoneUtc.Value.ToString("O", CultureInfo.InvariantCulture)
+            : DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void UpdateSettingsChangeStatus(string changeId, SettingsChangeStatus status, DateTimeOffset? undoneUtc)
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE settings_change_journal
+            SET status = $status, undone_utc = $undone
+            WHERE change_id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", changeId);
+        cmd.Parameters.AddWithValue("$status", status.ToString());
+        cmd.Parameters.AddWithValue("$undone", undoneUtc.HasValue
+            ? undoneUtc.Value.ToString("O", CultureInfo.InvariantCulture)
+            : DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public SettingsChangeRecord? GetSettingsChange(string changeId) =>
+        QuerySettingsChanges("WHERE change_id = $id", 1, ("$id", changeId)).FirstOrDefault();
+
+    public SettingsChangeRecord? GetLatestUndoableSettingsChange() =>
+        QuerySettingsChanges("WHERE status IN ('Applied', 'Pending')", 1).FirstOrDefault();
+
+    public IReadOnlyList<SettingsChangeRecord> GetRecentSettingsChanges(int limit = 20) =>
+        QuerySettingsChanges(string.Empty, limit);
+
+    private List<SettingsChangeRecord> QuerySettingsChanges(string whereClause, int limit, params (string Name, object Value)[] parameters)
+    {
+        var entries = new List<SettingsChangeRecord>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT change_id, setting_id, previous_existed, previous_value, new_value,
+                   status, trigger_source, created_utc, undone_utc
+            FROM settings_change_journal
+            {whereClause}
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+        foreach ((string name, object value) in parameters)
+        {
+            cmd.Parameters.AddWithValue(name, value);
+        }
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new SettingsChangeRecord(
+                ChangeId: reader.GetString(0),
+                SettingId: reader.GetString(1),
+                PreviousExisted: reader.GetInt64(2) == 1,
+                PreviousValue: reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                NewValue: reader.GetInt32(4),
+                Status: Enum.Parse<SettingsChangeStatus>(reader.GetString(5)),
+                TriggerSource: reader.GetString(6),
+                CreatedUtc: DateTimeOffset.Parse(reader.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                UndoneUtc: reader.IsDBNull(8)
+                    ? null
+                    : DateTimeOffset.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// Metadata-only audit for reversible settings operations (no registry values, no paths).
+    /// </summary>
+    public void AppendSettingsAuditEntry(
+        string operation,
+        string triggerSource,
+        string settingId,
+        string? changeId,
+        string outcome,
+        string summary)
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO settings_audit_log (
+                timestamp_utc, operation, trigger_source, setting_id, change_id, outcome, summary)
+            VALUES ($ts, $op, $trigger, $setting, $change, $outcome, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$setting", settingId);
+        cmd.Parameters.AddWithValue("$change", changeId is null ? DBNull.Value : changeId);
+        cmd.Parameters.AddWithValue("$outcome", outcome);
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<SettingsAuditEntry> GetRecentSettingsAuditEntries(int limit = 20)
+    {
+        var entries = new List<SettingsAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, trigger_source, setting_id, change_id, outcome, summary
+            FROM settings_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new SettingsAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                TriggerSource: reader.GetString(3),
+                SettingId: reader.GetString(4),
+                ChangeId: reader.IsDBNull(5) ? null : reader.GetString(5),
+                Outcome: reader.GetString(6),
+                Summary: reader.GetString(7)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1235,6 +1392,33 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_antigravity_cli_audit_log_ts
                 ON antigravity_cli_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS settings_change_journal (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                change_id TEXT NOT NULL UNIQUE,
+                setting_id TEXT NOT NULL,
+                previous_existed INTEGER NOT NULL,
+                previous_value INTEGER NULL,
+                new_value INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                created_utc TEXT NOT NULL,
+                undone_utc TEXT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS settings_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                setting_id TEXT NOT NULL,
+                change_id TEXT NULL,
+                outcome TEXT NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_settings_audit_log_ts
+                ON settings_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }
