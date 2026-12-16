@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 16 — Antigravity CLI (2026-12-16)
+- Va bene: opt-in con allowlist vuote di default, guard fail-closed su eseguibile e workspace con blocco shell/symlink/traversal, ArgumentList tipizzati mai shell libera, conferma locale obbligatoria DestructiveOrAdmin, timeout con kill albero processi, kill switch in-process e cross-process, output redatto/troncato, audit soli metadati, 79/79 test riportati. Fase 4 chiusa con i merge di Task 15 e 16.
+- Da correggere: niente di bloccante nel codice. Attenzione ai merge: Task 15 in conflitto e Task 16 partito prima del merge del 15, verificare PROGRESS/REVIEW/TASKS e MainWindow/SqliteChatStore dopo la risoluzione, non mergiare alla cieca.
+- Prossimo task consigliato: Fase 5, Task 17 impostazioni Windows reversibili con undo, solo operazioni da lista chiusa con valore precedente salvato.
+- Verdetto: approvato, merge a Lorenzo dopo verifica post-conflitti.
+
 ## Revisione task 14 — Server MCP locale (2026-12-16)
 - Va bene: trasporto solo stdio, nessuna porta di rete; stessi registry chiuso, policy fail-closed, conferme con default No e kill switch condiviso cross-process con l'app; output redatti e troncati come nel function calling; audit MCP con soli metadati; modalità read-only/deny fail-closed; 71/71 test riportati e smoke end-to-end via pipe.
 - Da correggere: niente di bloccante. Collegamento live da Antigravity e dialogo di conferma interattivo a Lorenzo.
