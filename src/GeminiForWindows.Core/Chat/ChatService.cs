@@ -1,6 +1,9 @@
+using System.Text.Json;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
+using GeminiForWindows.Core.Security;
 using GeminiForWindows.Core.Storage;
+using GeminiForWindows.Core.Tools;
 
 namespace GeminiForWindows.Core.Chat;
 
@@ -10,16 +13,22 @@ public sealed record ChatTurnResult(
     GeminiChatResult ApiResult);
 
 /// <summary>
-/// Coordinates Gemini API text chat, local SQLite conversation persistence, and non-sensitive API audit logging.
+/// Coordinates Gemini API text chat, bounded function calling over typed tools, local SQLite persistence, and audit logging.
 /// </summary>
 public sealed class ChatService(
     GeminiApiKeyStore keyStore,
     GeminiClient geminiClient,
-    SqliteChatStore store)
+    SqliteChatStore store,
+    ToolRegistry? toolRegistry = null,
+    int maxToolRounds = 4)
 {
     private readonly GeminiApiKeyStore _keyStore = keyStore ?? throw new ArgumentNullException(nameof(keyStore));
     private readonly GeminiClient _geminiClient = geminiClient ?? throw new ArgumentNullException(nameof(geminiClient));
     private readonly SqliteChatStore _store = store ?? throw new ArgumentNullException(nameof(store));
+    private readonly ToolRegistry? _toolRegistry = toolRegistry;
+    private readonly int _maxToolRounds = maxToolRounds > 0
+        ? maxToolRounds
+        : throw new ArgumentOutOfRangeException(nameof(maxToolRounds), "maxToolRounds deve essere positivo.");
 
     public ChatConversation EnsureActiveConversation() =>
         _store.GetLatestConversation() ?? _store.CreateConversation();
@@ -32,6 +41,9 @@ public sealed class ChatService(
 
     public IReadOnlyList<ApiAuditEntry> GetRecentAuditEntries(int limit = 20) =>
         _store.GetRecentAuditEntries(limit);
+
+    public IReadOnlyList<ToolAuditEntry> GetRecentToolAuditEntries(int limit = 20) =>
+        _store.GetRecentToolAuditEntries(limit);
 
     public async Task<GeminiConnectionResult> TestConnectionAsync(CancellationToken cancellationToken = default)
     {
@@ -88,27 +100,139 @@ public sealed class ChatService(
             return new ChatTurnResult(savedUserMessage, null, dpapiError);
         }
 
+        IReadOnlyList<ToolDefinition>? tools = _toolRegistry?.Definitions;
         GeminiChatResult apiResult = await _geminiClient
             .SendChatMessageAsync(
                 resolution.ApiKey,
                 savedUserMessage.Content,
                 model,
                 conversation.LastInteractionId,
+                tools,
                 cancellationToken)
             .ConfigureAwait(false);
 
         _store.AppendAuditEntry("chat", apiResult.Model, apiResult.IsSuccess, apiResult.HttpStatusCode, apiResult.ErrorKind);
 
-        ChatMessage? savedAssistantMessage = null;
-        if (apiResult.IsSuccess && !string.IsNullOrWhiteSpace(apiResult.ReplyText))
+        int rounds = 0;
+        while (apiResult.IsSuccess && apiResult.FunctionCalls is { Count: > 0 })
         {
-            savedAssistantMessage = _store.AddMessage(conversation.Id, "model", apiResult.ReplyText, apiResult.Model);
+            if (rounds >= _maxToolRounds)
+            {
+                apiResult = new GeminiChatResult(
+                    IsSuccess: false,
+                    Model: apiResult.Model,
+                    Message: $"Limite massimo di chiamate agli strumenti ({_maxToolRounds}) raggiunto per questo turno.",
+                    ErrorKind: GeminiConnectionErrorKind.ApiError,
+                    HttpStatusCode: apiResult.HttpStatusCode);
+                break;
+            }
+
+            if (string.IsNullOrWhiteSpace(apiResult.InteractionId))
+            {
+                apiResult = new GeminiChatResult(
+                    IsSuccess: false,
+                    Model: apiResult.Model,
+                    Message: "Risposta Gemini incompleta: Interaction ID mancante per proseguire il tool calling.",
+                    ErrorKind: GeminiConnectionErrorKind.ApiError,
+                    HttpStatusCode: apiResult.HttpStatusCode);
+                break;
+            }
+
+            List<GeminiFunctionResult> toolResults = await ExecuteToolCallsAsync(
+                conversation.Id,
+                apiResult.FunctionCalls,
+                resolution.ApiKey,
+                cancellationToken).ConfigureAwait(false);
+
+            apiResult = await _geminiClient
+                .SendToolResultsAsync(
+                    resolution.ApiKey,
+                    toolResults,
+                    apiResult.InteractionId,
+                    model,
+                    tools,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            _store.AppendAuditEntry("chat_tool_followup", apiResult.Model, apiResult.IsSuccess, apiResult.HttpStatusCode, apiResult.ErrorKind);
+            rounds++;
+        }
+
+        ChatMessage? savedAssistantMessage = null;
+        if (apiResult.IsSuccess)
+        {
             if (!string.IsNullOrWhiteSpace(apiResult.InteractionId))
             {
                 _store.UpdateLastInteractionId(conversation.Id, apiResult.InteractionId);
             }
+
+            if (!string.IsNullOrWhiteSpace(apiResult.ReplyText))
+            {
+                savedAssistantMessage = _store.AddMessage(conversation.Id, "model", apiResult.ReplyText, apiResult.Model);
+            }
         }
 
         return new ChatTurnResult(savedUserMessage, savedAssistantMessage, apiResult);
+    }
+
+    private async Task<List<GeminiFunctionResult>> ExecuteToolCallsAsync(
+        string conversationId,
+        IReadOnlyList<GeminiFunctionCall> calls,
+        string? activeApiKey,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<GeminiFunctionResult>(calls.Count);
+        foreach (GeminiFunctionCall call in calls)
+        {
+            if (_toolRegistry is null || !_toolRegistry.TryGetTool(call.Name, out IAgentTool? tool) || tool is null)
+            {
+                _store.AppendToolAuditEntry(
+                    conversationId,
+                    call.Name,
+                    ToolRiskLevel.DestructiveOrAdmin,
+                    isSuccess: false,
+                    wasTruncated: false,
+                    outputLength: 0,
+                    summary: "ToolNotAllowed");
+                results.Add(new GeminiFunctionResult(call.CallId, call.Name, """{"error":"Strumento non consentito."}"""));
+                continue;
+            }
+
+            ToolExecutionResult execResult;
+            try
+            {
+                execResult = await tool.ExecuteAsync(call.Arguments, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                execResult = new ToolExecutionResult(false, string.Empty, ex.Message);
+            }
+
+            string rawPayload = execResult.IsSuccess
+                ? execResult.Output
+                : JsonSerializer.Serialize(new { error = execResult.ErrorMessage ?? "Errore esecuzione strumento." });
+
+            SanitizedToolOutput sanitized = ToolOutputSanitizer.Sanitize(rawPayload, activeApiKey);
+            string auditSummary = execResult.IsSuccess
+                ? (sanitized.WasTruncated ? "OK (Truncated)" : "OK")
+                : "ExecutionError";
+
+            _store.AppendToolAuditEntry(
+                conversationId,
+                tool.Definition.Name,
+                tool.Definition.RiskLevel,
+                execResult.IsSuccess,
+                sanitized.WasTruncated,
+                sanitized.OriginalLength,
+                auditSummary);
+
+            results.Add(new GeminiFunctionResult(call.CallId, call.Name, sanitized.Text));
+        }
+
+        return results;
     }
 }

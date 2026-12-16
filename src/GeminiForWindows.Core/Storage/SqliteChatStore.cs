@@ -1,5 +1,6 @@
 using System.Globalization;
 using GeminiForWindows.Core.Gemini;
+using GeminiForWindows.Core.Tools;
 using Microsoft.Data.Sqlite;
 
 namespace GeminiForWindows.Core.Storage;
@@ -27,6 +28,17 @@ public sealed record ApiAuditEntry(
     bool IsSuccess,
     int? HttpStatusCode,
     string ErrorKind,
+    string Summary);
+
+public sealed record ToolAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string? ConversationId,
+    string ToolName,
+    string RiskLevel,
+    bool IsSuccess,
+    bool WasTruncated,
+    int OutputLength,
     string Summary);
 
 /// <summary>
@@ -272,6 +284,66 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    public void AppendToolAuditEntry(
+        string? conversationId,
+        string toolName,
+        ToolRiskLevel riskLevel,
+        bool isSuccess,
+        bool wasTruncated,
+        int outputLength,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO tool_audit_log (timestamp_utc, conversation_id, tool_name, risk_level, is_success, was_truncated, output_length, summary)
+            VALUES ($ts, $convId, $tool, $risk, $ok, $trunc, $len, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$convId", (object?)conversationId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$tool", toolName);
+        cmd.Parameters.AddWithValue("$risk", riskLevel.ToString());
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$trunc", wasTruncated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$len", Math.Max(0, outputLength));
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ToolAuditEntry> GetRecentToolAuditEntries(int limit = 20)
+    {
+        var entries = new List<ToolAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, conversation_id, tool_name, risk_level, is_success, was_truncated, output_length, summary
+            FROM tool_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ToolAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                ConversationId: reader.IsDBNull(2) ? null : reader.GetString(2),
+                ToolName: reader.GetString(3),
+                RiskLevel: reader.GetString(4),
+                IsSuccess: reader.GetInt32(5) == 1,
+                WasTruncated: reader.GetInt32(6) == 1,
+                OutputLength: reader.GetInt32(7),
+                Summary: reader.GetString(8)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -314,6 +386,21 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_api_audit_log_ts
                 ON api_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS tool_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                conversation_id TEXT NULL,
+                tool_name TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                was_truncated INTEGER NOT NULL,
+                output_length INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_tool_audit_log_ts
+                ON tool_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

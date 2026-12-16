@@ -54,4 +54,8 @@ Per verificare la connessione free tier:
 
 ## Storico Chat e Audit Log (SQLite)
 
-Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`). L'audit log registra solo timestamp UTC, operazione, modello, esito/codice HTTP ed error kind — mai la chiave API né il contenuto dei messaggi.
+Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, esito, eventuale troncamento) — mai la chiave API né contenuti o output grezzi.
+
+## Strumenti Windows tipizzati (Fase 0)
+
+In sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera): `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM con filtro opzionale), `list_services` (servizi Windows filtrati per stato e nome). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
