@@ -189,7 +189,7 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:SymbolIcon Symbol="Chat24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
                                     <StackPanel>
-                                        <TextBlock Text="Chat Gemini" FontSize="13" />
+                                        <TextBlock Text="Grail Chat" FontSize="13" />
                                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                             <Ellipse x:Name="NavChatDot" Width="7" Height="7" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
                                             <TextBlock x:Name="NavChatSub" Text="Non configurata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -342,7 +342,7 @@
                             <Ellipse x:Name="MenuGeminiDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#EF4444" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Key20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="1. Chiave Gemini" FontSize="12.5" VerticalAlignment="Center" />
+                                <TextBlock Text="1. Modelli AI (Groq e Gemini)" FontSize="12.5" VerticalAlignment="Center" />
                             </StackPanel>
                         </DockPanel>
                     </Button>

@@ -23,6 +23,7 @@ public static partial class SecretRedactor
         }
 
         result = GitHubTokenRegex().Replace(result, Placeholder);
+        result = GroqKeyRegex().Replace(result, Placeholder);
         result = BearerTokenRegex().Replace(result, $"Bearer {Placeholder}");
         return result;
     }
@@ -48,6 +49,9 @@ public static partial class SecretRedactor
 
     [GeneratedRegex(@"\b(?:github_pat_[A-Za-z0-9_]{10,}|gh[pousr]_[A-Za-z0-9]{16,})\b", RegexOptions.IgnoreCase)]
     private static partial Regex GitHubTokenRegex();
+
+    [GeneratedRegex(@"\bgsk_[A-Za-z0-9_\-]{16,}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex GroqKeyRegex();
 
     [GeneratedRegex(@"(?i)\bBearer\s+[A-Za-z0-9_\-\.=]{8,}")]
     private static partial Regex BearerTokenRegex();

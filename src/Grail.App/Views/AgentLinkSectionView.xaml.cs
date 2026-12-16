@@ -221,7 +221,7 @@ public partial class AgentLinkSectionView : UserControl
             IReadOnlyList<SnapshotChainEntry> chain = await _snapshotService.GetChainEntriesAsync();
             if (chain.Count == 0)
             {
-                AgentLinkStatusText.Text = "Nessun report PC trovato: crea prima un report dalla Chat Gemini o dalla scheda Report GitHub.";
+                AgentLinkStatusText.Text = "Nessun report PC trovato: crea prima un report da Grail Chat o dalla scheda Report GitHub.";
                 return;
             }
 

@@ -19,6 +19,7 @@ using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
 using Grail.Core.Gemini;
+using Grail.Core.Groq;
 using Grail.Core.Policy;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
@@ -46,6 +47,7 @@ public partial class MainWindow : FluentWindow
     };
 
     private readonly GeminiApiKeyStore _keyStore;
+    private readonly GroqApiKeyStore _groqKeyStore;
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
     private readonly SystemSnapshotService _snapshotService;
@@ -75,7 +77,9 @@ public partial class MainWindow : FluentWindow
 
         var dpapiProtector = new DpapiByteProtector();
         _keyStore = new GeminiApiKeyStore(dpapiProtector);
+        _groqKeyStore = new GroqApiKeyStore(dpapiProtector);
         var geminiClient = new GeminiClient(SharedHttpClient);
+        var groqClient = new GroqClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
         _snapshotService = new SystemSnapshotService(new WindowsSystemSnapshotCollector(), chatStore);
         _syncConfigStore = new ReportSyncConfigStore(dpapiProtector);
@@ -155,7 +159,9 @@ public partial class MainWindow : FluentWindow
             geminiClient,
             chatStore,
             toolRegistry,
-            policyEngine: policyEngine);
+            policyEngine: policyEngine,
+            groqKeyStore: _groqKeyStore,
+            groqClient: groqClient);
 
         _trayIcon = new TrayIconController(
             onToggleWindow: () => Dispatcher.Invoke(ToggleWindowVisibility),
@@ -196,7 +202,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
         TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
 
-        ChatView.Initialize(_keyStore, _chatService, _voiceService, _snapshotService, _syncService);
+        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
 
@@ -243,6 +249,7 @@ public partial class MainWindow : FluentWindow
 
         GuidedSettingsView.Initialize(
             _keyStore,
+            _groqKeyStore,
             _chatService,
             _syncService,
             _backupScheduler,
@@ -261,7 +268,7 @@ public partial class MainWindow : FluentWindow
         AgentLinkView.PrefillBackendUrlIfEmpty(resolvedOnlineBackend);
         GuidedSettingsView.PrefillBackendUrlIfEmpty(resolvedOnlineBackend);
 
-        // Sezione iniziale: Chat Gemini aperta di default
+        // Sezione iniziale: Grail Chat aperta di default
         SelectSection("chat");
 
         // Avvio servizi automatici opzionali (solo-online: nessun processo locale)
@@ -657,19 +664,19 @@ public partial class MainWindow : FluentWindow
 
     private void UpdateSidebarStatuses()
     {
-        FeatureStatusReport gemini = GuidedSetupHelper.EvaluateGeminiStatus(_keyStore);
+        FeatureStatusReport chat = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore);
         FeatureStatusReport github = GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService);
         FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
         FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
         FeatureStatusReport frontend = GuidedSetupHelper.EvaluateOnlineDashboardStatus(_onlineEndpointsStore);
 
-        ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, gemini);
+        ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, chat);
         ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, github);
         ApplySidebarItemStatus(NavAgyButton, NavAgyDot, NavAgySub, agy);
         ApplySidebarItemStatus(NavAgentLinkButton, NavAgentLinkDot, NavAgentLinkSub, agentLink);
         ApplySidebarItemStatus(NavFrontendButton, NavFrontendDot, NavFrontendSub, frontend);
 
-        MenuGeminiDot.Fill = MapHealthDot(gemini.State);
+        MenuGeminiDot.Fill = MapHealthDot(chat.State);
         MenuGitHubDot.Fill = MapHealthDot(github.State);
         MenuAgyDot.Fill = MapHealthDot(agy.State);
         MenuAgentLinkDot.Fill = MapHealthDot(agentLink.State);
@@ -692,29 +699,17 @@ public partial class MainWindow : FluentWindow
 
     private void UpdateGeminiTopBarStatus()
     {
-        try
+        FeatureStatusReport status = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore);
+        StatusDotTone tone = status.State switch
         {
-            ApiKeyResolution resolution = _keyStore.ResolveApiKey();
-            string model = _keyStore.ResolveModel();
-            if (resolution.IsConfigured)
-            {
-                TopStatusBar.SetGeminiStatus(
-                    StatusDotTone.Green,
-                    $"Gemini API: pronto.\nModello attivo: {model}.");
-            }
-            else
-            {
-                TopStatusBar.SetGeminiStatus(
-                    StatusDotTone.Red,
-                    "Gemini API: non configurato.\nInserisci la tua chiave API nella sezione Chat Gemini.");
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            TopStatusBar.SetGeminiStatus(
-                StatusDotTone.Red,
-                "Gemini API: chiave non leggibile.\nReinserisci la chiave nella sezione Chat Gemini.");
-        }
+            FeatureHealthState.Active => StatusDotTone.Green,
+            FeatureHealthState.Misconfigured => StatusDotTone.Amber,
+            _ => StatusDotTone.Red
+        };
+
+        TopStatusBar.SetGeminiStatus(
+            tone,
+            $"Grail Chat (Modelli AI): {status.ShortStatusLabel}.\n{status.DetailedReason}");
     }
 
     private void UpdateGitHubSyncTopBarStatus()
@@ -858,6 +853,19 @@ public partial class MainWindow : FluentWindow
         catch
         {
             // Ignore read errors while gathering extra secrets.
+        }
+
+        try
+        {
+            ApiKeyResolution groq = _groqKeyStore.ResolveApiKey();
+            if (groq.IsConfigured)
+            {
+                secrets.Add(groq.ApiKey);
+            }
+        }
+        catch
+        {
+            // Ignore read errors.
         }
 
         try

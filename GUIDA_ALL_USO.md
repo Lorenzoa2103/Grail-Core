@@ -20,7 +20,7 @@ segreto nel repo: chiavi in variabili d'ambiente o DPAPI, mai in chat o nei log.
   PowerShell e verifica `node --version` e `npm --version`.
   Se PowerShell blocca `npm.ps1` (policy di esecuzione): usa `npm.cmd`, oppure una
   volta sola `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-- Una chiave Gemini API (free tier) da Google AI Studio.
+- Una chiave gratuita **Groq** da `console.groq.com` (opzionale, consigliata come primo modello della scala di **Grail Chat**) e/o una chiave gratuita **Gemini API** da Google AI Studio (per fallback automatico e voce **Gemini Live**).
 - Opzionale, per la sync cifrata: repo GitHub privato dedicato (es. `Grail-Reports`),
   token fine-grained limitato a quel repo (Contents lettura/scrittura) e passphrase
   di recovery conservata fuori dal PC (password manager).
@@ -44,19 +44,28 @@ l'app è ancora viva in tray: chiudila da lì o con
 
 ### Prima configurazione
 
-1. Apri la sezione di configurazione chiave Gemini.
-2. Incolla la chiave API e salva: finisce protetta con DPAPI in
-   `%LOCALAPPDATA%\Grail\`, mai nel repo. In alternativa variabile
-   d'ambiente `GRAIL_GEMINI_API_KEY`.
-3. Usa il test di connessione: deve rispondere ok col modello free tier di default
-   (sovrascrivibile con `GRAIL_GEMINI_MODEL`).
+1. Apri **Impostazioni → 1. Modelli AI (Groq e Gemini)**.
+2. **Groq (opzionale, consigliato)**: clicca *Apri Groq Console* (`console.groq.com/keys`),
+   crea una chiave gratuita, incollala e clicca *Salva Groq* (protetta con DPAPI in
+   `%LOCALAPPDATA%\Grail\groq_api_key.dpapi`, oppure variabile d'ambiente
+   `GRAIL_GROQ_API_KEY`). Modello predefinito: `openai/gpt-oss-120b` (modificabile
+   dalle impostazioni o tramite `GRAIL_GROQ_MODEL`). Se manca la chiave Groq,
+   **Grail Chat** parte direttamente da Gemini senza errori.
+3. **Gemini (fallback chat e voce Gemini Live)**: clicca *Apri Google AI Studio*,
+   crea la chiave gratuita, incollala e clicca *Salva Gemini* (protetta con DPAPI in
+   `%LOCALAPPDATA%\Grail\gemini_api_key.dpapi`, oppure variabile d'ambiente
+   `GRAIL_GEMINI_API_KEY`).
+4. Usa *Verifica Groq* e *Verifica Gemini* per controllare subito i collegamenti.
 
 ### UI e funzionalità
 
-- **Chat**: conversazione testuale con Gemini, storico in SQLite locale. Il modello
-  può chiamare strumenti tipizzati (stato sistema, processi, servizi, app installate,
-  startup, Event Log, snapshot, diff, verifica hash chain): letture libere, azioni
-  rischiose solo dopo tua conferma in finestra modale con default "No".
+- **Grail Chat (scala AI automatica)**: conversazione testuale con storico e sessioni
+  in SQLite locale. Prova automaticamente i modelli gratuiti in cascata:
+  **Groq (`openai/gpt-oss-120b`) → `gemini-3.8-flash` → `gemini-3.5-flash-lite`**.
+  In caso di errore o quota esaurita (HTTP 429) scende automaticamente al modello
+  successivo. Ogni risposta mostra un'etichetta discreta con il modello esatto che ha
+  risposto. Tutti i modelli della scala usano lo stesso registro chiuso di strumenti PC,
+  la stessa policy, le conferme locali con default "No" e lo Stop emergenza.
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.

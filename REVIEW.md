@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 25C — Grail Chat scala AI (2026-12-16)
+- Va bene: provider Groq con chiave protetta e redazione gsk_, cascata Groq -> Gemini 3.8 Flash -> 3.5 Flash-Lite su errore/quota senza rieseguire tool, badge modello su ogni risposta, tool identici su tutti i modelli, avvio diretto da Gemini senza chiave Groq, rinomina Grail Chat, 130/130 test riportati.
+- Da correggere: niente di bloccante. Prova live con chiave Groq reale a Lorenzo.
+- Prossimo task consigliato: Fase 9, Task 26 navigazione file in sola lettura.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 25B — Riallineamento solo-online (2026-12-16)
 - Va bene: rimozione completa supervisione processi locali ed email accensione con verifica zero riferimenti morti, configurazione indirizzi online validata HTTPS, app unico componente sul PC con invio stato/report e AgentLink invariati, topbar con 6 pallini solo-online, guida aggiornata, 124/124 test riportati.
 - Da correggere: niente di bloccante. Lorenzo imposta i suoi domini reali Render/Cloudflare nella scheda Dashboard Web.

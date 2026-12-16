@@ -33,6 +33,7 @@ public sealed record FeatureStatusReport(
 /// </summary>
 public static partial class GuidedSetupHelper
 {
+    public const string GroqConsoleKeysUrl = "https://console.groq.com/keys";
     public const string GoogleAiStudioApiKeyUrl = "https://aistudio.google.com/apikey";
     public const string GitHubNewRepoUrl = "https://github.com/new";
     public const string GitHubFineGrainedTokensUrl = "https://github.com/settings/personal-access-tokens/new";
@@ -174,6 +175,99 @@ public static partial class GuidedSetupHelper
         {
             CryptographicOperations.ZeroMemory(bytes);
         }
+    }
+
+    public static FeatureStatusReport EvaluateGroqStatus(GroqApiKeyStore groqKeyStore)
+    {
+        ArgumentNullException.ThrowIfNull(groqKeyStore);
+        try
+        {
+            ApiKeyResolution resolution = groqKeyStore.ResolveApiKey();
+            if (resolution.IsConfigured)
+            {
+                return new FeatureStatusReport(
+                    "chat",
+                    "gemini",
+                    FeatureHealthState.Active,
+                    "Attiva",
+                    $"Chiave Groq configurata (modello {groqKeyStore.ResolveModel()}, primo della scala AI).");
+            }
+
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.NotConfigured,
+                "Non configurata (opzionale)",
+                "Manca la chiave Groq: Grail Chat partirà direttamente da Gemini senza errori.");
+        }
+        catch (InvalidOperationException)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Misconfigured,
+                "Configurata male",
+                "La chiave Groq salvata non è leggibile: reinseriscila nelle Impostazioni guidate.");
+        }
+    }
+
+    public static FeatureStatusReport EvaluateGrailChatStatus(
+        GeminiApiKeyStore geminiKeyStore,
+        GroqApiKeyStore? groqKeyStore = null)
+    {
+        ArgumentNullException.ThrowIfNull(geminiKeyStore);
+        FeatureStatusReport gemini = EvaluateGeminiStatus(geminiKeyStore);
+        FeatureStatusReport? groq = groqKeyStore is null ? null : EvaluateGroqStatus(groqKeyStore);
+
+        bool hasGroq = groq?.State == FeatureHealthState.Active;
+        bool hasGemini = gemini.State == FeatureHealthState.Active;
+
+        if (hasGroq && hasGemini)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Active,
+                "Attiva (Groq + Gemini)",
+                $"Scala AI completa: Groq ({groqKeyStore!.ResolveModel()}) → {GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel}. Voce: Gemini Live.");
+        }
+
+        if (hasGroq)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Active,
+                "Attiva (Groq)",
+                $"Grail Chat attiva su Groq ({groqKeyStore!.ResolveModel()}). Aggiungi anche Gemini per fallback automatico e voce Gemini Live.");
+        }
+
+        if (hasGemini)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Active,
+                "Attiva (Gemini)",
+                $"Chiave Groq assente: Grail Chat parte direttamente da Gemini ({GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel}). Voce: Gemini Live.");
+        }
+
+        if (gemini.State == FeatureHealthState.Misconfigured || groq?.State == FeatureHealthState.Misconfigured)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Misconfigured,
+                "Configurata male",
+                "Una delle chiavi salvate non è leggibile: reinseriscila nelle Impostazioni guidate.");
+        }
+
+        return new FeatureStatusReport(
+            "chat",
+            "gemini",
+            FeatureHealthState.NotConfigured,
+            "Non configurata",
+            "Inserisci almeno una chiave (Groq o Gemini) nelle Impostazioni guidate per usare Grail Chat.");
     }
 
     public static FeatureStatusReport EvaluateGeminiStatus(GeminiApiKeyStore keyStore)

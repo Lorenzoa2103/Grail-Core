@@ -20,7 +20,7 @@
                                Appearance="Primary"
                                Padding="10,4"
                                FontSize="12"
-                               ToolTip="Avvia una nuova conversazione vuota con Gemini."
+                               ToolTip="Avvia una nuova conversazione vuota in Grail Chat."
                                Click="NewChat_Click" />
                     <TextBlock Text="Sessioni"
                                FontSize="14"
@@ -97,12 +97,12 @@
                                Appearance="Secondary"
                                Icon="{ui:SymbolIcon Mic20}"
                                Padding="10,5"
-                               ToolTip="Attiva o ferma la conversazione vocale con Gemini. Il microfono si accende solo quando premi questo pulsante."
+                               ToolTip="Attiva o ferma la conversazione vocale (Gemini Live). Il microfono si accende solo quando premi questo pulsante."
                                Click="VoiceToggle_Click" />
                 </WrapPanel>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Chat Gemini" FontSize="20" FontWeight="Bold"
+                    <TextBlock Text="Grail Chat" FontSize="20" FontWeight="Bold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                VerticalAlignment="Center" />
                     <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="10,0,0,0"
@@ -117,48 +117,48 @@
                 </StackPanel>
             </DockPanel>
 
-            <!-- Configurazione chiave Gemini (collassabile, aperta solo se manca la chiave) -->
+            <!-- Configurazione rapida Modelli AI (collassabile, aperta solo se manca ogni chiave) -->
             <Expander x:Name="GeminiConfigExpander"
                       Grid.Row="1"
-                      Header="Collegamento Gemini (chiave di accesso e verifica)"
+                      Header="Modelli AI — Grail Chat (Groq e Gemini)"
                       Margin="0,0,0,10"
-                      ToolTip="Apri questa sezione per inserire o cambiare la chiave di accesso di Gemini e verificare il collegamento.">
+                      ToolTip="Apri questa sezione per controllare la scala AI (Groq → Gemini) o inserire la chiave Gemini.">
                 <Border Style="{StaticResource GrailCardStyle}" Margin="0,6,0,0">
                     <StackPanel>
                         <TextBlock x:Name="KeySourceText" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,2" />
-                        <TextBlock x:Name="ModelText" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                        <TextBlock x:Name="ModelText" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
 
-                        <TextBlock Text="Chiave personale Google AI Studio (protetta solo per il tuo account Windows):"
+                        <TextBlock Text="Chiave personale Google AI Studio (fallback chat e voce Gemini Live):"
                                    FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
                         <PasswordBox x:Name="ApiKeyPasswordBox" Height="32" Padding="8,4" Margin="0,0,0,10"
-                                     ToolTip="Incolla qui la chiave gratuita creata su Google AI Studio." />
+                                     ToolTip="Incolla qui la chiave gratuita creata su Google AI Studio. Per Groq apri la Configurazione guidata." />
 
                         <WrapPanel Margin="0,0,0,8">
-                            <ui:Button x:Name="SaveKeyButton" Content="Salva chiave"
+                            <ui:Button x:Name="SaveKeyButton" Content="Salva chiave Gemini"
                                        Appearance="Primary"
                                        Padding="12,6" Margin="0,0,8,4"
-                                       ToolTip="Salva la chiave in modo sicuro sul tuo PC."
+                                       ToolTip="Salva la chiave Gemini in modo sicuro sul tuo PC."
                                        Click="SaveKey_Click" />
                             <controls:HoldToConfirmButton x:Name="ClearKeyButton"
                                                           Content="Rimuovi chiave"
                                                           Margin="0,0,8,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave salvata su questo PC."
+                                                          ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Gemini salvata su questo PC."
                                                           HoldConfirmed="ClearKey_Click" />
-                            <ui:Button x:Name="TestConnectionButton" Content="Verifica collegamento"
+                            <ui:Button x:Name="TestConnectionButton" Content="Verifica Gemini"
                                        Appearance="Secondary"
                                        Padding="12,6" Margin="0,0,8,4"
                                        ToolTip="Invia una breve prova a Gemini per verificare che la chiave funzioni."
                                        Click="TestConnection_Click" />
-                            <ui:Button Content="Configurazione guidata"
+                            <ui:Button Content="Configura Groq e Gemini"
                                        Appearance="Secondary"
                                        Padding="12,6" Margin="0,0,0,4"
-                                       ToolTip="Apre la guida passo passo con il link diretto a Google AI Studio."
+                                       ToolTip="Apre la guida passo passo con i link diretti a Groq Console e Google AI Studio."
                                        Click="OpenGuidedGeminiSetup_Click" />
                         </WrapPanel>
 
                         <TextBlock x:Name="ConfigStatusText" TextWrapping="Wrap" FontSize="12"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="Pronto. Inserisci la tua chiave Gemini per iniziare a chattare." />
+                                   Text="Pronto. Configura Groq o Gemini per iniziare a usare Grail Chat." />
                     </StackPanel>
                 </Border>
             </Expander>
@@ -182,9 +182,26 @@
                                 <StackPanel>
                                     <DockPanel Margin="0,0,0,4">
                                         <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
-                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12.5"
-                                                   Foreground="{DynamicResource GrailAccentBrush}" />
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12.5"
+                                                       Foreground="{DynamicResource GrailAccentBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <Border Visibility="{Binding ModelBadgeVisibility}"
+                                                    CornerRadius="8"
+                                                    Padding="7,1.5"
+                                                    Margin="8,0,0,0"
+                                                    Background="#1E94A3B8"
+                                                    BorderBrush="#3D94A3B8"
+                                                    BorderThickness="1"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip="Modello AI che ha generato questa risposta.">
+                                                <TextBlock Text="{Binding ModelBadgeText}"
+                                                           FontSize="10.5"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
                                     </DockPanel>
                                     <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -199,7 +216,7 @@
             <controls:SkeletonPlaceholder x:Name="ChatResponseSkeleton"
                                           Grid.Row="3"
                                           Margin="0,8,0,0"
-                                          Caption="Gemini sta preparando la risposta..."
+                                          Caption="Grail sta preparando la risposta..."
                                           Visibility="Collapsed" />
 
             <!-- Barra invio messaggio -->
@@ -216,7 +233,7 @@
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
                          VerticalScrollBarVisibility="Auto"
-                         ToolTip="Scrivi una domanda o una richiesta per Gemini. Premi Invio per inviare, Shift+Invio per andare a capo."
+                         ToolTip="Scrivi una domanda o una richiesta per Grail Chat. Premi Invio per inviare, Shift+Invio per andare a capo."
                          PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
                 <ui:Button x:Name="SendButton"
                            Grid.Column="1"
@@ -227,7 +244,7 @@
                            Padding="18,0"
                            MinHeight="46"
                            FontWeight="SemiBold"
-                           ToolTip="Invia il messaggio a Gemini."
+                           ToolTip="Invia il messaggio a Grail Chat."
                            Click="SendMessage_Click" />
             </Grid>
 
