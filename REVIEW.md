@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 18 — Helper elevato (2026-12-16)
+- Va bene: helper separato requireAdministrator che serve una richiesta e si chiude, app mai admin; lista chiusa operazioni/servizi, protocollo schema chiuso validato lato helper come input non fidato, named pipe con DACL utente corrente e rifiuto client remoti, conferma DestructiveOrAdmin, kill switch, timeout, audit soli metadati. Implementato da Adolf Muser su richiesta di Lorenzo e mergiato da Lorenzo (PR #19) prima della verifica Windows.
+- Da correggere: build e test NON ancora rieseguiti su Windows: prima verifica da fare con Antigravity (build/test solution, UAC, stato/riavvio Spooler, exe helper accanto all'app). Finché non passa, Task 18 approvato nel design ma non verificato dal vivo.
+- Prossimo task consigliato: verifica build/test Task 18, poi Task 19 UI Automation, poi Fase 6 rinomina Grail.
+- Verdetto: approvato condizionato alla verifica Windows, merge già fatto da Lorenzo.
+
 ## Revisione task 17 — Impostazioni reversibili (2026-12-16)
 - Va bene: lista chiusa di 7 impostazioni HKCU DWORD, nessun admin/registro libero/shell, journal del valore precedente prima della scrittura, read-back con rollback, undo esatto con rifiuto conflitti esterni e doppi undo, conferma fail-closed per modifica e undo, kill switch in-process e cross-process, audit soli metadati, 94/94 test riportati. Grazie per il fix preliminare di build dopo i merge 15/16 risolti da Adolf: using mancanti e tag XAML malformato erano residui di quella risoluzione.
 - Da correggere: niente di bloccante. Prova live su una impostazione con undo a Lorenzo.
