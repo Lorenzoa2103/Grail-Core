@@ -3,14 +3,32 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:GeminiForWindows.App"
         mc:Ignorable="d"
-        Title="GeminiForWindows" Height="600" Width="900"
+        Title="GeminiForWindows" Height="480" Width="760"
         WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="GeminiForWindows — Fase 0"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   FontSize="20" />
-    </Grid>
+    <StackPanel Margin="24">
+        <TextBlock Text="GeminiForWindows — Configurazione API Gemini (Fase 0)"
+                   FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+        <TextBlock x:Name="KeySourceText" Margin="0,0,0,4" />
+        <TextBlock x:Name="ModelText" Margin="0,0,0,16" />
+
+        <TextBlock Text="Chiave API Google AI Studio (salvata cifrata con DPAPI utente corrente, mai nel repo):"
+                   Margin="0,0,0,6" />
+        <PasswordBox x:Name="ApiKeyPasswordBox" Height="30" Padding="6,4" Margin="0,0,0,10" />
+
+        <WrapPanel Margin="0,0,0,16">
+            <Button x:Name="SaveDpapiButton" Content="Salva in DPAPI"
+                    Padding="12,6" Margin="0,0,8,0" Click="SaveDpapi_Click" />
+            <Button x:Name="ClearDpapiButton" Content="Rimuovi DPAPI"
+                    Padding="12,6" Margin="0,0,8,0" Click="ClearDpapi_Click" />
+            <Button x:Name="TestConnectionButton" Content="Testa connessione Free Tier"
+                    Padding="12,6" Click="TestConnection_Click" />
+        </WrapPanel>
+
+        <Border BorderBrush="#CCCCCC" BorderThickness="1" Padding="12" Background="#FAFAFA">
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap"
+                       Text="Pronto. Inserisci una chiave API oppure usa GEMINI_API_KEY." />
+        </Border>
+    </StackPanel>
 </Window>
