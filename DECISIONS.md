@@ -20,3 +20,6 @@ Decisioni prese da Lorenzo il 15 dicembre 2026:
 
 ## 2026-12-16 — Host frontend: Cloudflare Pages
 - Dashboard Angular pubblicata su Cloudflare Pages (gratis, dominio stabile), backend su Render Free con CORS ristretto al dominio Pages. Scelta di Lorenzo tra Pages, Render Static Site, GitHub Pages e Vercel.
+
+## 2026-12-16 — Librerie grafiche Task 25
+- App WPF: WPF-UI (lepoco, MIT), stile Fluent Windows 11 con Mica/Acrylic e tema chiaro/scuro. Dashboard Angular: Spartan + Tailwind (MIT, stile shadcn). PrimeNG esclusa per licenza commerciale dal 2026. Requisiti Lorenzo: toggle squash, hold-to-confirm 1s sui delete, skeleton chat Gemini e AGY CLI, menu origin-aware almeno per le impostazioni.
