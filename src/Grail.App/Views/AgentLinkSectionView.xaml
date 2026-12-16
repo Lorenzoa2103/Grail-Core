@@ -1,0 +1,130 @@
+<UserControl x:Class="Grail.App.Views.AgentLinkSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,12">
+            <TextBlock Text="Muse / AgentLink" FontSize="20" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse (Adolf Muser) e controlla le sue indicazioni. Grail non apre porte sul PC e non esegue mai nulla senza il tuo consenso."
+                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- Azioni principali -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Azioni rapide" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <Button x:Name="SendAgentLinkReportButton" Content="Invia riepilogo"
+                                Padding="12,6" Margin="0,0,8,4" FontWeight="SemiBold"
+                                ToolTip="Invia a Muse un riepilogo sicuro e privo di dati sensibili dell'ultimo report del PC."
+                                Click="SendAgentLinkReport_Click" />
+                        <Button x:Name="PollAgentLinkButton" Content="Controlla indicazioni"
+                                Padding="12,6" Margin="0,0,0,4"
+                                ToolTip="Verifica subito se ci sono nuove indicazioni o suggerimenti da Muse."
+                                Click="PollAgentLink_Click" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Indicazioni ricevute -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Indicazioni ricevute" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,4" />
+                    <TextBlock Text="Le indicazioni in arrivo non vengono mai eseguite da sole: puoi esaminarle, applicarle con conferma o segnarle come lette."
+                               FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                    <ListBox x:Name="AgentLinkRepliesList"
+                             MinHeight="90"
+                             MaxHeight="180"
+                             BorderBrush="#CBD5E1"
+                             BorderThickness="1"
+                             Background="#FFFFFF"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,6" Background="#F8FAFC">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <Button Content="Applica (chiede conferma)" Padding="8,4" Margin="0,0,6,0"
+                                                    ToolTip="Passa l'indicazione alla chat Gemini chiedendo conferma prima di qualsiasi azione."
+                                                    Tag="{Binding Reply}" Click="ApplyAgentLinkReply_Click" />
+                                            <Button Content="Segna come letta" Padding="8,4"
+                                                    ToolTip="Conferma la lettura e rimuovi l'indicazione dall'elenco."
+                                                    Tag="{Binding Reply}" Click="AckAgentLinkReply_Click" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="12" Foreground="#0F172A" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PreviewText}" FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+
+            <!-- Configurazione ponte -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="Configurazione collegamento" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,10">
+                        <CheckBox x:Name="AgentLinkEnabledCheckBox" Margin="0,0,16,4"
+                                  Content="Abilita collegamento Muse / AgentLink"
+                                  ToolTip="Attiva la comunicazione in uscita verso il tuo backend personale."
+                                  Click="AgentLinkEnabledCheckBox_Click" />
+                        <CheckBox x:Name="AgentLinkAutoPollCheckBox" Margin="0,0,0,4"
+                                  Content="Controlla automaticamente le nuove indicazioni"
+                                  ToolTip="Verifica periodicamente se ci sono nuove indicazioni, senza eseguirle mai da sola."
+                                  Click="AgentLinkAutoPollCheckBox_Click" />
+                    </WrapPanel>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Indirizzo server backend:" FontSize="11.5" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkUrlTextBox" Height="28" Padding="6,4"
+                                     ToolTip="Indirizzo del backend Grail (es. http://localhost:5080 oppure il tuo indirizzo Render HTTPS)." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Nome di questo PC:" FontSize="11.5" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkDeviceIdTextBox" Height="28" Padding="6,4" Text="primary-pc"
+                                     ToolTip="Nome identificativo del tuo computer nei riepiloghi inviati a Muse." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Controllo (sec):" FontSize="11.5" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkPollSecondsTextBox" Height="28" Padding="6,4" Text="60"
+                                     ToolTip="Ogni quanti secondi verificare nuove indicazioni quando il controllo automatico è attivo." />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Chiave di accesso AgentLink (salvata in modo sicuro solo per il tuo account Windows):"
+                               FontSize="11.5" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="AgentLinkApiKeyPasswordBox" Height="28" Padding="6,4" Margin="0,0,0,10"
+                                 ToolTip="Inserisci la chiave dedicata al collegamento con Muse (diversa dalla chiave client della dashboard)." />
+
+                    <WrapPanel>
+                        <Button x:Name="SaveAgentLinkConfigButton" Content="Salva configurazione"
+                                Padding="12,6" Margin="0,0,8,4"
+                                ToolTip="Salva indirizzo server, nome PC, intervallo e chiave AgentLink."
+                                Click="SaveAgentLinkConfig_Click" />
+                        <Button x:Name="RevokeAgentLinkKeyButton" Content="Revoca chiave"
+                                Padding="12,6" Margin="0,0,0,4"
+                                ToolTip="Disattiva subito questa chiave sul server e la rimuove da questo PC."
+                                Click="RevokeAgentLinkKey_Click" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="AgentLinkStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
+                       Text="Collegamento Muse / AgentLink disattivato." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

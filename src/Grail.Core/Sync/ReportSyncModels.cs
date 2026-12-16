@@ -77,13 +77,26 @@ public sealed record ReportSyncSettings(
     [property: JsonPropertyName("enabled")] bool Enabled,
     [property: JsonPropertyName("owner")] string Owner,
     [property: JsonPropertyName("repository")] string Repository,
-    [property: JsonPropertyName("branch")] string Branch)
+    [property: JsonPropertyName("branch")] string Branch,
+    [property: JsonPropertyName("auto_backup_enabled")] bool AutoBackupEnabled = false,
+    [property: JsonPropertyName("auto_backup_interval_hours")] int AutoBackupIntervalHours = ReportSyncSettings.DefaultAutoBackupIntervalHours)
 {
+    public const int DefaultAutoBackupIntervalHours = 24;
+    public const int MinAutoBackupIntervalHours = 1;
+    public const int MaxAutoBackupIntervalHours = 168;
+
     public static ReportSyncSettings Default => new(
         Enabled: false,
         Owner: string.Empty,
         Repository: string.Empty,
-        Branch: "main");
+        Branch: "main",
+        AutoBackupEnabled: false,
+        AutoBackupIntervalHours: DefaultAutoBackupIntervalHours);
+
+    public static int NormalizeAutoBackupIntervalHours(int hours) =>
+        hours < MinAutoBackupIntervalHours || hours > MaxAutoBackupIntervalHours
+            ? DefaultAutoBackupIntervalHours
+            : hours;
 
     [JsonIgnore]
     public bool HasRepositoryTarget =>

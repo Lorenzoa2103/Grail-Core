@@ -1,0 +1,138 @@
+<UserControl x:Class="Grail.App.Views.GitHubSyncSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,12">
+            <TextBlock Text="Repository Report GitHub" FontSize="20" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Text="Salva copie protette dei report del tuo PC sul tuo repository GitHub privato e verifica che siano sempre ripristinabili."
+                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- Stato connessione con check verde -->
+            <Border x:Name="ConnectionBanner" CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
+                    Background="#FFF8E1" BorderBrush="#FFE082" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="ConnectionIconText" Text="○" FontSize="16" FontWeight="Bold"
+                               Foreground="#8D6E00" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock x:Name="ConnectionTitleText" Text="Repository GitHub non ancora connesso"
+                                   FontSize="14" FontWeight="SemiBold" Foreground="#8D6E00" />
+                        <TextBlock x:Name="ConnectionSubtitleText" FontSize="12" Foreground="#5D4037" TextWrapping="Wrap"
+                                   Text="Attiva la sincronizzazione e completa i dati del repository qui sotto." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Azioni rapide -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Azioni rapide" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <Button x:Name="SyncNowButton" Content="Sincronizza ora"
+                                Padding="12,6" Margin="0,0,8,6" FontWeight="SemiBold"
+                                ToolTip="Cifra e invia subito l'ultimo report del PC sul tuo repository GitHub privato."
+                                Click="SyncNow_Click" />
+                        <Button x:Name="RestoreVerifyButton" Content="Verifica / Ripristina ultimo"
+                                Padding="12,6" Margin="0,0,8,6"
+                                ToolTip="Scarica l'ultimo report da GitHub e verifica in memoria che sia leggibile e integro usando la tua frase segreta."
+                                Click="RestoreVerify_Click" />
+                        <Button x:Name="CreateSnapshotButton" Content="Crea nuovo report PC"
+                                Padding="12,6" Margin="0,0,8,6"
+                                ToolTip="Raccoglie subito un nuovo report aggiornato dello stato del PC."
+                                Click="CreateSnapshot_Click" />
+                        <Button x:Name="CheckDiffButton" Content="Controlla modifiche"
+                                Padding="12,6" Margin="0,0,0,6"
+                                ToolTip="Verifica l'integrità dei report locali e mostra cosa è cambiato rispetto al precedente."
+                                Click="CheckDiff_Click" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Backup automatici periodici -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Backup automatici periodici" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,6" />
+                    <CheckBox x:Name="AutoBackupEnabledCheckBox"
+                              Content="Esegui backup automatici periodici dello stato del PC su GitHub"
+                              Margin="0,0,0,8"
+                              ToolTip="Quando è attivo, Grail crea e sincronizza automaticamente un report protetto a intervalli regolari."
+                              Click="AutoBackupSettingsChanged_Click" />
+                    <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
+                        <TextBlock Text="Frequenza backup:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12.5" />
+                        <ComboBox x:Name="AutoBackupIntervalComboBox" Width="210" Height="28" Margin="0,0,8,0"
+                                  DisplayMemberPath="Label"
+                                  ToolTip="Scegli ogni quanto tempo creare e caricare un nuovo backup automatico."
+                                  SelectionChanged="AutoBackupIntervalComboBox_SelectionChanged" />
+                        <Button x:Name="SaveAutoBackupButton" Content="Salva pianificazione"
+                                Padding="10,5"
+                                ToolTip="Salva e applica subito l'intervallo scelto per i backup automatici."
+                                Click="SaveSyncConfig_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="AutoBackupStatusText" FontSize="12" Foreground="#475569" TextWrapping="Wrap"
+                               Text="Backup automatici disattivati." />
+                </StackPanel>
+            </Border>
+
+            <!-- Configurazione repository -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="Configurazione repository" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+
+                    <CheckBox x:Name="SyncEnabledCheckBox" Margin="0,0,0,10"
+                              Content="Abilita salvataggio sicuro dei report su GitHub"
+                              ToolTip="Attiva o disattiva l'invio dei report cifrati al tuo repository privato."
+                              Click="SyncEnabledCheckBox_Click" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Nome utente GitHub:" FontSize="11.5" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncOwnerTextBox" Height="28" Padding="6,4"
+                                     ToolTip="Il tuo nome utente o organizzazione GitHub (es. Lorenzoa2103)." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Nome repository privato:" FontSize="11.5" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncRepoTextBox" Height="28" Padding="6,4"
+                                     ToolTip="Il nome del repository privato dedicato ai report (es. Grail-Reports)." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Branch:" FontSize="11.5" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncBranchTextBox" Height="28" Padding="6,4" Text="main"
+                                     ToolTip="Il ramo del repository dove salvare i report (di solito main)." />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Token di accesso GitHub (limitato solo al repository dei report, salvato in modo sicuro):"
+                               FontSize="11.5" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="SyncTokenPasswordBox" Height="28" Padding="6,4" Margin="0,0,0,8"
+                                 ToolTip="Incolla il token GitHub con permesso di lettura/scrittura solo sul repository dei report." />
+
+                    <TextBlock Text="Frase segreta di recupero (protegge i report e serve per ripristinarli da un altro PC):"
+                               FontSize="11.5" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="SyncPassphrasePasswordBox" Height="28" Padding="6,4" Margin="0,0,0,10"
+                                 ToolTip="Scegli una frase segreta robusta e conservala fuori dal PC. Inseriscila anche qui prima di cliccare Verifica / Ripristina ultimo." />
+
+                    <WrapPanel>
+                        <Button x:Name="SaveSyncConfigButton" Content="Salva configurazione"
+                                Padding="12,6" Margin="0,0,8,4"
+                                ToolTip="Salva repository, token, frase segreta e impostazioni dei backup automatici."
+                                Click="SaveSyncConfig_Click" />
+                        <Button x:Name="ClearSyncTokenButton" Content="Rimuovi token"
+                                Padding="12,6" Margin="0,0,0,4"
+                                ToolTip="Rimuove il token GitHub salvato su questo PC."
+                                Click="ClearSyncToken_Click" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="SyncStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155"
+                       Text="Sincronizzazione su GitHub disattivata." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

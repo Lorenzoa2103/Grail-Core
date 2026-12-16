@@ -1,0 +1,109 @@
+<UserControl x:Class="Grail.App.Views.WindowsSettingsSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,12">
+            <TextBlock Text="Impostazioni Windows" FontSize="20" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Text="Modifica impostazioni sicure del tuo account Windows con possibilità di annullamento, gestisci l'avvio automatico, i servizi di sistema e le finestre aperte."
+                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- Impostazioni Windows reversibili -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Preferenze Windows (con annullamento)" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,4" />
+                    <TextBlock Text="Ogni modifica salva il valore precedente e chiede prima la tua conferma. Puoi sempre tornare indietro con un clic."
+                               FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="SettingsComboBox" Width="260" Height="28" Margin="0,0,8,4"
+                                  DisplayMemberPath="DisplayName"
+                                  ToolTip="Scegli quale impostazione Windows vuoi visualizzare o cambiare."
+                                  SelectionChanged="SettingsComboBox_SelectionChanged" />
+                        <ComboBox x:Name="SettingValueComboBox" Width="130" Height="28" Margin="0,0,8,4"
+                                  ToolTip="Scegli il nuovo valore da applicare." />
+                        <Button x:Name="ApplySettingButton" Content="Applica (chiede conferma)"
+                                Padding="10,5" Margin="0,0,8,4" FontWeight="SemiBold"
+                                ToolTip="Salva il valore attuale per poterlo annullare e applica la modifica dopo la tua conferma."
+                                Click="ApplySetting_Click" />
+                        <Button x:Name="UndoSettingButton" Content="Annulla ultima modifica"
+                                Padding="10,5" Margin="0,0,0,4"
+                                ToolTip="Ripristina l'ultima impostazione Windows modificata da Grail."
+                                Click="UndoSetting_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="SettingsStatusText" TextWrapping="Wrap" Foreground="#334155" FontSize="12"
+                               Text="Solo impostazioni personali del tuo account Windows, senza privilegi di amministratore." />
+                </StackPanel>
+            </Border>
+
+            <!-- Avvio automatico e scorciatoie -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Avvio automatico e scorciatoie" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+
+                    <CheckBox x:Name="StartupCheckBox" Margin="0,0,0,6"
+                              Content="Avvia Grail automaticamente all'accensione di Windows"
+                              ToolTip="Avvia Grail insieme al tuo account Windows senza chiedere privilegi di amministratore."
+                              Click="StartupCheckBox_Click" />
+                    <TextBlock x:Name="StartupStatusText" FontSize="12" Foreground="#334155" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <TextBlock x:Name="HotkeysInfoText" FontSize="12" Foreground="#475569" TextWrapping="Wrap"
+                               Text="Scorciatoie rapide da tastiera: Ctrl+Alt+G (mostra o nascondi Grail) • Ctrl+Alt+K (Stop emergenza)." />
+                </StackPanel>
+            </Border>
+
+            <!-- Manutenzione servizi (Helper elevato) -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Manutenzione servizi Windows" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,4" />
+                    <TextBlock Text="Grail funziona sempre come app normale. Solo per queste operazioni controllate Windows ti chiederà il permesso di amministratore."
+                               FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="ElevatedServiceComboBox" Width="260" Height="28" Margin="0,0,8,4"
+                                  DisplayMemberPath="DisplayName"
+                                  ToolTip="Scegli un servizio Windows dall'elenco consentito." />
+                        <Button x:Name="ElevatedStatusButton" Content="Controlla stato"
+                                Padding="10,5" Margin="0,0,8,4"
+                                ToolTip="Verifica se il servizio selezionato è in esecuzione o fermo."
+                                Click="ElevatedStatus_Click" />
+                        <Button x:Name="ElevatedRestartButton" Content="Riavvia servizio (chiede conferma)"
+                                Padding="10,5" Margin="0,0,8,4"
+                                ToolTip="Chiede la tua conferma e riavvia il servizio Windows selezionato."
+                                Click="ElevatedRestart_Click" />
+                        <Button x:Name="ElevatedFlushDnsButton" Content="Svuota cache DNS (chiede conferma)"
+                                Padding="10,5" Margin="0,0,0,4"
+                                ToolTip="Pulisce la cache degli indirizzi di rete di Windows per risolvere problemi di connessione."
+                                Click="ElevatedFlushDns_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="ElevatedStatusText" TextWrapping="Wrap" Foreground="#334155" FontSize="12"
+                               Text="Pronto. Puoi controllare o riavviare solo i servizi presenti nell'elenco." />
+                </StackPanel>
+            </Border>
+
+            <!-- Ispezione finestre aperte (UI Automation) -->
+            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="Finestre aperte e controlli" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,4" />
+                    <TextBlock Text="Permette di leggere quali finestre sono aperte e quali pulsanti o campi contengono (le password restano sempre nascoste)."
+                               FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="UiRefreshWindowsButton" Content="Aggiorna finestre"
+                                Padding="10,5" Margin="0,0,8,4"
+                                ToolTip="Rileva le finestre attualmente aperte sul desktop."
+                                Click="UiRefreshWindows_Click" />
+                        <ComboBox x:Name="UiWindowsComboBox" Width="320" Height="28" Margin="0,0,8,4"
+                                  DisplayMemberPath="DisplayLabel"
+                                  ToolTip="Seleziona una finestra aperta da esaminare." />
+                        <Button x:Name="UiInspectControlsButton" Content="Ispeziona elementi"
+                                Padding="10,5" Margin="0,0,0,4"
+                                ToolTip="Mostra i principali pulsanti e campi della finestra selezionata (solo lettura)."
+                                Click="UiInspectControls_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="UiAutomationStatusText" TextWrapping="Wrap" Foreground="#334155" FontSize="12"
+                               Text="La lettura è libera e sicura; eventuali click o scritture automatiche richiedono sempre conferma." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+
