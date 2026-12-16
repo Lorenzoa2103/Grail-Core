@@ -1,0 +1,394 @@
+﻿<Window x:Class="Grail.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Grail" Height="680" Width="900"
+        MinHeight="500" MinWidth="680"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Expander x:Name="ConfigExpander" Grid.Row="0"
+                  Header="Configurazione API Gemini &amp; Test Connessione"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <TextBlock x:Name="KeySourceText" Margin="0,0,0,2" />
+                    <TextBlock x:Name="ModelText" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Chiave API Google AI Studio (cifrata con DPAPI utente corrente, mai nel repo):"
+                               Margin="0,0,0,4" />
+                    <PasswordBox x:Name="ApiKeyPasswordBox" Height="28" Padding="6,3" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveDpapiButton" Content="Salva in DPAPI"
+                                Padding="10,5" Margin="0,0,8,0" Click="SaveDpapi_Click" />
+                        <Button x:Name="ClearDpapiButton" Content="Rimuovi DPAPI"
+                                Padding="10,5" Margin="0,0,8,0" Click="ClearDpapi_Click" />
+                        <Button x:Name="TestConnectionButton" Content="Testa connessione Free Tier"
+                                Padding="10,5" Click="TestConnection_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="ConfigStatusText" TextWrapping="Wrap" Foreground="#333333"
+                               Text="Pronto. Inserisci una chiave API oppure usa GRAIL_GEMINI_API_KEY." />
+
+                    <CheckBox x:Name="StartupCheckBox" Margin="0,10,0,4"
+                              Content="Avvia automaticamente con Windows (opt-in utente corrente)"
+                              Click="StartupCheckBox_Click" />
+                    <TextBlock x:Name="HotkeysInfoText" FontSize="11" Foreground="#555555"
+                               Text="Hotkey globali: Ctrl+Alt+G (apri/nascondi) • Ctrl+Alt+K (Kill Switch)" />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <Expander x:Name="SyncExpander" Grid.Row="1"
+                  Header="Sync Cifrata Report (GitHub Privato — Opt-in)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <CheckBox x:Name="SyncEnabledCheckBox" Margin="0,0,0,8"
+                              Content="Abilita sync cifrata dei report su repo GitHub privato (opt-in esplicito)"
+                              Click="SyncEnabledCheckBox_Click" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="GitHub Owner:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncOwnerTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Repo Privato Report:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncRepoTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Branch:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncBranchTextBox" Height="26" Padding="6,3" Text="main" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Fine-grained GitHub Token (solo Contents R/W sul repo report; protetto con DPAPI):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="SyncTokenPasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Passphrase di recovery (cifratura client AES-GCM + PBKDF2-SHA256; usata anche per restore da altro dispositivo):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="SyncPassphrasePasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveSyncConfigButton" Content="Salva Config / Token / Passphrase"
+                                Padding="10,5" Margin="0,0,8,4" Click="SaveSyncConfig_Click" />
+                        <Button x:Name="ClearSyncTokenButton" Content="Rimuovi Token"
+                                Padding="10,5" Margin="0,0,8,4" Click="ClearSyncToken_Click" />
+                        <Button x:Name="SyncNowButton" Content="Sincronizza ora"
+                                Padding="10,5" Margin="0,0,8,4" Click="SyncNow_Click" />
+                        <Button x:Name="RestoreVerifyButton" Content="Verifica / Ripristina ultimo"
+                                Padding="10,5" Margin="0,0,0,4" Click="RestoreVerify_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="SyncStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Sync cifrata disattivata (opt-in)." />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <StackPanel Grid.Row="2">
+        <Expander x:Name="AntigravityExpander"
+                  Header="Antigravity CLI (agy) — Compiti di Codice (Opt-in, Permessi Stretti)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <CheckBox x:Name="AgyEnabledCheckBox" Margin="0,0,0,8"
+                              Content="Abilita Antigravity CLI (agy) — opt-in esplicito con conferma locale obbligatoria" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Percorso assoluto eseguibile agy (es. C:\...\agy.exe, mai shell/PATH):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgyExecutableTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Timeout (5..600s):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgyTimeoutTextBox" Height="26" Padding="6,3" Text="120" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Workspace di progetto in allowlist (un percorso assoluto per riga):" FontSize="11" Margin="0,0,0,2" />
+                    <TextBox x:Name="AgyWorkspacesTextBox" Height="52" Padding="6,3" Margin="0,0,0,8"
+                             AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveAgyConfigButton" Content="Salva Configurazione agy"
+                                Padding="10,5" Margin="0,0,8,0" Click="SaveAgyConfig_Click" />
+                    </WrapPanel>
+
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Compito di codice per agy (lavora solo nel primo workspace in allowlist):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgyPromptTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Modalità:" FontSize="11" Margin="0,0,0,2" />
+                            <ComboBox x:Name="AgyModeComboBox" Height="26" SelectedIndex="0">
+                                <ComboBoxItem Content="code" />
+                                <ComboBoxItem Content="ask" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button x:Name="RunAgyTaskButton" Content="Esegui agy (con Conferma)"
+                                Padding="10,5" Click="RunAgyTask_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Antigravity CLI (agy) disattivata (opt-in)." />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <Expander x:Name="AgentLinkExpander"
+                  Header="Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <CheckBox x:Name="AgentLinkEnabledCheckBox" Margin="0,0,16,0"
+                                  Content="Abilita ponte AgentLink (opt-in esplicito, nessuna porta in ascolto)"
+                                  Click="AgentLinkEnabledCheckBox_Click" />
+                        <CheckBox x:Name="AgentLinkAutoPollCheckBox"
+                                  Content="Polling automatico indicazioni"
+                                  Click="AgentLinkAutoPollCheckBox_Click" />
+                    </WrapPanel>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="URL Backend (Task 12):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkUrlTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Device ID:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkDeviceIdTextBox" Height="26" Padding="6,3" Text="primary-pc" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Poll (sec):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkPollSecondsTextBox" Height="26" Padding="6,3" Text="60" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Chiave AgentLink dedicata e revocabile (cifrata con DPAPI utente corrente, mai nel repo):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="AgentLinkApiKeyPasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveAgentLinkConfigButton" Content="Salva Config / Chiave"
+                                Padding="10,5" Margin="0,0,8,4" Click="SaveAgentLinkConfig_Click" />
+                        <Button x:Name="RevokeAgentLinkKeyButton" Content="Revoca Chiave"
+                                Padding="10,5" Margin="0,0,8,4" Click="RevokeAgentLinkKey_Click" />
+                        <Button x:Name="SendAgentLinkReportButton" Content="Invia Riepilogo Redatto"
+                                Padding="10,5" Margin="0,0,8,4" Click="SendAgentLinkReport_Click" />
+                        <Button x:Name="PollAgentLinkButton" Content="Controlla Indicazioni"
+                                Padding="10,5" Margin="0,0,0,4" Click="PollAgentLink_Click" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Indicazioni in entrata (dati non fidati — mai eseguite automaticamente; passano da Policy Engine e conferma locale):"
+                               FontSize="11" Foreground="#555555" Margin="0,0,0,4" />
+                    <ListBox x:Name="AgentLinkRepliesList" MaxHeight="110" Margin="0,0,0,6"
+                             BorderBrush="#D0D0D0" BorderThickness="1"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="3" Padding="6" Margin="0,0,0,4" Background="White">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <Button Content="Applica (Policy)" Padding="8,3" Margin="0,0,6,0"
+                                                    Tag="{Binding Reply}" Click="ApplyAgentLinkReply_Click" />
+                                            <Button Content="Ack / Ignora" Padding="8,3"
+                                                    Tag="{Binding Reply}" Click="AckAgentLinkReply_Click" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PreviewText}" FontSize="11" Foreground="#444444" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="AgentLinkStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Ponte AgentLink disattivato (opt-in)." />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <Expander x:Name="SettingsExpander"
+                  Header="Impostazioni Windows reversibili (lista chiusa, conferma + undo)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="SettingsComboBox" Width="260" Height="26" Margin="0,0,8,0"
+                                  DisplayMemberPath="DisplayName" SelectionChanged="SettingsComboBox_SelectionChanged" />
+                        <ComboBox x:Name="SettingValueComboBox" Width="110" Height="26" Margin="0,0,8,0" />
+                        <Button x:Name="ApplySettingButton" Content="Applica (con Conferma)"
+                                Padding="10,5" Margin="0,0,8,0" Click="ApplySetting_Click" />
+                        <Button x:Name="UndoSettingButton" Content="Annulla ultima modifica"
+                                Padding="10,5" Click="UndoSetting_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="SettingsStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Solo impostazioni utente corrente (HKCU), nessun privilegio admin." />
+                </StackPanel>
+            </Border>
+        </Expander>
+        <Expander x:Name="ElevatedExpander"
+                  Header="Helper elevato (admin separato, lista chiusa, conferma + elevazione Windows)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="ElevatedServiceComboBox" Width="260" Height="26" Margin="0,0,8,0"
+                                  DisplayMemberPath="DisplayName" />
+                        <Button x:Name="ElevatedStatusButton" Content="Stato servizio"
+                                Padding="10,5" Margin="0,0,8,0" Click="ElevatedStatus_Click" />
+                        <Button x:Name="ElevatedRestartButton" Content="Riavvia servizio (con Conferma)"
+                                Padding="10,5" Margin="0,0,8,0" Click="ElevatedRestart_Click" />
+                        <Button x:Name="ElevatedFlushDnsButton" Content="Svuota cache DNS (con Conferma)"
+                                Padding="10,5" Click="ElevatedFlushDns_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="ElevatedStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="L'app non gira come admin: solo l'helper separato si eleva, per una operazione da lista chiusa." />
+                </StackPanel>
+            </Border>
+        </Expander>
+        <Expander x:Name="UiAutomationExpander"
+                  Header="UI Automation (lettura libera, interazioni e fallback Computer Use con conferma)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="UiRefreshWindowsButton" Content="Aggiorna finestre"
+                                Padding="10,5" Margin="0,0,8,0" Click="UiRefreshWindows_Click" />
+                        <ComboBox x:Name="UiWindowsComboBox" Width="320" Height="26" Margin="0,0,8,0"
+                                  DisplayMemberPath="DisplayLabel" />
+                        <Button x:Name="UiInspectControlsButton" Content="Ispeziona controlli"
+                                Padding="10,5" Click="UiInspectControls_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="UiAutomationStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Lettura finestre/controlli libera (redatta e troncata). Click, testo e fallback screenshot/Computer Use richiedono conferma locale." />
+                </StackPanel>
+            </Border>
+        </Expander>
+        </StackPanel>
+
+        <DockPanel Grid.Row="3" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="SnapshotButton" Content="Snapshot PC"
+                        Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Genera uno snapshot JSON redatto dello stato del PC in %LOCALAPPDATA%\Grail\snapshots"
+                        Click="Snapshot_Click" />
+                <Button x:Name="SnapshotDiffButton" Content="Diff / Integrità"
+                        Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Verifica la catena hash SHA-256 degli snapshot locali e mostra il riepilogo del diff tra gli ultimi due"
+                        Click="SnapshotDiff_Click" />
+                <Button x:Name="VoiceToggleButton" Content="Avvia Voce"
+                        Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Attiva o ferma la sessione vocale Gemini Live (microfono solo su attivazione esplicita)"
+                        Click="VoiceToggle_Click" />
+                <Button x:Name="KillSwitchButton" Content="Kill Switch (STOP)"
+                        Padding="12,5" Margin="0,0,8,0"
+                        Background="#B71C1C" Foreground="White" FontWeight="SemiBold"
+                        ToolTip="Ferma subito l'agente e la voce (Ctrl+Shift+Esc / Ctrl+Alt+K)"
+                        Click="KillSwitch_Click" />
+                <Button x:Name="NewChatButton" Content="Nuova chat"
+                        Padding="12,5" Click="NewChat_Click" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Chat Gemini" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border x:Name="MicIndicatorBorder" CornerRadius="4" Padding="8,3" Margin="12,0,0,0"
+                        Background="#EEEEEE" BorderBrush="#CCCCCC" BorderThickness="1" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="MicIndicatorDot" Width="10" Height="10" Fill="#9E9E9E"
+                                 Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MicIndicatorText" Text="Microfono spento"
+                                   FontSize="12" FontWeight="SemiBold" Foreground="#555555" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DockPanel>
+
+        <ListBox x:Name="MessagesList" Grid.Row="4"
+                 BorderBrush="#D0D0D0" BorderThickness="1"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 HorizontalContentAlignment="Stretch"
+                 Padding="6">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="4"
+                            Padding="10,8" Margin="0,0,0,8" Background="#FFFFFF">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
+                                           FontSize="11" Foreground="#777777" />
+                                <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Grid Grid.Row="5" Margin="0,10,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="MessageInputBox" Grid.Column="0"
+                     MinHeight="44" MaxHeight="110" Padding="8,6"
+                     AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
+            <Button x:Name="SendButton" Grid.Column="1" Content="Invia"
+                    Margin="8,0,0,0" Padding="18,0" MinHeight="44"
+                    Click="SendMessage_Click" />
+        </Grid>
+
+        <TextBlock x:Name="ChatStatusText" Grid.Row="6"
+                   FontSize="12" Foreground="#444444" TextWrapping="Wrap"
+                   Text="Storico e audit salvati localmente in SQLite (%LOCALAPPDATA%\Grail)." />
+    </Grid>
+</Window>

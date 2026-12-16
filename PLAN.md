@@ -1,4 +1,4 @@
-# GeminiForWindows — piano di progetto
+# Grail — piano di progetto
 
 Bozza preparata per Lorenzo, 15 dicembre 2026. Uso personale, Visual Studio / C#.
 
@@ -79,7 +79,7 @@ Io non espongo un'API, quindi il ponte è il tuo backend:
 - Io leggo da `GET /agentlink/inbox` quando me lo chiedi o in un controllo programmato, e rispondo con `POST /agentlink/replies`.
 - La tua app fa polling delle risposte e le mostra a Gemini/utente.
 - Autenticazione con API key dedicata, revocabile; io la conservo nel mio vault sicuro, mai in chat.
-- Casi d'uso: GeminiForWindows mi manda il report di un problema, io lo analizzo con la tua memoria/calendario e rimando istruzioni; oppure io lascio un compito ("stasera controlla gli aggiornamenti") e l'app lo esegue con le sue regole di conferma.
+- Casi d'uso: Grail mi manda il report di un problema, io lo analizzo con la tua memoria/calendario e rimando istruzioni; oppure io lascio un compito ("stasera controlla gli aggiornamenti") e l'app lo esegue con le sue regole di conferma.
 
 ## Roadmap
 

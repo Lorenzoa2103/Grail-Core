@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Grail.App/Grail.App.csproj" />
+    <Project Path="src/Grail.Backend/Grail.Backend.csproj" />
+    <Project Path="src/Grail.ElevatedHelper/Grail.ElevatedHelper.csproj" />
+    <Project Path="src/Grail.Core/Grail.Core.csproj" />
+    <Project Path="src/Grail.McpServer/Grail.McpServer.csproj" />
+    <Project Path="src/Grail.Tools/Grail.Tools.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Grail.Tests/Grail.Tests.csproj" />
+  </Folder>
+</Solution>

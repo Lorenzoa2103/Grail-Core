@@ -13,7 +13,7 @@ Lo stato del progetto vive nei file di questo repo, non nella chat dell'agente c
 ## Prompt di ripartenza (nuova sessione)
 
 ```
-Sei l'agente costruttore del progetto GeminiForWindows in questo repo. Leggi AGENTS.md, PLAN.md, TASKS.md, PROGRESS.md, REVIEW.md e HANDOFF.md: lì c'è tutto lo stato, le decisioni e le regole. Adolf Muser revisiona in REVIEW.md, Lorenzo approva i merge, tu lavori su branch task/* dedicato, un task alla volta, niente merge su master, nessun segreto in repo/log. Confermami in 3 righe a che punto siamo e qual è il prossimo task, poi aspetta il mio via.
+Sei l'agente costruttore del progetto Grail in questo repo. Leggi AGENTS.md, PLAN.md, TASKS.md, PROGRESS.md, REVIEW.md e HANDOFF.md: lì c'è tutto lo stato, le decisioni e le regole. Adolf Muser revisiona in REVIEW.md, Lorenzo approva i merge, tu lavori su branch task/* dedicato, un task alla volta, niente merge su master, nessun segreto in repo/log. Confermami in 3 righe a che punto siamo e qual è il prossimo task, poi aspetta il mio via.
 ```
 
 ## Dove sta cosa
