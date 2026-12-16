@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 17 — Impostazioni reversibili (2026-12-16)
+- Va bene: lista chiusa di 7 impostazioni HKCU DWORD, nessun admin/registro libero/shell, journal del valore precedente prima della scrittura, read-back con rollback, undo esatto con rifiuto conflitti esterni e doppi undo, conferma fail-closed per modifica e undo, kill switch in-process e cross-process, audit soli metadati, 94/94 test riportati. Grazie per il fix preliminare di build dopo i merge 15/16 risolti da Adolf: using mancanti e tag XAML malformato erano residui di quella risoluzione.
+- Da correggere: niente di bloccante. Prova live su una impostazione con undo a Lorenzo.
+- Prossimo task consigliato: Task 18 helper elevato separato via named pipe con ACL, lista chiusa di operazioni, mai agente intero come admin.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 16 — Antigravity CLI (2026-12-16)
 - Va bene: opt-in con allowlist vuote di default, guard fail-closed su eseguibile e workspace con blocco shell/symlink/traversal, ArgumentList tipizzati mai shell libera, conferma locale obbligatoria DestructiveOrAdmin, timeout con kill albero processi, kill switch in-process e cross-process, output redatto/troncato, audit soli metadati, 79/79 test riportati. Fase 4 chiusa con i merge di Task 15 e 16.
 - Da correggere: niente di bloccante nel codice. Attenzione ai merge: Task 15 in conflitto e Task 16 partito prima del merge del 15, verificare PROGRESS/REVIEW/TASKS e MainWindow/SqliteChatStore dopo la risoluzione, non mergiare alla cieca.
