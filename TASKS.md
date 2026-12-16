@@ -32,3 +32,11 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [ ] 17. `review` — Impostazioni Windows reversibili con undo.
 - [ ] 18. `todo` — Helper elevato separato via named pipe con ACL.
 - [ ] 19. `todo` — UI Automation (FlaUI); Computer Use con screenshot solo come fallback con conferma.
+
+## Fase 6 — Sempre attivo e raggiungibile
+- [ ] 20. `todo` — Backend e frontend sempre attivi in background come l'app: avvio automatico di tutti e tre all'accensione del PC (opt-in, tray/servizi utente, niente admin), riavvio in caso di crash, stato visibile.
+- [ ] 21. `todo` — Frontend pubblicato su un dominio consultabile da remoto su cloud gratuito (valutare opzioni usate anche in ambito UniMoRe, es. Cloudflare Pages / Render / GitHub Pages), backend raggiungibile con CORS ristretto a quel dominio, nessun segreto nel bundle.
+
+## Fase 7 — UI e usabilità
+- [ ] 22. `todo` — Abbellimento UI app WPF e dashboard Angular (plugin/skill dedicati per Antigravity): layout più user friendly, tooltip che spiegano ogni funzionalità, tasto "?" in alto che apre GUIDA_ALL_USO.md.
+- [ ] 23. `todo` — Automazioni UX: compilazione automatica dei campi (percorso AGY CLI rilevato, URL backend compilato appena il backend si attiva insieme all'app), tasto per creare un workspace di progetto per AGY CLI col relativo percorso già impostato, tasto per aprire il link del frontend, tasto per mandare un errore (es. blockedWorkspaceNotAllowed) alla chat Gemini, chat Gemini spostata a destra come pannello di controllo stile IDE, lucine rosse/verdi di stato per frontend, backend, API Gemini, sync repo GitHub, AGY CLI e AgentLink.
