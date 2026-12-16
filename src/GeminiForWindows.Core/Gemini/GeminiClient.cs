@@ -24,8 +24,17 @@ public sealed record GeminiConnectionResult(
     int? HttpStatusCode = null,
     string? ReplyPreview = null);
 
+public sealed record GeminiChatResult(
+    bool IsSuccess,
+    string Model,
+    string Message,
+    GeminiConnectionErrorKind ErrorKind = GeminiConnectionErrorKind.None,
+    int? HttpStatusCode = null,
+    string? ReplyText = null,
+    string? InteractionId = null);
+
 /// <summary>
-/// Minimal REST client for the Gemini Interactions API supporting free-tier connection checks.
+/// Minimal REST client for the Gemini Interactions API supporting free-tier connection checks and text chat.
 /// </summary>
 public sealed class GeminiClient(HttpClient httpClient)
 {
@@ -37,13 +46,67 @@ public sealed class GeminiClient(HttpClient httpClient)
         string? model = null,
         CancellationToken cancellationToken = default)
     {
+        GeminiChatResult result = await SendInteractionAsync(
+            apiKey,
+            input: "Reply only with OK.",
+            model,
+            previousInteractionId: null,
+            store: false,
+            successMessage: resolvedModel => $"Connessione free tier riuscita (modello: {resolvedModel}).",
+            cancellationToken).ConfigureAwait(false);
+
+        string? preview = result.ReplyText is null
+            ? null
+            : Truncate(result.ReplyText, 80);
+
+        return new GeminiConnectionResult(
+            IsSuccess: result.IsSuccess,
+            Model: result.Model,
+            Message: result.Message,
+            ErrorKind: result.ErrorKind,
+            HttpStatusCode: result.HttpStatusCode,
+            ReplyPreview: preview);
+    }
+
+    public Task<GeminiChatResult> SendChatMessageAsync(
+        string? apiKey,
+        string userMessage,
+        string? model = null,
+        string? previousInteractionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userMessage))
+        {
+            throw new ArgumentException("Il messaggio utente non può essere vuoto.", nameof(userMessage));
+        }
+
+        // shortcut: relies on Interactions API previous_interaction_id (1-day free-tier retention); add client-side history replay if longer server-independent context is needed.
+        return SendInteractionAsync(
+            apiKey,
+            input: userMessage.Trim(),
+            model,
+            previousInteractionId,
+            store: true,
+            successMessage: resolvedModel => $"Risposta ricevuta ({resolvedModel}).",
+            cancellationToken);
+    }
+
+    private async Task<GeminiChatResult> SendInteractionAsync(
+        string? apiKey,
+        string input,
+        string? model,
+        string? previousInteractionId,
+        bool store,
+        Func<string, string> successMessage,
+        CancellationToken cancellationToken)
+    {
         string targetModel = string.IsNullOrWhiteSpace(model)
             ? GeminiApiKeyStore.DefaultFreeTierModel
             : model.Trim();
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            return new GeminiConnectionResult(
+            return new GeminiChatResult(
                 IsSuccess: false,
                 Model: targetModel,
                 Message: $"Chiave Gemini API non configurata. Imposta la variabile d'ambiente {GeminiApiKeyStore.ApiKeyEnvVar} oppure salva la chiave in DPAPI dall'applicazione.",
@@ -51,12 +114,18 @@ public sealed class GeminiClient(HttpClient httpClient)
         }
 
         string cleanKey = apiKey.Trim();
-        string payload = JsonSerializer.Serialize(new
+        var bodyMap = new Dictionary<string, object>
         {
-            model = targetModel,
-            input = "Reply only with OK.",
-            store = false
-        });
+            ["model"] = targetModel,
+            ["input"] = input,
+            ["store"] = store
+        };
+        if (!string.IsNullOrWhiteSpace(previousInteractionId))
+        {
+            bodyMap["previous_interaction_id"] = previousInteractionId.Trim();
+        }
+
+        string payload = JsonSerializer.Serialize(bodyMap);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, InteractionsEndpoint)
         {
@@ -72,7 +141,7 @@ public sealed class GeminiClient(HttpClient httpClient)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new GeminiConnectionResult(
+            return new GeminiChatResult(
                 IsSuccess: false,
                 Model: targetModel,
                 Message: "Timeout durante la connessione a Gemini API. Verifica la connessione di rete e riprova.",
@@ -81,7 +150,7 @@ public sealed class GeminiClient(HttpClient httpClient)
         catch (HttpRequestException ex)
         {
             string safeError = SecretRedactor.Redact(ex.Message, cleanKey);
-            return new GeminiConnectionResult(
+            return new GeminiChatResult(
                 IsSuccess: false,
                 Model: targetModel,
                 Message: $"Errore di rete verso Gemini API: {safeError}",
@@ -95,12 +164,12 @@ public sealed class GeminiClient(HttpClient httpClient)
 
             if (response.IsSuccessStatusCode)
             {
-                return ParseSuccessResponse(targetModel, statusCode, body, cleanKey);
+                return ParseSuccessResponse(targetModel, statusCode, body, cleanKey, successMessage(targetModel));
             }
 
             if (IsUnauthorizedResponse(statusCode, body))
             {
-                return new GeminiConnectionResult(
+                return new GeminiChatResult(
                     IsSuccess: false,
                     Model: targetModel,
                     Message: $"Autenticazione fallita (HTTP {statusCode}): chiave Gemini API non valida, revocata o non autorizzata. Verifica la chiave creata in Google AI Studio.",
@@ -111,7 +180,7 @@ public sealed class GeminiClient(HttpClient httpClient)
             if (statusCode == 429)
             {
                 string retryHint = FormatRetryAfterHint(response.Headers.RetryAfter);
-                return new GeminiConnectionResult(
+                return new GeminiChatResult(
                     IsSuccess: false,
                     Model: targetModel,
                     Message: $"Limite di richieste o quota free tier superato (HTTP 429). Attendi prima di riprovare o controlla i limiti su Google AI Studio.{retryHint}",
@@ -120,7 +189,7 @@ public sealed class GeminiClient(HttpClient httpClient)
             }
 
             string detail = ExtractErrorDetail(body, cleanKey);
-            return new GeminiConnectionResult(
+            return new GeminiChatResult(
                 IsSuccess: false,
                 Model: targetModel,
                 Message: $"Errore Gemini API (HTTP {statusCode}): {detail}",
@@ -129,31 +198,37 @@ public sealed class GeminiClient(HttpClient httpClient)
         }
     }
 
-    private static GeminiConnectionResult ParseSuccessResponse(
+    private static GeminiChatResult ParseSuccessResponse(
         string model,
         int statusCode,
         string body,
-        string secret)
+        string secret,
+        string successMessage)
     {
         try
         {
             using var doc = JsonDocument.Parse(body);
+            string? interactionId = doc.RootElement.TryGetProperty("id", out JsonElement idProp) &&
+                                    idProp.ValueKind == JsonValueKind.String
+                ? idProp.GetString()
+                : null;
             string? reply = ExtractReplyText(doc.RootElement);
-            string? safePreview = reply is null
+            string? safeReply = reply is null
                 ? null
-                : SecretRedactor.Redact(Truncate(reply, 80), secret);
+                : SecretRedactor.Redact(reply, secret);
 
-            return new GeminiConnectionResult(
+            return new GeminiChatResult(
                 IsSuccess: true,
                 Model: model,
-                Message: $"Connessione free tier riuscita (modello: {model}).",
+                Message: successMessage,
                 ErrorKind: GeminiConnectionErrorKind.None,
                 HttpStatusCode: statusCode,
-                ReplyPreview: safePreview);
+                ReplyText: safeReply,
+                InteractionId: interactionId);
         }
         catch (JsonException)
         {
-            return new GeminiConnectionResult(
+            return new GeminiChatResult(
                 IsSuccess: false,
                 Model: model,
                 Message: "Risposta non valida ricevuta da Gemini API (JSON malformato).",
@@ -253,4 +328,3 @@ public sealed class GeminiClient(HttpClient httpClient)
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength), "...");
 }
-

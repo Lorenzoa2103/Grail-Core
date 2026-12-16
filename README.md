@@ -51,3 +51,7 @@ Per verificare la connessione free tier:
   $env:GEMINI_LIVE_TEST = "1"
   dotnet test GeminiForWindows.slnx --filter OptInLiveCheck
   ```
+
+## Storico Chat e Audit Log (SQLite)
+
+Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`). L'audit log registra solo timestamp UTC, operazione, modello, esito/codice HTTP ed error kind — mai la chiave API né il contenuto dei messaggi.
