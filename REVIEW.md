@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 9 — Snapshot di stato (2026-12-16)
+- Va bene: schema JSON versionato, redazione field-by-field prima del salvataggio (utenti, percorsi, seriali, MAC, IP pubblici; preservati IP privati e versioni), esclusione deliberata di MAC/seriali/RegisteredOwner/ProductId alla fonte, salvataggio atomico fuori dal repo, audit con soli metadati e basename senza percorso, strumento ReadOnly che restituisce soli metadati, 50/50 test riportati.
+- Da correggere: niente di bloccante.
+- Prossimo task consigliato: Task 10, diff tra snapshot e hash chain dei report: confronto sezioni con evidenza cambiamenti rilevanti, hash SHA-256 concatenato al precedente, verifica integrità, nessun dato sensibile nel diff.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 8 — Voce Gemini Live (2026-12-16)
 - Va bene: microfono solo su attivazione esplicita con badge visibile, mai ascolto continuo; kill switch taglia hardware e socket; tool a voce passano da PolicyEngine e conferme come quelli testuali; chiave in header mai in URI; audit vocale con soli metadati; Core resta net10.0; 45/45 test riportati. Bootstrap da HANDOFF.md riuscito in sessione nuova. Fase 1 chiusa con questo merge.
 - Da correggere: niente di bloccante. Verifica live a Lorenzo: sessione vocale reale e modello default gemini-2.5-flash-native-audio-latest sul suo piano; se il modello non è disponibile, piccolo commit di default sullo stesso branch.

@@ -10,12 +10,14 @@ using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Policy;
+using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Storage;
 using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Core.Voice;
 using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Audio;
 using GeminiForWindows.Tools.Security;
+using GeminiForWindows.Tools.Snapshot;
 using GeminiForWindows.Tools.System;
 
 namespace GeminiForWindows.App;
@@ -44,6 +46,7 @@ public partial class MainWindow : Window
     private readonly GeminiApiKeyStore _keyStore;
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
+    private readonly SystemSnapshotService _snapshotService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly TrayIconController _trayIcon;
@@ -58,8 +61,9 @@ public partial class MainWindow : Window
         _keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
         var geminiClient = new GeminiClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
+        _snapshotService = new SystemSnapshotService(new WindowsSystemSnapshotCollector(), chatStore);
         var policyEngine = new PolicyEngine(new KillSwitch(), new WpfConfirmationHandler(this));
-        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry();
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService);
         _chatService = new ChatService(
             _keyStore,
             geminiClient,
@@ -392,6 +396,33 @@ public partial class MainWindow : Window
         _messages.Clear();
         ChatStatusText.Text = "Nuova conversazione avviata.";
         MessageInputBox.Focus();
+    }
+
+    private async void Snapshot_Click(object sender, RoutedEventArgs e)
+    {
+        SnapshotButton.IsEnabled = false;
+        ChatStatusText.Text = "Generazione snapshot PC in corso (sola lettura, dati sensibili redatti)...";
+
+        try
+        {
+            SnapshotGenerationResult result = await _snapshotService.CaptureAndSaveAsync(triggerSource: "manual_ui");
+            if (result.IsSuccess)
+            {
+                ChatStatusText.Text =
+                    $"Snapshot v{result.SchemaVersion} salvato ({result.FileName}, {result.FileSizeBytes} B): " +
+                    $"{result.DriversCount} driver, {result.AppsCount} app, {result.ServicesCount} servizi, " +
+                    $"{result.NetworkInterfacesCount} reti, {result.DisksCount} dischi, {result.RecentErrorsCount} errori " +
+                    $"({result.RedactionsApplied} redazioni applicate).";
+            }
+            else
+            {
+                ChatStatusText.Text = result.ErrorMessage ?? "Errore durante la generazione dello snapshot.";
+            }
+        }
+        finally
+        {
+            SnapshotButton.IsEnabled = true;
+        }
     }
 
     private void MessageInputBox_PreviewKeyDown(object sender, KeyEventArgs e)

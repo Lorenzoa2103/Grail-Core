@@ -12,10 +12,10 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 1 — Assistente utile
 - [x] 6. `done` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
 - [x] 7. `done` — Tray icon, hotkey globale, avvio con Windows opzionale.
-- [ ] 8. `review` — Voce in entrata e uscita (Gemini Live API).
+- [x] 8. `done` — Voce in entrata e uscita (Gemini Live API).
 
 ## Fase 2 — Report e recovery
-- [ ] 9. `todo` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
+- [ ] 9. `review` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
 - [ ] 10. `todo` — Diff tra snapshot e hash chain dei report.
 - [ ] 11. `todo` — Sync cifrata del report su cloud gratuito.
 
