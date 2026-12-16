@@ -56,6 +56,10 @@
                         Padding="12,5" Margin="0,0,8,0"
                         ToolTip="Genera uno snapshot JSON redatto dello stato del PC in %LOCALAPPDATA%\GeminiForWindows\snapshots"
                         Click="Snapshot_Click" />
+                <Button x:Name="SnapshotDiffButton" Content="Diff / Integrità"
+                        Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Verifica la catena hash SHA-256 degli snapshot locali e mostra il riepilogo del diff tra gli ultimi due"
+                        Click="SnapshotDiff_Click" />
                 <Button x:Name="VoiceToggleButton" Content="Avvia Voce"
                         Padding="12,5" Margin="0,0,8,0"
                         ToolTip="Attiva o ferma la sessione vocale Gemini Live (microfono solo su attivazione esplicita)"

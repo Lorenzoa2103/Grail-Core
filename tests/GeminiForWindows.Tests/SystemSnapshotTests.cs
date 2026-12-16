@@ -213,7 +213,7 @@ public sealed class SystemSnapshotTests
                 () => new SnapshotRedactionContext("mario.rossi", "CASA-PC", @"C:\Users\mario.rossi"));
 
             ToolRegistry registry = ToolsCatalog.CreateDefaultRegistry(service);
-            Assert.Equal(9, registry.Definitions.Count);
+            Assert.Equal(11, registry.Definitions.Count);
             Assert.True(registry.TryGetTool("capture_system_snapshot", out IAgentTool? tool));
             Assert.NotNull(tool);
             Assert.Equal(ToolRiskLevel.ReadOnly, tool.Definition.RiskLevel);

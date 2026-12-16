@@ -21,8 +21,10 @@ public sealed class SystemSnapshotService
     private readonly ISystemSnapshotCollector _collector;
     private readonly SqliteChatStore? _auditStore;
     private readonly Func<SnapshotRedactionContext> _redactionContextFactory;
+    private readonly SnapshotHashChainStore _hashChainStore;
 
     public string SnapshotsDirectory { get; }
+    public string ChainFilePath => _hashChainStore.ChainFilePath;
 
     public SystemSnapshotService(
         ISystemSnapshotCollector collector,
@@ -36,6 +38,7 @@ public sealed class SystemSnapshotService
             ? GetDefaultSnapshotsDirectory()
             : snapshotsDirectory;
         _redactionContextFactory = redactionContextFactory ?? (() => SnapshotRedactionContext.CreateFromEnvironment());
+        _hashChainStore = new SnapshotHashChainStore(SnapshotsDirectory);
     }
 
     public static string GetDefaultSnapshotsDirectory()
@@ -90,6 +93,13 @@ public sealed class SystemSnapshotService
                 throw;
             }
 
+            SnapshotChainEntry chainEntry = await _hashChainStore.AppendAsync(
+                snapshotId: snapshot.SnapshotId,
+                capturedUtc: snapshot.CapturedUtc,
+                fileName: fileName,
+                payloadBytes: payloadBytes,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
             const string summary = "OK";
             _auditStore?.RecordSnapshotAudit(
                 snapshotId: snapshot.SnapshotId,
@@ -107,6 +117,18 @@ public sealed class SystemSnapshotService
                 redactionsApplied: redactedResult.RedactionsApplied,
                 summary: summary);
 
+            _auditStore?.RecordSnapshotChainAudit(
+                operation: "append",
+                triggerSource: safeTrigger,
+                isSuccess: true,
+                entriesCount: chainEntry.Sequence,
+                issuesCount: 0,
+                changesCount: 0,
+                fromSnapshotId: null,
+                toSnapshotId: snapshot.SnapshotId,
+                chainHash: chainEntry.ChainHash,
+                summary: summary);
+
             return new SnapshotGenerationResult(
                 IsSuccess: true,
                 SnapshotId: snapshot.SnapshotId,
@@ -122,7 +144,11 @@ public sealed class SystemSnapshotService
                 DisksCount: snapshot.Disks.Count,
                 RecentErrorsCount: snapshot.RecentErrors.Count,
                 RedactionsApplied: redactedResult.RedactionsApplied,
-                Summary: summary);
+                Summary: summary,
+                ContentSha256: chainEntry.ContentSha256,
+                PreviousChainHash: chainEntry.PreviousChainHash,
+                ChainHash: chainEntry.ChainHash,
+                ChainSequence: chainEntry.Sequence);
         }
         catch (OperationCanceledException)
         {
@@ -180,6 +206,225 @@ public sealed class SystemSnapshotService
                 Summary: $"Failed:{safeCode}",
                 ErrorMessage: $"Impossibile generare lo snapshot ({safeCode}).");
         }
+    }
+
+    public Task<IReadOnlyList<SnapshotChainEntry>> GetChainEntriesAsync(CancellationToken cancellationToken = default) =>
+        _hashChainStore.ReadEntriesAsync(cancellationToken);
+
+    public async Task<SnapshotChainVerificationResult> VerifyChainAsync(
+        string triggerSource = "manual",
+        CancellationToken cancellationToken = default)
+    {
+        string safeTrigger = string.IsNullOrWhiteSpace(triggerSource) ? "manual" : triggerSource.Trim();
+        SnapshotChainVerificationResult result = await _hashChainStore
+            .VerifyIntegrityAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        _auditStore?.RecordSnapshotChainAudit(
+            operation: "verify",
+            triggerSource: safeTrigger,
+            isSuccess: result.IsValid,
+            entriesCount: result.TotalEntries,
+            issuesCount: result.Issues.Count,
+            changesCount: 0,
+            fromSnapshotId: null,
+            toSnapshotId: null,
+            chainHash: result.HeadChainHash,
+            summary: result.Summary);
+
+        return result;
+    }
+
+    public Task<SnapshotDiffOperationResult> CompareLatestAsync(
+        string triggerSource = "manual",
+        CancellationToken cancellationToken = default) =>
+        CompareSnapshotsAsync(fromSnapshotId: null, toSnapshotId: null, triggerSource: triggerSource, cancellationToken: cancellationToken);
+
+    public async Task<SnapshotDiffOperationResult> CompareSnapshotsAsync(
+        string? fromSnapshotId = null,
+        string? toSnapshotId = null,
+        string triggerSource = "manual",
+        CancellationToken cancellationToken = default)
+    {
+        string safeTrigger = string.IsNullOrWhiteSpace(triggerSource) ? "manual" : triggerSource.Trim();
+
+        try
+        {
+            IReadOnlyList<SnapshotChainEntry> entries = await _hashChainStore
+                .ReadEntriesAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (entries.Count < 2)
+            {
+                const string insufficientSummary = "InsufficientSnapshots";
+                _auditStore?.RecordSnapshotChainAudit(
+                    operation: "diff",
+                    triggerSource: safeTrigger,
+                    isSuccess: false,
+                    entriesCount: entries.Count,
+                    issuesCount: 0,
+                    changesCount: 0,
+                    fromSnapshotId: null,
+                    toSnapshotId: null,
+                    chainHash: entries.Count == 1 ? entries[0].ChainHash : null,
+                    summary: insufficientSummary);
+
+                return new SnapshotDiffOperationResult(
+                    IsSuccess: false,
+                    Diff: null,
+                    Summary: insufficientSummary,
+                    ErrorMessage: "Servono almeno 2 snapshot salvati per calcolare il diff.");
+            }
+
+            SnapshotChainEntry? fromEntry = string.IsNullOrWhiteSpace(fromSnapshotId)
+                ? entries[^2]
+                : FindChainEntry(entries, fromSnapshotId.Trim());
+
+            SnapshotChainEntry? toEntry = string.IsNullOrWhiteSpace(toSnapshotId)
+                ? entries[^1]
+                : FindChainEntry(entries, toSnapshotId.Trim());
+
+            if (fromEntry is null || toEntry is null)
+            {
+                const string notFoundSummary = "SnapshotNotFound";
+                _auditStore?.RecordSnapshotChainAudit(
+                    operation: "diff",
+                    triggerSource: safeTrigger,
+                    isSuccess: false,
+                    entriesCount: entries.Count,
+                    issuesCount: 0,
+                    changesCount: 0,
+                    fromSnapshotId: fromEntry?.SnapshotId,
+                    toSnapshotId: toEntry?.SnapshotId,
+                    chainHash: entries[^1].ChainHash,
+                    summary: notFoundSummary);
+
+                return new SnapshotDiffOperationResult(
+                    IsSuccess: false,
+                    Diff: null,
+                    Summary: notFoundSummary,
+                    ErrorMessage: "Snapshot richiesto non trovato nella catena locale.");
+            }
+
+            SystemSnapshot? fromSnapshot = await ReadSnapshotFileAsync(fromEntry.FileName, cancellationToken).ConfigureAwait(false);
+            SystemSnapshot? toSnapshot = await ReadSnapshotFileAsync(toEntry.FileName, cancellationToken).ConfigureAwait(false);
+
+            if (fromSnapshot is null || toSnapshot is null)
+            {
+                const string readErrorSummary = "SnapshotFileUnreadable";
+                _auditStore?.RecordSnapshotChainAudit(
+                    operation: "diff",
+                    triggerSource: safeTrigger,
+                    isSuccess: false,
+                    entriesCount: entries.Count,
+                    issuesCount: 1,
+                    changesCount: 0,
+                    fromSnapshotId: fromEntry.SnapshotId,
+                    toSnapshotId: toEntry.SnapshotId,
+                    chainHash: entries[^1].ChainHash,
+                    summary: readErrorSummary);
+
+                return new SnapshotDiffOperationResult(
+                    IsSuccess: false,
+                    Diff: null,
+                    Summary: readErrorSummary,
+                    ErrorMessage: "Impossibile leggere uno dei file snapshot locali.");
+            }
+
+            SystemSnapshotDiff diff = SnapshotDiffEngine.ComputeDiff(
+                fromSnapshot,
+                toSnapshot,
+                _redactionContextFactory());
+
+            string summary = diff.HasRelevantChanges
+                ? $"OK:{diff.TotalChangesCount}Changes"
+                : "OK:NoChanges";
+
+            _auditStore?.RecordSnapshotChainAudit(
+                operation: "diff",
+                triggerSource: safeTrigger,
+                isSuccess: true,
+                entriesCount: entries.Count,
+                issuesCount: 0,
+                changesCount: diff.TotalChangesCount,
+                fromSnapshotId: diff.FromSnapshotId,
+                toSnapshotId: diff.ToSnapshotId,
+                chainHash: toEntry.ChainHash,
+                summary: summary);
+
+            return new SnapshotDiffOperationResult(
+                IsSuccess: true,
+                Diff: diff,
+                Summary: summary);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            string safeCode = ex.GetType().Name;
+            _auditStore?.RecordSnapshotChainAudit(
+                operation: "diff",
+                triggerSource: safeTrigger,
+                isSuccess: false,
+                entriesCount: 0,
+                issuesCount: 1,
+                changesCount: 0,
+                fromSnapshotId: null,
+                toSnapshotId: null,
+                chainHash: null,
+                summary: $"Failed:{safeCode}");
+
+            return new SnapshotDiffOperationResult(
+                IsSuccess: false,
+                Diff: null,
+                Summary: $"Failed:{safeCode}",
+                ErrorMessage: $"Impossibile calcolare il diff tra snapshot ({safeCode}).");
+        }
+    }
+
+    private static SnapshotChainEntry? FindChainEntry(IReadOnlyList<SnapshotChainEntry> entries, string snapshotIdOrPrefix)
+    {
+        SnapshotChainEntry? exact = entries.FirstOrDefault(e =>
+            string.Equals(e.SnapshotId, snapshotIdOrPrefix, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        if (snapshotIdOrPrefix.Length >= 8)
+        {
+            SnapshotChainEntry[] prefixMatches = entries
+                .Where(e => e.SnapshotId.StartsWith(snapshotIdOrPrefix, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (prefixMatches.Length == 1)
+            {
+                return prefixMatches[0];
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<SystemSnapshot?> ReadSnapshotFileAsync(string fileName, CancellationToken cancellationToken)
+    {
+        string safeFileName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeFileName) ||
+            !string.Equals(fileName, safeFileName, StringComparison.Ordinal) ||
+            safeFileName.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string fullPath = Path.Combine(SnapshotsDirectory, safeFileName);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        byte[] bytes = await File.ReadAllBytesAsync(fullPath, cancellationToken).ConfigureAwait(false);
+        return JsonSerializer.Deserialize<SystemSnapshot>(bytes);
     }
 }
 

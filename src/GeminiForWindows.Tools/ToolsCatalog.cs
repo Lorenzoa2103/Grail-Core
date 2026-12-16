@@ -34,6 +34,8 @@ public static class ToolsCatalog
         if (snapshotService is not null)
         {
             tools.Add(new CaptureSystemSnapshotTool(snapshotService));
+            tools.Add(new CompareSystemSnapshotsTool(snapshotService));
+            tools.Add(new VerifySnapshotChainTool(snapshotService));
         }
 
         return new ToolRegistry(tools);

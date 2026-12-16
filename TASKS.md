@@ -16,7 +16,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 2 — Report e recovery
 - [ ] 9. `review` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
-- [ ] 10. `todo` — Diff tra snapshot e hash chain dei report.
+- [ ] 10. `review` — Diff tra snapshot e hash chain dei report.
 - [ ] 11. `todo` — Sync cifrata del report su cloud gratuito.
 
 ## Fase 3 — Backend e dashboard

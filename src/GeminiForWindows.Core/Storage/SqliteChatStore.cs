@@ -79,6 +79,20 @@ public sealed record SnapshotAuditEntry(
     int RedactionsApplied,
     string Summary);
 
+public sealed record SnapshotChainAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string Operation,
+    string TriggerSource,
+    bool IsSuccess,
+    int EntriesCount,
+    int IssuesCount,
+    int ChangesCount,
+    string? FromSnapshotId,
+    string? ToSnapshotId,
+    string? ChainHashPrefix,
+    string Summary);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
@@ -617,6 +631,90 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Records a metadata-only audit entry for snapshot hash chain operations (append, verify) and snapshot diffs.
+    /// Never stores local file paths, raw snapshot/diff contents, or sensitive data.
+    /// </summary>
+    public void RecordSnapshotChainAudit(
+        string operation,
+        string triggerSource,
+        bool isSuccess,
+        int entriesCount,
+        int issuesCount,
+        int changesCount,
+        string? fromSnapshotId,
+        string? toSnapshotId,
+        string? chainHash,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        string? hashPrefix = string.IsNullOrWhiteSpace(chainHash)
+            ? null
+            : (chainHash.Length > 16 ? chainHash[..16] : chainHash);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO snapshot_chain_audit_log (
+                timestamp_utc, operation, trigger_source, is_success,
+                entries_count, issues_count, changes_count,
+                from_snapshot_id, to_snapshot_id, chain_hash_prefix, summary)
+            VALUES (
+                $ts, $op, $trigger, $ok,
+                $entries, $issues, $changes,
+                $fromId, $toId, $hashPrefix, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$entries", Math.Max(0, entriesCount));
+        cmd.Parameters.AddWithValue("$issues", Math.Max(0, issuesCount));
+        cmd.Parameters.AddWithValue("$changes", Math.Max(0, changesCount));
+        cmd.Parameters.AddWithValue("$fromId", (object?)fromSnapshotId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$toId", (object?)toSnapshotId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$hashPrefix", (object?)hashPrefix ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<SnapshotChainAuditEntry> GetRecentSnapshotChainAuditEntries(int limit = 20)
+    {
+        var entries = new List<SnapshotChainAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, trigger_source, is_success,
+                   entries_count, issues_count, changes_count,
+                   from_snapshot_id, to_snapshot_id, chain_hash_prefix, summary
+            FROM snapshot_chain_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new SnapshotChainAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                TriggerSource: reader.GetString(3),
+                IsSuccess: reader.GetInt64(4) == 1,
+                EntriesCount: reader.GetInt32(5),
+                IssuesCount: reader.GetInt32(6),
+                ChangesCount: reader.GetInt32(7),
+                FromSnapshotId: reader.IsDBNull(8) ? null : reader.GetString(8),
+                ToSnapshotId: reader.IsDBNull(9) ? null : reader.GetString(9),
+                ChainHashPrefix: reader.IsDBNull(10) ? null : reader.GetString(10),
+                Summary: reader.GetString(11)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -724,6 +822,24 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_snapshot_audit_log_ts
                 ON snapshot_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS snapshot_chain_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                entries_count INTEGER NOT NULL,
+                issues_count INTEGER NOT NULL,
+                changes_count INTEGER NOT NULL,
+                from_snapshot_id TEXT NULL,
+                to_snapshot_id TEXT NULL,
+                chain_hash_prefix TEXT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_snapshot_chain_audit_log_ts
+                ON snapshot_chain_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }
