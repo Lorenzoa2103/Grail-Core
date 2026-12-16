@@ -1,4 +1,6 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Grail.Tools.System;
@@ -22,10 +24,12 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => LogCrash(args.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, args) => { LogCrash(args.Exception); args.SetObserved(); };
         base.OnStartup(e);
 
-        ApplicationThemeManager.Changed += OnApplicationThemeChanged;
-        ApplyThemePreference(ThemePreference.System);
+        try { ApplicationThemeManager.Changed += OnApplicationThemeChanged; ApplyThemePreference(ThemePreference.System); } catch (Exception ex) { LogCrash(ex); }
 
         bool startInBackground = e.Args.Any(arg =>
             string.Equals(arg, WindowsStartupManager.BackgroundStartupArg, StringComparison.OrdinalIgnoreCase) ||
@@ -129,5 +133,23 @@ public partial class App : Application
         var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
         brush.Freeze();
         return brush;
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        LogCrash(e.Exception);
+        MessageBox.Show("Grail ha riscontrato un errore. Dettagli salvati in %LOCALAPPDATA%\\Grail\\crash.log", "Grail", MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    internal static void LogCrash(Exception? ex)
+    {
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Grail");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "crash.log"), $"[{DateTimeOffset.Now:O}] {ex}\n\n");
+        }
+        catch { }
     }
 }
