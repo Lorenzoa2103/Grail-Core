@@ -88,18 +88,17 @@ public sealed class AntigravityWorkspaceGuard
             return Fail(AntigravityCliOutcome.BlockedInvalidArguments, "Modalità Antigravity CLI non valida.");
         }
 
-        string modeFlag = request.Mode == AntigravityTaskMode.Ask ? "ask" : "code";
+        string modeFlag = request.Mode == AntigravityTaskMode.Ask ? "plan" : "accept-edits";
 
         // Arguments are passed strictly via ProcessStartInfo.ArgumentList (never a concatenated shell command line).
         IReadOnlyList<string> args =
         [
-            "chat",
-            "--mode",
-            modeFlag,
-            "--workspace",
+            "--print",
+            cleanPrompt,
+            "--add-dir",
             canonicalWorkingDir,
-            "--prompt",
-            cleanPrompt
+            "--mode",
+            modeFlag
         ];
 
         return new AntigravityValidationResult(

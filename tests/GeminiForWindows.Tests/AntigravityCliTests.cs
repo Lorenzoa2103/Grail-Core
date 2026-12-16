@@ -92,7 +92,7 @@ public sealed class AntigravityCliTests
         Assert.True(ok.IsValid);
         Assert.Equal(Path.GetFullPath(sandbox.ProjectSrcDir), ok.CanonicalWorkingDirectory);
         Assert.Equal(
-            ["chat", "--mode", "ask", "--workspace", Path.GetFullPath(sandbox.ProjectSrcDir), "--prompt", "Refactor parser; & calc.exe"],
+            ["--print", "Refactor parser; & calc.exe", "--add-dir", Path.GetFullPath(sandbox.ProjectSrcDir), "--mode", "plan"],
             ok.Arguments);
     }
 
