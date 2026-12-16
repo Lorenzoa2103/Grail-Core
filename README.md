@@ -228,3 +228,14 @@ Operazioni amministrative da lista chiusa tramite processo separato `GeminiForWi
 - **Timeout e audit**: timeout con terminazione dell'helper, audit soli metadati lato app (`elevated_audit_log` in SQLite) e lato helper (`%LOCALAPPDATA%\GeminiForWindows\elevated_helper_audit.log`).
 - **Build**: l'eseguibile helper deve trovarsi accanto all'app (`GeminiForWindows.ElevatedHelper.exe` nella stessa cartella di output) perché il trasporto lo cerca lì.
 
+## UI Automation e fallback Computer Use (Task 19)
+
+Strumenti tipizzati per leggere e interagire con finestre e controlli di altre applicazioni Windows tramite API native UI Automation (`System.Windows.Automation`, zero NuGet aggiuntivi):
+
+- **Lettura libera (`ReadOnly`)**: `ui_list_windows` (elenco finestre aperte con filtri opzionali) e `ui_get_window_controls` (albero controlli con profondità/nodi limitati). I contenuti letti sono sempre trattati come dati non fidati, redatti (`ToolOutputSanitizer`), troncati, e i campi password (`IsPassword`) non vengono mai letti (`[PASSWORD_REDACTED]`).
+- **Interazioni mirate (`ReversibleWrite`, conferma locale obbligatoria)**: `ui_click_control` (`InvokePattern` / `TogglePattern` / `SelectionItemPattern`) e `ui_set_control_text` (`ValuePattern`, bloccato su campi password). Accettano **solo selettori stabili** (`automation_id` oppure `control_type` + `name`, rifiutando selettori deboli/ambigui e senza mai usare coordinate cieche).
+- **Protezione anti-auto-approvazione**: ogni azione di modifica e fallback blocca l'interazione su finestre appartenenti al processo `GeminiForWindows.App` stesso.
+- **Fallback Computer Use (`DestructiveOrAdmin`, mai di default)**: `ui_capture_screenshot_fallback` (singolo screenshot PNG on-demand salvato fuori dal repo in `%LOCALAPPDATA%\GeminiForWindows\screenshots\`) e `ui_computer_use_fallback` (`click_at` con coordinate relative vincolate ai bordi della finestra target o `type_text`). Richiedono `confirm_fallback=true`, motivazione esplicita e conferma locale `DestructiveOrAdmin`.
+- **Kill switch e audit**: kill switch in-process e cross-process rispettato prima e dopo la conferma; audit SQLite `ui_automation_audit_log` con soli metadati (mai titoli, testo digitato, screenshot o segreti).
+
+

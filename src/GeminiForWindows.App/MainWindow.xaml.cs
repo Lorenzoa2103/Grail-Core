@@ -18,6 +18,7 @@ using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Storage;
 using GeminiForWindows.Core.Sync;
 using GeminiForWindows.Core.Tools;
+using GeminiForWindows.Core.UiAutomation;
 using GeminiForWindows.Core.Voice;
 using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Audio;
@@ -26,6 +27,7 @@ using GeminiForWindows.Tools.Security;
 using GeminiForWindows.Tools.Settings;
 using GeminiForWindows.Tools.Snapshot;
 using GeminiForWindows.Tools.System;
+using GeminiForWindows.Tools.UiAutomation;
 
 namespace GeminiForWindows.App;
 
@@ -59,6 +61,7 @@ public partial class MainWindow : Window
     private readonly AntigravityCliService _antigravityCliService;
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
+    private readonly UiAutomationService _uiAutomationService;
 private readonly AgentLinkBridgeService _agentLinkService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
@@ -109,7 +112,13 @@ private readonly AgentLinkBridgeService _agentLinkService;
             policyEngine,
             chatStore,
             _sharedKillSwitch);
-        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService, _settingsService, _elevatedHelperService);
+        _uiAutomationService = new UiAutomationService(
+            new WindowsUiAutomationBackend(),
+            policyEngine,
+            chatStore,
+            sharedKillSwitch: _sharedKillSwitch,
+            activeApiKeyProvider: () => _keyStore.ResolveApiKey().ApiKey);
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService, _settingsService, _elevatedHelperService, _uiAutomationService);
 _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
             new HttpAgentLinkTransport(SharedHttpClient),
@@ -1203,6 +1212,51 @@ _agentLinkService = new AgentLinkBridgeService(
             ElevatedFlushDnsButton.IsEnabled = enabled;
         }
     }
+
+    private void UiRefreshWindows_Click(object sender, RoutedEventArgs e)
+    {
+        UiListWindowsResult result = _uiAutomationService.ListWindows(maxWindows: 30, triggerSource: "ui");
+        if (!result.IsSuccess)
+        {
+            UiAutomationStatusText.Text = $"{result.Outcome}: {result.Message}";
+            return;
+        }
+
+        List<UiWindowComboItem> items = result.Windows
+            .Select(w => new UiWindowComboItem(w.WindowHandle, $"[{w.ProcessName}] {w.Title}"))
+            .ToList();
+        UiWindowsComboBox.ItemsSource = items;
+        if (items.Count > 0)
+        {
+            UiWindowsComboBox.SelectedIndex = 0;
+        }
+
+        UiAutomationStatusText.Text = $"{result.Message}{(result.WasTruncated ? " (troncato)" : string.Empty)}";
+    }
+
+    private void UiInspectControls_Click(object sender, RoutedEventArgs e)
+    {
+        if (UiWindowsComboBox.SelectedItem is not UiWindowComboItem selected)
+        {
+            UiAutomationStatusText.Text = "Seleziona prima una finestra con 'Aggiorna finestre'.";
+            return;
+        }
+
+        UiControlTreeResult result = _uiAutomationService.GetWindowControls(selected.WindowHandle, maxDepth: 3, maxNodes: 40, triggerSource: "ui");
+        if (!result.IsSuccess)
+        {
+            UiAutomationStatusText.Text = $"{result.Outcome}: {result.Message}";
+            return;
+        }
+
+        string sample = string.Join(", ", result.Controls.Take(6).Select(c =>
+            string.IsNullOrEmpty(c.AutomationId)
+                ? $"{c.ControlType}:{c.Name}"
+                : $"{c.ControlType}#{c.AutomationId}"));
+        UiAutomationStatusText.Text = $"{result.Message}{(result.WasTruncated ? " (troncato)" : string.Empty)} — {sample}";
+    }
+
+    private sealed record UiWindowComboItem(long WindowHandle, string DisplayLabel);
 
     private sealed class WpfConfirmationHandler(Window owner) : IActionConfirmationHandler
     {
