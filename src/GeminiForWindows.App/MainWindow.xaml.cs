@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     private readonly EncryptedReportSyncService _syncService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
+    private readonly SharedKillSwitchState _sharedKillSwitch = new();
     private readonly TrayIconController _trayIcon;
     private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
     private string _activeConversationId = string.Empty;
@@ -70,7 +71,14 @@ public partial class MainWindow : Window
             new OfflineSyncQueueStore(),
             new GitHubContentsSyncTransport(SharedHttpClient),
             chatStore);
-        var policyEngine = new PolicyEngine(new KillSwitch(), new WpfConfirmationHandler(this));
+        var killSwitch = new KillSwitch();
+        if (_sharedKillSwitch.IsEngaged())
+        {
+            killSwitch.Engage();
+        }
+
+        killSwitch.StateChanged += (_, engaged) => _sharedKillSwitch.SetEngaged(engaged);
+        var policyEngine = new PolicyEngine(killSwitch, new WpfConfirmationHandler(this));
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService);
         _chatService = new ChatService(
             _keyStore,
