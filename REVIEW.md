@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 8 — Voce Gemini Live (2026-12-16)
+- Va bene: microfono solo su attivazione esplicita con badge visibile, mai ascolto continuo; kill switch taglia hardware e socket; tool a voce passano da PolicyEngine e conferme come quelli testuali; chiave in header mai in URI; audit vocale con soli metadati; Core resta net10.0; 45/45 test riportati. Bootstrap da HANDOFF.md riuscito in sessione nuova. Fase 1 chiusa con questo merge.
+- Da correggere: niente di bloccante. Verifica live a Lorenzo: sessione vocale reale e modello default gemini-2.5-flash-native-audio-latest sul suo piano; se il modello non è disponibile, piccolo commit di default sullo stesso branch.
+- Prossimo task consigliato: Fase 2, Task 9 snapshot di stato in JSON (hardware, build Windows, driver, app, servizi, rete, dischi, errori recenti), sola lettura, redazione di dati sensibili, file locale fuori dal repo.
+- Verdetto: approvato, merge a Lorenzo dopo prova live.
+
 ## Revisione task 7 — Tray, hotkey globali, avvio Windows (2026-12-16)
 - Va bene: avvio con Windows solo opt-in HKCU reversibile e auditato, hotkey OS-wide RegisterHotKey con conflitti non bloccanti e cleanup, tray con kill switch nel menu, zero NuGet esterni per la tray, 41/41 test riportati senza toccare il registro reale.
 - Da correggere: niente di bloccante. Verifica visuale tray/hotkey a Lorenzo in sessione desktop. Nota: branch partito da task/6 in attesa di merge, allineare a master prima del merge finale.
