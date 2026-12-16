@@ -54,8 +54,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [ ] 27. `todo` — Strumento alimentazione `suspend_pc`: "Sospendi" di Windows, più blocco schermo e ibernazione da lista chiusa. Eccezione decisa da Lorenzo il 2026-12-16: lo standby NON richiede conferma locale. Lorenzo può comandarlo a voce/chat nell'app oppure da remoto dicendolo a Muse (Adolf Muser), che invia il comando via AgentLink/backend; audit e kill switch restano.
 - [ ] 28. `todo` — Wake up da remoto via Wake-on-LAN, comandabile da Lorenzo dicendolo a Muse (Adolf Muser): magic packet inviato da backend o dispositivo in rete locale, guida setup BIOS/scheda di rete/Windows, verifica risveglio via AgentLink quando Grail torna online. A PC in standby l'app non gira: il risveglio parte da fuori.
 
-## Fase 10 — Prodotto finale
+## Fase 10 — Grill me: Grail in background tipo JARVIS
+- [ ] 30. `todo` — Sessione di design con Lorenzo ("grill me") su come rendere Grail produttivo in background in stile JARVIS: cosa osserva, quando interviene da solo, quando chiede, automazioni e limiti. Idea di Lorenzo: icona Grail propria nella system tray a sinistra della freccia ^ (non tra le finestre aperte, non nascosta nel menu overflow), clic per aprire Grail; icona da decidere insieme; valutare widget volante WPF sempre in primo piano. Le decisioni diventano nuovi task.
+
+## Fase 11 — Prodotto finale
 - [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni.
 
-## Fase 11 — Grill me: Grail in background tipo JARVIS
-- [ ] 30. `todo` — Sessione di design con Lorenzo ("grill me") su come rendere Grail produttivo in background in stile JARVIS: cosa osserva, quando interviene da solo, quando chiede, automazioni e limiti. Le decisioni diventano nuovi task.
