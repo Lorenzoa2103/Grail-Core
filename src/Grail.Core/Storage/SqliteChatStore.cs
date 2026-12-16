@@ -1,8 +1,10 @@
 using System.Globalization;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Background;
 using Grail.Core.Elevated;
 using Grail.Core.Gemini;
+using Grail.Core.Security;
 using Grail.Core.Settings;
 using Grail.Core.Tools;
 using Grail.Core.UiAutomation;
@@ -126,7 +128,7 @@ public sealed record McpAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore
+public sealed class SqliteChatStore : IBackgroundServiceAuditSink
 {
     private readonly string _connectionString;
 
@@ -1323,6 +1325,73 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    public void AppendBackgroundServiceAuditEntry(
+        string serviceName,
+        string eventType,
+        int port,
+        int? processId,
+        int? exitCode,
+        int restartCount,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        string safeSummary = SecretRedactor.Redact(summary ?? string.Empty, secret: null).Trim();
+        if (safeSummary.Length > 240)
+        {
+            safeSummary = safeSummary[..240];
+        }
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO background_service_audit_log
+                (timestamp_utc, service_name, event_type, port, process_id, exit_code, restart_count, summary)
+            VALUES
+                ($ts, $service, $event, $port, $pid, $exitCode, $restarts, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$service", string.IsNullOrWhiteSpace(serviceName) ? "unknown" : serviceName.Trim());
+        cmd.Parameters.AddWithValue("$event", string.IsNullOrWhiteSpace(eventType) ? "unknown" : eventType.Trim());
+        cmd.Parameters.AddWithValue("$port", port);
+        cmd.Parameters.AddWithValue("$pid", processId.HasValue ? processId.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$exitCode", exitCode.HasValue ? exitCode.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$restarts", restartCount);
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<BackgroundServiceAuditEntry> GetRecentBackgroundServiceAuditEntries(int limit = 50)
+    {
+        int clampedLimit = Math.Clamp(limit, 1, 500);
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, service_name, event_type, port, process_id, exit_code, restart_count, summary
+            FROM background_service_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", clampedLimit);
+
+        List<BackgroundServiceAuditEntry> entries = [];
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new BackgroundServiceAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                ServiceName: reader.GetString(2),
+                EventType: reader.GetString(3),
+                Port: reader.GetInt32(4),
+                ProcessId: reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                ExitCode: reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                RestartCount: reader.GetInt32(7),
+                Summary: reader.GetString(8)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1574,6 +1643,21 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_ui_automation_audit_log_ts
                 ON ui_automation_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS background_service_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                service_name TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                port INTEGER NOT NULL,
+                process_id INTEGER NULL,
+                exit_code INTEGER NULL,
+                restart_count INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_background_service_audit_log_ts
+                ON background_service_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

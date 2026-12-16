@@ -17,6 +17,7 @@ public sealed class WindowsStartupManager(
     Action<string, string>? onAudit = null)
 {
     public const string RegistryValueName = "Grail";
+    public const string BackgroundStartupArg = "--background";
 
     private readonly IStartupRegistryBackend _backend = backend ?? new HkcuRunRegistryBackend();
     private readonly Action<string, string>? _onAudit = onAudit;
@@ -32,16 +33,11 @@ public sealed class WindowsStartupManager(
         return !string.IsNullOrWhiteSpace(value);
     }
 
-    public bool SetEnabled(bool enable, string? executablePath = null)
+    public bool SetEnabled(bool enable, string? executablePath = null, bool startMinimized = false)
     {
         if (!OperatingSystem.IsWindows())
         {
             throw new PlatformNotSupportedException("Avvio automatico supportato solo su Windows.");
-        }
-
-        if (IsEnabled() == enable)
-        {
-            return false;
         }
 
         if (enable)
@@ -56,9 +52,22 @@ public sealed class WindowsStartupManager(
             }
 
             string quoted = path.StartsWith('"') ? path : $"\"{path}\"";
-            _backend.SetValue(RegistryValueName, quoted);
-            _onAudit?.Invoke("StartupEnabled", "UserOptIn");
+            string desiredCommand = startMinimized ? $"{quoted} {BackgroundStartupArg}" : quoted;
+
+            string? existing = _backend.GetValue(RegistryValueName);
+            if (string.Equals(existing, desiredCommand, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            _backend.SetValue(RegistryValueName, desiredCommand);
+            _onAudit?.Invoke("StartupEnabled", startMinimized ? "UserOptInBackground" : "UserOptIn");
             return true;
+        }
+
+        if (!IsEnabled())
+        {
+            return false;
         }
 
         _backend.DeleteValue(RegistryValueName);
