@@ -17,3 +17,6 @@ Decisioni prese da Lorenzo il 15 dicembre 2026:
 - Chiave protetta con DPAPI sul PC + passphrase di recovery scelta da Lorenzo e conservata fuori dal PC, per decifrare se il PC muore.
 - Accesso via fine-grained personal access token limitato al solo repo dei report (Contents read/write), inserito nell'app e salvato in DPAPI; mai in repo, log o chat.
 - Alternative scartate per ora: Google Drive (OAuth più macchinoso), Cloudflare R2 (nuovo account). Interfaccia di sync da tenere astratta per aggiungerle dopo.
+
+## 2026-12-16 — Host frontend: Cloudflare Pages
+- Dashboard Angular pubblicata su Cloudflare Pages (gratis, dominio stabile), backend su Render Free con CORS ristretto al dominio Pages. Scelta di Lorenzo tra Pages, Render Static Site, GitHub Pages e Vercel.
