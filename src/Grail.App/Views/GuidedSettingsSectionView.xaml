@@ -17,62 +17,116 @@
         </StackPanel>
 
         <TabControl x:Name="WizardTabs" Grid.Row="1">
-            <!-- 1) Chiave Gemini -->
-            <TabItem x:Name="GeminiTab" Header="1. Chiave Gemini"
-                     ToolTip="Configura la chiave gratuita di Google AI Studio per parlare con Gemini.">
+            <!-- 1) Modelli AI (Groq e Gemini) -->
+            <TabItem x:Name="GeminiTab" Header="1. Modelli AI"
+                     ToolTip="Configura la scala AI gratuita di Grail Chat: Groq (primo) e Gemini (fallback e voce Gemini Live).">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 1 — Collega Gemini" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Passo 1 — Scala AI di Grail Chat (Groq e Gemini)" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Per usare la chat e la voce di Grail ti serve una chiave gratuita di Google AI Studio."
+                        <TextBlock Text="Grail Chat prova prima Groq (gratuito) e, in caso di errore o quota piena, passa in automatico a Gemini 3.8 Flash e poi a Gemini 3.5 Flash-Lite. Se manca la chiave Groq, parte direttamente da Gemini senza errori. La voce usa sempre Gemini Live."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
-                        <Border Background="{DynamicResource GrailCardHighlightBgBrush}"
-                                BorderBrush="{DynamicResource GrailCardHighlightBorderBrush}"
-                                BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,14">
+                        <!-- Sezione A: Groq (primo della scala) -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Come ottenerla in 30 secondi:" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                                <TextBlock Text="1. Clicca 'Apri Google AI Studio' qui sotto e accedi col tuo account Google." FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="2. Crea una chiave gratuita e copiala." FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="3. Incollala qui sotto e clicca 'Salva chiave', poi 'Verifica collegamento'." FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
-                                <ui:Button Content="Apri Google AI Studio"
-                                           Appearance="Primary"
-                                           Icon="{ui:SymbolIcon Open20}"
-                                           HorizontalAlignment="Left"
-                                           Padding="14,6"
-                                           ToolTip="Apre nel browser la pagina ufficiale di Google AI Studio per creare la chiave."
-                                           Click="OpenGoogleAiStudio_Click" />
+                                <DockPanel Margin="0,0,0,6">
+                                    <ui:Button DockPanel.Dock="Right"
+                                               Content="Apri Groq Console"
+                                               Appearance="Primary"
+                                               Icon="{ui:SymbolIcon Open20}"
+                                               Padding="12,5"
+                                               ToolTip="Apre nel browser console.groq.com per creare una chiave gratuita Groq."
+                                               Click="OpenGroqConsole_Click" />
+                                    <TextBlock Text="Groq Free Tier — Primo modello della scala" FontSize="14.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+
+                                <TextBlock x:Name="GroqCurrentStatusText" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Chiave Groq (protetta solo per il tuo account Windows):" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <PasswordBox x:Name="GroqApiKeyBox" Height="32" Padding="8,4"
+                                                     ToolTip="Incolla qui la chiave gratuita creata su console.groq.com." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Modello Groq:" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="GroqModelBox" Height="32" Padding="8,4" Text="openai/gpt-oss-120b"
+                                                 ToolTip="Modello usato su Groq (predefinito: openai/gpt-oss-120b)." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <ui:Button Content="Salva Groq" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
+                                               Click="SaveGroqConfig_Click" />
+                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
+                                                                  ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Groq salvata su questo PC."
+                                                                  HoldConfirmed="ClearGroqKey_Click" />
+                                    <ui:Button x:Name="TestGroqButton" Content="Verifica Groq" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
+                                               Click="TestGroqConnection_Click" />
+                                </WrapPanel>
+
+                                <DockPanel>
+                                    <ui:Button x:Name="GroqSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                               Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                               ToolTip="Porta questo errore in Grail Chat per fartelo spiegare in modo semplice."
+                                               Click="GroqSendError_Click" />
+                                    <TextBlock x:Name="GroqFeedbackText" TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
                             </StackPanel>
                         </Border>
 
-                        <TextBlock x:Name="GeminiCurrentStatusText" FontSize="12.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                        <TextBlock Text="Incolla la chiave Gemini (salvata in modo sicuro solo per il tuo account Windows):"
-                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
-                        <PasswordBox x:Name="GeminiApiKeyBox" Height="32" Padding="8,4" Margin="0,0,0,12" />
+                        <!-- Sezione B: Gemini (fallback chat e voce Gemini Live) -->
+                        <Border Style="{StaticResource GrailCardStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <ui:Button DockPanel.Dock="Right"
+                                               Content="Apri Google AI Studio"
+                                               Appearance="Primary"
+                                               Icon="{ui:SymbolIcon Open20}"
+                                               Padding="12,5"
+                                               ToolTip="Apre nel browser Google AI Studio per creare la chiave gratuita Gemini."
+                                               Click="OpenGoogleAiStudio_Click" />
+                                    <TextBlock Text="Gemini Free Tier — Fallback automatico e Voce (Gemini Live)" FontSize="14.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
 
-                        <WrapPanel Margin="0,0,0,10">
-                            <ui:Button Content="Salva chiave" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
-                                       Click="SaveGeminiKey_Click" />
-                            <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave salvata su questo PC."
-                                                          HoldConfirmed="ClearGeminiKey_Click" />
-                            <ui:Button x:Name="TestGeminiButton" Content="Verifica collegamento" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
-                                       Click="TestGeminiConnection_Click" />
-                        </WrapPanel>
+                                <TextBlock x:Name="GeminiCurrentStatusText" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <TextBlock Text="Incolla la chiave Gemini (protetta solo per il tuo account Windows):"
+                                           FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                <PasswordBox x:Name="GeminiApiKeyBox" Height="32" Padding="8,4" Margin="0,0,0,10" />
 
-                        <DockPanel>
-                            <ui:Button x:Name="GeminiSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
-                                       Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
-                                       ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
-                                       Click="GeminiSendError_Click" />
-                            <TextBlock x:Name="GeminiFeedbackText" TextWrapping="Wrap" FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                        </DockPanel>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <ui:Button Content="Salva Gemini" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
+                                               Click="SaveGeminiKey_Click" />
+                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
+                                                                  ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Gemini salvata su questo PC."
+                                                                  HoldConfirmed="ClearGeminiKey_Click" />
+                                    <ui:Button x:Name="TestGeminiButton" Content="Verifica Gemini" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
+                                               Click="TestGeminiConnection_Click" />
+                                </WrapPanel>
+
+                                <DockPanel>
+                                    <ui:Button x:Name="GeminiSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                               Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                               ToolTip="Porta questo errore in Grail Chat per fartelo spiegare in modo semplice."
+                                               Click="GeminiSendError_Click" />
+                                    <TextBlock x:Name="GeminiFeedbackText" TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -169,7 +223,7 @@
                     <StackPanel>
                         <TextBlock Text="Passo 3 — AGY per scrivere codice e fare domande" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente nella Chat Gemini (con la stessa conferma prima dell'avvio)."
+                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente in Grail Chat (con la stessa conferma prima dell'avvio)."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
                         <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva AGY (chiede sempre conferma prima di avviarsi)"

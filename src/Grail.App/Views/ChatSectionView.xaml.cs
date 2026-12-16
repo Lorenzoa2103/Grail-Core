@@ -18,6 +18,7 @@ public partial class ChatSectionView : UserControl
     private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
 
     private GeminiApiKeyStore? _keyStore;
+    private GroqApiKeyStore? _groqKeyStore;
     private ChatService? _chatService;
     private VoiceSessionService? _voiceService;
     private SystemSnapshotService? _snapshotService;
@@ -39,12 +40,14 @@ public partial class ChatSectionView : UserControl
 
     public void Initialize(
         GeminiApiKeyStore keyStore,
+        GroqApiKeyStore groqKeyStore,
         ChatService chatService,
         VoiceSessionService voiceService,
         SystemSnapshotService snapshotService,
         EncryptedReportSyncService syncService)
     {
         _keyStore = keyStore;
+        _groqKeyStore = groqKeyStore;
         _chatService = chatService;
         _voiceService = voiceService;
         _snapshotService = snapshotService;
@@ -62,24 +65,39 @@ public partial class ChatSectionView : UserControl
             return false;
         }
 
-        ModelText.Text = $"Modello attivo: {_keyStore.ResolveModel()}";
+        string groqModel = _groqKeyStore?.ResolveModel() ?? GroqApiKeyStore.DefaultModel;
+        bool hasGroq = false;
+        try
+        {
+            hasGroq = _groqKeyStore?.ResolveApiKey().IsConfigured == true;
+        }
+        catch (InvalidOperationException)
+        {
+            hasGroq = false;
+        }
+
+        ModelText.Text = hasGroq
+            ? $"Scala AI: Groq ({groqModel}) → {GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel} • Voce: Gemini Live"
+            : $"Scala AI: {GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel} (Groq non configurato) • Voce: Gemini Live";
 
         try
         {
             ApiKeyResolution resolution = _keyStore.ResolveApiKey();
-            KeySourceText.Text = resolution.Source switch
+            string geminiSource = resolution.Source switch
             {
-                ApiKeySource.EnvironmentVariable => "Chiave attiva: trovata nelle variabili di sistema Windows",
-                ApiKeySource.Dpapi => "Chiave attiva: salvata in modo sicuro sul tuo account Windows",
-                _ => "Chiave non ancora configurata"
+                ApiKeySource.EnvironmentVariable => "Gemini: variabili Windows",
+                ApiKeySource.Dpapi => "Gemini: salvata su questo PC",
+                _ => "Gemini: non configurata"
             };
-            return resolution.IsConfigured;
+            string groqSource = hasGroq ? "Groq: attiva" : "Groq: non configurata";
+            KeySourceText.Text = $"{groqSource} • {geminiSource}";
+            return resolution.IsConfigured || hasGroq;
         }
         catch (InvalidOperationException ex)
         {
-            KeySourceText.Text = "Chiave non leggibile: reinseriscila e salvala di nuovo";
+            KeySourceText.Text = "Chiave Gemini non leggibile: reinseriscila e salvala di nuovo";
             ConfigStatusText.Text = ex.Message;
-            return false;
+            return hasGroq;
         }
     }
 
@@ -466,9 +484,9 @@ public partial class ChatSectionView : UserControl
 
         SetInputEnabled(false);
         MessageInputBox.Clear();
-        ChatResponseSkeleton.Caption = "Gemini sta preparando la risposta...";
+        ChatResponseSkeleton.Caption = "Grail sta preparando la risposta...";
         ChatResponseSkeleton.Visibility = Visibility.Visible;
-        ChatStatusText.Text = "Richiesta inviata a Gemini...";
+        ChatStatusText.Text = "Richiesta inviata a Grail Chat...";
 
         try
         {
@@ -508,12 +526,40 @@ public partial class ChatSectionView : UserControl
             UpdatedLabel: conversation.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"));
     }
 
-    private sealed record ChatMessageViewItem(string RoleLabel, string TimestampText, string Content)
+    private sealed record ChatMessageViewItem(
+        string RoleLabel,
+        string TimestampText,
+        string Content,
+        string ModelBadgeText,
+        Visibility ModelBadgeVisibility)
     {
-        public static ChatMessageViewItem From(ChatMessage message) => new(
-            RoleLabel: message.Role == "user" ? "Tu" : $"Gemini ({message.Model ?? "assistente"})",
-            TimestampText: message.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"),
-            Content: message.Content);
+        public static ChatMessageViewItem From(ChatMessage message)
+        {
+            bool isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);
+            string badge = isUser ? string.Empty : FormatModelBadge(message.Model);
+            return new ChatMessageViewItem(
+                RoleLabel: isUser ? "Tu" : "Grail",
+                TimestampText: message.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"),
+                Content: message.Content,
+                ModelBadgeText: badge,
+                ModelBadgeVisibility: string.IsNullOrWhiteSpace(badge) ? Visibility.Collapsed : Visibility.Visible);
+        }
+
+        private static string FormatModelBadge(string? model)
+        {
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                return "Grail AI";
+            }
+
+            string trimmed = model.Trim();
+            if (trimmed.StartsWith("Groq", StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed;
+            }
+
+            return $"Gemini · {trimmed}";
+        }
     }
 }
 

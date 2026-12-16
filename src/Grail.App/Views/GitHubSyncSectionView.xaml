@@ -165,7 +165,7 @@
                            Padding="10,4"
                            Margin="8,0,0,0"
                            Visibility="Collapsed"
-                           ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
+                           ToolTip="Porta questo errore in Grail Chat per fartelo spiegare in modo semplice."
                            Click="SendErrorToChat_Click" />
                 <TextBlock x:Name="SyncStatusText" TextWrapping="Wrap" FontSize="12"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"

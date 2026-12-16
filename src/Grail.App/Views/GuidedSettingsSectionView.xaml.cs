@@ -14,6 +14,7 @@ namespace Grail.App.Views;
 public partial class GuidedSettingsSectionView : UserControl
 {
     private GeminiApiKeyStore? _keyStore;
+    private GroqApiKeyStore? _groqKeyStore;
     private ChatService? _chatService;
     private EncryptedReportSyncService? _syncService;
     private PeriodicReportBackupScheduler? _backupScheduler;
@@ -21,6 +22,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private AgentLinkBridgeService? _agentLinkService;
     private OnlineEndpointsConfigStore? _onlineEndpointsStore;
 
+    private string? _lastGroqError;
     private string? _lastGeminiError;
     private string? _lastGitHubError;
     private string? _lastAgyError;
@@ -36,6 +38,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
     public void Initialize(
         GeminiApiKeyStore keyStore,
+        GroqApiKeyStore groqKeyStore,
         ChatService chatService,
         EncryptedReportSyncService syncService,
         PeriodicReportBackupScheduler backupScheduler,
@@ -44,6 +47,7 @@ public partial class GuidedSettingsSectionView : UserControl
         OnlineEndpointsConfigStore onlineEndpointsStore)
     {
         _keyStore = keyStore;
+        _groqKeyStore = groqKeyStore;
         _chatService = chatService;
         _syncService = syncService;
         _backupScheduler = backupScheduler;
@@ -82,10 +86,17 @@ public partial class GuidedSettingsSectionView : UserControl
 
     public void RefreshAllFields(bool prefillDetectedValues = false)
     {
+        if (_groqKeyStore is not null)
+        {
+            FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);
+            GroqCurrentStatusText.Text = $"Stato Groq: {groq.ShortStatusLabel} — {groq.DetailedReason}";
+            GroqModelBox.Text = _groqKeyStore.ResolveModel();
+        }
+
         if (_keyStore is not null)
         {
             FeatureStatusReport gemini = GuidedSetupHelper.EvaluateGeminiStatus(_keyStore);
-            GeminiCurrentStatusText.Text = $"Stato attuale: {gemini.ShortStatusLabel} — {gemini.DetailedReason}";
+            GeminiCurrentStatusText.Text = $"Stato Gemini: {gemini.ShortStatusLabel} — {gemini.DetailedReason}";
         }
 
         if (_syncService is not null)
@@ -134,7 +145,88 @@ public partial class GuidedSettingsSectionView : UserControl
         }
     }
 
-    // --- 1) Gemini API ---
+    // --- 1A) Groq API ---
+    private void OpenGroqConsole_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(GuidedSetupHelper.GroqConsoleKeysUrl, SetGroqError);
+
+    private void SaveGroqConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (_groqKeyStore is null)
+        {
+            return;
+        }
+
+        string rawKey = GroqApiKeyBox.Password;
+        GroqApiKeyBox.Clear();
+        string model = GroqModelBox.Text.Trim();
+
+        try
+        {
+            _groqKeyStore.SaveModel(model);
+            if (!string.IsNullOrWhiteSpace(rawKey))
+            {
+                _groqKeyStore.SaveToDpapi(rawKey);
+                ClearGroqError($"Chiave e modello Groq ({_groqKeyStore.ResolveModel()}) salvati in modo sicuro sul tuo account Windows.");
+            }
+            else
+            {
+                ClearGroqError($"Modello Groq aggiornato ({_groqKeyStore.ResolveModel()}).");
+            }
+
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetGroqError($"Errore durante il salvataggio Groq: {ex.Message}");
+        }
+    }
+
+    private void ClearGroqKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_groqKeyStore is null)
+        {
+            return;
+        }
+
+        _groqKeyStore.ClearDpapi();
+        ClearGroqError("Chiave Groq rimossa da questo PC. Grail Chat partirà direttamente da Gemini.");
+        RefreshAllFields();
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void TestGroqConnection_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null)
+        {
+            return;
+        }
+
+        TestGroqButton.IsEnabled = false;
+        ClearGroqError("Verifica connessione con Groq in corso...");
+        try
+        {
+            GeminiConnectionResult result = await _chatService.TestGroqConnectionAsync();
+            if (result.IsSuccess)
+            {
+                ClearGroqError(string.IsNullOrWhiteSpace(result.ReplyPreview)
+                    ? result.Message
+                    : $"{result.Message} Risposta: {result.ReplyPreview}");
+            }
+            else
+            {
+                SetGroqError(result.Message);
+            }
+        }
+        finally
+        {
+            TestGroqButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // --- 1B) Gemini API ---
     private void OpenGoogleAiStudio_Click(object sender, RoutedEventArgs e) =>
         OpenExternalUrl(GuidedSetupHelper.GoogleAiStudioApiKeyUrl, SetGeminiError);
 
@@ -497,6 +589,28 @@ public partial class GuidedSettingsSectionView : UserControl
     }
 
     // --- Error-to-chat helpers ---
+    private void SetGroqError(string error)
+    {
+        _lastGroqError = error;
+        GroqFeedbackText.Text = error;
+        GroqSendErrorButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearGroqError(string status)
+    {
+        _lastGroqError = null;
+        GroqFeedbackText.Text = status;
+        GroqSendErrorButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void GroqSendError_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastGroqError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni Groq API", _lastGroqError));
+        }
+    }
+
     private void SetGeminiError(string error)
     {
         _lastGeminiError = error;

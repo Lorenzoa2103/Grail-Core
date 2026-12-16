@@ -34,6 +34,7 @@ public sealed class GeminiApiKeyStore
     public const string ApiKeyEnvVar = "GRAIL_GEMINI_API_KEY";
     public const string ModelEnvVar = "GRAIL_GEMINI_MODEL";
     public const string LiveModelEnvVar = "GRAIL_GEMINI_LIVE_MODEL";
+    public const string DefaultPrimaryChatModel = "gemini-3.8-flash";
     public const string DefaultFreeTierModel = "gemini-3.5-flash-lite";
     public const string DefaultLiveModel = "gemini-2.5-flash-native-audio-latest";
 
@@ -102,6 +103,28 @@ public sealed class GeminiApiKeyStore
         return string.IsNullOrWhiteSpace(envModel)
             ? DefaultFreeTierModel
             : envModel.Trim();
+    }
+
+    public IReadOnlyList<string> ResolveChatFallbackModels()
+    {
+        var envModel = _envReader(ModelEnvVar);
+        var models = new List<string>();
+        if (!string.IsNullOrWhiteSpace(envModel))
+        {
+            models.Add(envModel.Trim());
+        }
+
+        if (!models.Contains(DefaultPrimaryChatModel, StringComparer.OrdinalIgnoreCase))
+        {
+            models.Add(DefaultPrimaryChatModel);
+        }
+
+        if (!models.Contains(DefaultFreeTierModel, StringComparer.OrdinalIgnoreCase))
+        {
+            models.Add(DefaultFreeTierModel);
+        }
+
+        return models;
     }
 
     public string ResolveLiveModel()
