@@ -211,6 +211,23 @@ public sealed class SystemSnapshotService
     public Task<IReadOnlyList<SnapshotChainEntry>> GetChainEntriesAsync(CancellationToken cancellationToken = default) =>
         _hashChainStore.ReadEntriesAsync(cancellationToken);
 
+    public async Task<SystemSnapshot?> LoadSnapshotByIdAsync(string snapshotId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(snapshotId))
+        {
+            return null;
+        }
+
+        IReadOnlyList<SnapshotChainEntry> entries = await _hashChainStore.ReadEntriesAsync(cancellationToken).ConfigureAwait(false);
+        SnapshotChainEntry? entry = FindChainEntry(entries, snapshotId.Trim());
+        if (entry is null)
+        {
+            return null;
+        }
+
+        return await ReadSnapshotFileAsync(entry.FileName, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<SnapshotChainVerificationResult> VerifyChainAsync(
         string triggerSource = "manual",
         CancellationToken cancellationToken = default)

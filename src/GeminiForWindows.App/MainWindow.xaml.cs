@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using GeminiForWindows.App.Native;
+using GeminiForWindows.Core.AgentLink;
 using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
@@ -48,11 +49,14 @@ public partial class MainWindow : Window
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
     private readonly SystemSnapshotService _snapshotService;
+    private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
+    private readonly AgentLinkBridgeService _agentLinkService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly TrayIconController _trayIcon;
     private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
+    private readonly ObservableCollection<AgentLinkReplyViewItem> _agentLinkReplies = [];
     private string _activeConversationId = string.Empty;
     private HwndSource? _hwndSource;
     private bool _isExplicitExit;
@@ -65,12 +69,21 @@ public partial class MainWindow : Window
         var geminiClient = new GeminiClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
         _snapshotService = new SystemSnapshotService(new WindowsSystemSnapshotCollector(), chatStore);
+        _syncConfigStore = new ReportSyncConfigStore(dpapiProtector);
         _syncService = new EncryptedReportSyncService(
-            new ReportSyncConfigStore(dpapiProtector),
+            _syncConfigStore,
             new OfflineSyncQueueStore(),
             new GitHubContentsSyncTransport(SharedHttpClient),
             chatStore);
         var policyEngine = new PolicyEngine(new KillSwitch(), new WpfConfirmationHandler(this));
+        _agentLinkService = new AgentLinkBridgeService(
+            new AgentLinkConfigStore(dpapiProtector),
+            new HttpAgentLinkTransport(SharedHttpClient),
+            policyEngine,
+            chatStore,
+            activeSecretsProvider: CollectActiveLocalSecrets);
+        _agentLinkService.RepliesPolled += (_, pollResult) =>
+            Dispatcher.BeginInvoke(() => UpdateAgentLinkRepliesUi(pollResult));
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService);
         _chatService = new ChatService(
             _keyStore,
@@ -101,10 +114,13 @@ public partial class MainWindow : Window
             onExit: () => Dispatcher.Invoke(ExitApplication));
 
         MessagesList.ItemsSource = _messages;
+        AgentLinkRepliesList.ItemsSource = _agentLinkReplies;
         StartupCheckBox.IsChecked = _startupManager.IsEnabled();
 
         bool isKeyConfigured = RefreshStatus();
         RefreshSyncUiState();
+        RefreshAgentLinkUiState();
+        _agentLinkService.StartAutoPolling();
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
         LoadActiveConversation();
@@ -145,6 +161,15 @@ public partial class MainWindow : Window
         try
         {
             _voiceService.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        }
+        catch
+        {
+            // Ignore shutdown teardown timeout.
+        }
+
+        try
+        {
+            _agentLinkService.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
         }
         catch
         {
@@ -612,6 +637,316 @@ public partial class MainWindow : Window
         }
     }
 
+    private IEnumerable<string?> CollectActiveLocalSecrets()
+    {
+        var secrets = new List<string?>();
+        try
+        {
+            ApiKeyResolution gemini = _keyStore.ResolveApiKey();
+            if (gemini.IsConfigured)
+            {
+                secrets.Add(gemini.ApiKey);
+            }
+        }
+        catch
+        {
+            // Ignore DPAPI read errors while gathering extra secrets.
+        }
+
+        try
+        {
+            string? githubToken = _syncConfigStore.ResolveGitHubToken();
+            if (!string.IsNullOrWhiteSpace(githubToken))
+            {
+                secrets.Add(githubToken);
+            }
+        }
+        catch
+        {
+            // Ignore DPAPI read errors.
+        }
+
+        return secrets;
+    }
+
+    private void RefreshAgentLinkUiState()
+    {
+        AgentLinkSettings settings = _agentLinkService.GetSettings();
+        AgentLinkEnabledCheckBox.IsChecked = settings.Enabled;
+        AgentLinkAutoPollCheckBox.IsChecked = settings.AutoPollEnabled;
+        AgentLinkUrlTextBox.Text = settings.BackendBaseUrl;
+        AgentLinkDeviceIdTextBox.Text = settings.DeviceId;
+        AgentLinkPollSecondsTextBox.Text = settings.PollIntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        string keyState;
+        try
+        {
+            AgentLinkApiKeyResolution key = _agentLinkService.ResolveApiKey();
+            keyState = key.Source switch
+            {
+                AgentLinkApiKeySource.EnvironmentVariable => $"env ({AgentLinkConfigStore.ApiKeyEnvVar})",
+                AgentLinkApiKeySource.Dpapi => "presente (DPAPI)",
+                _ => "assente"
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            keyState = "errore DPAPI";
+        }
+
+        AgentLinkStatusText.Text = settings.Enabled
+            ? $"Ponte AgentLink ATTIVO (opt-in) • Device: {settings.DeviceId} • Poll: {(settings.AutoPollEnabled ? $"auto {settings.PollIntervalSeconds}s" : "manuale")} • Chiave: {keyState}."
+            : $"Ponte AgentLink DISATTIVO (opt-in) • Chiave: {keyState}.";
+    }
+
+    private AgentLinkSettings ReadAgentLinkSettingsFromUi()
+    {
+        int pollSeconds = int.TryParse(AgentLinkPollSecondsTextBox.Text.Trim(), out int parsed)
+            ? parsed
+            : AgentLinkSettings.DefaultPollIntervalSeconds;
+
+        return new AgentLinkSettings(
+            Enabled: AgentLinkEnabledCheckBox.IsChecked == true,
+            BackendBaseUrl: AgentLinkUrlTextBox.Text.Trim(),
+            DeviceId: AgentLinkDeviceIdTextBox.Text.Trim(),
+            PollIntervalSeconds: pollSeconds,
+            AutoPollEnabled: AgentLinkAutoPollCheckBox.IsChecked == true);
+    }
+
+    private void AgentLinkEnabledCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        AgentLinkSettings updated = ReadAgentLinkSettingsFromUi();
+        _agentLinkService.UpdateSettings(updated, triggerSource: "ui_toggle");
+        if (updated.Enabled && updated.AutoPollEnabled)
+        {
+            _agentLinkService.StartAutoPolling();
+        }
+        else
+        {
+            _agentLinkService.StopAutoPolling();
+        }
+
+        RefreshAgentLinkUiState();
+    }
+
+    private void AgentLinkAutoPollCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        AgentLinkSettings updated = ReadAgentLinkSettingsFromUi();
+        _agentLinkService.UpdateSettings(updated, triggerSource: "ui_toggle_autopoll");
+        if (updated.Enabled && updated.AutoPollEnabled)
+        {
+            _agentLinkService.StartAutoPolling();
+        }
+        else
+        {
+            _agentLinkService.StopAutoPolling();
+        }
+
+        RefreshAgentLinkUiState();
+    }
+
+    private void SaveAgentLinkConfig_Click(object sender, RoutedEventArgs e)
+    {
+        string rawKey = AgentLinkApiKeyPasswordBox.Password;
+        AgentLinkApiKeyPasswordBox.Clear();
+
+        try
+        {
+            AgentLinkSettings updated = ReadAgentLinkSettingsFromUi();
+            _agentLinkService.UpdateSettings(updated, triggerSource: "ui_save");
+
+            if (!string.IsNullOrWhiteSpace(rawKey))
+            {
+                _agentLinkService.SaveApiKey(rawKey, triggerSource: "ui_save");
+            }
+
+            if (updated.Enabled && updated.AutoPollEnabled)
+            {
+                _agentLinkService.StartAutoPolling();
+            }
+            else
+            {
+                _agentLinkService.StopAutoPolling();
+            }
+
+            RefreshAgentLinkUiState();
+            AgentLinkStatusText.Text += " Configurazione salvata.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            AgentLinkStatusText.Text = ex.Message;
+        }
+    }
+
+    private async void RevokeAgentLinkKey_Click(object sender, RoutedEventArgs e)
+    {
+        RevokeAgentLinkKeyButton.IsEnabled = false;
+        AgentLinkStatusText.Text = "Revoca chiave AgentLink in corso...";
+
+        try
+        {
+            AgentLinkOperationResult result = await _agentLinkService.RevokeApiKeyAsync(triggerSource: "ui_revoke");
+            _agentLinkReplies.Clear();
+            RefreshAgentLinkUiState();
+            AgentLinkStatusText.Text = result.Message;
+        }
+        finally
+        {
+            RevokeAgentLinkKeyButton.IsEnabled = true;
+        }
+    }
+
+    private async void SendAgentLinkReport_Click(object sender, RoutedEventArgs e)
+    {
+        SendAgentLinkReportButton.IsEnabled = false;
+        AgentLinkStatusText.Text = "Invio riepilogo redatto dell'ultimo snapshot via AgentLink...";
+
+        try
+        {
+            IReadOnlyList<SnapshotChainEntry> chain = await _snapshotService.GetChainEntriesAsync();
+            if (chain.Count == 0)
+            {
+                AgentLinkStatusText.Text = "Nessuno snapshot locale disponibile: genera prima uno Snapshot PC.";
+                return;
+            }
+
+            SnapshotChainEntry latestEntry = chain[^1];
+            SystemSnapshot? latestSnapshot = await _snapshotService.LoadSnapshotByIdAsync(latestEntry.SnapshotId);
+            if (latestSnapshot is null)
+            {
+                AgentLinkStatusText.Text = "Impossibile leggere lo snapshot locale più recente.";
+                return;
+            }
+
+            AgentLinkOperationResult result = await _agentLinkService.SendRedactedSnapshotSummaryAsync(
+                latestSnapshot,
+                latestEntry,
+                severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
+                triggerSource: "ui_send_report");
+
+            AgentLinkStatusText.Text = result.IsSuccess
+                ? $"Riepilogo redatto inviato ad AgentLink (id={result.ResourceId ?? "ok"}, seq #{latestEntry.Sequence})."
+                : result.Message;
+        }
+        finally
+        {
+            SendAgentLinkReportButton.IsEnabled = true;
+        }
+    }
+
+    private async void PollAgentLink_Click(object sender, RoutedEventArgs e)
+    {
+        PollAgentLinkButton.IsEnabled = false;
+        AgentLinkStatusText.Text = "Polling indicazioni AgentLink in uscita...";
+
+        try
+        {
+            AgentLinkPollResult result = await _agentLinkService.PollPendingGuidanceAsync(limit: 20, triggerSource: "ui_poll");
+            UpdateAgentLinkRepliesUi(result);
+        }
+        finally
+        {
+            PollAgentLinkButton.IsEnabled = true;
+        }
+    }
+
+    private void UpdateAgentLinkRepliesUi(AgentLinkPollResult result)
+    {
+        AgentLinkStatusText.Text = result.Message;
+        if (!result.IsSuccess)
+        {
+            return;
+        }
+
+        _agentLinkReplies.Clear();
+        foreach (AgentLinkReply reply in result.Replies)
+        {
+            _agentLinkReplies.Add(AgentLinkReplyViewItem.From(reply));
+        }
+    }
+
+    private async void ApplyAgentLinkReply_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: AgentLinkReply reply } button)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        AgentLinkStatusText.Text = $"Valutazione Policy Engine per indicazione '{reply.Title}'...";
+
+        try
+        {
+            AgentLinkGuidanceExecutionResult result = await _agentLinkService.ApplyGuidanceWithPolicyAsync(
+                reply,
+                (untrustedPrompt, ct) => _chatService.SendMessageAsync(_activeConversationId, untrustedPrompt, ct),
+                triggerSource: "ui_apply_guidance");
+
+            if (result.ChatTurn is not null)
+            {
+                _messages.Add(ChatMessageViewItem.From(result.ChatTurn.UserMessage));
+                if (result.ChatTurn.AssistantMessage is not null)
+                {
+                    _messages.Add(ChatMessageViewItem.From(result.ChatTurn.AssistantMessage));
+                }
+
+                ScrollToLatestMessage();
+            }
+
+            if (result.AcknowledgedOnBackend || result.ErrorKind == AgentLinkErrorKind.Expired)
+            {
+                AgentLinkReplyViewItem? existing = _agentLinkReplies.FirstOrDefault(x => x.Reply.Id == reply.Id);
+                if (existing is not null)
+                {
+                    _agentLinkReplies.Remove(existing);
+                }
+            }
+
+            AgentLinkStatusText.Text = result.Message;
+        }
+        finally
+        {
+            button.IsEnabled = true;
+            UpdateKillSwitchVisuals();
+        }
+    }
+
+    private async void AckAgentLinkReply_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: AgentLinkReply reply } button)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        try
+        {
+            AgentLinkOperationResult result = await _agentLinkService.AcknowledgeGuidanceAsync(
+                reply.Id,
+                outcome: "acknowledged",
+                triggerSource: "ui_ack");
+
+            if (result.IsSuccess)
+            {
+                AgentLinkReplyViewItem? existing = _agentLinkReplies.FirstOrDefault(x => x.Reply.Id == reply.Id);
+                if (existing is not null)
+                {
+                    _agentLinkReplies.Remove(existing);
+                }
+
+                AgentLinkStatusText.Text = $"Indicazione {reply.Id} confermata (acknowledged).";
+            }
+            else
+            {
+                AgentLinkStatusText.Text = result.Message;
+            }
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
     private void MessageInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
@@ -709,5 +1044,16 @@ public partial class MainWindow : Window
             RoleLabel: message.Role == "user" ? "Tu" : $"Gemini ({message.Model ?? "model"})",
             TimestampText: message.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"),
             Content: message.Content);
+    }
+
+    private sealed record AgentLinkReplyViewItem(AgentLinkReply Reply, string HeaderText, string PreviewText)
+    {
+        public static AgentLinkReplyViewItem From(AgentLinkReply reply)
+        {
+            string confirmBadge = reply.IsHighRiskOrRequiresConfirmation ? " [conferma locale obbligatoria]" : string.Empty;
+            string header = $"[{reply.Kind}] {reply.Title}{confirmBadge} • scade {reply.ExpiresUtc.ToLocalTime():dd/MM HH:mm}";
+            string preview = reply.Instruction.Length > 180 ? reply.Instruction[..180] + "..." : reply.Instruction;
+            return new AgentLinkReplyViewItem(reply, header, preview);
+        }
     }
 }

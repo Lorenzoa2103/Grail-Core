@@ -13,6 +13,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -107,7 +108,90 @@
             </Border>
         </Expander>
 
-        <DockPanel Grid.Row="2" Margin="0,0,0,8">
+        <Expander x:Name="AgentLinkExpander" Grid.Row="2"
+                  Header="Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <CheckBox x:Name="AgentLinkEnabledCheckBox" Margin="0,0,16,0"
+                                  Content="Abilita ponte AgentLink (opt-in esplicito, nessuna porta in ascolto)"
+                                  Click="AgentLinkEnabledCheckBox_Click" />
+                        <CheckBox x:Name="AgentLinkAutoPollCheckBox"
+                                  Content="Polling automatico indicazioni"
+                                  Click="AgentLinkAutoPollCheckBox_Click" />
+                    </WrapPanel>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="URL Backend (Task 12):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkUrlTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Device ID:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkDeviceIdTextBox" Height="26" Padding="6,3" Text="primary-pc" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Poll (sec):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgentLinkPollSecondsTextBox" Height="26" Padding="6,3" Text="60" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Chiave AgentLink dedicata e revocabile (cifrata con DPAPI utente corrente, mai nel repo):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="AgentLinkApiKeyPasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveAgentLinkConfigButton" Content="Salva Config / Chiave"
+                                Padding="10,5" Margin="0,0,8,4" Click="SaveAgentLinkConfig_Click" />
+                        <Button x:Name="RevokeAgentLinkKeyButton" Content="Revoca Chiave"
+                                Padding="10,5" Margin="0,0,8,4" Click="RevokeAgentLinkKey_Click" />
+                        <Button x:Name="SendAgentLinkReportButton" Content="Invia Riepilogo Redatto"
+                                Padding="10,5" Margin="0,0,8,4" Click="SendAgentLinkReport_Click" />
+                        <Button x:Name="PollAgentLinkButton" Content="Controlla Indicazioni"
+                                Padding="10,5" Margin="0,0,0,4" Click="PollAgentLink_Click" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Indicazioni in entrata (dati non fidati — mai eseguite automaticamente; passano da Policy Engine e conferma locale):"
+                               FontSize="11" Foreground="#555555" Margin="0,0,0,4" />
+                    <ListBox x:Name="AgentLinkRepliesList" MaxHeight="110" Margin="0,0,0,6"
+                             BorderBrush="#D0D0D0" BorderThickness="1"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="3" Padding="6" Margin="0,0,0,4" Background="White">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <Button Content="Applica (Policy)" Padding="8,3" Margin="0,0,6,0"
+                                                    Tag="{Binding Reply}" Click="ApplyAgentLinkReply_Click" />
+                                            <Button Content="Ack / Ignora" Padding="8,3"
+                                                    Tag="{Binding Reply}" Click="AckAgentLinkReply_Click" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PreviewText}" FontSize="11" Foreground="#444444" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="AgentLinkStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Ponte AgentLink disattivato (opt-in)." />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <DockPanel Grid.Row="3" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                 <Button x:Name="SnapshotButton" Content="Snapshot PC"
                         Padding="12,5" Margin="0,0,8,0"
@@ -143,7 +227,7 @@
             </StackPanel>
         </DockPanel>
 
-        <ListBox x:Name="MessagesList" Grid.Row="3"
+        <ListBox x:Name="MessagesList" Grid.Row="4"
                  BorderBrush="#D0D0D0" BorderThickness="1"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  HorizontalContentAlignment="Stretch"
@@ -165,7 +249,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Grid Grid.Row="4" Margin="0,10,0,6">
+        <Grid Grid.Row="5" Margin="0,10,0,6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -180,7 +264,7 @@
                     Click="SendMessage_Click" />
         </Grid>
 
-        <TextBlock x:Name="ChatStatusText" Grid.Row="5"
+        <TextBlock x:Name="ChatStatusText" Grid.Row="6"
                    FontSize="12" Foreground="#444444" TextWrapping="Wrap"
                    Text="Storico e audit salvati localmente in SQLite (%LOCALAPPDATA%\GeminiForWindows)." />
     </Grid>

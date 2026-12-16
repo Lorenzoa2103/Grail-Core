@@ -156,3 +156,13 @@ Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CO
 1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/GeminiForWindows.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/gemini-for-windows-dashboard/browser`.
 2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
 3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
+
+## Ponte AgentLink con Adolf Muser (Task 15 — Opt-in)
+
+L'app WPF include l'expander **Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)** (disattivato di default) per comunicare con il backend ASP.NET Core del Task 12:
+
+- **Chiave dedicata e revocabile**: salvata cifrata in DPAPI (`%LOCALAPPDATA%\GeminiForWindows\agentlink_api_key.dpapi`, oppure sovrascrivibile con `GEMINI_AGENTLINK_API_KEY`), separata dalla chiave Gemini e dal token GitHub, con pulsante **Revoca Chiave** (`POST /api/auth/revoke` + rimozione locale DPAPI).
+- **Guardia in uscita lato client (`AgentLinkOutboundGuard`)**: invia al backend solo envelope `AES-256-GCM` (`POST /api/reports`) o metadati/riepiloghi redatti (`POST /agentlink/reports`, `POST /agentlink/messages`). Blocca prima di qualsiasi chiamata HTTP snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, passphrase, chiavi private e segreti locali attivi.
+- **Polling solo in uscita**: nessuna porta in ascolto sul PC. L'app esegue `GET /agentlink/replies` solo su richiesta o con timer opt-in, filtra localmente i messaggi scaduti (`expires_utc`) e invia ack (`POST /agentlink/replies/{id}/ack` con esito `acknowledged`, `executed` o `rejected`).
+- **Indicazioni in entrata = dati non fidati**: il polling non esegue mai nulla automaticamente. L'applicazione di un'indicazione passa sempre dal `PolicyEngine` fail-closed (conferma locale obbligatoria con default **No** per azioni rischiose / `requires_local_confirmation` / `task_suggestion`), dal `KillSwitch` globale e da framing esplicito `[AGENTLINK_UNTRUSTED_DATA]` verso la chat/tool registry.
+- **Audit locale solo metadati**: tabella SQLite `agentlink_audit_log` senza mai chiavi, contenuti dei messaggi o testi delle indicazioni.
