@@ -6,7 +6,8 @@
         mc:Ignorable="d"
         Title="GeminiForWindows" Height="680" Width="900"
         MinHeight="500" MinWidth="680"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -44,8 +45,15 @@
         </Expander>
 
         <DockPanel Grid.Row="1" Margin="0,0,0,8">
-            <Button x:Name="NewChatButton" Content="Nuova chat" DockPanel.Dock="Right"
-                    Padding="12,5" Click="NewChat_Click" />
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="KillSwitchButton" Content="Kill Switch (STOP)"
+                        Padding="12,5" Margin="0,0,8,0"
+                        Background="#B71C1C" Foreground="White" FontWeight="SemiBold"
+                        ToolTip="Ferma subito l'agente (Ctrl+Shift+Esc)"
+                        Click="KillSwitch_Click" />
+                <Button x:Name="NewChatButton" Content="Nuova chat"
+                        Padding="12,5" Click="NewChat_Click" />
+            </StackPanel>
             <TextBlock Text="Chat Gemini" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>
 

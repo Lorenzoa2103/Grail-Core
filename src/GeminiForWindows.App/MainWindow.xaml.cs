@@ -2,10 +2,13 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
+using GeminiForWindows.Core.Policy;
 using GeminiForWindows.Core.Storage;
+using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Security;
 
@@ -18,6 +21,9 @@ public partial class MainWindow : Window
         Timeout = TimeSpan.FromSeconds(30)
     };
 
+    private static readonly SolidColorBrush KillSwitchReadyBrush = new(Color.FromRgb(0xB7, 0x1C, 0x1C));
+    private static readonly SolidColorBrush KillSwitchEngagedBrush = new(Color.FromRgb(0x2E, 0x7D, 0x32));
+
     private readonly GeminiApiKeyStore _keyStore;
     private readonly ChatService _chatService;
     private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
@@ -29,12 +35,19 @@ public partial class MainWindow : Window
         _keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
         var geminiClient = new GeminiClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
-        _chatService = new ChatService(_keyStore, geminiClient, chatStore, ToolsCatalog.CreateReadOnlyRegistry());
+        var policyEngine = new PolicyEngine(new KillSwitch(), new WpfConfirmationHandler(this));
+        _chatService = new ChatService(
+            _keyStore,
+            geminiClient,
+            chatStore,
+            ToolsCatalog.CreateReadOnlyRegistry(),
+            policyEngine: policyEngine);
 
         MessagesList.ItemsSource = _messages;
 
         bool isKeyConfigured = RefreshStatus();
         ConfigExpander.IsExpanded = !isKeyConfigured;
+        UpdateKillSwitchVisuals();
         LoadActiveConversation();
     }
 
@@ -87,6 +100,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape &&
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            if (_chatService.EngageKillSwitch())
+            {
+                UpdateKillSwitchVisuals();
+                ChatStatusText.Text = "Kill switch attivato (Ctrl+Shift+Esc): agente bloccato.";
+            }
+        }
+    }
+
+    private void KillSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService.KillSwitch.IsEngaged)
+        {
+            _chatService.ResetKillSwitch();
+            ChatStatusText.Text = "Agente ripristinato. Pronto.";
+        }
+        else
+        {
+            _chatService.EngageKillSwitch();
+            ChatStatusText.Text = "Kill switch attivato: operazioni interrotte e strumenti bloccati.";
+        }
+
+        UpdateKillSwitchVisuals();
+    }
+
+    private void UpdateKillSwitchVisuals()
+    {
+        bool engaged = _chatService.KillSwitch.IsEngaged;
+        KillSwitchButton.Content = engaged ? "Ripristina Agente" : "Kill Switch (STOP)";
+        KillSwitchButton.Background = engaged ? KillSwitchEngagedBrush : KillSwitchReadyBrush;
+        SetChatInputEnabled(!engaged);
+    }
+
     private void SaveDpapi_Click(object sender, RoutedEventArgs e)
     {
         string rawKey = ApiKeyPasswordBox.Password;
@@ -124,7 +175,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            TestConnectionButton.IsEnabled = true;
+            TestConnectionButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
             RefreshStatus();
         }
     }
@@ -180,17 +231,52 @@ public partial class MainWindow : Window
         }
         finally
         {
-            SetChatInputEnabled(true);
+            UpdateKillSwitchVisuals();
             RefreshStatus();
-            MessageInputBox.Focus();
+            if (MessageInputBox.IsEnabled)
+            {
+                MessageInputBox.Focus();
+            }
         }
     }
 
     private void SetChatInputEnabled(bool enabled)
     {
-        SendButton.IsEnabled = enabled;
-        NewChatButton.IsEnabled = enabled;
-        MessageInputBox.IsEnabled = enabled;
+        bool allow = enabled && !_chatService.KillSwitch.IsEngaged;
+        SendButton.IsEnabled = allow;
+        NewChatButton.IsEnabled = allow;
+        MessageInputBox.IsEnabled = allow;
+        TestConnectionButton.IsEnabled = allow;
+    }
+
+    private sealed class WpfConfirmationHandler(Window owner) : IActionConfirmationHandler
+    {
+        public async Task<bool> ConfirmAsync(ToolConfirmationRequest request, CancellationToken cancellationToken = default)
+        {
+            return await owner.Dispatcher.InvokeAsync(() =>
+            {
+                string riskLabel = request.RiskLevel == ToolRiskLevel.DestructiveOrAdmin
+                    ? "ALTO RISCHIO (Distruttiva / Admin)"
+                    : "Scrittura reversibile";
+                string prompt =
+                    $"L'agente richiede di eseguire un'azione rischiosa:\n\n" +
+                    $"Strumento: {request.ToolName}\n" +
+                    $"Livello: {riskLabel}\n" +
+                    $"Descrizione: {request.Description}\n" +
+                    $"Parametri: {request.ArgumentsPreview}\n\n" +
+                    $"Vuoi autorizzare questa operazione?";
+
+                MessageBoxResult choice = MessageBox.Show(
+                    owner,
+                    prompt,
+                    "GeminiForWindows — Conferma Azione",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.No);
+
+                return choice == MessageBoxResult.Yes;
+            });
+        }
     }
 
     private sealed record ChatMessageViewItem(string RoleLabel, string TimestampText, string Content)

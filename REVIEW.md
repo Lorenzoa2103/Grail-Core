@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 5 — Policy engine v1 (2026-12-16)
+- Va bene: fail-closed vero (strumento fuori registry = DestructiveOrAdmin e bloccato, azione rischiosa senza handler bloccata, default No nella MessageBox), kill switch thread-safe con cancellazione in-flight e ricontrollo dopo la conferma utente, anteprima parametri redatta e troncata, policy_audit_log con soli metadati e reason code, 31/31 test riportati. Fase 0 chiusa con questo merge.
+- Da correggere: niente di bloccante. Hotkey solo locale alla finestra: dichiarato, globale+tray nel Task 7 come da piano.
+- Prossimo task consigliato: Task 6 (Fase 1): avvio app da allowlist e kill processo con conferma obbligatoria via policy engine, più strumenti read-only Event Log, app installate, startup. Nessuna shell libera, audit di ogni decisione ed esecuzione.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 3 — Chat WPF + SQLite + audit (2026-12-16)
 - Va bene: SQLite locale fuori dal repo in %LOCALAPPDATA%, query parametrizzate, audit con soli metadati (mai chiave o contenuti), Core resta net10.0 senza WPF, riuso integrale di errori/redazione del Task 2, chaining previous_interaction_id, 17/17 test riportati inclusi persistenza tra riaperture e audit senza segreti. Test live del Task 2 confermato da Lorenzo.
 - Da correggere: niente di bloccante. Nota consapevole: con previous_interaction_id la conversazione è conservata lato Google per il chaining (il test connessione resta store:false); accettabile per uso personale, da ricordare quando si farà il report/recovery. GUI non avviata in headless: Lorenzo la prova al merge.
