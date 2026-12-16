@@ -20,8 +20,8 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 11. `done` — Sync cifrata del report su cloud gratuito.
 
 ## Fase 3 — Backend e dashboard
-- [ ] 12. `review` — Backend ASP.NET Core: autenticazione, ricezione report, API AgentLink.
-- [ ] 13. `todo` — Dashboard Angular: stato PC, report, diff, audit.
+- [x] 12. `done` — Backend ASP.NET Core: autenticazione, ricezione report, API AgentLink.
+- [ ] 13. `review` — Dashboard Angular: stato PC, report, diff, audit.
 
 ## Fase 4 — Collegamenti
 - [ ] 14. `todo` — Server MCP che espone gli strumenti PC ad Antigravity.
