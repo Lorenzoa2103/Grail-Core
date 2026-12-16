@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 2 — Chiave Gemini API e test connessione (2026-12-16)
+- Va bene: chiave mai in repo/log, risoluzione env GEMINI_API_KEY poi DPAPI CurrentUser fuori dal repo in %LOCALAPPDATA%, SecretRedactor su errori e anteprime, ToString che non espone la chiave, ZeroMemory sui byte in chiaro, client Interactions API con x-goog-api-key e store:false, errori 401/403/400 API_KEY_INVALID, 429 con Retry-After, timeout/rete distinti; 12/12 test riportati con round-trip DPAPI reale; PROGRESS.md completo, incluso il fix del Task 1 annotato.
+- Da correggere: niente nel codice. Resta una verifica, non un difetto: il test live non è stato eseguito e il modello di default gemini-3.5-flash-lite va confermato sul free tier reale. Lorenzo inserisce la chiave (UI DPAPI o env) e lancia il test di connessione; se il modello risponde 404, Antigravity cambia il default con un piccolo commit sullo stesso branch e lo annota in PROGRESS.md.
+- Prossimo task consigliato: dopo test live ok e merge approvato da Lorenzo, Task 3 (chat testuale minima WPF + SQLite per audit), branch task/3-*, stessi vincoli: nessun segreto in repo/log, PROGRESS.md a fine task.
+- Verdetto: approvato, merge dopo il test live di Lorenzo.
+
 ## Chiusura task 1 (2026-12-15)
 - Va bene: fix ProjectReference applicato come richiesto (App -> Core, Tools; Tools -> Core; McpServer -> Core, Tools; Tests -> Core, Tools, McpServer) e verificato sui .csproj in master dopo il merge della PR #1. Task 1 chiuso.
 - Da correggere: niente di bloccante. Solo igiene: PROGRESS.md non registra il commit di fix; dalla prossima volta ogni commit di correzione va annotato in PROGRESS.md con build/test rieseguiti.

@@ -36,3 +36,18 @@ dotnet run --project src/GeminiForWindows.App
 ```
 
 Da Visual Studio: aprire `GeminiForWindows.slnx`, impostare `GeminiForWindows.App` come progetto di avvio e premere `F5`.
+
+## Configurazione chiave Gemini API (Free Tier)
+
+La chiave API di Google AI Studio **non va mai inserita nel repository**. L'app la legge in quest'ordine di priorità:
+
+1. **Variabile d'ambiente** `GEMINI_API_KEY` (processo o utente Windows). Opzionale: `GEMINI_MODEL` (default free tier: `gemini-3.5-flash-lite`).
+2. **DPAPI utente corrente** (`%LOCALAPPDATA%\GeminiForWindows\gemini_api_key.dpapi`), salvabile direttamente dalla finestra principale dell'app tramite *Salva in DPAPI*.
+
+Per verificare la connessione free tier:
+- **Da app WPF**: avvia `GeminiForWindows.App`, incolla la chiave e salva in DPAPI (oppure usa `GEMINI_API_KEY`), quindi clicca **Testa connessione Free Tier**.
+- **Da CLI (test live opt-in)**:
+  ```powershell
+  $env:GEMINI_LIVE_TEST = "1"
+  dotnet test GeminiForWindows.slnx --filter OptInLiveCheck
+  ```
