@@ -12,6 +12,7 @@ Solution: `GeminiForWindows.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarn
 
 - `src/GeminiForWindows.App` — App desktop WPF (`net10.0-windows`, progetto di avvio).
 - `src/GeminiForWindows.Backend` — Backend ASP.NET Core Web API (`net10.0`, cross-platform/Docker ready per deploy su free tier).
+- `src/GeminiForWindows.Dashboard` — Dashboard web Angular SPA (stato PC, elenco report cifrati, diff client-side, audit log; deploy statico gratuito).
 - `src/GeminiForWindows.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
 - `src/GeminiForWindows.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
 - `src/GeminiForWindows.McpServer` — Server MCP per esporre gli strumenti PC ad Antigravity (`net10.0-windows`, stub per Fase 4).
@@ -96,7 +97,7 @@ Il progetto `src/GeminiForWindows.Backend` (`net10.0`, pronto per Linux/Docker) 
 
 - **Health check pubblico**: `GET /health` (verifica anche la connettività SQLite, senza esporre segreti).
 - **Autenticazione con API key dedicata e revocabile** (`X-Api-Key` in header, mai in query string; confronto constant-time SHA-256; fail-closed se nessuna chiave è configurata):
-  - Ruolo `client` (`BACKEND_CLIENT_API_KEY`): upload/lettura report cifrati (`POST /api/reports`, `GET /api/reports`, `GET /api/reports/latest`), lettura audit (`GET /api/audit`), invio report/messaggi AgentLink (`POST /agentlink/reports`, `POST /agentlink/messages`), polling/ack indicazioni in entrata (`GET /agentlink/replies`, `POST /agentlink/replies/{id}/ack`) e revoca chiavi (`POST /api/auth/revoke`).
+  - Ruolo `client` (`BACKEND_CLIENT_API_KEY`): upload/lettura report cifrati (`POST /api/reports`, `GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`), lettura audit (`GET /api/audit`), invio report/messaggi AgentLink (`POST /agentlink/reports`, `POST /agentlink/messages`), polling/ack indicazioni in entrata (`GET /agentlink/replies`, `POST /agentlink/replies/{id}/ack`) e revoca chiavi (`POST /api/auth/revoke`).
   - Ruolo `agentlink` (`BACKEND_AGENTLINK_API_KEY`): lettura inbox (`GET /agentlink/inbox`, `POST /agentlink/inbox/{id}/ack`) e invio indicazioni con scadenza e flag `requires_local_confirmation` (`POST /agentlink/replies`).
   - Rotazione e revoca: `BACKEND_API_KEYS` supporta chiavi multiple (`keyId:role:secret` separate da `;`), `BACKEND_REVOKED_KEY_IDS` revoca per ID via env var e `POST /api/auth/revoke` revoca subito a runtime in SQLite.
 - **Zero report in chiaro e zero segreti**: `PayloadSecurityGuard` accetta su `POST /api/reports` solo envelope `AES-256-GCM` validi (`format_version: "1.0"`) e rifiuta (`400 Bad Request`) campi di snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, chiavi private PEM o passphrase su qualsiasi endpoint.
@@ -124,6 +125,34 @@ Scelta consigliata a costo **0 €** (nessuna carta richiesta, HTTPS automatico,
    - `BACKEND_RATE_LIMIT_PERMITS` = `60` (opzionale)
    - `BACKEND_RATE_LIMIT_WINDOW_SECONDS` = `60` (opzionale)
    - `BACKEND_REVOKED_KEY_IDS` = *(vuoto; aggiungi uno o più `key_id` separati da virgola per revocare una chiave via redeploy)*
+   - `BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tua-dashboard>.onrender.com` *(origini autorizzate per la dashboard Angular; in Development `http://localhost:4200` è abilitato di default)*
 5. Avvia il deploy e verifica `GET https://<tuo-servizio>.onrender.com/health` (`200 OK`, `"status": "healthy"`).
 
 > **Nota sul free tier Render**: il filesystem `/tmp` del piano Free è effimero (si azzera a ogni redeploy/sleep). La persistenza a lungo termine dei report cifrati resta garantita dal repo GitHub privato del Task 11, mentre il backend funge da gateway API, coda AgentLink e vista di stato; in seguito potrà essere collegato a uno storage persistente esterno senza cambiare gli endpoint.
+
+## Dashboard Angular (Stato PC, Report, Diff, Audit)
+
+Il progetto `src/GeminiForWindows.Dashboard` è una SPA Angular statica che consuma le API del backend senza mai includere segreti nel bundle o nel repo:
+
+- **Credenziali solo a runtime**: URL backend e API key ruolo `client` (`X-Api-Key`, sempre in header e mai in query string) sono inseriti dall'utente a runtime e conservati solo in memoria (o opzionalmente in `sessionStorage`, mai `localStorage`), con pulsante **Disconnetti** che ripulisce tutto.
+- **Zero report in chiaro dal backend**: il backend restituisce solo envelope `AES-256-GCM` (`GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`); la decifratura (`PBKDF2-HMAC-SHA256` + `AES-256-GCM` + verifica `SHA-256` e hash chain) e il **Diff** tra snapshot avvengono interamente nel browser via Web Crypto API con passphrase tenuta solo in memoria.
+- **Gestione errori chiara**: distingue e mostra chiaramente `401` (chiave mancante/non valida/revocata), `403` (ruolo errato, es. `agentlink` invece di `client`), `429` con attesa `Retry-After` ed errori di rete/CORS.
+
+### Avvio locale della dashboard
+
+```powershell
+cd src/GeminiForWindows.Dashboard
+npm ci
+npm start
+# Test e build di produzione:
+npm test -- --watch=false
+npm run build -- --configuration production
+```
+
+Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CORS su `http://localhost:4200` è già attivo).
+
+### Deploy statico gratuito (0 €)
+
+1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/GeminiForWindows.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/gemini-for-windows-dashboard/browser`.
+2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
+3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.

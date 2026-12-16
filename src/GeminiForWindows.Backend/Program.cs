@@ -6,12 +6,34 @@ using GeminiForWindows.Backend.Models;
 using GeminiForWindows.Backend.Security;
 using GeminiForWindows.Backend.Storage;
 using GeminiForWindows.Core;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 
 const string CallerItemKey = "GeminiForWindows.AuthenticatedCaller";
 const string ApiRateLimitPolicy = "api-fixed-window";
+const string DashboardCorsPolicy = "dashboard-cors";
 const long MaxRequestBodyBytes = 2 * 1024 * 1024; // 2 MB
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors();
+builder.Services.AddOptions<CorsOptions>()
+    .Configure<IConfiguration, IHostEnvironment>((options, configuration, environment) =>
+    {
+        var corsOrigins = ParseCorsOrigins(
+            configuration["BACKEND_CORS_ALLOWED_ORIGINS"],
+            environment.IsDevelopment());
+
+        options.AddPolicy(DashboardCorsPolicy, policy =>
+        {
+            if (corsOrigins.Length > 0)
+            {
+                policy.WithOrigins(corsOrigins)
+                    .WithMethods("GET", "POST", "OPTIONS")
+                    .WithHeaders(ApiKeyAuthenticator.ApiKeyHeaderName, "Content-Type")
+                    .WithExposedHeaders("Retry-After");
+            }
+        });
+    });
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -82,6 +104,8 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+app.UseCors(DashboardCorsPolicy);
 
 // Authentication middleware for all protected endpoints (/api/* and /agentlink/*).
 app.Use(async (context, next) =>
@@ -293,6 +317,42 @@ app.MapGet("/api/reports/latest", async (HttpContext context, BackendSqliteStore
         cancellationToken);
 
     return Results.Ok(latest);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/api/reports/{id}", async (HttpContext context, BackendSqliteStore store, string id, CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to read encrypted report.", cancellationToken);
+    }
+
+    var record = await store.GetEncryptedReportByIdAsync(id, cancellationToken);
+    if (record is null)
+    {
+        await store.RecordAuditAsync(
+            context.Request.Method,
+            context.Request.Path.Value ?? "/api/reports/{id}",
+            caller.KeyId,
+            caller.Role,
+            StatusCodes.Status404NotFound,
+            "report_not_found",
+            "Encrypted report not found.",
+            cancellationToken);
+        return Results.NotFound(new ApiErrorResponse("not_found", "Encrypted report not found."));
+    }
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/reports/{id}",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "report_fetched",
+        $"Fetched encrypted report seq={record.Envelope.Sequence}.",
+        cancellationToken);
+
+    return Results.Ok(record);
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 // --- Key Revocation & Audit Metadata API ---
@@ -775,5 +835,24 @@ static int ParsePositiveInt(string? raw, int fallback, int min, int max)
     }
 
     return fallback;
+}
+
+static string[] ParseCorsOrigins(string? raw, bool isDevelopment)
+{
+    if (string.IsNullOrWhiteSpace(raw))
+    {
+        return isDevelopment
+            ? ["http://localhost:4200", "http://127.0.0.1:4200"]
+            : [];
+    }
+
+    return raw
+        .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(o => o.TrimEnd('/'))
+        .Where(o => Uri.TryCreate(o, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
 }
 

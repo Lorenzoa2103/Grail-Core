@@ -1,0 +1,118 @@
+import { HttpHeaders, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { NormalizedApiError } from '../models/backend.models';
+import { API_KEY_HEADER, BackendApiService } from './backend-api.service';
+import { SessionConfigService } from './session-config.service';
+
+describe('BackendApiService', () => {
+  let api: BackendApiService;
+  let session: SessionConfigService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+
+    api = TestBed.inject(BackendApiService);
+    session = TestBed.inject(SessionConfigService);
+    httpMock = TestBed.inject(HttpTestingController);
+
+    session.configure({
+      backendUrl: 'https://api.example.test',
+      apiKey: 'test-client-secret-key',
+      deviceId: 'workstation-1',
+      persistInSessionStorage: false,
+    });
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    sessionStorage.clear();
+  });
+
+  it('calls /health without X-Api-Key header', async () => {
+    const promise = api.getHealth();
+    const req = httpMock.expectOne('https://api.example.test/health');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.has(API_KEY_HEADER)).toBe(false);
+
+    req.flush({
+      status: 'healthy',
+      service: 'GeminiForWindows.Backend',
+      version: '0.1.0',
+      timestamp_utc: '2026-12-16T10:00:00Z',
+    });
+
+    const res = await promise;
+    expect(res.status).toBe('healthy');
+  });
+
+  it('sends X-Api-Key strictly in header (never query string) for protected endpoints', async () => {
+    const promise = api.listReports(10);
+    const req = httpMock.expectOne(
+      (r) => r.url === 'https://api.example.test/api/reports' && r.params.get('limit') === '10',
+    );
+    expect(req.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    expect(req.request.urlWithParams).not.toContain('test-client-secret-key');
+    expect(req.request.params.has('api_key')).toBe(false);
+    req.flush([]);
+
+    const items = await promise;
+    expect(items).toEqual([]);
+  });
+
+  it('maps 401 revoked key and 403 forbidden role into clear auth errors', async () => {
+    const p401 = api.getAuditEntries(20);
+    const req401 = httpMock.expectOne('https://api.example.test/api/audit?limit=20');
+    req401.flush(
+      { error: 'api_key_revoked', message: 'API key has been revoked.' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+
+    await expect(p401).rejects.toMatchObject<Partial<NormalizedApiError>>({
+      kind: 'auth_revoked',
+      status: 401,
+      errorCode: 'api_key_revoked',
+    });
+
+    const p403 = api.getLatestReport();
+    const req403 = httpMock.expectOne(
+      'https://api.example.test/api/reports/latest?deviceId=workstation-1',
+    );
+    req403.flush(
+      { error: 'forbidden', message: 'Client role required.' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    await expect(p403).rejects.toMatchObject<Partial<NormalizedApiError>>({
+      kind: 'forbidden',
+      status: 403,
+      errorCode: 'forbidden',
+    });
+  });
+
+  it('maps 429 rate limit with Retry-After header clearly', async () => {
+    const p429 = api.listReports(5);
+    const req429 = httpMock.expectOne(
+      'https://api.example.test/api/reports?limit=5&deviceId=workstation-1',
+    );
+    req429.flush(
+      { error: 'rate_limited', message: 'Too many requests.' },
+      {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: new HttpHeaders({ 'Retry-After': '45' }),
+      },
+    );
+
+    await expect(p429).rejects.toMatchObject<Partial<NormalizedApiError>>({
+      kind: 'rate_limited',
+      status: 429,
+      retryAfterSeconds: 45,
+    });
+  });
+});
+
