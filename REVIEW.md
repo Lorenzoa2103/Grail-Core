@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 6 — Strumenti Fase 1 (2026-12-16)
+- Va bene: start_app solo da allowlist chiusa, UseShellExecute=false, nessun argomento libero; kill_process DestructiveOrAdmin con conferma obbligatoria e protezioni interne (PID<=4, app stessa, processi critici inclusi lsass/csrss/svchost/explorer); read_event_log solo Application/System con scan limitato; registry 8 strumenti; 38/38 test riportati con stub per le azioni.
+- Da correggere: niente di bloccante. Due note per i prossimi task: gli eseguibili in allowlist sono nomi nudi risolti via PATH, meglio percorsi assoluti System32 quando l'allowlist crescerà; mstsc in allowlist è potente (desktop remoto), valutare se tenerlo. Verifica interattiva MessageBox a Lorenzo al merge.
+- Prossimo task consigliato: Task 7, tray icon, hotkey globale OS-wide, avvio con Windows opzionale (opt-in esplicito, reversibile, audit).
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 5 — Policy engine v1 (2026-12-16)
 - Va bene: fail-closed vero (strumento fuori registry = DestructiveOrAdmin e bloccato, azione rischiosa senza handler bloccata, default No nella MessageBox), kill switch thread-safe con cancellazione in-flight e ricontrollo dopo la conferma utente, anteprima parametri redatta e troncata, policy_audit_log con soli metadati e reason code, 31/31 test riportati. Fase 0 chiusa con questo merge.
 - Da correggere: niente di bloccante. Hotkey solo locale alla finestra: dichiarato, globale+tray nel Task 7 come da piano.
