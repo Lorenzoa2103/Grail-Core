@@ -890,6 +890,81 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Records a metadata-only audit entry for AgentLink bridge operations.
+    /// Never stores API keys, report plaintext, message bodies, or inbound instruction contents.
+    /// </summary>
+    public void RecordAgentLinkAudit(
+        string operation,
+        string triggerSource,
+        bool isSuccess,
+        int? httpStatusCode,
+        string? messageId,
+        string? outcome,
+        int itemsCount,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        string safeSummary = string.IsNullOrWhiteSpace(summary)
+            ? (isSuccess ? "OK" : "Error")
+            : (summary.Length > 160 ? summary[..160] : summary);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO agentlink_audit_log (
+                timestamp_utc, operation, trigger_source, is_success,
+                http_status_code, message_id, outcome, items_count, summary)
+            VALUES (
+                $ts, $op, $trigger, $ok,
+                $status, $msgId, $outcome, $count, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$status", (object?)httpStatusCode ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$msgId", (object?)messageId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$outcome", (object?)outcome ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$count", Math.Max(0, itemsCount));
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<AgentLinkAuditEntry> GetRecentAgentLinkAuditEntries(int limit = 20)
+    {
+        var entries = new List<AgentLinkAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, trigger_source, is_success,
+                   http_status_code, message_id, outcome, items_count, summary
+            FROM agentlink_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new AgentLinkAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                TriggerSource: reader.GetString(3),
+                IsSuccess: reader.GetInt64(4) == 1,
+                HttpStatusCode: reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                MessageId: reader.IsDBNull(6) ? null : reader.GetString(6),
+                Outcome: reader.IsDBNull(7) ? null : reader.GetString(7),
+                ItemsCount: reader.GetInt32(8),
+                Summary: reader.GetString(9)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1048,6 +1123,22 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_mcp_audit_log_ts
                 ON mcp_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS agentlink_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                http_status_code INTEGER NULL,
+                message_id TEXT NULL,
+                outcome TEXT NULL,
+                items_count INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_agentlink_audit_log_ts
+                ON agentlink_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

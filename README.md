@@ -130,6 +130,43 @@ Scelta consigliata a costo **0 €** (nessuna carta richiesta, HTTPS automatico,
 
 > **Nota sul free tier Render**: il filesystem `/tmp` del piano Free è effimero (si azzera a ogni redeploy/sleep). La persistenza a lungo termine dei report cifrati resta garantita dal repo GitHub privato del Task 11, mentre il backend funge da gateway API, coda AgentLink e vista di stato; in seguito potrà essere collegato a uno storage persistente esterno senza cambiare gli endpoint.
 
+## Dashboard Angular (Stato PC, Report, Diff, Audit)
+
+Il progetto `src/GeminiForWindows.Dashboard` è una SPA Angular statica che consuma le API del backend senza mai includere segreti nel bundle o nel repo:
+
+- **Credenziali solo a runtime**: URL backend e API key ruolo `client` (`X-Api-Key`, sempre in header e mai in query string) sono inseriti dall'utente a runtime e conservati solo in memoria (o opzionalmente in `sessionStorage`, mai `localStorage`), con pulsante **Disconnetti** che ripulisce tutto.
+- **Zero report in chiaro dal backend**: il backend restituisce solo envelope `AES-256-GCM` (`GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`); la decifratura (`PBKDF2-HMAC-SHA256` + `AES-256-GCM` + verifica `SHA-256` e hash chain) e il **Diff** tra snapshot avvengono interamente nel browser via Web Crypto API con passphrase tenuta solo in memoria.
+- **Gestione errori chiara**: distingue e mostra chiaramente `401` (chiave mancante/non valida/revocata), `403` (ruolo errato, es. `agentlink` invece di `client`), `429` con attesa `Retry-After` ed errori di rete/CORS.
+
+### Avvio locale della dashboard
+
+```powershell
+cd src/GeminiForWindows.Dashboard
+npm ci
+npm start
+# Test e build di produzione:
+npm test -- --watch=false
+npm run build -- --configuration production
+```
+
+Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CORS su `http://localhost:4200` è già attivo).
+
+### Deploy statico gratuito (0 €)
+
+1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/GeminiForWindows.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/gemini-for-windows-dashboard/browser`.
+2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
+3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
+
+## Ponte AgentLink con Adolf Muser (Task 15 — Opt-in)
+
+L'app WPF include l'expander **Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)** (disattivato di default) per comunicare con il backend ASP.NET Core del Task 12:
+
+- **Chiave dedicata e revocabile**: salvata cifrata in DPAPI (`%LOCALAPPDATA%\GeminiForWindows\agentlink_api_key.dpapi`, oppure sovrascrivibile con `GEMINI_AGENTLINK_API_KEY`), separata dalla chiave Gemini e dal token GitHub, con pulsante **Revoca Chiave** (`POST /api/auth/revoke` + rimozione locale DPAPI).
+- **Guardia in uscita lato client (`AgentLinkOutboundGuard`)**: invia al backend solo envelope `AES-256-GCM` (`POST /api/reports`) o metadati/riepiloghi redatti (`POST /agentlink/reports`, `POST /agentlink/messages`). Blocca prima di qualsiasi chiamata HTTP snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, passphrase, chiavi private e segreti locali attivi.
+- **Polling solo in uscita**: nessuna porta in ascolto sul PC. L'app esegue `GET /agentlink/replies` solo su richiesta o con timer opt-in, filtra localmente i messaggi scaduti (`expires_utc`) e invia ack (`POST /agentlink/replies/{id}/ack` con esito `acknowledged`, `executed` o `rejected`).
+- **Indicazioni in entrata = dati non fidati**: il polling non esegue mai nulla automaticamente. L'applicazione di un'indicazione passa sempre dal `PolicyEngine` fail-closed (conferma locale obbligatoria con default **No** per azioni rischiose / `requires_local_confirmation` / `task_suggestion`), dal `KillSwitch` globale e da framing esplicito `[AGENTLINK_UNTRUSTED_DATA]` verso la chat/tool registry.
+- **Audit locale solo metadati**: tabella SQLite `agentlink_audit_log` senza mai chiavi, contenuti dei messaggi o testi delle indicazioni.
+
 ## Server MCP per Antigravity (solo locale via `stdio`)
 
 Il progetto `src/GeminiForWindows.McpServer` espone gli stessi 11 strumenti tipizzati di `ToolsCatalog.CreateDefaultRegistry(snapshotService)` a client MCP locali come **Antigravity** tramite **JSON-RPC 2.0 su `stdio`** (nessuna porta TCP/HTTP in ascolto, mai esposto in rete; diagnostica esclusivamente su `stderr`).
