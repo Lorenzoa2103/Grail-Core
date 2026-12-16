@@ -5,6 +5,7 @@ using GeminiForWindows.Core.Elevated;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Settings;
 using GeminiForWindows.Core.Tools;
+using GeminiForWindows.Core.UiAutomation;
 using Microsoft.Data.Sqlite;
 
 namespace GeminiForWindows.Core.Storage;
@@ -1244,6 +1245,84 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Metadata-only audit for UI Automation and Computer Use fallback operations.
+    /// Never stores window titles, control names, typed text, screenshots, or secrets.
+    /// </summary>
+    public void AppendUiAutomationAuditEntry(
+        string operation,
+        string triggerSource,
+        string riskLevel,
+        string? targetProcessName,
+        string? controlType,
+        string selectorKind,
+        bool isFallback,
+        string outcome,
+        bool wasTruncated,
+        int outputLength,
+        string summary)
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO ui_automation_audit_log (
+                timestamp_utc, operation, trigger_source, risk_level, target_process_name,
+                control_type, selector_kind, is_fallback, outcome, was_truncated, output_length, summary)
+            VALUES (
+                $ts, $op, $trigger, $risk, $proc,
+                $ctrlType, $selKind, $fallback, $outcome, $trunc, $len, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$risk", riskLevel);
+        cmd.Parameters.AddWithValue("$proc", (object?)targetProcessName ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ctrlType", (object?)controlType ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$selKind", selectorKind);
+        cmd.Parameters.AddWithValue("$fallback", isFallback ? 1 : 0);
+        cmd.Parameters.AddWithValue("$outcome", outcome);
+        cmd.Parameters.AddWithValue("$trunc", wasTruncated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$len", Math.Max(0, outputLength));
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<UiAutomationAuditEntry> GetRecentUiAutomationAuditEntries(int limit = 20)
+    {
+        var entries = new List<UiAutomationAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, trigger_source, risk_level, target_process_name,
+                   control_type, selector_kind, is_fallback, outcome, was_truncated, output_length, summary
+            FROM ui_automation_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new UiAutomationAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                TriggerSource: reader.GetString(3),
+                RiskLevel: reader.GetString(4),
+                TargetProcessName: reader.IsDBNull(5) ? null : reader.GetString(5),
+                ControlType: reader.IsDBNull(6) ? null : reader.GetString(6),
+                SelectorKind: reader.GetString(7),
+                IsFallback: reader.GetInt64(8) == 1,
+                Outcome: reader.GetString(9),
+                WasTruncated: reader.GetInt64(10) == 1,
+                OutputLength: reader.GetInt32(11),
+                Summary: reader.GetString(12)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1476,6 +1555,25 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_elevated_audit_log_ts
                 ON elevated_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS ui_automation_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                target_process_name TEXT NULL,
+                control_type TEXT NULL,
+                selector_kind TEXT NOT NULL,
+                is_fallback INTEGER NOT NULL,
+                outcome TEXT NOT NULL,
+                was_truncated INTEGER NOT NULL,
+                output_length INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_ui_automation_audit_log_ts
+                ON ui_automation_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

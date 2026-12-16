@@ -3,11 +3,13 @@ using GeminiForWindows.Core.Elevated;
 using GeminiForWindows.Core.Settings;
 using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Tools;
+using GeminiForWindows.Core.UiAutomation;
 using GeminiForWindows.Tools.Actions;
 using GeminiForWindows.Tools.Elevated;
 using GeminiForWindows.Tools.Settings;
 using GeminiForWindows.Tools.Snapshot;
 using GeminiForWindows.Tools.System;
+using GeminiForWindows.Tools.UiAutomation;
 
 namespace GeminiForWindows.Tools;
 
@@ -26,7 +28,8 @@ public static class ToolsCatalog
         SystemSnapshotService? snapshotService = null,
         AntigravityCliService? antigravityCliService = null,
         ReversibleSettingsService? settingsService = null,
-        ElevatedHelperClientService? elevatedHelperService = null)
+        ElevatedHelperClientService? elevatedHelperService = null,
+        UiAutomationService? uiAutomationService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -62,6 +65,16 @@ public static class ToolsCatalog
         if (elevatedHelperService is not null)
         {
             tools.Add(new ElevatedHelperTool(elevatedHelperService));
+        }
+
+        if (uiAutomationService is not null)
+        {
+            tools.Add(new UiListWindowsTool(uiAutomationService));
+            tools.Add(new UiGetWindowControlsTool(uiAutomationService));
+            tools.Add(new UiClickControlTool(uiAutomationService));
+            tools.Add(new UiSetControlTextTool(uiAutomationService));
+            tools.Add(new UiCaptureScreenshotFallbackTool(uiAutomationService));
+            tools.Add(new UiComputerUseFallbackTool(uiAutomationService));
         }
 
         return new ToolRegistry(tools);

@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\GeminiForWindows.Core\GeminiForWindows.Core.csproj" />
     <ProjectReference Include="..\GeminiForWindows.Tools\GeminiForWindows.Tools.csproj" />
+    <ProjectReference Include="..\GeminiForWindows.ElevatedHelper\GeminiForWindows.ElevatedHelper.csproj" />
   </ItemGroup>
 
 </Project>

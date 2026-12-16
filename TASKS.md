@@ -31,7 +31,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 5 — Potenza con cautela
 - [x] 17. `done` — Impostazioni Windows reversibili con undo.
 - [x] 18. `done` — Helper elevato separato via named pipe con ACL.
-- [ ] 19. `todo` — UI Automation (FlaUI); Computer Use con screenshot solo come fallback con conferma.
+- [ ] 19. `review` — UI Automation (FlaUI); Computer Use con screenshot solo come fallback con conferma.
 
 ## Fase 6 — Refactor nome: Grail
 - [ ] 20. `todo` — Rinominare l'app da GeminiForWindows a **Grail** ovunque in locale (il repo GitHub resta Grail-Core, il cuore/codice): solution, progetti, namespace, cartelle `src/`, eseguibili, titolo app, dashboard, backend, documenti. Taglio netto, nessuna compatibilità col vecchio: in GUIDA_ALL_USO.md istruzioni per eliminare dati locali, variabili d'ambiente e segreti del vecchio nome e ripartire da capo. Da fare prima della nuova UI, così sidebar e testi nascono già col nome Grail.
