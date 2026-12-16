@@ -54,11 +54,11 @@ Per verificare la connessione free tier:
 
 ## Storico Chat e Audit Log (SQLite)
 
-Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale) — mai la chiave API né contenuti, audio o trascrizioni.
+Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`, `snapshot_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale e metadati snapshot) — mai la chiave API né contenuti, percorsi utente, audio o trascrizioni.
 
 ## Strumenti Windows tipizzati e Policy Engine
 
-- **Sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera)**: `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM), `list_services` (servizi Windows), `read_event_log` (Application/System), `list_installed_apps` (registro Uninstall), `list_startup_items` (chiavi Run e cartelle Startup).
+- **Sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera)**: `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM), `list_services` (servizi Windows), `read_event_log` (Application/System), `list_installed_apps` (registro Uninstall), `list_startup_items` (chiavi Run e cartelle Startup), `capture_system_snapshot` (snapshot JSON redatto del PC).
 - **Azioni controllate con conferma obbligatoria via `PolicyEngine`**: `start_app` (`ReversibleWrite`, allowlist chiusa senza shell: `notepad`, `calc`, `mspaint`, `explorer`, `taskmgr`, `mstsc`, `snippingtool`) e `kill_process` (`DestructiveOrAdmin`, blocca PID `<= 4`, il processo stesso e processi critici di sistema). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
 
 `PolicyEngine` v1 applica una policy fail-closed per livello di rischio (`ReadOnly` consentito automaticamente, `ReversibleWrite` e `DestructiveOrAdmin` bloccati senza conferma esplicita `IActionConfirmationHandler` nell'app WPF) e un `KillSwitch` globale (pulsante **Kill Switch (STOP)**, scorciatoia `Ctrl+Shift+Esc` in finestra, hotkey globale `Ctrl+Alt+K` e menu tray) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
@@ -75,3 +75,9 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 - **Indicatore visibile**: badge **MICROFONO ATTIVO** in finestra e tooltip aggiornato nella tray icon quando il microfono è in ascolto.
 - **Sicurezza e Kill Switch**: la connessione WebSocket usa l'header `x-goog-api-key` (mai la chiave nell'URI); il Kill Switch interrompe immediatamente microfono, audio in uscita e sessione Live; le azioni richieste a voce passano dallo stesso `PolicyEngine` e dalle stesse conferme degli strumenti testuali.
 - **Audit privacy-first**: `voice_session_audit_log` registra solo metadati (`session_id`, inizio/fine UTC, modello, motivo chiusura, contatori chunk/tool), mai audio né trascrizioni.
+
+## Snapshot di stato PC (JSON versionato)
+
+- **Raccolta in sola lettura (nessuna shell libera)**: pulsante **Snapshot PC** in finestra e strumento `capture_system_snapshot` (`ReadOnly`) raccolgono hardware (CPU/RAM/GPU), build Windows, driver, app installate, servizi, interfacce di rete, dischi ed errori recenti (Event Log `Application`/`System`) tramite API native .NET/Win32/Registry.
+- **Redazione prima del salvataggio**: `SnapshotRedactor` rimuove nomi utente, percorsi personali (`C:\Users\...`), seriali/product key, indirizzi MAC, segreti e IP pubblici (preservando IP privati/locali e versioni app) prima di scrivere il file JSON con `schema_version: "1.0"`.
+- **Storage e audit**: i file JSON sono salvati atomicamente fuori dal repo in `%LOCALAPPDATA%\GeminiForWindows\snapshots\snapshot-<timestamp>-<id>.json`; la tabella `snapshot_audit_log` in SQLite registra soli metadati (ID, versione schema, trigger, nome file senza percorso, dimensione, conteggi sezioni, redazioni applicate, esito).

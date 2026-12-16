@@ -61,6 +61,24 @@ public sealed record VoiceSessionAuditEntry(
     int AudioChunksReceived,
     int ToolCallsCount);
 
+public sealed record SnapshotAuditEntry(
+    long Id,
+    string SnapshotId,
+    DateTimeOffset TimestampUtc,
+    string SchemaVersion,
+    string TriggerSource,
+    bool IsSuccess,
+    string FileName,
+    long FileSizeBytes,
+    int DriversCount,
+    int AppsCount,
+    int ServicesCount,
+    int NetworkInterfacesCount,
+    int DisksCount,
+    int RecentErrorsCount,
+    int RedactionsApplied,
+    string Summary);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
@@ -505,6 +523,100 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Records a metadata-only audit entry for a PC state snapshot generation.
+    /// Never stores full paths containing usernames, snapshot contents, or secrets.
+    /// </summary>
+    public void RecordSnapshotAudit(
+        string snapshotId,
+        string schemaVersion,
+        string triggerSource,
+        bool isSuccess,
+        string fileName,
+        long fileSizeBytes,
+        int driversCount,
+        int appsCount,
+        int servicesCount,
+        int networkInterfacesCount,
+        int disksCount,
+        int recentErrorsCount,
+        int redactionsApplied,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        string safeFileName = string.IsNullOrWhiteSpace(fileName) ? string.Empty : Path.GetFileName(fileName);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO snapshot_audit_log (
+                snapshot_id, timestamp_utc, schema_version, trigger_source, is_success,
+                file_name, file_size_bytes, drivers_count, apps_count, services_count,
+                network_interfaces_count, disks_count, recent_errors_count, redactions_applied, summary)
+            VALUES (
+                $sid, $ts, $ver, $trigger, $ok,
+                $fname, $size, $drivers, $apps, $services,
+                $net, $disks, $errors, $redactions, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$sid", snapshotId);
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$ver", schemaVersion);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$fname", safeFileName);
+        cmd.Parameters.AddWithValue("$size", Math.Max(0, fileSizeBytes));
+        cmd.Parameters.AddWithValue("$drivers", Math.Max(0, driversCount));
+        cmd.Parameters.AddWithValue("$apps", Math.Max(0, appsCount));
+        cmd.Parameters.AddWithValue("$services", Math.Max(0, servicesCount));
+        cmd.Parameters.AddWithValue("$net", Math.Max(0, networkInterfacesCount));
+        cmd.Parameters.AddWithValue("$disks", Math.Max(0, disksCount));
+        cmd.Parameters.AddWithValue("$errors", Math.Max(0, recentErrorsCount));
+        cmd.Parameters.AddWithValue("$redactions", Math.Max(0, redactionsApplied));
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<SnapshotAuditEntry> GetRecentSnapshotAuditEntries(int limit = 20)
+    {
+        var entries = new List<SnapshotAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, snapshot_id, timestamp_utc, schema_version, trigger_source, is_success,
+                   file_name, file_size_bytes, drivers_count, apps_count, services_count,
+                   network_interfaces_count, disks_count, recent_errors_count, redactions_applied, summary
+            FROM snapshot_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new SnapshotAuditEntry(
+                Id: reader.GetInt64(0),
+                SnapshotId: reader.GetString(1),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                SchemaVersion: reader.GetString(3),
+                TriggerSource: reader.GetString(4),
+                IsSuccess: reader.GetInt64(5) == 1,
+                FileName: reader.GetString(6),
+                FileSizeBytes: reader.GetInt64(7),
+                DriversCount: reader.GetInt32(8),
+                AppsCount: reader.GetInt32(9),
+                ServicesCount: reader.GetInt32(10),
+                NetworkInterfacesCount: reader.GetInt32(11),
+                DisksCount: reader.GetInt32(12),
+                RecentErrorsCount: reader.GetInt32(13),
+                RedactionsApplied: reader.GetInt32(14),
+                Summary: reader.GetString(15)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -590,6 +702,28 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_voice_session_audit_log_ts
                 ON voice_session_audit_log(started_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS snapshot_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                snapshot_id TEXT NOT NULL,
+                timestamp_utc TEXT NOT NULL,
+                schema_version TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                file_name TEXT NOT NULL,
+                file_size_bytes INTEGER NOT NULL,
+                drivers_count INTEGER NOT NULL,
+                apps_count INTEGER NOT NULL,
+                services_count INTEGER NOT NULL,
+                network_interfaces_count INTEGER NOT NULL,
+                disks_count INTEGER NOT NULL,
+                recent_errors_count INTEGER NOT NULL,
+                redactions_applied INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_snapshot_audit_log_ts
+                ON snapshot_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

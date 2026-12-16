@@ -1,5 +1,7 @@
+using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Tools.Actions;
+using GeminiForWindows.Tools.Snapshot;
 using GeminiForWindows.Tools.System;
 
 namespace GeminiForWindows.Tools;
@@ -15,8 +17,10 @@ public static class ToolsCatalog
             new ListServicesTool()
         ]);
 
-    public static ToolRegistry CreateDefaultRegistry() =>
-        new([
+    public static ToolRegistry CreateDefaultRegistry(SystemSnapshotService? snapshotService = null)
+    {
+        var tools = new List<IAgentTool>
+        {
             new GetSystemStatusTool(),
             new ListProcessesTool(),
             new ListServicesTool(),
@@ -25,5 +29,13 @@ public static class ToolsCatalog
             new ListStartupItemsTool(),
             new StartAppTool(),
             new KillProcessTool()
-        ]);
+        };
+
+        if (snapshotService is not null)
+        {
+            tools.Add(new CaptureSystemSnapshotTool(snapshotService));
+        }
+
+        return new ToolRegistry(tools);
+    }
 }
