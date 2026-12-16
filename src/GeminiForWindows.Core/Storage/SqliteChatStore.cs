@@ -1,4 +1,6 @@
 using System.Globalization;
+using GeminiForWindows.Core.AgentLink;
+using GeminiForWindows.Core.Antigravity;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Tools;
 using Microsoft.Data.Sqlite;

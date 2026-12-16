@@ -108,7 +108,8 @@
             </Border>
         </Expander>
 
-        <Expander x:Name="AntigravityExpander" Grid.Row="2"
+        <StackPanel Grid.Row="2">
+        <Expander x:Name="AntigravityExpander"
                   Header="Antigravity CLI (agy) — Compiti di Codice (Opt-in, Permessi Stretti)"
                   Margin="0,0,0,10">
             <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
@@ -167,7 +168,11 @@
 
                     <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
                                Text="Antigravity CLI (agy) disattivata (opt-in)." />
-<Expander x:Name="AgentLinkExpander" Grid.Row="2"
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <Expander x:Name="AgentLinkExpander"
                   Header="Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)"
                   Margin="0,0,0,10">
             <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
@@ -249,6 +254,7 @@
                 </StackPanel>
             </Border>
         </Expander>
+        </StackPanel>
 
         <DockPanel Grid.Row="3" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
