@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 19 — UI Automation (2026-12-16)
+- Va bene: verifica preliminare Task 18 eseguita davvero (build pulita, 98/98 test) e fix isolato per l'exe helper mancante in output; UI Automation nativa zero NuGet, selettori stabili obbligatori, lettura redatta con mascheramento password, click/testo con conferma fail-closed, anti-auto-approvazione sulla finestra dell'app, Computer Use solo fallback esplicito con motivazione e conferma, kill switch, audit soli metadati, 106/106 test riportati. Fase 5 chiusa con questo merge.
+- Da correggere: niente di bloccante. Prova live su una finestra reale a Lorenzo.
+- Prossimo task consigliato: Fase 6, Task 20 rinomina completa in Grail con taglio netto e istruzioni di eliminazione dati locali/segreti.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 18 — Helper elevato (2026-12-16)
 - Va bene: helper separato requireAdministrator che serve una richiesta e si chiude, app mai admin; lista chiusa operazioni/servizi, protocollo schema chiuso validato lato helper come input non fidato, named pipe con DACL utente corrente e rifiuto client remoti, conferma DestructiveOrAdmin, kill switch, timeout, audit soli metadati. Implementato da Adolf Muser su richiesta di Lorenzo e mergiato da Lorenzo (PR #19) prima della verifica Windows.
 - Da correggere: build e test NON ancora rieseguiti su Windows: prima verifica da fare con Antigravity (build/test solution, UAC, stato/riavvio Spooler, exe helper accanto all'app). Finché non passa, Task 18 approvato nel design ma non verificato dal vivo.
