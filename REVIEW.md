@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 10 — Diff snapshot e hash chain (2026-12-16)
+- Va bene: hash chain SHA-256 con genesis e verifica integrità contro manomissioni, buchi di sequenza e path traversal; diff tipizzato per sezione con campi volatili esclusi e redazione riapplicata su entrambi gli input; audit con soli metadati e prefisso hash; strumenti ReadOnly registrati (11 totali).
+- Da correggere: niente di bloccante. Branch partito da task/9: allineare a master prima del merge finale.
+- Prossimo task consigliato: Task 11 sync cifrata su repo GitHub privato dedicato, decisione in DECISIONS.md, prompt già consegnato a Lorenzo con vincoli AES-GCM, key wrapping da passphrase, coda offline e restore con verifica.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 9 — Snapshot di stato (2026-12-16)
 - Va bene: schema JSON versionato, redazione field-by-field prima del salvataggio (utenti, percorsi, seriali, MAC, IP pubblici; preservati IP privati e versioni), esclusione deliberata di MAC/seriali/RegisteredOwner/ProductId alla fonte, salvataggio atomico fuori dal repo, audit con soli metadati e basename senza percorso, strumento ReadOnly che restituisce soli metadati, 50/50 test riportati.
 - Da correggere: niente di bloccante.
