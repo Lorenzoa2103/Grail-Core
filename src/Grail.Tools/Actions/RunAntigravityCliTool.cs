@@ -25,7 +25,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
 
         Definition = new ToolDefinition(
             Name: AntigravityCliService.ToolName,
-            Description: "Avvia Antigravity CLI (agy) per un compito di codice esclusivamente dentro un workspace di progetto in allowlist. Richiede sempre conferma locale tramite policy engine.",
+            Description: "Invoca Antigravity CLI (agy) quando l'utente in chat chiede di scrivere, creare, modificare, correggere o analizzare codice in un progetto. Se 'workspace' non è indicato, usa automaticamente la prima cartella workspace autorizzata configurata. Richiede sempre conferma locale tramite policy engine.",
             RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
             ParametersSchema: ToolArgumentParser.ParseSchema("""
                 {
@@ -33,11 +33,11 @@ public sealed class RunAntigravityCliTool : IAgentTool
                   "properties": {
                     "prompt": {
                       "type": "string",
-                      "description": "Descrizione chiara del compito di codice da affidare ad Antigravity CLI (max 4000 caratteri)."
+                      "description": "Descrizione chiara del compito di codice o della domanda da affidare ad Antigravity CLI (max 4000 caratteri)."
                     },
                     "workspace": {
                       "type": "string",
-                      "description": "Percorso assoluto della cartella di progetto configurata in allowlist."
+                      "description": "Percorso assoluto opzionale della cartella di progetto configurata in allowlist. Se omesso, usa automaticamente il primo workspace autorizzato."
                     },
                     "subdirectory": {
                       "type": "string",
@@ -53,7 +53,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
                       "description": "Timeout opzionale in secondi (5..600, limitato dal default configurato)."
                     }
                   },
-                  "required": ["prompt", "workspace"]
+                  "required": ["prompt"]
                 }
                 """));
     }
@@ -70,14 +70,30 @@ public sealed class RunAntigravityCliTool : IAgentTool
             return new ToolExecutionResult(false, string.Empty, promptErr);
         }
 
-        if (!ToolArgumentParser.TryGetRequiredString(
-                arguments,
-                "workspace",
-                512,
-                out string workspace,
-                out string? wsErr))
+        string workspace = string.Empty;
+        if (arguments.ValueKind == JsonValueKind.Object &&
+            arguments.TryGetProperty("workspace", out JsonElement wsProp) &&
+            wsProp.ValueKind == JsonValueKind.String)
         {
-            return new ToolExecutionResult(false, string.Empty, wsErr);
+            workspace = wsProp.GetString()?.Trim() ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(workspace))
+        {
+            workspace = _service.LoadSettings().EffectiveAllowedWorkspaces.FirstOrDefault() ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(workspace))
+        {
+            return new ToolExecutionResult(
+                false,
+                string.Empty,
+                "Nessuna cartella workspace autorizzata per AGY CLI. Configurane o creane una nelle Impostazioni guidate (rotella ingranaggio).");
+        }
+
+        if (workspace.Length > 512)
+        {
+            return new ToolExecutionResult(false, string.Empty, "Il percorso workspace supera il limite massimo di 512 caratteri.");
         }
 
         if (!ToolArgumentParser.TryGetOptionalFilter(

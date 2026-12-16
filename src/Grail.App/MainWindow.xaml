@@ -6,17 +6,17 @@
         xmlns:views="clr-namespace:Grail.App.Views"
         mc:Ignorable="d"
         Title="Grail"
-        Height="740"
-        Width="1100"
+        Height="750"
+        Width="1120"
         MinHeight="560"
-        MinWidth="840"
+        MinWidth="860"
         Background="#FFFFFF"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
         <Style x:Key="SidebarNavButtonStyle" TargetType="Button">
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,8" />
             <Setter Property="Margin" Value="0,0,0,4" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Medium" />
@@ -60,65 +60,120 @@
         <!-- Corpo principale: Sidebar a sinistra + Contenuto sezione a destra -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="215" MinWidth="185" />
+                <ColumnDefinition Width="232" MinWidth="200" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Sidebar sezioni nell'ordine richiesto -->
+            <!-- Sidebar sezioni nell'ordine richiesto + rotella Impostazioni guidate in basso -->
             <Border Grid.Column="0" Background="#F4F6F9" BorderBrush="#D8E0E8" BorderThickness="0,0,1,0" Padding="10,12">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Bottom"
-                               Text="Ctrl+Alt+G mostra/nascondi&#x0a;Ctrl+Alt+K stop emergenza"
-                               FontSize="10.5"
-                               Foreground="#64748B"
-                               Margin="6,10,6,0"
-                               TextWrapping="Wrap" />
-
-                    <StackPanel>
-                        <TextBlock Text="SEZIONI" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="8,0,0,8" />
-
-                        <Button x:Name="NavChatButton"
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <Separator Margin="2,0,2,8" Background="#D8E0E8" />
+                        <Button x:Name="NavSettingsButton"
                                 Style="{StaticResource SidebarNavButtonStyle}"
-                                Content="Chat Gemini"
-                                Tag="chat"
-                                ToolTip="Conversa con Gemini via testo o voce e gestisci la cronologia delle sessioni."
-                                Click="NavSection_Click" />
+                                Tag="settings"
+                                ToolTip="Apri le Impostazioni guidate passo passo (chiave Gemini, GitHub, AGY CLI, Muse / AgentLink)."
+                                Click="NavSection_Click">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="⚙" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Impostazioni" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Configurazioni guidate" FontSize="10.5" Foreground="#64748B" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
 
-                        <Button x:Name="NavGitHubButton"
-                                Style="{StaticResource SidebarNavButtonStyle}"
-                                Content="Report GitHub"
-                                Tag="github"
-                                ToolTip="Stato del repository privato dei report, sincronizzazione manuale, verifica/ripristino e backup automatici periodici."
-                                Click="NavSection_Click" />
-
-                        <Button x:Name="NavAgyButton"
-                                Style="{StaticResource SidebarNavButtonStyle}"
-                                Content="AGY (Codice)"
-                                Tag="agy"
-                                ToolTip="Chiedi ad AGY di scrivere codice o rispondere a domande tecniche nelle cartelle autorizzate."
-                                Click="NavSection_Click" />
-
-                        <Button x:Name="NavAgentLinkButton"
-                                Style="{StaticResource SidebarNavButtonStyle}"
-                                Content="Muse / AgentLink"
-                                Tag="agentlink"
-                                ToolTip="Invia riepiloghi sicuri del PC a Muse (Adolf Muser) e controlla eventuali indicazioni in arrivo."
-                                Click="NavSection_Click" />
-
-                        <Button x:Name="NavWindowsButton"
-                                Style="{StaticResource SidebarNavButtonStyle}"
-                                Content="Impostazioni Windows"
-                                Tag="windows"
-                                ToolTip="Impostazioni Windows reversibili con annullamento, avvio automatico, servizi di sistema e ispezione finestre."
-                                Click="NavSection_Click" />
-
-                        <Button x:Name="NavFrontendButton"
-                                Style="{StaticResource SidebarNavButtonStyle}"
-                                Content="Frontend"
-                                Tag="frontend"
-                                ToolTip="Apri la dashboard web, gestisci i servizi locali in background e l'email all'accensione del PC."
-                                Click="NavSection_Click" />
+                        <TextBlock Text="Ctrl+Alt+G mostra/nascondi&#x0a;Ctrl+Alt+K stop emergenza"
+                                   FontSize="10.5"
+                                   Foreground="#64748B"
+                                   Margin="6,6,6,0"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="SEZIONI" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="8,0,0,8" />
+
+                            <Button x:Name="NavChatButton"
+                                    Style="{StaticResource SidebarNavButtonStyle}"
+                                    Tag="chat"
+                                    Click="NavSection_Click">
+                                <StackPanel>
+                                    <TextBlock Text="Chat Gemini" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Ellipse x:Name="NavChatDot" Width="7" Height="7" Fill="#C62828" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NavChatSub" Text="Non configurata" FontSize="10.5" Foreground="#64748B" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="NavGitHubButton"
+                                    Style="{StaticResource SidebarNavButtonStyle}"
+                                    Tag="github"
+                                    Click="NavSection_Click">
+                                <StackPanel>
+                                    <TextBlock Text="Report GitHub" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Ellipse x:Name="NavGitHubDot" Width="7" Height="7" Fill="#9E9E9E" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NavGitHubSub" Text="Disattivata" FontSize="10.5" Foreground="#64748B" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="NavAgyButton"
+                                    Style="{StaticResource SidebarNavButtonStyle}"
+                                    Tag="agy"
+                                    Click="NavSection_Click">
+                                <StackPanel>
+                                    <TextBlock Text="AGY (Codice)" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Ellipse x:Name="NavAgyDot" Width="7" Height="7" Fill="#9E9E9E" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NavAgySub" Text="Disattivata" FontSize="10.5" Foreground="#64748B" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="NavAgentLinkButton"
+                                    Style="{StaticResource SidebarNavButtonStyle}"
+                                    Tag="agentlink"
+                                    Click="NavSection_Click">
+                                <StackPanel>
+                                    <TextBlock Text="Muse / AgentLink" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Ellipse x:Name="NavAgentLinkDot" Width="7" Height="7" Fill="#9E9E9E" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NavAgentLinkSub" Text="Disattivata" FontSize="10.5" Foreground="#64748B" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="NavWindowsButton"
+                                    Style="{StaticResource SidebarNavButtonStyle}"
+                                    Tag="windows"
+                                    ToolTip="Impostazioni Windows reversibili con annullamento, avvio automatico, servizi di sistema e ispezione finestre."
+                                    Click="NavSection_Click">
+                                <StackPanel>
+                                    <TextBlock Text="Impostazioni Windows" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Ellipse Width="7" Height="7" Fill="#2E7D32" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="Pronta" FontSize="10.5" Foreground="#64748B" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="NavFrontendButton"
+                                    Style="{StaticResource SidebarNavButtonStyle}"
+                                    Tag="frontend"
+                                    Click="NavSection_Click">
+                                <StackPanel>
+                                    <TextBlock Text="Frontend" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Ellipse x:Name="NavFrontendDot" Width="7" Height="7" Fill="#9E9E9E" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NavFrontendSub" Text="Spenta" FontSize="10.5" Foreground="#64748B" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
 
@@ -130,6 +185,7 @@
                 <views:AgentLinkSectionView x:Name="AgentLinkView" Visibility="Collapsed" />
                 <views:WindowsSettingsSectionView x:Name="WindowsSettingsView" Visibility="Collapsed" />
                 <views:FrontendSectionView x:Name="FrontendView" Visibility="Collapsed" />
+                <views:GuidedSettingsSectionView x:Name="GuidedSettingsView" Visibility="Collapsed" />
             </Grid>
         </Grid>
     </Grid>

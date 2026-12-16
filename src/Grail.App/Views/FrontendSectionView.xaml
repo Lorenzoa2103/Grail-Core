@@ -153,8 +153,14 @@
                                 Click="SendStartupEmailTest_Click" />
                     </WrapPanel>
 
-                    <TextBlock x:Name="StartupEmailStatusText" TextWrapping="Wrap" Foreground="#334155" FontSize="12"
-                               Text="Notifica email all'accensione disattivata." />
+                    <DockPanel>
+                        <Button x:Name="SendErrorToChatButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
+                                Click="SendErrorToChat_Click" />
+                        <TextBlock x:Name="StartupEmailStatusText" TextWrapping="Wrap" Foreground="#334155" FontSize="12" VerticalAlignment="Center"
+                                   Text="Notifica email all'accensione disattivata." />
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

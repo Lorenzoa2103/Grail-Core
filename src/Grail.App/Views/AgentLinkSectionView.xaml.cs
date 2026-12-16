@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.AgentLink;
 using Grail.Core.Chat;
+using Grail.Core.Config;
 using Grail.Core.Snapshot;
 
 namespace Grail.App.Views;
@@ -15,9 +16,12 @@ public partial class AgentLinkSectionView : UserControl
     private AgentLinkBridgeService? _agentLinkService;
     private SystemSnapshotService? _snapshotService;
     private Func<string, CancellationToken, Task<ChatTurnResult>>? _sendChatTurn;
+    private string? _lastError;
 
     public event EventHandler? StatusChanged;
     public event EventHandler<ChatTurnResult>? GuidanceTurnExecuted;
+    public event EventHandler<string>? OpenGuidedSettingsRequested;
+    public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public AgentLinkSectionView()
     {
@@ -36,6 +40,14 @@ public partial class AgentLinkSectionView : UserControl
         RefreshUiState();
     }
 
+    public void PrefillBackendUrlIfEmpty(string backendUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(backendUrl) && string.IsNullOrWhiteSpace(AgentLinkUrlTextBox.Text))
+        {
+            AgentLinkUrlTextBox.Text = backendUrl;
+        }
+    }
+
     public void RefreshUiState()
     {
         if (_agentLinkService is null)
@@ -46,9 +58,17 @@ public partial class AgentLinkSectionView : UserControl
         AgentLinkSettings settings = _agentLinkService.GetSettings();
         AgentLinkEnabledCheckBox.IsChecked = settings.Enabled;
         AgentLinkAutoPollCheckBox.IsChecked = settings.AutoPollEnabled;
-        AgentLinkUrlTextBox.Text = settings.BackendBaseUrl;
+        if (!string.IsNullOrWhiteSpace(settings.BackendBaseUrl))
+        {
+            AgentLinkUrlTextBox.Text = settings.BackendBaseUrl;
+        }
+
         AgentLinkDeviceIdTextBox.Text = settings.DeviceId;
         AgentLinkPollSecondsTextBox.Text = settings.PollIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+
+        FeatureStatusReport report = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
+        AgentLinkStatusBanner.Visibility = report.State == FeatureHealthState.Active ? Visibility.Collapsed : Visibility.Visible;
+        AgentLinkBannerText.Text = $"{report.ShortStatusLabel}: {report.DetailedReason}";
 
         string keyState;
         try
@@ -76,8 +96,11 @@ public partial class AgentLinkSectionView : UserControl
         AgentLinkStatusText.Text = result.Message;
         if (!result.IsSuccess)
         {
+            SetError(result.Message);
             return;
         }
+
+        ClearError();
 
         _replies.Clear();
         foreach (AgentLinkReply reply in result.Replies)
@@ -216,9 +239,15 @@ public partial class AgentLinkSectionView : UserControl
                 severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
                 triggerSource: "ui_send_report");
 
-            AgentLinkStatusText.Text = result.IsSuccess
-                ? $"Riepilogo inviato correttamente a Muse (report #{latestEntry.Sequence})."
-                : result.Message;
+            if (result.IsSuccess)
+            {
+                ClearError();
+                AgentLinkStatusText.Text = $"Riepilogo inviato correttamente a Muse (report #{latestEntry.Sequence}).";
+            }
+            else
+            {
+                SetError(result.Message);
+            }
         }
         finally
         {
@@ -339,6 +368,30 @@ public partial class AgentLinkSectionView : UserControl
         {
             _agentLinkService.StopAutoPolling();
         }
+    }
+
+    private void OpenGuidedAgentLink_Click(object sender, RoutedEventArgs e) =>
+        OpenGuidedSettingsRequested?.Invoke(this, "agentlink");
+
+    private void SendErrorToChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Muse / AgentLink", _lastError));
+        }
+    }
+
+    private void SetError(string message)
+    {
+        _lastError = message;
+        AgentLinkStatusText.Text = message;
+        SendErrorToChatButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearError()
+    {
+        _lastError = null;
+        SendErrorToChatButton.Visibility = Visibility.Collapsed;
     }
 
     private sealed record AgentLinkReplyViewItem(AgentLinkReply Reply, string HeaderText, string PreviewText)

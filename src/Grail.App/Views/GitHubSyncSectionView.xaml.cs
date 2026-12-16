@@ -20,8 +20,11 @@ public partial class GitHubSyncSectionView : UserControl
     private SystemSnapshotService? _snapshotService;
     private PeriodicReportBackupScheduler? _backupScheduler;
     private bool _suppressIntervalChange;
+    private string? _lastError;
 
     public event EventHandler? StatusChanged;
+    public event EventHandler<string>? OpenGuidedSettingsRequested;
+    public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public GitHubSyncSectionView()
     {
@@ -89,6 +92,7 @@ public partial class GitHubSyncSectionView : UserControl
             ConnectionTitleText.Foreground = UiStatusPalette.GreenText;
             ConnectionSubtitleText.Text = $"Destinazione: {settings.Owner}/{settings.Repository} (branch {settings.Branch}). I report vengono cifrati prima dell'invio.";
             ConnectionSubtitleText.Foreground = UiStatusPalette.GreenText;
+            OpenGuidedGitHubButton.Visibility = Visibility.Collapsed;
         }
         else if (!settings.Enabled)
         {
@@ -98,8 +102,9 @@ public partial class GitHubSyncSectionView : UserControl
             ConnectionIconText.Foreground = UiStatusPalette.GrayDot;
             ConnectionTitleText.Text = "Sincronizzazione GitHub disattivata";
             ConnectionTitleText.Foreground = UiStatusPalette.GrayText;
-            ConnectionSubtitleText.Text = "Attiva la casella qui sotto quando vuoi salvare i report protetti sul tuo repository privato.";
+            ConnectionSubtitleText.Text = "Attiva la casella qui sotto oppure usa la configurazione guidata.";
             ConnectionSubtitleText.Foreground = UiStatusPalette.GrayText;
+            OpenGuidedGitHubButton.Visibility = Visibility.Visible;
         }
         else
         {
@@ -125,8 +130,9 @@ public partial class GitHubSyncSectionView : UserControl
             ConnectionIconText.Foreground = UiStatusPalette.AmberDot;
             ConnectionTitleText.Text = "Configurazione GitHub incompleta";
             ConnectionTitleText.Foreground = UiStatusPalette.AmberText;
-            ConnectionSubtitleText.Text = $"Mancano ancora: {string.Join(", ", missing)}.";
+            ConnectionSubtitleText.Text = $"Configurata male — mancano ancora: {string.Join(", ", missing)}.";
             ConnectionSubtitleText.Foreground = UiStatusPalette.AmberText;
+            OpenGuidedGitHubButton.Visibility = Visibility.Visible;
         }
 
         string selectedIntervalLabel = (AutoBackupIntervalComboBox.SelectedItem as BackupIntervalOption)?.Label ?? "Ogni 24 ore";
@@ -222,11 +228,12 @@ public partial class GitHubSyncSectionView : UserControl
             _backupScheduler?.RefreshSchedule();
             RefreshUiState();
             SyncStatusText.Text = "Configurazione salvata in modo sicuro.";
+            ClearError();
             StatusChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
-            SyncStatusText.Text = $"Errore durante il salvataggio: {ex.Message}";
+            SetError($"Errore durante il salvataggio: {ex.Message}");
         }
     }
 
@@ -261,9 +268,15 @@ public partial class GitHubSyncSectionView : UserControl
                 ? await _syncService.FlushQueueAsync(triggerSource: "ui_manual")
                 : await _syncService.EnqueueAndSyncSnapshotAsync(_snapshotService, triggerSource: "ui_manual");
 
-            SyncStatusText.Text = result.IsSuccess
-                ? $"Sincronizzazione completata: {result.UploadedCount} report inviati, {result.PendingCount} in attesa."
-                : $"Sincronizzazione non completata ({result.PendingCount} in attesa): {result.ErrorMessage}";
+            if (result.IsSuccess)
+            {
+                ClearError();
+                SyncStatusText.Text = $"Sincronizzazione completata: {result.UploadedCount} report inviati, {result.PendingCount} in attesa.";
+            }
+            else
+            {
+                SetError($"Sincronizzazione non completata ({result.PendingCount} in attesa): {result.ErrorMessage}");
+            }
             StatusChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -297,13 +310,14 @@ public partial class GitHubSyncSectionView : UserControl
 
             if (result.IsSuccess && result.Snapshot is not null && result.Manifest is not null)
             {
+                ClearError();
                 SyncStatusText.Text =
                     $"Verifica riuscita: report #{result.Manifest.Sequence} integro e leggibile " +
                     $"({result.Snapshot.InstalledApps.Count} app, {result.Snapshot.Services.Count} servizi, {result.Snapshot.Disks.Count} dischi).";
             }
             else
             {
-                SyncStatusText.Text = $"Verifica non riuscita: {result.ErrorMessage}";
+                SetError($"Verifica non riuscita: {result.ErrorMessage}");
             }
         }
         finally
@@ -365,6 +379,30 @@ public partial class GitHubSyncSectionView : UserControl
         {
             CheckDiffButton.IsEnabled = true;
         }
+    }
+
+    private void OpenGuidedGitHub_Click(object sender, RoutedEventArgs e) =>
+        OpenGuidedSettingsRequested?.Invoke(this, "github");
+
+    private void SendErrorToChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Report GitHub", _lastError));
+        }
+    }
+
+    private void SetError(string message)
+    {
+        _lastError = message;
+        SyncStatusText.Text = message;
+        SendErrorToChatButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearError()
+    {
+        _lastError = null;
+        SendErrorToChatButton.Visibility = Visibility.Collapsed;
     }
 
     private sealed record BackupIntervalOption(int Hours, string Label);
