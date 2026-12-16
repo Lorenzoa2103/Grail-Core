@@ -1,4 +1,5 @@
 using System.Globalization;
+using GeminiForWindows.Core.Antigravity;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Tools;
 using Microsoft.Data.Sqlite;
@@ -890,6 +891,84 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Records a metadata-only audit entry for an Antigravity CLI (agy) invocation or block.
+    /// Never stores prompt text, stdout/stderr contents, full user paths, or secrets.
+    /// </summary>
+    public void AppendAntigravityCliAuditEntry(
+        string triggerSource,
+        string mode,
+        string workspaceName,
+        string executableName,
+        string outcome,
+        int? exitCode,
+        long durationMs,
+        bool wasTruncated,
+        int outputLength,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO antigravity_cli_audit_log (
+                timestamp_utc, trigger_source, mode, workspace_name, executable_name,
+                outcome, exit_code, duration_ms, was_truncated, output_length, summary)
+            VALUES (
+                $ts, $trigger, $mode, $ws, $exe,
+                $outcome, $exit, $dur, $trunc, $len, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$mode", mode);
+        cmd.Parameters.AddWithValue("$ws", workspaceName);
+        cmd.Parameters.AddWithValue("$exe", executableName);
+        cmd.Parameters.AddWithValue("$outcome", outcome);
+        cmd.Parameters.AddWithValue("$exit", exitCode.HasValue ? exitCode.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$dur", Math.Max(0, durationMs));
+        cmd.Parameters.AddWithValue("$trunc", wasTruncated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$len", Math.Max(0, outputLength));
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<AntigravityCliAuditEntry> GetRecentAntigravityCliAuditEntries(int limit = 20)
+    {
+        var entries = new List<AntigravityCliAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, trigger_source, mode, workspace_name, executable_name,
+                   outcome, exit_code, duration_ms, was_truncated, output_length, summary
+            FROM antigravity_cli_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new AntigravityCliAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                TriggerSource: reader.GetString(2),
+                Mode: reader.GetString(3),
+                WorkspaceName: reader.GetString(4),
+                ExecutableName: reader.GetString(5),
+                Outcome: reader.GetString(6),
+                ExitCode: reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                DurationMs: reader.GetInt64(8),
+                WasTruncated: reader.GetInt64(9) == 1,
+                OutputLength: reader.GetInt32(10),
+                Summary: reader.GetString(11)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1048,6 +1127,24 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_mcp_audit_log_ts
                 ON mcp_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS antigravity_cli_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                workspace_name TEXT NOT NULL,
+                executable_name TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                exit_code INTEGER NULL,
+                duration_ms INTEGER NOT NULL,
+                was_truncated INTEGER NOT NULL,
+                output_length INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_antigravity_cli_audit_log_ts
+                ON antigravity_cli_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }
