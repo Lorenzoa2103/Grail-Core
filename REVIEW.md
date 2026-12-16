@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 3 — Chat WPF + SQLite + audit (2026-12-16)
+- Va bene: SQLite locale fuori dal repo in %LOCALAPPDATA%, query parametrizzate, audit con soli metadati (mai chiave o contenuti), Core resta net10.0 senza WPF, riuso integrale di errori/redazione del Task 2, chaining previous_interaction_id, 17/17 test riportati inclusi persistenza tra riaperture e audit senza segreti. Test live del Task 2 confermato da Lorenzo.
+- Da correggere: niente di bloccante. Nota consapevole: con previous_interaction_id la conversazione è conservata lato Google per il chaining (il test connessione resta store:false); accettabile per uso personale, da ricordare quando si farà il report/recovery. GUI non avviata in headless: Lorenzo la prova al merge.
+- Prossimo task consigliato: Task 4, function calling con 3 strumenti di sola lettura (stato sistema, processi, servizi): strumenti tipizzati in Tools, nessuna shell libera, ogni chiamata registrata in audit, risultati troncati/redatti prima di tornare al modello. Branch task/4-* da master aggiornato.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 2 — Chiave Gemini API e test connessione (2026-12-16)
 - Va bene: chiave mai in repo/log, risoluzione env GEMINI_API_KEY poi DPAPI CurrentUser fuori dal repo in %LOCALAPPDATA%, SecretRedactor su errori e anteprime, ToString che non espone la chiave, ZeroMemory sui byte in chiaro, client Interactions API con x-goog-api-key e store:false, errori 401/403/400 API_KEY_INVALID, 429 con Retry-After, timeout/rete distinti; 12/12 test riportati con round-trip DPAPI reale; PROGRESS.md completo, incluso il fix del Task 1 annotato.
 - Da correggere: niente nel codice. Resta una verifica, non un difetto: il test live non è stato eseguito e il modello di default gemini-3.5-flash-lite va confermato sul free tier reale. Lorenzo inserisce la chiave (UI DPAPI o env) e lancia il test di connessione; se il modello risponde 404, Antigravity cambia il default con un piccolo commit sullo stesso branch e lo annota in PROGRESS.md.
