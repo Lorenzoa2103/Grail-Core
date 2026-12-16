@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 15 — Ponte AgentLink (2026-12-16)
+- Va bene: opt-in spento di default con 0 chiamate HTTP, guardia outbound che blocca chiaro e segreti prima di ogni richiesta, solo polling in uscita nessuna porta in ascolto, indicazioni in entrata trattate come dati non fidati e mai eseguite senza policy e conferma locale, kill switch rispettato, revoca chiave remota+locale, audit soli metadati, 73/73 test riportati.
+- Da correggere: niente di bloccante. Verificare in TASKS.md lo stato del Task 14 (done) al merge, dopo il merge conflict precedente.
+- Prossimo task consigliato: Task 16 chiamata ad Antigravity CLI (agy) per compiti di codice con permessi stretti: workspace limitato, timeout, kill switch, audit, nessuna esecuzione fuori dal repo del progetto.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 13 — Dashboard Angular (2026-12-16)
 - Va bene: nessun segreto nel bundle, API key solo a runtime in memoria/sessionStorage mai localStorage, passphrase solo in memoria, decifratura client-side Web Crypto compatibile .NET con verifica hash chain, CORS fail-closed in produzione, endpoint report per id che restituisce solo envelope cifrato, 66/66 test .NET e 12/12 Angular riportati, build produzione pulita. Fase 3 chiusa con questo merge.
 - Da correggere: niente di bloccante. Deploy statico e CORS sul backend live a Lorenzo.
