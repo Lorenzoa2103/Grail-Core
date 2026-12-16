@@ -40,6 +40,12 @@
 
                     <TextBlock x:Name="ConfigStatusText" TextWrapping="Wrap" Foreground="#333333"
                                Text="Pronto. Inserisci una chiave API oppure usa GEMINI_API_KEY." />
+
+                    <CheckBox x:Name="StartupCheckBox" Margin="0,10,0,4"
+                              Content="Avvia automaticamente con Windows (opt-in utente corrente)"
+                              Click="StartupCheckBox_Click" />
+                    <TextBlock x:Name="HotkeysInfoText" FontSize="11" Foreground="#555555"
+                               Text="Hotkey globali: Ctrl+Alt+G (apri/nascondi) • Ctrl+Alt+K (Kill Switch)" />
                 </StackPanel>
             </Border>
         </Expander>

@@ -85,6 +85,14 @@ public sealed class ChatService(
         return changed;
     }
 
+    public void RecordPolicyEvent(string toolName, ToolRiskLevel riskLevel, string decision, string reasonCode) =>
+        _store.AppendPolicyAuditEntry(
+            conversationId: null,
+            toolName: toolName,
+            riskLevel: riskLevel,
+            decision: decision,
+            reasonCode: reasonCode);
+
     public async Task<GeminiConnectionResult> TestConnectionAsync(CancellationToken cancellationToken = default)
     {
         string model = _keyStore.ResolveModel();
