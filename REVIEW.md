@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 11 — Sync cifrata report (2026-12-16)
+- Va bene: AES-256-GCM con DEK casuale e nonce per report, key wrapping con KEK da passphrase PBKDF2-HMAC-SHA256 600k iterazioni, recovery con sola passphrase senza DPAPI e senza chiaro su disco, token fine-grained in DPAPI con redazione automatica github_pat/Bearer, coda offline ordinata per sequenza, conflitti sha e retry con backoff, opt-in di default spento, audit con soli metadati, 60/60 test riportati con HTTP mockato. Fase 2 chiusa con questo merge.
+- Da correggere: niente di bloccante. Verifica live a Lorenzo con repo/token/passphrase reali: sync, poi restore con passphrase e prova passphrase sbagliata.
+- Prossimo task consigliato: Fase 3, Task 12 backend ASP.NET Core (autenticazione, ricezione report, API AgentLink) su free tier, segreti solo da variabili d'ambiente del provider.
+- Verdetto: approvato, merge a Lorenzo dopo prova live.
+
 ## Revisione task 10 — Diff snapshot e hash chain (2026-12-16)
 - Va bene: hash chain SHA-256 con genesis e verifica integrità contro manomissioni, buchi di sequenza e path traversal; diff tipizzato per sezione con campi volatili esclusi e redazione riapplicata su entrambi gli input; audit con soli metadati e prefisso hash; strumenti ReadOnly registrati (11 totali).
 - Da correggere: niente di bloccante. Branch partito da task/9: allineare a master prima del merge finale.
