@@ -1,10 +1,8 @@
 using System.Globalization;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
-using Grail.Core.Background;
 using Grail.Core.Elevated;
 using Grail.Core.Gemini;
-using Grail.Core.Notifications;
 using Grail.Core.Security;
 using Grail.Core.Settings;
 using Grail.Core.Tools;
@@ -129,7 +127,7 @@ public sealed record McpAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IBackgroundServiceAuditSink, IStartupEmailAuditSink
+public sealed class SqliteChatStore
 {
     private readonly string _connectionString;
 
@@ -1370,139 +1368,6 @@ public sealed class SqliteChatStore : IBackgroundServiceAuditSink, IStartupEmail
         return entries;
     }
 
-    public void AppendBackgroundServiceAuditEntry(
-        string serviceName,
-        string eventType,
-        int port,
-        int? processId,
-        int? exitCode,
-        int restartCount,
-        string summary)
-    {
-        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-        string safeSummary = SecretRedactor.Redact(summary ?? string.Empty, secret: null).Trim();
-        if (safeSummary.Length > 240)
-        {
-            safeSummary = safeSummary[..240];
-        }
-
-        using SqliteConnection connection = OpenConnection();
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO background_service_audit_log
-                (timestamp_utc, service_name, event_type, port, process_id, exit_code, restart_count, summary)
-            VALUES
-                ($ts, $service, $event, $port, $pid, $exitCode, $restarts, $summary);
-            """;
-        cmd.Parameters.AddWithValue("$ts", nowIso);
-        cmd.Parameters.AddWithValue("$service", string.IsNullOrWhiteSpace(serviceName) ? "unknown" : serviceName.Trim());
-        cmd.Parameters.AddWithValue("$event", string.IsNullOrWhiteSpace(eventType) ? "unknown" : eventType.Trim());
-        cmd.Parameters.AddWithValue("$port", port);
-        cmd.Parameters.AddWithValue("$pid", processId.HasValue ? processId.Value : DBNull.Value);
-        cmd.Parameters.AddWithValue("$exitCode", exitCode.HasValue ? exitCode.Value : DBNull.Value);
-        cmd.Parameters.AddWithValue("$restarts", restartCount);
-        cmd.Parameters.AddWithValue("$summary", safeSummary);
-        cmd.ExecuteNonQuery();
-    }
-
-    public IReadOnlyList<BackgroundServiceAuditEntry> GetRecentBackgroundServiceAuditEntries(int limit = 50)
-    {
-        int clampedLimit = Math.Clamp(limit, 1, 500);
-        using SqliteConnection connection = OpenConnection();
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, timestamp_utc, service_name, event_type, port, process_id, exit_code, restart_count, summary
-            FROM background_service_audit_log
-            ORDER BY id DESC
-            LIMIT $limit;
-            """;
-        cmd.Parameters.AddWithValue("$limit", clampedLimit);
-
-        List<BackgroundServiceAuditEntry> entries = [];
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        while (reader.Read())
-        {
-            entries.Add(new BackgroundServiceAuditEntry(
-                Id: reader.GetInt64(0),
-                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                ServiceName: reader.GetString(2),
-                EventType: reader.GetString(3),
-                Port: reader.GetInt32(4),
-                ProcessId: reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                ExitCode: reader.IsDBNull(6) ? null : reader.GetInt32(6),
-                RestartCount: reader.GetInt32(7),
-                Summary: reader.GetString(8)));
-        }
-
-        return entries;
-    }
-
-    public Task RecordStartupEmailAuditAsync(
-        string triggerSource,
-        string outcome,
-        string recipientDomain,
-        string dashboardHost,
-        string summary,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-        string safeSummary = SecretRedactor.Redact(summary ?? string.Empty, null);
-        if (safeSummary.Length > 300)
-        {
-            safeSummary = safeSummary[..300];
-        }
-
-        using SqliteConnection connection = OpenConnection();
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO startup_email_audit_log
-                (timestamp_utc, trigger_source, outcome, recipient_domain, dashboard_host, summary)
-            VALUES
-                ($ts, $trigger, $outcome, $domain, $host, $summary);
-            """;
-        cmd.Parameters.AddWithValue("$ts", nowIso);
-        cmd.Parameters.AddWithValue("$trigger", string.IsNullOrWhiteSpace(triggerSource) ? "unknown" : triggerSource.Trim());
-        cmd.Parameters.AddWithValue("$outcome", string.IsNullOrWhiteSpace(outcome) ? "unknown" : outcome.Trim());
-        cmd.Parameters.AddWithValue("$domain", string.IsNullOrWhiteSpace(recipientDomain) ? "unknown" : recipientDomain.Trim());
-        cmd.Parameters.AddWithValue("$host", string.IsNullOrWhiteSpace(dashboardHost) ? "unknown" : dashboardHost.Trim());
-        cmd.Parameters.AddWithValue("$summary", safeSummary);
-        cmd.ExecuteNonQuery();
-
-        return Task.CompletedTask;
-    }
-
-    public IReadOnlyList<StartupEmailAuditEntry> GetRecentStartupEmailAuditEntries(int limit = 50)
-    {
-        int clampedLimit = Math.Clamp(limit, 1, 500);
-        using SqliteConnection connection = OpenConnection();
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, timestamp_utc, trigger_source, outcome, recipient_domain, dashboard_host, summary
-            FROM startup_email_audit_log
-            ORDER BY id DESC
-            LIMIT $limit;
-            """;
-        cmd.Parameters.AddWithValue("$limit", clampedLimit);
-
-        List<StartupEmailAuditEntry> entries = [];
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        while (reader.Read())
-        {
-            entries.Add(new StartupEmailAuditEntry(
-                Id: reader.GetInt64(0),
-                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                TriggerSource: reader.GetString(2),
-                Outcome: reader.GetString(3),
-                RecipientDomain: reader.GetString(4),
-                DashboardHost: reader.GetString(5),
-                Summary: reader.GetString(6)));
-        }
-
-        return entries;
-    }
-
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1754,34 +1619,6 @@ public sealed class SqliteChatStore : IBackgroundServiceAuditSink, IStartupEmail
 
             CREATE INDEX IF NOT EXISTS idx_ui_automation_audit_log_ts
                 ON ui_automation_audit_log(timestamp_utc DESC, id DESC);
-
-            CREATE TABLE IF NOT EXISTS background_service_audit_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp_utc TEXT NOT NULL,
-                service_name TEXT NOT NULL,
-                event_type TEXT NOT NULL,
-                port INTEGER NOT NULL,
-                process_id INTEGER NULL,
-                exit_code INTEGER NULL,
-                restart_count INTEGER NOT NULL,
-                summary TEXT NOT NULL
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_background_service_audit_log_ts
-                ON background_service_audit_log(timestamp_utc DESC, id DESC);
-
-            CREATE TABLE IF NOT EXISTS startup_email_audit_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp_utc TEXT NOT NULL,
-                trigger_source TEXT NOT NULL,
-                outcome TEXT NOT NULL,
-                recipient_domain TEXT NOT NULL,
-                dashboard_host TEXT NOT NULL,
-                summary TEXT NOT NULL
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_startup_email_audit_log_ts
-                ON startup_email_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

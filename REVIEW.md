@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 25B — Riallineamento solo-online (2026-12-16)
+- Va bene: rimozione completa supervisione processi locali ed email accensione con verifica zero riferimenti morti, configurazione indirizzi online validata HTTPS, app unico componente sul PC con invio stato/report e AgentLink invariati, topbar con 6 pallini solo-online, guida aggiornata, 124/124 test riportati.
+- Da correggere: niente di bloccante. Lorenzo imposta i suoi domini reali Render/Cloudflare nella scheda Dashboard Web.
+- Prossimo task consigliato: Fase 9, Task 26 navigazione file in sola lettura.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 25 — Design moderno (2026-12-16)
 - Va bene: WPF-UI Fluent con Mica e tema di sistema, Spartan+Tailwind in dashboard senza PrimeNG, toggle squash, hold-to-confirm 1s sui distruttivi con Stop emergenza immediato, skeleton chat/AGY e viste dashboard, menu impostazioni origin-aware, gergo tecnico rimosso dai testi visibili, deploy Cloudflare invariato, 129/129 .NET e 17/17 Angular riportati. Fase 8 chiusa con questo merge.
 - Da correggere: niente di bloccante. Verifica visuale a Lorenzo; il riallineamento solo-online è il Task 25B.

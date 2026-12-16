@@ -278,9 +278,10 @@
                                 <ColumnDefinition Width="108" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Indirizzo server (compilato automaticamente se attivo):" FontSize="11.5"
+                                <TextBlock Text="Indirizzo backend online (precompilato):" FontSize="11.5"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="AgentLinkUrlBox" Height="32" Padding="8,4" />
+                                <TextBox x:Name="AgentLinkUrlBox" Height="32" Padding="8,4"
+                                         ToolTip="Indirizzo HTTPS del tuo backend online su Render (precompilato automaticamente)." />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Nome di questo PC:" FontSize="11.5"
@@ -322,7 +323,7 @@
                                     <TextBox x:Name="GeneratedKeyTextBox" IsReadOnly="True" Height="30" Padding="8,4"
                                              FontFamily="Consolas" />
                                 </DockPanel>
-                                <TextBlock Text="Imposta questo valore nella variabile GRAIL_BACKEND_AGENTLINK_API_KEY (su Windows o sul tuo server Render) e riavvia il server."
+                                <TextBlock Text="Imposta questo valore nella variabile GRAIL_BACKEND_AGENTLINK_API_KEY sul tuo servizio Render e riavvia il servizio."
                                            FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
@@ -334,7 +335,7 @@
                                 <TextBlock Text="Chiave dimenticata? Ecco come fare:" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"
-                                           Text="Per sicurezza una chiave persa non può essere recuperata. Devi crearne una nuova e aggiornarla nel server:&#x0a;1. Clicca 'Genera chiave sostitutiva' qui sotto (Grail salva subito quella nuova).&#x0a;2. Clicca 'Copia chiave'.&#x0a;3. Apri 'Variabili d'ambiente Windows' (o il pannello Render) e aggiorna GRAIL_BACKEND_AGENTLINK_API_KEY, poi riavvia il server." />
+                                           Text="Per sicurezza una chiave persa non può essere recuperata. Devi crearne una nuova e aggiornarla nel backend online:&#x0a;1. Clicca 'Genera chiave sostitutiva' qui sotto (Grail salva subito quella nuova).&#x0a;2. Clicca 'Copia chiave'.&#x0a;3. Apri il pannello Render, aggiorna GRAIL_BACKEND_AGENTLINK_API_KEY e riavvia il servizio." />
                                 <ui:Button Content="Genera chiave sostitutiva" Appearance="Primary" HorizontalAlignment="Left" Padding="12,5"
                                            Click="GenerateAgentLinkKey_Click" />
                             </StackPanel>

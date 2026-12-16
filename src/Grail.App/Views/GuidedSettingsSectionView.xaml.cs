@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
-using Grail.Core.Background;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
@@ -20,7 +19,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private PeriodicReportBackupScheduler? _backupScheduler;
     private AntigravityCliService? _agyService;
     private AgentLinkBridgeService? _agentLinkService;
-    private BackgroundServicesSupervisor? _backgroundSupervisor;
+    private OnlineEndpointsConfigStore? _onlineEndpointsStore;
 
     private string? _lastGeminiError;
     private string? _lastGitHubError;
@@ -42,7 +41,7 @@ public partial class GuidedSettingsSectionView : UserControl
         PeriodicReportBackupScheduler backupScheduler,
         AntigravityCliService agyService,
         AgentLinkBridgeService agentLinkService,
-        BackgroundServicesSupervisor backgroundSupervisor)
+        OnlineEndpointsConfigStore onlineEndpointsStore)
     {
         _keyStore = keyStore;
         _chatService = chatService;
@@ -50,7 +49,7 @@ public partial class GuidedSettingsSectionView : UserControl
         _backupScheduler = backupScheduler;
         _agyService = agyService;
         _agentLinkService = agentLinkService;
-        _backgroundSupervisor = backgroundSupervisor;
+        _onlineEndpointsStore = onlineEndpointsStore;
 
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         RefreshAllFields(prefillDetectedValues: true);
@@ -124,17 +123,9 @@ public partial class GuidedSettingsSectionView : UserControl
             AgentLinkEnabledCheckBox.IsChecked = al.Enabled;
             AgentLinkAutoPollCheckBox.IsChecked = al.AutoPollEnabled;
             string url = al.BackendBaseUrl;
-            if (string.IsNullOrWhiteSpace(url) && prefillDetectedValues && _backgroundSupervisor is not null)
+            if (string.IsNullOrWhiteSpace(url) && prefillDetectedValues && _onlineEndpointsStore is not null)
             {
-                BackgroundSupervisorSnapshot bg = _backgroundSupervisor.GetSnapshot();
-                if (bg.Backend.State is BackgroundServiceState.Running or BackgroundServiceState.Starting)
-                {
-                    url = bg.Backend.LocalUrl;
-                }
-                else
-                {
-                    url = _backgroundSupervisor.CurrentSettings.GetBackendLocalUrl();
-                }
+                url = _onlineEndpointsStore.ResolveBackendUrl();
             }
 
             AgentLinkUrlBox.Text = url;
@@ -445,6 +436,12 @@ public partial class GuidedSettingsSectionView : UserControl
                 AutoPollEnabled: AgentLinkAutoPollCheckBox.IsChecked == true);
 
             _agentLinkService.UpdateSettings(updated, triggerSource: "guided_ui_save");
+            if (_onlineEndpointsStore is not null &&
+                OnlineEndpointsConfigStore.TryNormalizeHttpsOriginUrl(updated.BackendBaseUrl, out string normalizedOnlineBackend, out _))
+            {
+                _onlineEndpointsStore.SaveBackendUrl(normalizedOnlineBackend);
+            }
+
             if (!string.IsNullOrWhiteSpace(rawKey))
             {
                 _agentLinkService.SaveApiKey(rawKey, triggerSource: "guided_ui_save");

@@ -35,13 +35,13 @@ public partial class App : Application
             string.Equals(arg, WindowsStartupManager.BackgroundStartupArg, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
 
-        var mainWindow = new MainWindow(startedWithWindows: startInBackground);
+        var mainWindow = new MainWindow();
         MainWindow = mainWindow;
 
         if (startInBackground)
         {
-            // Create the Win32 handle without showing the window so global hotkeys, tray icon,
-            // and supervised background services initialize cleanly in background at Windows login.
+            // Create the Win32 handle without showing the window so global hotkeys and tray icon
+            // initialize cleanly in background at Windows login.
             _ = new WindowInteropHelper(mainWindow).EnsureHandle();
         }
         else

@@ -1,9 +1,10 @@
 # Guida all'uso — Grail
 
-Guida pratica allo stato attuale del progetto (Task 1–19 completati su `master`, Fase 5 chiusa;
-Task 20: rinomina completa dell'app in **Grail** con taglio netto, nessuna compatibilità con il vecchio nome).
-Tre pezzi: **app desktop WPF** (`Grail.App`), **backend ASP.NET Core** (`Grail.Backend`),
-**dashboard Angular** (`Grail.Dashboard`). Il repository GitHub resta `Grail-Core`.
+Guida pratica allo stato attuale del progetto (architettura **solo-online**):
+- **Sul PC**: gira **solo** l'app desktop WPF (`Grail.App`), avviabile automaticamente in background all'accensione di Windows (icona nella tray accanto all'orologio).
+- **Online sempre attivi**: il **backend ASP.NET Core** (`Grail.Backend`) pubblicato su **Render Free** e la **dashboard Angular** (`Grail.Dashboard`) pubblicata su **Cloudflare Pages**.
+
+Nessun server o dashboard locale deve essere avviato sul PC. Il repository GitHub resta `Grail-Core`.
 
 Regola generale di sicurezza, valida ovunque: il modello propone, il codice decide.
 Strumenti tipizzati da lista chiusa, policy engine fail-closed, conferma locale per le
@@ -63,26 +64,17 @@ l'app è ancora viva in tray: chiudila da lì o con
   strumento, anche MCP e Antigravity CLI (stato condiviso tra processi). Ripristino
   solo esplicito.
 - **Tray e hotkey**: `Ctrl+Alt+G` mostra/nasconde la finestra; menu tray con
-  Apri/Nascondi, stato sintetico Backend/Frontend, Kill Switch/Ripristina, Esci.
-  Avvio con Windows opt-in da impostazioni (chiave Run utente `HKCU`, reversibile;
-  con `--background` parte direttamente in tray).
-- **Servizi in Background — Backend + Frontend sempre attivi (opt-in)**:
-  topbar in alto con pallini rosso/verde per **App**, **Backend** e **Frontend** +
-  expander **Servizi in Background** (disattivo di default). Quando attivo (e con
-  *Avvia automaticamente con Windows* attivo), all'accensione del PC partono tutti e tre
-  senza privilegi admin, con riavvio automatico in caso di crash (backoff esponenziale e
-  limite crash consecutivi). Porte locali configurabili su loopback `127.0.0.1`
-  (default: **Backend `5080`**, **Frontend `4200`**). Nessuna chiave o segreto viene
-  passato nei comandi di avvio (le chiavi backend restano nelle variabili d'ambiente
-  utente). Kill Switch e *Esci* dalla tray chiudono in modo pulito tutti i processi figli.
-- **Email informativa all'accensione PC (opt-in)**: expander dedicato nell'app.
-  Quando attivo (insieme ad *Avvia automaticamente con Windows*), invia un'email
-  informativa con il link HTTPS della dashboard Cloudflare Pages **solo all'avvio
-  automatico col PC (`--background`)**, al massimo una volta per accensione (mai
-  all'apertura manuale dell'app). Usa SMTP con TLS/STARTTLS (es. `smtp.gmail.com:587`
-  con App Password Google): nessuna password in chiaro, salvata solo in DPAPI o
-  variabile d'ambiente `GRAIL_STARTUP_EMAIL_SMTP_PASSWORD`. Pulsante *Invia email di
-  test* per verificare la configurazione. Vedi sezione 5.2.
+  Apri/Nascondi, stato del Backend online, Stop emergenza/Ripristina, Esci.
+  Avvio con Windows opt-in da *Impostazioni Windows* (chiave Run utente `HKCU`,
+  reversibile, nessun privilegio admin): all'accensione del PC parte solo `Grail.App`
+  in background (`--background`) accanto all'orologio.
+- **Topbar solo-online**: mostra in alto 6 pallini di stato (verde / giallo / rosso
+  con tooltip dettagliato): **App**, **Backend online**, **Gemini**, **Backup GitHub**,
+  **AGY** e **Muse**.
+- **Dashboard Web (Cloudflare Pages)**: sezione dedicata con il pulsante **Apri dashboard**
+  che apre nel browser il tuo dominio Cloudflare Pages configurato (`https://<tuo-progetto>.pages.dev`)
+  e ti permette di salvare/verificare gli indirizzi HTTPS di Cloudflare e Render.
+  Nessun processo backend/frontend locale viene avviato o supervisionato sul PC.
 - **Voce (Gemini Live)**: pulsante Avvia/Ferma Voce esplicito, badge visibile
   **MICROFONO ATTIVO** quando il microfono è aperto. Gli strumenti vocali passano
   dalle stesse policy e conferme della chat. Modello sovrascrivibile con
@@ -113,29 +105,17 @@ l'app è ancora viva in tray: chiudila da lì o con
   click/testo con selettori stabili e conferma; screenshot/click coordinate solo come
   fallback esplicito con conferma e motivazione.
 
-## 3. Backend ASP.NET Core
+## 3. Backend ASP.NET Core (Online su Render Free)
 
-Canale per report cifrati e AgentLink. Non riceve mai report in chiaro, chiave
+Canale online per report cifrati e AgentLink. Non riceve mai report in chiaro, chiave
 Gemini, passphrase o token: una guardia rifiuta payload con dati in chiaro o segreti.
-
-### Avvio locale
-
-In un terminale dedicato (resta in esecuzione):
-
-```powershell
-cd src\Grail.Backend
-$env:GRAIL_BACKEND_CLIENT_API_KEY="una-chiave-lunga-client"
-$env:GRAIL_BACKEND_AGENTLINK_API_KEY="una-chiave-lunga-agentlink-diversa"
-dotnet run --urls http://localhost:5080
-```
-
-Deve comparire `Now listening on: http://localhost:5080`. Il warning sul certificato
-di sviluppo è normale in locale; forzando `--urls http://...` lo salti.
+Nell'architettura solo-online il backend gira direttamente su **Render Free** (sempre
+raggiungibile via HTTPS, nessun avvio locale richiesto sul PC).
 
 ### Chiavi e ruoli
 
-Le chiavi le inventi tu, lunghe e casuali, solo da variabili d'ambiente del processo
-(o del provider in deploy), mai nel repo:
+Le chiavi le inventi tu, lunghe e casuali, solo nelle **Environment Variables** del
+servizio su Render, mai nel repo:
 
 - `GRAIL_BACKEND_CLIENT_API_KEY` — ruolo client: dashboard, invio/lettura report cifrati.
 - `GRAIL_BACKEND_AGENTLINK_API_KEY` — ruolo agentlink: ponte AgentLink dell'app.
@@ -158,52 +138,36 @@ effimero e SQLite si azzera ai redeploy; la fonte durevole dei report resta il r
 
 ## 4. Ponte AgentLink nell'app
 
-Collega l'app al backend: report e riepiloghi redatti in uscita, indicazioni in
-entrata trattate come dati non fidati e mai eseguite senza policy e conferma locale.
-Solo polling in uscita dall'app, nessuna porta in ascolto sul PC.
+Collega l'app al backend online su Render: report e riepiloghi redatti in uscita,
+indicazioni in entrata trattate come dati non fidati e mai eseguite senza policy e
+conferma locale. Solo polling in uscita dall'app, nessuna porta in ascolto sul PC.
 
-1. Backend avviato con entrambe le chiavi (sezione 3).
-2. Nell'app apri l'expander **Ponte AgentLink — Adolf Muser**, attiva l'opt-in.
-3. URL backend: `http://localhost:5080`. Device ID: a piacere, es. `pc-lorenzo`.
-4. Campo chiave: lo stesso valore di `GRAIL_BACKEND_AGENTLINK_API_KEY`, carattere per
-   carattere. **Salva**: finisce in DPAPI.
-5. Prova **Invia riepilogo redatto** o il polling manuale. Le indicazioni ricevute
-   compaiono in lista con pulsanti **Applica (Policy)** e **Ack / Ignora**.
+1. Backend online pubblicato su Render con entrambe le chiavi (sezione 5.1).
+2. Nell'app apri **Impostazioni → 4. Muse / AgentLink** (oppure la sezione **Muse / AgentLink**), attiva il collegamento.
+3. L'URL del backend online è già precompilato (es. `https://<tuo-backend>.onrender.com`, modificabile se usi un dominio Render diverso). Device ID: a piacere, es. `pc-lorenzo`.
+4. Campo chiave: lo stesso valore di `GRAIL_BACKEND_AGENTLINK_API_KEY` impostato su Render (puoi anche generarla dall'app e copiarla su Render). **Salva**: finisce protetta sul tuo account Windows.
+5. Prova **Invia riepilogo** o **Controlla indicazioni**. Le indicazioni ricevute
+   compaiono in lista con pulsanti **Applica** e **Segna come letta**.
 
 Errori tipici: **403** = chiave client al posto di quella AgentLink o backend senza
 `GRAIL_BACKEND_AGENTLINK_API_KEY`; **401 chiave revocata** = quel valore è stato revocato
-prima, cambialo nel backend e nell'app.
+prima, cambialo su Render e nell'app.
 
-## 5. Dashboard Angular
+## 5. Dashboard Angular (Online su Cloudflare Pages)
 
-Frontend web del backend (non dell'app desktop): stato PC, elenco report cifrati,
+Frontend web sempre online su **Cloudflare Pages**: stato PC, elenco report cifrati,
 diff con decifratura client-side, audit. Nessun segreto nel bundle: API key inserita
 a runtime, tenuta in memoria o `sessionStorage`, mai `localStorage`; passphrase solo
-in memoria.
+in memoria. Non serve avviare alcuna dashboard locale sul PC.
 
-### Avvio locale
+Viste: **Stato** (health e ultimo report), **Report** (elenco report cifrati),
+**Diff** (confronto tra due report decifrati localmente nel browser via Web Crypto),
+**Audit** (metadati delle operazioni). Errori mostrati in chiaro: 401 chiave
+mancante/invalida/revocata, 403 ruolo errato, 429 con tempo di attesa, rete/CORS.
 
-Backend acceso (sezione 3), poi in un secondo terminale:
-
-```powershell
-cd src\Grail.Dashboard
-npm install
-npm start
-```
-
-Apri `http://localhost:4200`, inserisci URL backend `http://localhost:5080` e la
-chiave **client** (`GRAIL_BACKEND_CLIENT_API_KEY`). La passphrase di recovery serve solo
-quando decifri un report nella vista diff: la decifratura avviene nel browser
-(Web Crypto, PBKDF2 + AES-256-GCM) con verifica hash chain, il backend non vede
-mai il chiaro.
-
-Viste: **Stato** (health e ultimo report), **Report** (elenco envelope cifrati),
-**Diff** (confronto tra due report decifrati localmente), **Audit** (metadati delle
-operazioni). Errori mostrati in chiaro: 401 chiave mancante/invalida/revocata, 403
-ruolo errato, 429 con tempo di attesa, rete/CORS.
-
-Deploy statico gratuito scelto: **Cloudflare Pages** (frontend) + **Render Free**
-(backend). Vedi le istruzioni passo passo nella sezione 5.1 qui sotto.
+Una volta pubblicata, salva il dominio `https://<tuo-progetto>.pages.dev` nella scheda
+**Dashboard Web** di `Grail.App`: il pulsante **Apri dashboard** aprirà direttamente
+quel dominio nel browser.
 
 ### 5.1 Deploy pubblico: Backend su Render Free + Dashboard su Cloudflare Pages
 
@@ -239,22 +203,7 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
 1. Torna su Render → **Environment Variables** del backend.
 2. Imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, niente `*`, niente path).
 3. Salva e riavvia il servizio Render.
-4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono: il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata in `sessionStorage` per la sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
-
-### 5.2 Email informativa all'accensione del PC (opt-in)
-
-Per ricevere un'email con il link della dashboard a ogni accensione del PC (e **solo** all'avvio automatico con Windows, non quando apri Grail manualmente):
-
-1. **Prepara una App Password SMTP** (esempio con Gmail — nessuna password principale dell'account):
-   - Vai su Account Google → **Sicurezza** → attiva la **Verifica in 2 passaggi** (se non già attiva) → **Password per le app**.
-   - Crea una nuova password chiamata `Grail PC` e copia il codice di 16 caratteri.
-2. **Configura in `Grail.App`**:
-   - Apri l'expander **Email Informativa all'Accensione PC (Dashboard Cloudflare Pages — Opt-in)**.
-   - Attiva la spunta di opt-in.
-   - Compila **Email destinatario**, **Link Dashboard HTTPS** (`https://<tuo-progetto>.pages.dev`, senza chiavi o parametri), **Host SMTP** (`smtp.gmail.com`), **Porta** (`587`, TLS/STARTTLS sempre forzato) e **Utente SMTP** (la tua email).
-   - Incolla la App Password nel campo password e clicca **Salva impostazioni email** (viene cifrata in DPAPI per l'utente corrente in `%LOCALAPPDATA%\Grail\startup_email_password.dpapi`; in alternativa puoi usare la variabile d'ambiente `GRAIL_STARTUP_EMAIL_SMTP_PASSWORD`).
-3. Clicca **Invia email di test** per verificare l'invio immediato.
-4. Assicurati che sia attiva anche la spunta **Avvia automaticamente con Windows** (con `--background`): alla prossima accensione del PC riceverai l'email informativa (al massimo una per accensione, auditata solo con metadati in SQLite).
+4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono (o dal pulsante **Apri dashboard** in `Grail.App`): il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
 
 ## 6. Server MCP per Antigravity
 
@@ -282,8 +231,9 @@ npm run build -- --configuration production
   tray e rebuild.
 - **Dashboard: `npm.ps1` non firmato** — usa `npm.cmd` o
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-- **Backend: non compare "Now listening"** — riparti con
-  `dotnet run --urls http://localhost:5080`.
+- **Backend online non raggiungibile (pallino rosso)** — su Render Free il servizio
+  può andare in standby dopo inattività: attendi qualche secondo e premi **Verifica
+  backend online** nella scheda Dashboard Web.
 - **AgentLink 403** — chiave client al posto di quella AgentLink.
 - **AgentLink 401 revocata** — cambia valore alla chiave in backend e app.
 - **Sync: 0 in coda, nessuno snapshot** — genera prima **Snapshot PC**, poi
@@ -399,17 +349,9 @@ Per ripartire pulito anche sui segreti esterni:
    `Grail-Reports`, il **nuovo** token GitHub fine-grained e la tua passphrase di recovery
    (conservata fuori dal PC), clicca **Salva**, poi **Snapshot PC**, **Sincronizza ora**
    e **Verifica / Ripristina ultimo**.
-4. **Backend + Ponte AgentLink + Dashboard (opzionale)**:
-   - Avvia il backend con `GRAIL_BACKEND_CLIENT_API_KEY` e `GRAIL_BACKEND_AGENTLINK_API_KEY`:
-     ```powershell
-     cd src\Grail.Backend
-     $env:GRAIL_BACKEND_CLIENT_API_KEY="<nuova-chiave-client>"
-     $env:GRAIL_BACKEND_AGENTLINK_API_KEY="<nuova-chiave-agentlink>"
-     dotnet run --urls http://localhost:5080
-     ```
-   - Nell'app apri **Ponte AgentLink**, attiva l'opt-in, inserisci URL, Device ID e la
-     nuova `GRAIL_BACKEND_AGENTLINK_API_KEY`, poi **Salva**.
-   - Avvia la dashboard da `src\Grail.Dashboard` (`npm ci && npm start`) e connettiti con
-     la nuova `GRAIL_BACKEND_CLIENT_API_KEY`.
+4. **Backend online + Ponte AgentLink + Dashboard Cloudflare (opzionale)**:
+   - Pubblica backend su Render Free e dashboard su Cloudflare Pages seguendo la sezione 5.1.
+   - Nella scheda **Dashboard Web** di `Grail.App`, inserisci il dominio Cloudflare Pages e l'URL Render e clicca **Salva indirizzi online**.
+   - Nelle **Impostazioni guidate → 4. Muse / AgentLink**, l'URL del backend online è già precompilato: attiva il collegamento, inserisci il Device ID e la nuova `GRAIL_BACKEND_AGENTLINK_API_KEY`, poi **Salva**.
 5. **Avvio automatico (opzionale)**: se lo desideri, riattiva la spunta *Avvia con Windows*
    nell'app (creerà la nuova voce `HKCU\...\Run\Grail`).

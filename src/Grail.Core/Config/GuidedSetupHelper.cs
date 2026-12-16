@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
-using Grail.Core.Background;
 using Grail.Core.Security;
 using Grail.Core.Sync;
 using Grail.Core.Tools;
@@ -401,7 +400,7 @@ public static partial class GuidedSetupHelper
                 "agentlink",
                 FeatureHealthState.Misconfigured,
                 "Configurata male",
-                "L'indirizzo del backend non è valido (usa ad esempio http://127.0.0.1:5080 o un indirizzo https://).");
+                "L'indirizzo del backend non è valido (usa un indirizzo https:// valido, es. https://grail-backend.onrender.com).");
         }
 
         if (!hasKey)
@@ -422,45 +421,26 @@ public static partial class GuidedSetupHelper
             $"Collegata a {settings.BackendBaseUrl}.");
     }
 
-    public static FeatureStatusReport EvaluateFrontendStatus(BackgroundSupervisorSnapshot snapshot)
+    public static FeatureStatusReport EvaluateOnlineDashboardStatus(OnlineEndpointsConfigStore endpointsStore)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.Frontend.State == BackgroundServiceState.Running)
+        ArgumentNullException.ThrowIfNull(endpointsStore);
+        string dashboardUrl = endpointsStore.ResolveDashboardUrl();
+        if (!string.IsNullOrWhiteSpace(dashboardUrl))
         {
             return new FeatureStatusReport(
                 "frontend",
                 "frontend",
                 FeatureHealthState.Active,
-                "Attiva",
-                $"Dashboard locale attiva su {snapshot.Frontend.LocalUrl}.");
-        }
-
-        if (snapshot.Frontend.State is BackgroundServiceState.Starting or BackgroundServiceState.Restarting)
-        {
-            return new FeatureStatusReport(
-                "frontend",
-                "frontend",
-                FeatureHealthState.Active,
-                "In avvio...",
-                "La dashboard locale si sta avviando.");
-        }
-
-        if (snapshot.Frontend.State == BackgroundServiceState.Crashed)
-        {
-            return new FeatureStatusReport(
-                "frontend",
-                "frontend",
-                FeatureHealthState.Misconfigured,
-                "Errore avvio",
-                "Il frontend locale si è fermato con un errore: controlla la scheda Frontend.");
+                "Configurata",
+                $"Dashboard online configurata su {dashboardUrl}.");
         }
 
         return new FeatureStatusReport(
             "frontend",
             "frontend",
-            FeatureHealthState.Disabled,
-            "Spenta",
-            "Dashboard locale non avviata (puoi comunque aprire la dashboard online dalla scheda Frontend).");
+            FeatureHealthState.NotConfigured,
+            "Da configurare",
+            "Inserisci il dominio Cloudflare della tua dashboard nella scheda Dashboard Web.");
     }
 
     public static string BuildExplainErrorPrompt(

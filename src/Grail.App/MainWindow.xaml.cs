@@ -8,18 +8,17 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using Grail.App.Native;
 using Grail.App.Views;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
-using Grail.Core.Background;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
 using Grail.Core.Gemini;
-using Grail.Core.Notifications;
 using Grail.Core.Policy;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
@@ -30,9 +29,7 @@ using Grail.Core.UiAutomation;
 using Grail.Core.Voice;
 using Grail.Tools;
 using Grail.Tools.Audio;
-using Grail.Tools.Background;
 using Grail.Tools.Elevated;
-using Grail.Tools.Notifications;
 using Grail.Tools.Security;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
@@ -60,11 +57,9 @@ public partial class MainWindow : FluentWindow
     private readonly ElevatedHelperClientService _elevatedHelperService;
     private readonly UiAutomationService _uiAutomationService;
     private readonly AgentLinkBridgeService _agentLinkService;
-    private readonly ProcessTreeBackgroundLauncher _backgroundLauncher;
-    private readonly BackgroundServicesSupervisor _backgroundSupervisor;
-    private readonly StartupEmailConfigStore _startupEmailConfigStore;
-    private readonly StartupEmailNotificationService _startupEmailService;
-    private readonly bool _startedWithWindows;
+    private readonly OnlineEndpointsConfigStore _onlineEndpointsStore;
+    private readonly OnlineBackendHealthChecker _onlineBackendHealthChecker;
+    private readonly DispatcherTimer _onlineHealthTimer;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly SharedKillSwitchState _sharedKillSwitch = new();
@@ -73,9 +68,8 @@ public partial class MainWindow : FluentWindow
     private HwndSource? _hwndSource;
     private bool _isExplicitExit;
 
-    public MainWindow(bool startedWithWindows = false)
+    public MainWindow()
     {
-        _startedWithWindows = startedWithWindows;
         InitializeComponent();
         SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, true);
 
@@ -182,25 +176,13 @@ public partial class MainWindow : FluentWindow
                 _trayIcon.UpdateMicrophoneState(snapshot.IsMicrophoneActive);
             });
 
-        _backgroundLauncher = new ProcessTreeBackgroundLauncher();
-        _backgroundSupervisor = new BackgroundServicesSupervisor(
-            new BackgroundServicesConfigStore(),
-            _backgroundLauncher,
-            new LocalBackgroundLaunchSpecResolver(),
-            new HttpBackgroundHealthProbe(SharedHttpClient),
-            killSwitch,
-            chatStore,
-            _sharedKillSwitch);
-        _backgroundSupervisor.StateChanged += (_, bgSnapshot) =>
-            Dispatcher.BeginInvoke(() => UpdateBackgroundServicesVisuals(bgSnapshot));
-
-        _startupEmailConfigStore = new StartupEmailConfigStore(dpapiProtector);
-        _startupEmailService = new StartupEmailNotificationService(
-            _startupEmailConfigStore,
-            new SmtpStartupEmailTransport(),
-            killSwitch,
-            chatStore,
-            _sharedKillSwitch);
+        _onlineEndpointsStore = new OnlineEndpointsConfigStore();
+        _onlineBackendHealthChecker = new OnlineBackendHealthChecker(SharedHttpClient);
+        _onlineHealthTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(60)
+        };
+        _onlineHealthTimer.Tick += (_, _) => _ = CheckOnlineBackendHealthAsync();
 
         _startupManager = new WindowsStartupManager(
             onAudit: (decision, reason) =>
@@ -246,15 +228,17 @@ public partial class MainWindow : FluentWindow
             _elevatedHelperService,
             _uiAutomationService,
             _startupManager,
-            _backgroundSupervisor,
             killSwitch);
 
         FrontendView.Initialize(
-            _backgroundSupervisor,
-            _startupEmailConfigStore,
-            _startupEmailService,
-            _startupManager);
-        FrontendView.BackgroundStateUpdated += (_, bgSnapshot) => UpdateBackgroundServicesVisuals(bgSnapshot);
+            _onlineEndpointsStore,
+            _agentLinkService,
+            CheckOnlineBackendHealthAsync);
+        FrontendView.OnlineEndpointsChanged += (_, _) =>
+        {
+            RefreshAllStatusesAndViews(syncSectionViews: true);
+            _ = CheckOnlineBackendHealthAsync();
+        };
         FrontendView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         GuidedSettingsView.Initialize(
@@ -264,25 +248,30 @@ public partial class MainWindow : FluentWindow
             _backupScheduler,
             _antigravityCliService,
             _agentLinkService,
-            _backgroundSupervisor);
-        GuidedSettingsView.SettingsChanged += (_, _) => RefreshAllStatusesAndViews(syncSectionViews: true);
+            _onlineEndpointsStore);
+        GuidedSettingsView.SettingsChanged += (_, _) =>
+        {
+            RefreshAllStatusesAndViews(syncSectionViews: true);
+            _ = CheckOnlineBackendHealthAsync();
+        };
         GuidedSettingsView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
+
+        // Precompila URL backend online se AgentLink è ancora vuoto
+        string resolvedOnlineBackend = _onlineEndpointsStore.ResolveBackendUrl(_agentLinkService.GetSettings().BackendBaseUrl);
+        AgentLinkView.PrefillBackendUrlIfEmpty(resolvedOnlineBackend);
+        GuidedSettingsView.PrefillBackendUrlIfEmpty(resolvedOnlineBackend);
 
         // Sezione iniziale: Chat Gemini aperta di default
         SelectSection("chat");
 
-        // Avvio servizi automatici opzionali
+        // Avvio servizi automatici opzionali (solo-online: nessun processo locale)
         _agentLinkService.StartAutoPolling();
         _backupScheduler.RefreshSchedule();
-        _ = StartBackgroundServicesIfEnabledAsync();
-        if (_startedWithWindows)
-        {
-            _ = NotifyStartupEmailOnBootAsync();
-        }
+        _onlineHealthTimer.Start();
 
         UpdateKillSwitchVisuals();
-        UpdateBackgroundServicesVisuals(_backgroundSupervisor.GetSnapshot());
         RefreshAllTopBarStatuses();
+        _ = CheckOnlineBackendHealthAsync();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -316,6 +305,7 @@ public partial class MainWindow : FluentWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        _onlineHealthTimer.Stop();
         _hwndSource?.RemoveHook(WndProcHook);
         _hotkeyManager.Dispose();
         _trayIcon.Dispose();
@@ -323,8 +313,6 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_backgroundSupervisor, TimeSpan.FromSeconds(5));
-        _backgroundLauncher.Dispose();
 
         base.OnClosed(e);
     }
@@ -595,6 +583,7 @@ public partial class MainWindow : FluentWindow
             GitHubSyncView.RefreshUiState();
             AgyView.RefreshUiState();
             AgentLinkView.RefreshUiState();
+            FrontendView.RefreshUiState();
         }
 
         RefreshAllTopBarStatuses();
@@ -633,28 +622,46 @@ public partial class MainWindow : FluentWindow
     {
         bool engaged = _chatService.KillSwitch.IsEngaged;
         TopStatusBar.SetKillSwitchState(engaged);
+        UpdateAppTopBarStatus(engaged);
         _trayIcon.UpdateKillSwitchState(engaged);
         ChatView.SetInputEnabled(!engaged);
         AgyView.SetExecutionEnabled(!engaged);
         WindowsSettingsView.SetActionsEnabled(!engaged);
     }
 
+    private void UpdateAppTopBarStatus(bool killSwitchEngaged)
+    {
+        if (killSwitchEngaged)
+        {
+            TopStatusBar.SetAppStatus(
+                StatusDotTone.Red,
+                "App Grail: ferma (Stop emergenza attivo).\nRipristina Grail per riprendere le operazioni.");
+        }
+        else
+        {
+            TopStatusBar.SetAppStatus(
+                StatusDotTone.Green,
+                "App Grail: attiva in background.\nUnico componente in esecuzione sul PC (modalità solo-online).");
+        }
+    }
+
     private void RefreshAllTopBarStatuses()
     {
+        UpdateAppTopBarStatus(_chatService.KillSwitch.IsEngaged);
         UpdateGeminiTopBarStatus();
         UpdateGitHubSyncTopBarStatus();
         UpdateAgyTopBarStatus();
         UpdateAgentLinkTopBarStatus();
-        UpdateSidebarStatuses(_backgroundSupervisor.GetSnapshot());
+        UpdateSidebarStatuses();
     }
 
-    private void UpdateSidebarStatuses(BackgroundSupervisorSnapshot bgSnapshot)
+    private void UpdateSidebarStatuses()
     {
         FeatureStatusReport gemini = GuidedSetupHelper.EvaluateGeminiStatus(_keyStore);
         FeatureStatusReport github = GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService);
         FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
         FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
-        FeatureStatusReport frontend = GuidedSetupHelper.EvaluateFrontendStatus(bgSnapshot);
+        FeatureStatusReport frontend = GuidedSetupHelper.EvaluateOnlineDashboardStatus(_onlineEndpointsStore);
 
         ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, gemini);
         ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, github);
@@ -803,82 +810,38 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private void UpdateBackgroundServicesVisuals(BackgroundSupervisorSnapshot snapshot)
+    private async Task<OnlineBackendHealthResult> CheckOnlineBackendHealthAsync()
     {
-        TopStatusBar.SetFrontendStatus(
-            MapServiceTone(snapshot.Frontend.State),
-            BuildServiceTooltip("Frontend (Dashboard)", snapshot.Frontend));
+        string targetUrl = _onlineEndpointsStore.ResolveBackendUrl(_agentLinkService.GetSettings().BackendBaseUrl);
+
+        if (_chatService.KillSwitch.IsEngaged)
+        {
+            var paused = new OnlineBackendHealthResult(
+                IsReachable: false,
+                TargetUrl: targetUrl,
+                HttpStatusCode: null,
+                Summary: "Controllo backend online in pausa (Stop emergenza attivo).");
+            TopStatusBar.SetBackendStatus(StatusDotTone.Red, paused.Summary);
+            _trayIcon.UpdateOnlineBackendState(false);
+            return paused;
+        }
 
         TopStatusBar.SetBackendStatus(
-            MapServiceTone(snapshot.Backend.State),
-            BuildServiceTooltip("Backend", snapshot.Backend));
+            StatusDotTone.Amber,
+            $"Backend online: controllo connessione verso {targetUrl}...");
+        _trayIcon.UpdateOnlineBackendState(null);
 
-        _trayIcon.UpdateBackgroundServicesState(snapshot);
-        FrontendView.UpdateBackgroundStatus(snapshot);
-        UpdateSidebarStatuses(snapshot);
-
-        if (snapshot.Backend.State is BackgroundServiceState.Running or BackgroundServiceState.Starting &&
-            !string.IsNullOrWhiteSpace(snapshot.Backend.LocalUrl))
+        OnlineBackendHealthResult result = await _onlineBackendHealthChecker.CheckHealthAsync(targetUrl);
+        await Dispatcher.InvokeAsync(() =>
         {
-            AgentLinkView.PrefillBackendUrlIfEmpty(snapshot.Backend.LocalUrl);
-            GuidedSettingsView.PrefillBackendUrlIfEmpty(snapshot.Backend.LocalUrl);
-        }
-    }
+            TopStatusBar.SetBackendStatus(
+                result.IsReachable ? StatusDotTone.Green : StatusDotTone.Red,
+                result.Summary);
+            _trayIcon.UpdateOnlineBackendState(result.IsReachable);
+            FrontendView.UpdateBackendHealthStatus(result);
+        });
 
-    private static StatusDotTone MapServiceTone(BackgroundServiceState state) => state switch
-    {
-        BackgroundServiceState.Running => StatusDotTone.Green,
-        BackgroundServiceState.Starting or BackgroundServiceState.Restarting => StatusDotTone.Amber,
-        _ => StatusDotTone.Red
-    };
-
-    private static string BuildServiceTooltip(string name, BackgroundServiceStatus status)
-    {
-        string stateLabel = status.State switch
-        {
-            BackgroundServiceState.Running => "Attivo",
-            BackgroundServiceState.Starting => "Avvio in corso...",
-            BackgroundServiceState.Restarting => "Riavvio automatico...",
-            BackgroundServiceState.Crashed => "Errore",
-            BackgroundServiceState.StoppedByKillSwitch => "Fermo (stop emergenza)",
-            BackgroundServiceState.Stopped => "Fermo",
-            _ => "Spento"
-        };
-
-        return $"{name}: {stateLabel}\nIndirizzo locale: {status.LocalUrl}\nRiavvii automatici: {status.RestartCount.ToString(CultureInfo.InvariantCulture)}";
-    }
-
-    private async Task StartBackgroundServicesIfEnabledAsync()
-    {
-        try
-        {
-            BackgroundSupervisorSnapshot snapshot = await _backgroundSupervisor.StartIfEnabledAsync();
-            await Dispatcher.InvokeAsync(() => UpdateBackgroundServicesVisuals(snapshot));
-        }
-        catch
-        {
-            // Startup errors are already reflected in slot state and metadata audit.
-        }
-    }
-
-    private async Task NotifyStartupEmailOnBootAsync()
-    {
-        try
-        {
-            StartupEmailSendResult result = await _startupEmailService.NotifyOnAppStartupAsync(
-                isAutoStartWithWindows: _startedWithWindows);
-            await Dispatcher.InvokeAsync(() =>
-            {
-                if (result.Outcome is not (StartupEmailOutcome.SkippedDisabled or StartupEmailOutcome.SkippedNotAutoStart))
-                {
-                    FrontendView.SetStartupEmailStatus(result.Message);
-                }
-            });
-        }
-        catch
-        {
-            // Startup email errors must never crash app startup.
-        }
+        return result;
     }
 
     private IEnumerable<string?> CollectActiveLocalSecrets()

@@ -15,8 +15,8 @@ public partial class TopStatusBarControl : UserControl
         InitializeComponent();
     }
 
-    internal void SetFrontendStatus(StatusDotTone tone, string tooltip) =>
-        ApplyPill(FrontendPill, FrontendDot, FrontendLabel, tone, tooltip);
+    internal void SetAppStatus(StatusDotTone tone, string tooltip) =>
+        ApplyPill(AppPill, AppDot, AppLabel, tone, tooltip);
 
     internal void SetBackendStatus(StatusDotTone tone, string tooltip) =>
         ApplyPill(BackendPill, BackendDot, BackendLabel, tone, tooltip);
