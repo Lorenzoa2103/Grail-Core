@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/GeminiForWindows.App/GeminiForWindows.App.csproj" />
     <Project Path="src/GeminiForWindows.Backend/GeminiForWindows.Backend.csproj" />
+    <Project Path="src/GeminiForWindows.ElevatedHelper/GeminiForWindows.ElevatedHelper.csproj" />
     <Project Path="src/GeminiForWindows.Core/GeminiForWindows.Core.csproj" />
     <Project Path="src/GeminiForWindows.McpServer/GeminiForWindows.McpServer.csproj" />
     <Project Path="src/GeminiForWindows.Tools/GeminiForWindows.Tools.csproj" />

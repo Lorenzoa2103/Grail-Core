@@ -274,6 +274,26 @@
                 </StackPanel>
             </Border>
         </Expander>
+        <Expander x:Name="ElevatedExpander"
+                  Header="Helper elevato (admin separato, lista chiusa, conferma + elevazione Windows)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="ElevatedServiceComboBox" Width="260" Height="26" Margin="0,0,8,0"
+                                  DisplayMemberPath="DisplayName" />
+                        <Button x:Name="ElevatedStatusButton" Content="Stato servizio"
+                                Padding="10,5" Margin="0,0,8,0" Click="ElevatedStatus_Click" />
+                        <Button x:Name="ElevatedRestartButton" Content="Riavvia servizio (con Conferma)"
+                                Padding="10,5" Margin="0,0,8,0" Click="ElevatedRestart_Click" />
+                        <Button x:Name="ElevatedFlushDnsButton" Content="Svuota cache DNS (con Conferma)"
+                                Padding="10,5" Click="ElevatedFlushDns_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="ElevatedStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="L'app non gira come admin: solo l'helper separato si eleva, per una operazione da lista chiusa." />
+                </StackPanel>
+            </Border>
+        </Expander>
         </StackPanel>
 
         <DockPanel Grid.Row="3" Margin="0,0,0,8">
