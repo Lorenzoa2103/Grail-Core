@@ -63,8 +63,18 @@ l'app è ancora viva in tray: chiudila da lì o con
   strumento, anche MCP e Antigravity CLI (stato condiviso tra processi). Ripristino
   solo esplicito.
 - **Tray e hotkey**: `Ctrl+Alt+G` mostra/nasconde la finestra; menu tray con
-  Apri/Nascondi, Kill Switch/Ripristina, Esci. Avvio con Windows opt-in da
-  impostazioni (chiave Run HKCU, reversibile).
+  Apri/Nascondi, stato sintetico Backend/Frontend, Kill Switch/Ripristina, Esci.
+  Avvio con Windows opt-in da impostazioni (chiave Run utente `HKCU`, reversibile;
+  con `--background` parte direttamente in tray).
+- **Servizi in Background — Backend + Frontend sempre attivi (opt-in)**:
+  topbar in alto con pallini rosso/verde per **App**, **Backend** e **Frontend** +
+  expander **Servizi in Background** (disattivo di default). Quando attivo (e con
+  *Avvia automaticamente con Windows* attivo), all'accensione del PC partono tutti e tre
+  senza privilegi admin, con riavvio automatico in caso di crash (backoff esponenziale e
+  limite crash consecutivi). Porte locali configurabili su loopback `127.0.0.1`
+  (default: **Backend `5080`**, **Frontend `4200`**). Nessuna chiave o segreto viene
+  passato nei comandi di avvio (le chiavi backend restano nelle variabili d'ambiente
+  utente). Kill Switch e *Esci* dalla tray chiudono in modo pulito tutti i processi figli.
 - **Voce (Gemini Live)**: pulsante Avvia/Ferma Voce esplicito, badge visibile
   **MICROFONO ATTIVO** quando il microfono è aperto. Gli strumenti vocali passano
   dalle stesse policy e conferme della chat. Modello sovrascrivibile con

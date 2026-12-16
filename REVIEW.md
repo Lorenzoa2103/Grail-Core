@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 21 — Sempre attivo in background (2026-12-16)
+- Va bene: opt-in spento di default, avvio automatico solo meccanismi utente senza admin, backend e frontend supervisionati con health check, riavvio su crash con backoff e circuit breaker, chiusura pulita dei processi figli, nessun segreto nei comandi di avvio, topbar con pallini di stato, audit soli metadati, 113/113 test riportati.
+- Da correggere: niente di bloccante. Prova live: riavvio PC con opt-in attivo e verifica che app, backend e frontend salgano da soli.
+- Prossimo task consigliato: Task 22 dashboard su Cloudflare Pages con email informativa del link a ogni accensione.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 20 — Rinomina in Grail (2026-12-16)
 - Va bene: rinomina completa con taglio netto, solution/progetti/namespace/eseguibili/cartella dati/variabili GRAIL_* senza fallback, ricerca residui con 0 occorrenze operative, build pulita, 106/106 test .NET e 12/12 Angular riportati, sezione 9 GUIDA_ALL_USO.md con ripartenza da capo passo passo. Fase 6 chiusa con questo merge.
 - Da correggere: niente nel codice. Al merge Lorenzo segue la sezione 9: pulizia dati/env vecchi, rotazione token e chiavi, riconfigurazione Grail.

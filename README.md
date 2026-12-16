@@ -66,11 +66,16 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 
 `PolicyEngine` v1 applica una policy fail-closed per livello di rischio (`ReadOnly` consentito automaticamente, `ReversibleWrite` e `DestructiveOrAdmin` bloccati senza conferma esplicita `IActionConfirmationHandler` nell'app WPF) e un `KillSwitch` globale (pulsante **Kill Switch (STOP)**, scorciatoia `Ctrl+Shift+Esc` in finestra, hotkey globale `Ctrl+Alt+K` e menu tray) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
 
-## Tray Icon, Hotkey Globali e Avvio con Windows
+## Tray Icon, Hotkey Globali, Avvio con Windows e Servizi Sempre Attivi (Opt-in)
 
-- **System Tray**: icona in tray con menu (*Apri / Nascondi*, *Kill Switch / Ripristina Agente*, *Esci*); la chiusura della finestra minimizza in tray fino a *Esci*.
+- **System Tray**: icona in tray con stato sintetico di Backend/Frontend e menu (*Apri / Nascondi*, stato servizi, *Kill Switch / Ripristina Agente*, *Esci*); la chiusura della finestra minimizza in tray fino a *Esci*.
 - **Hotkey globali OS-wide** (Win32 `RegisterHotKey`): `Ctrl+Alt+G` per mostrare/nascondere la finestra, `Ctrl+Alt+K` per il Kill Switch.
-- **Avvio con Windows (opt-in)**: disattivato di default, attivabile/disattivabile esplicitamente dalla checkbox in *Configurazione* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Grail`, ogni cambio registrato in `policy_audit_log`).
+- **Avvio con Windows (opt-in utente)**: disattivato di default, attivabile/disattivabile esplicitamente dalla checkbox in *Configurazione* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Grail`, nessun servizio admin). Con l'opzione *Avvia ridotto in tray* attiva, l'app viene avviata con `--background` nella tray senza aprire la finestra.
+- **Backend e Frontend sempre attivi in background (opt-in)**: supervisionati direttamente da `Grail.App` tramite `BackgroundServicesSupervisor` (`%LOCALAPPDATA%\Grail\background_services_config.json`, disattivo di default).
+  - **Porte locali configurabili** (solo loopback `127.0.0.1`, range `1024..65535`): default documentati **Backend `5080`** (`http://127.0.0.1:5080`) e **Frontend `4200`** (`http://127.0.0.1:4200`).
+  - **Stato visibile**: topbar sempre visibile con pallini rosso/verde/giallo per **App**, **Backend** e **Frontend**, tooltip con URL/PID/riavvii e pulsante rapido *Apri Dashboard*.
+  - **Riavvio su crash**: riavvio automatico con backoff esponenziale e circuit breaker dopo 5 crash consecutivi; health probe locale (`GET /health` e `GET /`).
+  - **Sicurezza, Kill Switch e chiusura pulita**: nessuna chiave o segreto in chiaro nei comandi di avvio (`ManagedProcessLaunchSpec.ValidateNoSecretsInLaunchSpec()`); log in SQLite `background_service_audit_log` con soli metadati (stdout/stderr drenati e mai salvati); il Kill Switch (in-process e cross-process) e *Esci* dalla tray terminano subito l'intero albero di processi figli (`Process.Kill(entireProcessTree: true)` + Windows Job Object `KILL_ON_JOB_CLOSE`).
 
 ## Voce in entrata e uscita (Gemini Live API)
 

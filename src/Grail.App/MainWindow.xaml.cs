@@ -1,5 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Input;
@@ -8,6 +10,7 @@ using System.Windows.Media;
 using Grail.App.Native;
 using Grail.Core.Antigravity;
 using Grail.Core.AgentLink;
+using Grail.Core.Background;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
@@ -22,6 +25,7 @@ using Grail.Core.UiAutomation;
 using Grail.Core.Voice;
 using Grail.Tools;
 using Grail.Tools.Audio;
+using Grail.Tools.Background;
 using Grail.Tools.Elevated;
 using Grail.Tools.Security;
 using Grail.Tools.Settings;
@@ -51,6 +55,21 @@ public partial class MainWindow : Window
     private static readonly SolidColorBrush MicOnBorderBrush = new(Color.FromRgb(0xC6, 0x28, 0x28));
     private static readonly SolidColorBrush MicOnDotBrush = new(Color.FromRgb(0xD3, 0x2F, 0x2F));
     private static readonly SolidColorBrush MicOnTextBrush = new(Color.FromRgb(0xB7, 0x1C, 0x1C));
+    private static readonly SolidColorBrush StatusGreenBgBrush = new(Color.FromRgb(0xE8, 0xF5, 0xE9));
+    private static readonly SolidColorBrush StatusGreenBorderBrush = new(Color.FromRgb(0xA5, 0xD6, 0xA7));
+    private static readonly SolidColorBrush StatusGreenDotBrush = new(Color.FromRgb(0x2E, 0x7D, 0x32));
+    private static readonly SolidColorBrush StatusGreenTextBrush = new(Color.FromRgb(0x1B, 0x5E, 0x20));
+    private static readonly SolidColorBrush StatusRedBgBrush = new(Color.FromRgb(0xFF, 0xEB, 0xEE));
+    private static readonly SolidColorBrush StatusRedBorderBrush = new(Color.FromRgb(0xEF, 0x9A, 0x9A));
+    private static readonly SolidColorBrush StatusRedDotBrush = new(Color.FromRgb(0xC6, 0x28, 0x28));
+    private static readonly SolidColorBrush StatusRedTextBrush = new(Color.FromRgb(0xB7, 0x1C, 0x1C));
+    private static readonly SolidColorBrush StatusAmberBgBrush = new(Color.FromRgb(0xFF, 0xF8, 0xE1));
+    private static readonly SolidColorBrush StatusAmberBorderBrush = new(Color.FromRgb(0xFF, 0xE0, 0x82));
+    private static readonly SolidColorBrush StatusAmberDotBrush = new(Color.FromRgb(0xF9, 0xA8, 0x25));
+    private static readonly SolidColorBrush StatusAmberTextBrush = new(Color.FromRgb(0x8D, 0x6E, 0x00));
+    private static readonly SolidColorBrush StatusGrayBgBrush = new(Color.FromRgb(0xEE, 0xEE, 0xEE));
+    private static readonly SolidColorBrush StatusGrayBorderBrush = new(Color.FromRgb(0xCC, 0xCC, 0xCC));
+    private static readonly SolidColorBrush StatusGrayTextBrush = new(Color.FromRgb(0x44, 0x44, 0x44));
 
     private readonly GeminiApiKeyStore _keyStore;
     private readonly ChatService _chatService;
@@ -62,7 +81,9 @@ public partial class MainWindow : Window
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
     private readonly UiAutomationService _uiAutomationService;
-private readonly AgentLinkBridgeService _agentLinkService;
+    private readonly AgentLinkBridgeService _agentLinkService;
+    private readonly ProcessTreeBackgroundLauncher _backgroundLauncher;
+    private readonly BackgroundServicesSupervisor _backgroundSupervisor;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly SharedKillSwitchState _sharedKillSwitch = new();
@@ -143,6 +164,18 @@ _agentLinkService = new AgentLinkBridgeService(
         _voiceService.StateChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() => UpdateVoiceVisuals(snapshot));
 
+        _backgroundLauncher = new ProcessTreeBackgroundLauncher();
+        _backgroundSupervisor = new BackgroundServicesSupervisor(
+            new BackgroundServicesConfigStore(),
+            _backgroundLauncher,
+            new LocalBackgroundLaunchSpecResolver(),
+            new HttpBackgroundHealthProbe(SharedHttpClient),
+            killSwitch,
+            chatStore,
+            _sharedKillSwitch);
+        _backgroundSupervisor.StateChanged += (_, bgSnapshot) =>
+            Dispatcher.BeginInvoke(() => UpdateBackgroundServicesVisuals(bgSnapshot));
+
         _startupManager = new WindowsStartupManager(
             onAudit: (decision, reason) =>
                 _chatService.RecordPolicyEvent("windows_startup", ToolRiskLevel.ReversibleWrite, decision, reason));
@@ -163,13 +196,16 @@ _agentLinkService = new AgentLinkBridgeService(
         RefreshSyncUiState();
         RefreshAntigravityUiState();
         RefreshAgentLinkUiState();
+        RefreshBackgroundServicesUiState();
         SettingsComboBox.ItemsSource = ReversibleSettingsCatalog.All;
         ElevatedServiceComboBox.ItemsSource = ElevatedHelperCatalog.Services;
         ElevatedServiceComboBox.SelectedIndex = 0;
         SettingsComboBox.SelectedIndex = 0;
         _agentLinkService.StartAutoPolling();
+        _ = StartBackgroundServicesIfEnabledAsync();
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
+        UpdateBackgroundServicesVisuals(_backgroundSupervisor.GetSnapshot());
         LoadActiveConversation();
     }
 
@@ -222,6 +258,17 @@ _agentLinkService = new AgentLinkBridgeService(
         {
             // Ignore shutdown teardown timeout.
         }
+
+        try
+        {
+            _backgroundSupervisor.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            // Ignore shutdown teardown timeout.
+        }
+
+        _backgroundLauncher.Dispose();
 
         base.OnClosed(e);
     }
@@ -348,6 +395,7 @@ _agentLinkService = new AgentLinkBridgeService(
         KillSwitchButton.Background = engaged ? KillSwitchEngagedBrush : KillSwitchReadyBrush;
         _trayIcon.UpdateKillSwitchState(engaged);
         SetChatInputEnabled(!engaged);
+        UpdateAppStatusPill(engaged);
     }
 
     private async void VoiceToggle_Click(object sender, RoutedEventArgs e)
@@ -413,11 +461,12 @@ _agentLinkService = new AgentLinkBridgeService(
         bool requested = StartupCheckBox.IsChecked == true;
         try
         {
-            bool changed = _startupManager.SetEnabled(requested);
+            bool startMinimized = _backgroundSupervisor.CurrentSettings.StartAppMinimized;
+            bool changed = _startupManager.SetEnabled(requested, startMinimized: startMinimized);
             if (changed)
             {
                 ConfigStatusText.Text = requested
-                    ? "Avvio automatico con Windows attivato (opt-in registrato in audit)."
+                    ? $"Avvio automatico con Windows attivato (chiave Run utente HKCU{(startMinimized ? ", in tray --background" : string.Empty)})."
                     : "Avvio automatico con Windows disattivato (registrato in audit).";
             }
         }
@@ -1255,6 +1304,240 @@ _agentLinkService = new AgentLinkBridgeService(
                 : $"{c.ControlType}#{c.AutomationId}"));
         UiAutomationStatusText.Text = $"{result.Message}{(result.WasTruncated ? " (troncato)" : string.Empty)} — {sample}";
     }
+
+    private async Task StartBackgroundServicesIfEnabledAsync()
+    {
+        try
+        {
+            BackgroundSupervisorSnapshot snapshot = await _backgroundSupervisor.StartIfEnabledAsync();
+            await Dispatcher.InvokeAsync(() => UpdateBackgroundServicesVisuals(snapshot));
+        }
+        catch
+        {
+            // Startup errors are already reflected in slot state and metadata audit.
+        }
+    }
+
+    private void RefreshBackgroundServicesUiState()
+    {
+        BackgroundServicesSettings s = _backgroundSupervisor.CurrentSettings;
+        BgEnabledCheckBox.IsChecked = s.Enabled;
+        BgBackendEnabledCheckBox.IsChecked = s.BackendEnabled;
+        BgFrontendEnabledCheckBox.IsChecked = s.FrontendEnabled;
+        BgBackendPortTextBox.Text = s.BackendPort.ToString(CultureInfo.InvariantCulture);
+        BgFrontendPortTextBox.Text = s.FrontendPort.ToString(CultureInfo.InvariantCulture);
+        BgStartMinimizedCheckBox.IsChecked = s.StartAppMinimized;
+    }
+
+    private async void SaveBgConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(BgBackendPortTextBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int backendPort) ||
+            !int.TryParse(BgFrontendPortTextBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int frontendPort))
+        {
+            BgServicesStatusText.Text = "Inserisci porte numeriche valide (1024..65535).";
+            return;
+        }
+
+        BackgroundServicesSettings current = _backgroundSupervisor.CurrentSettings;
+        var updated = new BackgroundServicesSettings
+        {
+            Enabled = BgEnabledCheckBox.IsChecked == true,
+            BackendEnabled = BgBackendEnabledCheckBox.IsChecked == true,
+            FrontendEnabled = BgFrontendEnabledCheckBox.IsChecked == true,
+            BackendPort = backendPort,
+            FrontendPort = frontendPort,
+            StartAppMinimized = BgStartMinimizedCheckBox.IsChecked == true,
+            BackendWorkingDirectory = current.BackendWorkingDirectory,
+            FrontendWorkingDirectory = current.FrontendWorkingDirectory
+        };
+
+        if (!updated.TryValidate(out string? validationError))
+        {
+            BgServicesStatusText.Text = validationError ?? "Configurazione porte non valida.";
+            return;
+        }
+
+        SaveBgConfigButton.IsEnabled = false;
+        try
+        {
+            BackgroundSupervisorSnapshot snapshot = await _backgroundSupervisor.ApplySettingsAsync(updated);
+            if (_startupManager.IsEnabled())
+            {
+                _startupManager.SetEnabled(true, startMinimized: updated.StartAppMinimized);
+            }
+
+            UpdateBackgroundServicesVisuals(snapshot);
+        }
+        catch (Exception ex)
+        {
+            BgServicesStatusText.Text = $"Errore salvataggio servizi background: {ex.Message}";
+        }
+        finally
+        {
+            SaveBgConfigButton.IsEnabled = true;
+        }
+    }
+
+    private async void StartBgServices_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_backgroundSupervisor.CurrentSettings.Enabled)
+        {
+            BgServicesStatusText.Text = "Attiva prima la spunta opt-in nella sezione 'Servizi in Background' e clicca 'Salva e Applica'.";
+            BackgroundServicesExpander.IsExpanded = true;
+            return;
+        }
+
+        StartBgServicesButton.IsEnabled = false;
+        RestartBgServicesTopButton.IsEnabled = false;
+        try
+        {
+            BackgroundSupervisorSnapshot snapshot = await _backgroundSupervisor.StartAllAsync();
+            UpdateBackgroundServicesVisuals(snapshot);
+        }
+        finally
+        {
+            StartBgServicesButton.IsEnabled = true;
+            RestartBgServicesTopButton.IsEnabled = true;
+        }
+    }
+
+    private async void StopBgServices_Click(object sender, RoutedEventArgs e)
+    {
+        StopBgServicesButton.IsEnabled = false;
+        try
+        {
+            BackgroundSupervisorSnapshot snapshot = await _backgroundSupervisor.StopAllAsync("user_stopped");
+            UpdateBackgroundServicesVisuals(snapshot);
+        }
+        finally
+        {
+            StopBgServicesButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenDashboard_Click(object sender, RoutedEventArgs e)
+    {
+        string url = _backgroundSupervisor.CurrentSettings.GetFrontendLocalUrl();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || !uri.IsLoopback || uri.Scheme != Uri.UriSchemeHttp)
+        {
+            BgServicesStatusText.Text = "URL dashboard locale non valido.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = uri.AbsoluteUri,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            BgServicesStatusText.Text = $"Impossibile aprire il browser su {uri.AbsoluteUri}: {ex.Message}";
+        }
+    }
+
+    private void UpdateAppStatusPill(bool killSwitchEngaged)
+    {
+        if (killSwitchEngaged)
+        {
+            AppStatusPill.Background = StatusRedBgBrush;
+            AppStatusPill.BorderBrush = StatusRedBorderBrush;
+            AppStatusDot.Fill = StatusRedDotBrush;
+            AppStatusText.Text = "App: Kill Switch";
+            AppStatusText.Foreground = StatusRedTextBrush;
+        }
+        else
+        {
+            AppStatusPill.Background = StatusGreenBgBrush;
+            AppStatusPill.BorderBrush = StatusGreenBorderBrush;
+            AppStatusDot.Fill = StatusGreenDotBrush;
+            AppStatusText.Text = "App: Attiva";
+            AppStatusText.Foreground = StatusGreenTextBrush;
+        }
+    }
+
+    private void UpdateBackgroundServicesVisuals(BackgroundSupervisorSnapshot snapshot)
+    {
+        ApplyServicePill(
+            BackendStatusPill,
+            BackendStatusDot,
+            BackendStatusText,
+            "Backend",
+            snapshot.Backend);
+
+        ApplyServicePill(
+            FrontendStatusPill,
+            FrontendStatusDot,
+            FrontendStatusText,
+            "Frontend",
+            snapshot.Frontend);
+
+        _trayIcon.UpdateBackgroundServicesState(snapshot);
+
+        BgServicesStatusText.Text =
+            $"Opt-in: {(snapshot.OptInEnabled ? "ATTIVO" : "disattivo")} • " +
+            $"Backend (:{snapshot.Backend.Port}): {FormatServiceStateLabel(snapshot.Backend.State)} ({snapshot.Backend.Summary}, riavvii: {snapshot.Backend.RestartCount}) • " +
+            $"Frontend (:{snapshot.Frontend.Port}): {FormatServiceStateLabel(snapshot.Frontend.State)} ({snapshot.Frontend.Summary}, riavvii: {snapshot.Frontend.RestartCount}).";
+    }
+
+    private static void ApplyServicePill(
+        System.Windows.Controls.Border pill,
+        System.Windows.Shapes.Ellipse dot,
+        System.Windows.Controls.TextBlock label,
+        string name,
+        BackgroundServiceStatus status)
+    {
+        string shortState = FormatServiceStateLabel(status.State);
+        label.Text = $"{name} :{status.Port} ({shortState})";
+        pill.ToolTip =
+            $"{name} — {status.LocalUrl}\n" +
+            $"Stato: {shortState}\n" +
+            $"PID: {(status.ProcessId?.ToString(CultureInfo.InvariantCulture) ?? "n/a")} • Riavvii: {status.RestartCount}\n" +
+            $"{status.Summary}";
+
+        switch (status.State)
+        {
+            case BackgroundServiceState.Running:
+                pill.Background = StatusGreenBgBrush;
+                pill.BorderBrush = StatusGreenBorderBrush;
+                dot.Fill = StatusGreenDotBrush;
+                label.Foreground = StatusGreenTextBrush;
+                break;
+            case BackgroundServiceState.Starting:
+            case BackgroundServiceState.Restarting:
+                pill.Background = StatusAmberBgBrush;
+                pill.BorderBrush = StatusAmberBorderBrush;
+                dot.Fill = StatusAmberDotBrush;
+                label.Foreground = StatusAmberTextBrush;
+                break;
+            case BackgroundServiceState.Crashed:
+            case BackgroundServiceState.StoppedByKillSwitch:
+                pill.Background = StatusRedBgBrush;
+                pill.BorderBrush = StatusRedBorderBrush;
+                dot.Fill = StatusRedDotBrush;
+                label.Foreground = StatusRedTextBrush;
+                break;
+            default:
+                pill.Background = StatusGrayBgBrush;
+                pill.BorderBrush = StatusGrayBorderBrush;
+                dot.Fill = StatusRedDotBrush;
+                label.Foreground = StatusGrayTextBrush;
+                break;
+        }
+    }
+
+    private static string FormatServiceStateLabel(BackgroundServiceState state) => state switch
+    {
+        BackgroundServiceState.Running => "Attivo",
+        BackgroundServiceState.Starting => "Avvio...",
+        BackgroundServiceState.Restarting => "Riavvio...",
+        BackgroundServiceState.Crashed => "Errore",
+        BackgroundServiceState.StoppedByKillSwitch => "Kill Switch",
+        BackgroundServiceState.Stopped => "Fermo",
+        _ => "Off"
+    };
 
     private sealed record UiWindowComboItem(long WindowHandle, string DisplayLabel);
 
