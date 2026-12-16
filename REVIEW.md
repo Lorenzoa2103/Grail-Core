@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 20 — Rinomina in Grail (2026-12-16)
+- Va bene: rinomina completa con taglio netto, solution/progetti/namespace/eseguibili/cartella dati/variabili GRAIL_* senza fallback, ricerca residui con 0 occorrenze operative, build pulita, 106/106 test .NET e 12/12 Angular riportati, sezione 9 GUIDA_ALL_USO.md con ripartenza da capo passo passo. Fase 6 chiusa con questo merge.
+- Da correggere: niente nel codice. Al merge Lorenzo segue la sezione 9: pulizia dati/env vecchi, rotazione token e chiavi, riconfigurazione Grail.
+- Prossimo task consigliato: Fase 7, Task 21 sempre attivo in background con avvio automatico di app, backend e frontend.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 19 — UI Automation (2026-12-16)
 - Va bene: verifica preliminare Task 18 eseguita davvero (build pulita, 98/98 test) e fix isolato per l'exe helper mancante in output; UI Automation nativa zero NuGet, selettori stabili obbligatori, lettura redatta con mascheramento password, click/testo con conferma fail-closed, anti-auto-approvazione sulla finestra dell'app, Computer Use solo fallback esplicito con motivazione e conferma, kill switch, audit soli metadati, 106/106 test riportati. Fase 5 chiusa con questo merge.
 - Da correggere: niente di bloccante. Prova live su una finestra reale a Lorenzo.

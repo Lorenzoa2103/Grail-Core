@@ -1,6 +1,6 @@
 # Regole per gli agenti che lavorano su questo repo
 
-Sei lo sviluppatore principale del progetto GeminiForWindows.
+Sei lo sviluppatore principale del progetto Grail.
 
 - Leggi `PLAN.md` prima di scrivere codice. Non deviare dal piano senza segnalarlo in `QUESTIONS.md`.
 - Lavora un task alla volta da `TASKS.md`, su branch dedicato (`task/<numero>-<nome>`), con test.

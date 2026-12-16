@@ -1,4 +1,4 @@
-# GeminiForWindows
+# Grail
 
 Assistente PC personale per Windows: app desktop C#/WPF con agente Gemini via API e strumenti Windows tipizzati e sicuri, backend ASP.NET Core + Angular, report di stato/recovery sincronizzato in cloud.
 
@@ -8,16 +8,16 @@ Vedi `PLAN.md` per piano e decisioni, `TASKS.md` per i task, `AGENTS.md` per le 
 
 ## Struttura della Solution
 
-Solution: `GeminiForWindows.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarningsAsErrors` attivo in `Directory.Build.props`).
+Solution: `Grail.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarningsAsErrors` attivo in `Directory.Build.props`).
 
-- `src/GeminiForWindows.App` — App desktop WPF (`net10.0-windows`, progetto di avvio).
-- `src/GeminiForWindows.Backend` — Backend ASP.NET Core Web API (`net10.0`, cross-platform/Docker ready per deploy su free tier).
-- `src/GeminiForWindows.Dashboard` — Dashboard web Angular SPA (stato PC, elenco report cifrati, diff client-side, audit log; deploy statico gratuito).
-- `src/GeminiForWindows.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
-- `src/GeminiForWindows.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
-- `src/GeminiForWindows.ElevatedHelper` — Helper elevato separato (`net10.0-windows`, manifest `requireAdministrator`): unica parte che si eleva, una richiesta da lista chiusa via named pipe con ACL utente corrente, poi esce.
-- `src/GeminiForWindows.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad Antigravity con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
-- `tests/GeminiForWindows.Tests` — Test automatici xUnit (`net10.0-windows`).
+- `src/Grail.App` — App desktop WPF (`net10.0-windows`, progetto di avvio).
+- `src/Grail.Backend` — Backend ASP.NET Core Web API (`net10.0`, cross-platform/Docker ready per deploy su free tier).
+- `src/Grail.Dashboard` — Dashboard web Angular SPA (stato PC, elenco report cifrati, diff client-side, audit log; deploy statico gratuito).
+- `src/Grail.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
+- `src/Grail.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
+- `src/Grail.ElevatedHelper` — Helper elevato separato (`net10.0-windows`, manifest `requireAdministrator`): unica parte che si eleva, una richiesta da lista chiusa via named pipe con ACL utente corrente, poi esce.
+- `src/Grail.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad Antigravity con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
+- `tests/Grail.Tests` — Test automatici xUnit (`net10.0-windows`).
 
 ## Prerequisiti
 
@@ -29,35 +29,35 @@ Solution: `GeminiForWindows.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarn
 
 ```powershell
 # Compilazione
-dotnet build GeminiForWindows.slnx
+dotnet build Grail.slnx
 
 # Esecuzione test
-dotnet test GeminiForWindows.slnx
+dotnet test Grail.slnx
 
 # Avvio dell'app WPF da CLI
-dotnet run --project src/GeminiForWindows.App
+dotnet run --project src/Grail.App
 ```
 
-Da Visual Studio: aprire `GeminiForWindows.slnx`, impostare `GeminiForWindows.App` come progetto di avvio e premere `F5`.
+Da Visual Studio: aprire `Grail.slnx`, impostare `Grail.App` come progetto di avvio e premere `F5`.
 
 ## Configurazione chiave Gemini API (Free Tier)
 
 La chiave API di Google AI Studio **non va mai inserita nel repository**. L'app la legge in quest'ordine di priorità:
 
-1. **Variabile d'ambiente** `GEMINI_API_KEY` (processo o utente Windows). Opzionali: `GEMINI_MODEL` (default free tier: `gemini-3.5-flash-lite`) e `GEMINI_LIVE_MODEL` (default voce Live API: `gemini-2.5-flash-native-audio-latest`).
-2. **DPAPI utente corrente** (`%LOCALAPPDATA%\GeminiForWindows\gemini_api_key.dpapi`), salvabile direttamente dalla finestra principale dell'app tramite *Salva in DPAPI*.
+1. **Variabile d'ambiente** `GRAIL_GEMINI_API_KEY` (processo o utente Windows). Opzionali: `GRAIL_GEMINI_MODEL` (default free tier: `gemini-3.5-flash-lite`) e `GRAIL_GEMINI_LIVE_MODEL` (default voce Live API: `gemini-2.5-flash-native-audio-latest`).
+2. **DPAPI utente corrente** (`%LOCALAPPDATA%\Grail\gemini_api_key.dpapi`), salvabile direttamente dalla finestra principale dell'app tramite *Salva in DPAPI*.
 
 Per verificare la connessione free tier:
-- **Da app WPF**: avvia `GeminiForWindows.App`, incolla la chiave e salva in DPAPI (oppure usa `GEMINI_API_KEY`), quindi clicca **Testa connessione Free Tier**.
+- **Da app WPF**: avvia `Grail.App`, incolla la chiave e salva in DPAPI (oppure usa `GRAIL_GEMINI_API_KEY`), quindi clicca **Testa connessione Free Tier**.
 - **Da CLI (test live opt-in)**:
   ```powershell
-  $env:GEMINI_LIVE_TEST = "1"
-  dotnet test GeminiForWindows.slnx --filter OptInLiveCheck
+  $env:GRAIL_GEMINI_LIVE_TEST = "1"
+  dotnet test Grail.slnx --filter OptInLiveCheck
   ```
 
 ## Storico Chat e Audit Log (SQLite)
 
-Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`, `snapshot_audit_log`, `snapshot_chain_audit_log`, `report_sync_audit_log`, `mcp_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale, metadati snapshot/diff/catena hash/sync e metadati delle chiamate MCP) — mai chiavi API, token GitHub, passphrase né contenuti, argomenti/output grezzi, percorsi utente, audio o trascrizioni.
+Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\Grail\grail.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`, `snapshot_audit_log`, `snapshot_chain_audit_log`, `report_sync_audit_log`, `mcp_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale, metadati snapshot/diff/catena hash/sync e metadati delle chiamate MCP) — mai chiavi API, token GitHub, passphrase né contenuti, argomenti/output grezzi, percorsi utente, audio o trascrizioni.
 
 ## Strumenti Windows tipizzati e Policy Engine
 
@@ -70,7 +70,7 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 
 - **System Tray**: icona in tray con menu (*Apri / Nascondi*, *Kill Switch / Ripristina Agente*, *Esci*); la chiusura della finestra minimizza in tray fino a *Esci*.
 - **Hotkey globali OS-wide** (Win32 `RegisterHotKey`): `Ctrl+Alt+G` per mostrare/nascondere la finestra, `Ctrl+Alt+K` per il Kill Switch.
-- **Avvio con Windows (opt-in)**: disattivato di default, attivabile/disattivabile esplicitamente dalla checkbox in *Configurazione* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GeminiForWindows`, ogni cambio registrato in `policy_audit_log`).
+- **Avvio con Windows (opt-in)**: disattivato di default, attivabile/disattivabile esplicitamente dalla checkbox in *Configurazione* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Grail`, ogni cambio registrato in `policy_audit_log`).
 
 ## Voce in entrata e uscita (Gemini Live API)
 
@@ -83,33 +83,33 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 
 - **Raccolta in sola lettura (nessuna shell libera)**: pulsante **Snapshot PC** in finestra e strumento `capture_system_snapshot` (`ReadOnly`) raccolgono hardware (CPU/RAM/GPU), build Windows, driver, app installate, servizi, interfacce di rete, dischi ed errori recenti (Event Log `Application`/`System`) tramite API native .NET/Win32/Registry.
 - **Redazione prima del salvataggio**: `SnapshotRedactor` rimuove nomi utente, percorsi personali (`C:\Users\...`), seriali/product key, indirizzi MAC, segreti e IP pubblici (preservando IP privati/locali e versioni app) prima di scrivere il file JSON con `schema_version: "1.0"`.
-- **Storage, hash chain SHA-256 e diff**: i file JSON sono salvati atomicamente fuori dal repo in `%LOCALAPPDATA%\GeminiForWindows\snapshots\snapshot-<timestamp>-<id>.json` e concatenati in `snapshot-chain.json` tramite hash SHA-256 del contenuto (`content_sha256`) legato al `chain_hash` del report precedente (dal valore `GENESIS` 64 zeri). `SnapshotDiffEngine` confronta due snapshot riapplicando la redazione del Task 9 ed evidenziando cambiamenti rilevanti (app aggiunte/rimosse/aggiornate, servizi, driver, dischi, errori recenti, build Windows, hardware, rete); il pulsante **Diff / Integrità** e gli strumenti `compare_system_snapshots` / `verify_snapshot_chain` verificano la catena e mostrano il diff con audit solo-metadati in `snapshot_audit_log` e `snapshot_chain_audit_log`.
+- **Storage, hash chain SHA-256 e diff**: i file JSON sono salvati atomicamente fuori dal repo in `%LOCALAPPDATA%\Grail\snapshots\snapshot-<timestamp>-<id>.json` e concatenati in `snapshot-chain.json` tramite hash SHA-256 del contenuto (`content_sha256`) legato al `chain_hash` del report precedente (dal valore `GENESIS` 64 zeri). `SnapshotDiffEngine` confronta due snapshot riapplicando la redazione del Task 9 ed evidenziando cambiamenti rilevanti (app aggiunte/rimosse/aggiornate, servizi, driver, dischi, errori recenti, build Windows, hardware, rete); il pulsante **Diff / Integrità** e gli strumenti `compare_system_snapshots` / `verify_snapshot_chain` verificano la catena e mostrano il diff con audit solo-metadati in `snapshot_audit_log` e `snapshot_chain_audit_log`.
 
 ## Sync Cifrata dei Report (GitHub Privato — Opt-in)
 
 - **Opt-in esplicito**: disattivata di default, attivabile/disattivabile dalla sezione **Sync Cifrata Report** in `MainWindow` configurando owner, nome repo privato dedicato (es. separato da `Grail-Core`) e branch. Nessun valore reale è hardcoded nel codice.
-- **Cifratura client-side prima dell'upload**: ogni report è cifrato con **AES-256-GCM** usando una chiave dati casuale (DEK 256-bit) e nonce casuale a 12 byte per report; la DEK è avvolta (key wrapping AES-256-GCM con AAD sui metadati della catena) con una KEK derivata dalla passphrase di recovery tramite **PBKDF2-HMAC-SHA256** (600.000 iterazioni, salt 16 byte). Sul PC la KEK derivata e il fine-grained PAT GitHub (limitato a Contents R/W sul solo repo report) sono protetti in DPAPI (`%LOCALAPPDATA%\GeminiForWindows\`); il recovery da un altro dispositivo funziona con la **sola passphrase**.
-- **Contenuto remoto minimo e coda offline**: nel repo remoto vengono caricati solo blob cifrati (`blobs/<seq>-<hashprefix>.enc.json`) e `latest.json` con metadati minimi (versione formato, timestamp, hash catena). L'upload via GitHub Contents API (`IReportSyncTransport` astratta per estensioni future) gestisce conflitti `sha` (HTTP 409/422), retry con backoff esponenziale e coda offline persistente in `%LOCALAPPDATA%\GeminiForWindows\sync\sync-queue.json` in ordine di catena senza perdere snapshot.
+- **Cifratura client-side prima dell'upload**: ogni report è cifrato con **AES-256-GCM** usando una chiave dati casuale (DEK 256-bit) e nonce casuale a 12 byte per report; la DEK è avvolta (key wrapping AES-256-GCM con AAD sui metadati della catena) con una KEK derivata dalla passphrase di recovery tramite **PBKDF2-HMAC-SHA256** (600.000 iterazioni, salt 16 byte). Sul PC la KEK derivata e il fine-grained PAT GitHub (limitato a Contents R/W sul solo repo report) sono protetti in DPAPI (`%LOCALAPPDATA%\Grail\`); il recovery da un altro dispositivo funziona con la **sola passphrase**.
+- **Contenuto remoto minimo e coda offline**: nel repo remoto vengono caricati solo blob cifrati (`blobs/<seq>-<hashprefix>.enc.json`) e `latest.json` con metadati minimi (versione formato, timestamp, hash catena). L'upload via GitHub Contents API (`IReportSyncTransport` astratta per estensioni future) gestisce conflitti `sha` (HTTP 409/422), retry con backoff esponenziale e coda offline persistente in `%LOCALAPPDATA%\Grail\sync\sync-queue.json` in ordine di catena senza perdere snapshot.
 - **Restore e verifica**: scarica `latest.json` e l'ultimo blob, decifra in memoria con la sola passphrase, verifica tag AES-GCM e integrità della hash chain SHA-256; passphrase errata o blob manomesso falliscono chiaramente senza scrivere nulla in chiaro su disco. Ogni esito è registrato in `report_sync_audit_log` con soli metadati e redazione automatica dei token negli errori.
 
 ## Backend ASP.NET Core (Free Tier & AgentLink)
 
-Il progetto `src/GeminiForWindows.Backend` (`net10.0`, pronto per Linux/Docker) espone la Web API di ricezione report cifrati e il ponte AgentLink con Adolf Muser:
+Il progetto `src/Grail.Backend` (`net10.0`, pronto per Linux/Docker) espone la Web API di ricezione report cifrati e il ponte AgentLink con Adolf Muser:
 
 - **Health check pubblico**: `GET /health` (verifica anche la connettività SQLite, senza esporre segreti).
 - **Autenticazione con API key dedicata e revocabile** (`X-Api-Key` in header, mai in query string; confronto constant-time SHA-256; fail-closed se nessuna chiave è configurata):
-  - Ruolo `client` (`BACKEND_CLIENT_API_KEY`): upload/lettura report cifrati (`POST /api/reports`, `GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`), lettura audit (`GET /api/audit`), invio report/messaggi AgentLink (`POST /agentlink/reports`, `POST /agentlink/messages`), polling/ack indicazioni in entrata (`GET /agentlink/replies`, `POST /agentlink/replies/{id}/ack`) e revoca chiavi (`POST /api/auth/revoke`).
-  - Ruolo `agentlink` (`BACKEND_AGENTLINK_API_KEY`): lettura inbox (`GET /agentlink/inbox`, `POST /agentlink/inbox/{id}/ack`) e invio indicazioni con scadenza e flag `requires_local_confirmation` (`POST /agentlink/replies`).
-  - Rotazione e revoca: `BACKEND_API_KEYS` supporta chiavi multiple (`keyId:role:secret` separate da `;`), `BACKEND_REVOKED_KEY_IDS` revoca per ID via env var e `POST /api/auth/revoke` revoca subito a runtime in SQLite.
+  - Ruolo `client` (`GRAIL_BACKEND_CLIENT_API_KEY`): upload/lettura report cifrati (`POST /api/reports`, `GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`), lettura audit (`GET /api/audit`), invio report/messaggi AgentLink (`POST /agentlink/reports`, `POST /agentlink/messages`), polling/ack indicazioni in entrata (`GET /agentlink/replies`, `POST /agentlink/replies/{id}/ack`) e revoca chiavi (`POST /api/auth/revoke`).
+  - Ruolo `agentlink` (`GRAIL_BACKEND_AGENTLINK_API_KEY`): lettura inbox (`GET /agentlink/inbox`, `POST /agentlink/inbox/{id}/ack`) e invio indicazioni con scadenza e flag `requires_local_confirmation` (`POST /agentlink/replies`).
+  - Rotazione e revoca: `GRAIL_BACKEND_API_KEYS` supporta chiavi multiple (`keyId:role:secret` separate da `;`), `GRAIL_BACKEND_REVOKED_KEY_IDS` revoca per ID via env var e `POST /api/auth/revoke` revoca subito a runtime in SQLite.
 - **Zero report in chiaro e zero segreti**: `PayloadSecurityGuard` accetta su `POST /api/reports` solo envelope `AES-256-GCM` validi (`format_version: "1.0"`) e rifiuta (`400 Bad Request`) campi di snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, chiavi private PEM o passphrase su qualsiasi endpoint.
-- **Rate limiting e audit solo-metadati**: fixed-window rate limiter per `key_id` (`BACKEND_RATE_LIMIT_PERMITS`, default `60`; `BACKEND_RATE_LIMIT_WINDOW_SECONDS`, default `60`, risposta `429` con `Retry-After`) e tabella `backend_audit_log` con soli metadati (metodo, path, `key_id`, ruolo, status, esito e summary breve — mai chiavi grezze né payload).
+- **Rate limiting e audit solo-metadati**: fixed-window rate limiter per `key_id` (`GRAIL_BACKEND_RATE_LIMIT_PERMITS`, default `60`; `GRAIL_BACKEND_RATE_LIMIT_WINDOW_SECONDS`, default `60`, risposta `429` con `Retry-After`) e tabella `backend_audit_log` con soli metadati (metodo, path, `key_id`, ruolo, status, esito e summary breve — mai chiavi grezze né payload).
 
 ### Avvio locale del backend
 
 ```powershell
-$env:BACKEND_CLIENT_API_KEY = "<genera-chiave-casuale-client>"
-$env:BACKEND_AGENTLINK_API_KEY = "<genera-chiave-casuale-agentlink>"
-dotnet run --project src/GeminiForWindows.Backend
+$env:GRAIL_BACKEND_CLIENT_API_KEY = "<genera-chiave-casuale-client>"
+$env:GRAIL_BACKEND_AGENTLINK_API_KEY = "<genera-chiave-casuale-agentlink>"
+dotnet run --project src/Grail.Backend
 ```
 
 ### Deploy sul free tier scelto (Render — Free Web Service con Docker)
@@ -117,23 +117,23 @@ dotnet run --project src/GeminiForWindows.Backend
 Scelta consigliata a costo **0 €** (nessuna carta richiesta, HTTPS automatico, deploy da GitHub):
 
 1. Crea un nuovo **Web Service** su [Render](https://render.com) collegando il repository `Grail-Core` sul branch `master`.
-2. Imposta **Language / Runtime** su **Docker**, **Dockerfile Path** su `src/GeminiForWindows.Backend/Dockerfile`, **Docker Build Context Directory** su `.` (root del repo) e **Instance Type** su **Free**.
+2. Imposta **Language / Runtime** su **Docker**, **Dockerfile Path** su `src/Grail.Backend/Dockerfile`, **Docker Build Context Directory** su `.` (root del repo) e **Instance Type** su **Free**.
 3. Imposta **Health Check Path** su `/health`.
 4. Nella sezione **Environment Variables** di Render aggiungi (usando chiavi casuali lunghe generate localmente, **mai** salvate nel repo):
-   - `BACKEND_CLIENT_API_KEY` = `<chiave-casuale-client>`
-   - `BACKEND_AGENTLINK_API_KEY` = `<chiave-casuale-agentlink>`
-   - `BACKEND_DB_PATH` = `/tmp/geminiforwindows-backend.db` (opzionale, già default nel Dockerfile)
-   - `BACKEND_RATE_LIMIT_PERMITS` = `60` (opzionale)
-   - `BACKEND_RATE_LIMIT_WINDOW_SECONDS` = `60` (opzionale)
-   - `BACKEND_REVOKED_KEY_IDS` = *(vuoto; aggiungi uno o più `key_id` separati da virgola per revocare una chiave via redeploy)*
-   - `BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tua-dashboard>.onrender.com` *(origini autorizzate per la dashboard Angular; in Development `http://localhost:4200` è abilitato di default)*
+   - `GRAIL_BACKEND_CLIENT_API_KEY` = `<chiave-casuale-client>`
+   - `GRAIL_BACKEND_AGENTLINK_API_KEY` = `<chiave-casuale-agentlink>`
+   - `GRAIL_BACKEND_DB_PATH` = `/tmp/grail-backend.db` (opzionale, già default nel Dockerfile)
+   - `GRAIL_BACKEND_RATE_LIMIT_PERMITS` = `60` (opzionale)
+   - `GRAIL_BACKEND_RATE_LIMIT_WINDOW_SECONDS` = `60` (opzionale)
+   - `GRAIL_BACKEND_REVOKED_KEY_IDS` = *(vuoto; aggiungi uno o più `key_id` separati da virgola per revocare una chiave via redeploy)*
+   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tua-dashboard>.onrender.com` *(origini autorizzate per la dashboard Angular; in Development `http://localhost:4200` è abilitato di default)*
 5. Avvia il deploy e verifica `GET https://<tuo-servizio>.onrender.com/health` (`200 OK`, `"status": "healthy"`).
 
 > **Nota sul free tier Render**: il filesystem `/tmp` del piano Free è effimero (si azzera a ogni redeploy/sleep). La persistenza a lungo termine dei report cifrati resta garantita dal repo GitHub privato del Task 11, mentre il backend funge da gateway API, coda AgentLink e vista di stato; in seguito potrà essere collegato a uno storage persistente esterno senza cambiare gli endpoint.
 
 ## Dashboard Angular (Stato PC, Report, Diff, Audit)
 
-Il progetto `src/GeminiForWindows.Dashboard` è una SPA Angular statica che consuma le API del backend senza mai includere segreti nel bundle o nel repo:
+Il progetto `src/Grail.Dashboard` è una SPA Angular statica che consuma le API del backend senza mai includere segreti nel bundle o nel repo:
 
 - **Credenziali solo a runtime**: URL backend e API key ruolo `client` (`X-Api-Key`, sempre in header e mai in query string) sono inseriti dall'utente a runtime e conservati solo in memoria (o opzionalmente in `sessionStorage`, mai `localStorage`), con pulsante **Disconnetti** che ripulisce tutto.
 - **Zero report in chiaro dal backend**: il backend restituisce solo envelope `AES-256-GCM` (`GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`); la decifratura (`PBKDF2-HMAC-SHA256` + `AES-256-GCM` + verifica `SHA-256` e hash chain) e il **Diff** tra snapshot avvengono interamente nel browser via Web Crypto API con passphrase tenuta solo in memoria.
@@ -142,7 +142,7 @@ Il progetto `src/GeminiForWindows.Dashboard` è una SPA Angular statica che cons
 ### Avvio locale della dashboard
 
 ```powershell
-cd src/GeminiForWindows.Dashboard
+cd src/Grail.Dashboard
 npm ci
 npm start
 # Test e build di produzione:
@@ -154,15 +154,15 @@ Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CO
 
 ### Deploy statico gratuito (0 €)
 
-1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/GeminiForWindows.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/gemini-for-windows-dashboard/browser`.
+1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/Grail.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/grail-dashboard/browser`.
 2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
-3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
+3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
 
 ## Ponte AgentLink con Adolf Muser (Task 15 — Opt-in)
 
 L'app WPF include l'expander **Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)** (disattivato di default) per comunicare con il backend ASP.NET Core del Task 12:
 
-- **Chiave dedicata e revocabile**: salvata cifrata in DPAPI (`%LOCALAPPDATA%\GeminiForWindows\agentlink_api_key.dpapi`, oppure sovrascrivibile con `GEMINI_AGENTLINK_API_KEY`), separata dalla chiave Gemini e dal token GitHub, con pulsante **Revoca Chiave** (`POST /api/auth/revoke` + rimozione locale DPAPI).
+- **Chiave dedicata e revocabile**: salvata cifrata in DPAPI (`%LOCALAPPDATA%\Grail\agentlink_api_key.dpapi`, oppure sovrascrivibile con `GRAIL_AGENTLINK_API_KEY`), separata dalla chiave Gemini e dal token GitHub, con pulsante **Revoca Chiave** (`POST /api/auth/revoke` + rimozione locale DPAPI).
 - **Guardia in uscita lato client (`AgentLinkOutboundGuard`)**: invia al backend solo envelope `AES-256-GCM` (`POST /api/reports`) o metadati/riepiloghi redatti (`POST /agentlink/reports`, `POST /agentlink/messages`). Blocca prima di qualsiasi chiamata HTTP snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, passphrase, chiavi private e segreti locali attivi.
 - **Polling solo in uscita**: nessuna porta in ascolto sul PC. L'app esegue `GET /agentlink/replies` solo su richiesta o con timer opt-in, filtra localmente i messaggi scaduti (`expires_utc`) e invia ack (`POST /agentlink/replies/{id}/ack` con esito `acknowledged`, `executed` o `rejected`).
 - **Indicazioni in entrata = dati non fidati**: il polling non esegue mai nulla automaticamente. L'applicazione di un'indicazione passa sempre dal `PolicyEngine` fail-closed (conferma locale obbligatoria con default **No** per azioni rischiose / `requires_local_confirmation` / `task_suggestion`), dal `KillSwitch` globale e da framing esplicito `[AGENTLINK_UNTRUSTED_DATA]` verso la chat/tool registry.
@@ -170,13 +170,13 @@ L'app WPF include l'expander **Ponte AgentLink — Adolf Muser (Opt-in, solo pol
 
 ## Server MCP per Antigravity (solo locale via `stdio`)
 
-Il progetto `src/GeminiForWindows.McpServer` espone gli stessi 11 strumenti tipizzati di `ToolsCatalog.CreateDefaultRegistry(snapshotService)` a client MCP locali come **Antigravity** tramite **JSON-RPC 2.0 su `stdio`** (nessuna porta TCP/HTTP in ascolto, mai esposto in rete; diagnostica esclusivamente su `stderr`).
+Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `ToolsCatalog.CreateDefaultRegistry(snapshotService)` a client MCP locali come **Antigravity** tramite **JSON-RPC 2.0 su `stdio`** (nessuna porta TCP/HTTP in ascolto, mai esposto in rete; diagnostica esclusivamente su `stderr`).
 
 ### Garanzie di sicurezza (nessuna scorciatoia per il client MCP)
 
 - **Stesso registry chiuso**: solo gli strumenti tipizzati registrati (nessuna shell libera; chiamate fuori registry bloccate con `DeniedToolNotAllowed`).
-- **Stesso `PolicyEngine` fail-closed e conferme**: gli strumenti `ReadOnly` sono consentiti e auditati; le azioni `ReversibleWrite` (`start_app`) e `DestructiveOrAdmin` (`kill_process`) mostrano un dialogo Windows modale (`Win32ConfirmationHandler`, pulsante di default **No**, con anteprima parametri redatta) in sessione desktop interattiva. In modalità `--read-only` (o `GEMINI_MCP_CONFIRMATION_MODE=deny` / sessione non interattiva) il server è fail-closed e blocca ogni azione non `ReadOnly`.
-- **Kill switch globale condiviso**: attivare il Kill Switch nell'app WPF (pulsante, `Ctrl+Shift+Esc`, `Ctrl+Alt+K` o tray) scrive il marker locale `%LOCALAPPDATA%\GeminiForWindows\kill_switch.engaged` (fuori dal repo) e blocca immediatamente anche tutte le chiamate MCP fino al ripristino.
+- **Stesso `PolicyEngine` fail-closed e conferme**: gli strumenti `ReadOnly` sono consentiti e auditati; le azioni `ReversibleWrite` (`start_app`) e `DestructiveOrAdmin` (`kill_process`) mostrano un dialogo Windows modale (`Win32ConfirmationHandler`, pulsante di default **No**, con anteprima parametri redatta) in sessione desktop interattiva. In modalità `--read-only` (o `GRAIL_MCP_CONFIRMATION_MODE=deny` / sessione non interattiva) il server è fail-closed e blocca ogni azione non `ReadOnly`.
+- **Kill switch globale condiviso**: attivare il Kill Switch nell'app WPF (pulsante, `Ctrl+Shift+Esc`, `Ctrl+Alt+K` o tray) scrive il marker locale `%LOCALAPPDATA%\Grail\kill_switch.engaged` (fuori dal repo) e blocca immediatamente anche tutte le chiamate MCP fino al ripristino.
 - **Redazione e troncamento identici al function calling**: ogni output e messaggio di errore passa da `ToolOutputSanitizer.Sanitize` (redazione segreti/chiavi/token e troncamento a 4000 caratteri).
 - **Audit solo metadati**: ogni chiamata JSON-RPC (`initialize`, `ping`, `tools/list`, `tools/call`, errori) viene registrata in SQLite (`mcp_audit_log`, più `policy_audit_log` e `tool_audit_log` per ogni tool) con soli metadati (mai payload, argomenti, output o segreti).
 
@@ -184,14 +184,14 @@ Il progetto `src/GeminiForWindows.McpServer` espone gli stessi 11 strumenti tipi
 
 1. Compila il server in Release:
    ```powershell
-   dotnet build src/GeminiForWindows.McpServer/GeminiForWindows.McpServer.csproj -c Release
+   dotnet build src/Grail.McpServer/Grail.McpServer.csproj -c Release
    ```
 2. Aggiungi il server nella configurazione MCP locale di Antigravity (es. `~/.gemini/antigravity/mcp_config.json`), sostituendo `<PERCORSO_REPO>` con il percorso locale del repository (nessuna chiave API o segreto necessario nella configurazione):
    ```json
    {
      "mcpServers": {
-       "geminiforwindows": {
-         "command": "<PERCORSO_REPO>\\src\\GeminiForWindows.McpServer\\bin\\Release\\net10.0-windows\\GeminiForWindows.McpServer.exe",
+       "grail": {
+         "command": "<PERCORSO_REPO>\\src\\Grail.McpServer\\bin\\Release\\net10.0-windows\\Grail.McpServer.exe",
          "args": ["--stdio"]
        }
      }
@@ -203,7 +203,7 @@ Il progetto `src/GeminiForWindows.McpServer` espone gli stessi 11 strumenti tipi
 
 Integrazione opt-in con permessi stretti per affidare compiti di codice ad Antigravity CLI (`agy`) dall'app WPF (expander **Antigravity CLI (`agy`)**) oppure dallo strumento tipizzato `run_antigravity_cli`:
 
-- **Opt-in e allowlist esplicita (fail-closed)**: disattivata di default (`%LOCALAPPDATA%\GeminiForWindows\antigravity_cli_config.json`). Richiede percorso assoluto esplicito del binario `agy.exe`/`agy` (nessuna risoluzione via `PATH`, shell `cmd`/`powershell`/`pwsh`/`bash` esplicitamente vietate) e elenco esplicito delle cartelle di progetto consentite.
+- **Opt-in e allowlist esplicita (fail-closed)**: disattivata di default (`%LOCALAPPDATA%\Grail\antigravity_cli_config.json`). Richiede percorso assoluto esplicito del binario `agy.exe`/`agy` (nessuna risoluzione via `PATH`, shell `cmd`/`powershell`/`pwsh`/`bash` esplicitamente vietate) e elenco esplicito delle cartelle di progetto consentite.
 - **Confine stretto del progetto**: nessun lavoro fuori dai workspace in allowlist; blocco traversal (`..`), sottocartelle assolute e symlink/junction che puntano fuori dal progetto.
 - **Nessuna shell libera**: esecuzione diretta con `UseShellExecute = false` e argomenti passati esclusivamente tramite `ProcessStartInfo.ArgumentList` (`chat --mode <code|ask> --workspace <dir> --prompt <prompt>`).
 - **Conferma locale obbligatoria**: `run_antigravity_cli` è classificato `DestructiveOrAdmin`; ogni avvio (da UI o da chat/voce) richiede conferma locale esplicita tramite `PolicyEngine` con anteprima redatta.
@@ -220,13 +220,13 @@ Gestione sicura e reversibile di una lista chiusa di impostazioni utente corrent
 
 ## Helper elevato separato (Task 18)
 
-Operazioni amministrative da lista chiusa tramite processo separato `GeminiForWindows.ElevatedHelper.exe`: l'app/agente non gira mai come admin, solo l'helper si eleva (richiesta UAC) per una singola richiesta e poi si chiude. Dall'app WPF (expander **Helper elevato**) o dallo strumento `elevated_helper` (`DestructiveOrAdmin`):
+Operazioni amministrative da lista chiusa tramite processo separato `Grail.ElevatedHelper.exe`: l'app/agente non gira mai come admin, solo l'helper si eleva (richiesta UAC) per una singola richiesta e poi si chiude. Dall'app WPF (expander **Helper elevato**) o dallo strumento `elevated_helper` (`DestructiveOrAdmin`):
 
 - **Lista chiusa**: stato e riavvio di pochi servizi Windows non critici (Spooler di stampa, Windows Search, Windows Update, BITS, Client DNS) e svuotamento cache DNS. Nessuna shell, nessun servizio arbitrario, nessun percorso o parametro libero.
 - **Conferma + elevazione**: le operazioni che modificano richiedono conferma locale via `PolicyEngine` prima ancora di avviare l'helper, poi l'approvazione UAC di Windows. Kill switch rispettato prima e dopo la conferma.
 - **Named pipe con ACL**: pipe per-richiesta con DACL ristretta al SID dell'utente corrente e rifiuto client remoti; l'helper valida la richiesta come input non fidato (schema chiuso, limite 8 KB, operazioni e servizi solo da allowlist).
-- **Timeout e audit**: timeout con terminazione dell'helper, audit soli metadati lato app (`elevated_audit_log` in SQLite) e lato helper (`%LOCALAPPDATA%\GeminiForWindows\elevated_helper_audit.log`).
-- **Build**: l'eseguibile helper deve trovarsi accanto all'app (`GeminiForWindows.ElevatedHelper.exe` nella stessa cartella di output) perché il trasporto lo cerca lì.
+- **Timeout e audit**: timeout con terminazione dell'helper, audit soli metadati lato app (`elevated_audit_log` in SQLite) e lato helper (`%LOCALAPPDATA%\Grail\elevated_helper_audit.log`).
+- **Build**: l'eseguibile helper deve trovarsi accanto all'app (`Grail.ElevatedHelper.exe` nella stessa cartella di output) perché il trasporto lo cerca lì.
 
 ## UI Automation e fallback Computer Use (Task 19)
 
@@ -234,8 +234,8 @@ Strumenti tipizzati per leggere e interagire con finestre e controlli di altre a
 
 - **Lettura libera (`ReadOnly`)**: `ui_list_windows` (elenco finestre aperte con filtri opzionali) e `ui_get_window_controls` (albero controlli con profondità/nodi limitati). I contenuti letti sono sempre trattati come dati non fidati, redatti (`ToolOutputSanitizer`), troncati, e i campi password (`IsPassword`) non vengono mai letti (`[PASSWORD_REDACTED]`).
 - **Interazioni mirate (`ReversibleWrite`, conferma locale obbligatoria)**: `ui_click_control` (`InvokePattern` / `TogglePattern` / `SelectionItemPattern`) e `ui_set_control_text` (`ValuePattern`, bloccato su campi password). Accettano **solo selettori stabili** (`automation_id` oppure `control_type` + `name`, rifiutando selettori deboli/ambigui e senza mai usare coordinate cieche).
-- **Protezione anti-auto-approvazione**: ogni azione di modifica e fallback blocca l'interazione su finestre appartenenti al processo `GeminiForWindows.App` stesso.
-- **Fallback Computer Use (`DestructiveOrAdmin`, mai di default)**: `ui_capture_screenshot_fallback` (singolo screenshot PNG on-demand salvato fuori dal repo in `%LOCALAPPDATA%\GeminiForWindows\screenshots\`) e `ui_computer_use_fallback` (`click_at` con coordinate relative vincolate ai bordi della finestra target o `type_text`). Richiedono `confirm_fallback=true`, motivazione esplicita e conferma locale `DestructiveOrAdmin`.
+- **Protezione anti-auto-approvazione**: ogni azione di modifica e fallback blocca l'interazione su finestre appartenenti al processo `Grail.App` stesso.
+- **Fallback Computer Use (`DestructiveOrAdmin`, mai di default)**: `ui_capture_screenshot_fallback` (singolo screenshot PNG on-demand salvato fuori dal repo in `%LOCALAPPDATA%\Grail\screenshots\`) e `ui_computer_use_fallback` (`click_at` con coordinate relative vincolate ai bordi della finestra target o `type_text`). Richiedono `confirm_fallback=true`, motivazione esplicita e conferma locale `DestructiveOrAdmin`.
 - **Kill switch e audit**: kill switch in-process e cross-process rispettato prima e dopo la conferma; audit SQLite `ui_automation_audit_log` con soli metadati (mai titoli, testo digitato, screenshot o segreti).
 
 

@@ -1,9 +1,9 @@
-# Guida all'uso — GeminiForWindows
+# Guida all'uso — Grail
 
-Guida pratica allo stato attuale del progetto (Task 1–16 su `master`, Fase 4 chiusa;
-Task 17 impostazioni reversibili approvato in review, in attesa di merge).
-Tre pezzi: **app desktop WPF** (l'assistente sul PC), **backend ASP.NET Core** (canale
-report/AgentLink), **dashboard Angular** (frontend web del backend).
+Guida pratica allo stato attuale del progetto (Task 1–19 completati su `master`, Fase 5 chiusa;
+Task 20: rinomina completa dell'app in **Grail** con taglio netto, nessuna compatibilità con il vecchio nome).
+Tre pezzi: **app desktop WPF** (`Grail.App`), **backend ASP.NET Core** (`Grail.Backend`),
+**dashboard Angular** (`Grail.Dashboard`). Il repository GitHub resta `Grail-Core`.
 
 Regola generale di sicurezza, valida ovunque: il modello propone, il codice decide.
 Strumenti tipizzati da lista chiusa, policy engine fail-closed, conferma locale per le
@@ -28,27 +28,27 @@ segreto nel repo: chiavi in variabili d'ambiente o DPAPI, mai in chat o nei log.
 
 ### Avvio
 
-Da Visual Studio: apri la solution e F5 sul progetto `GeminiForWindows.App`.
+Da Visual Studio: apri la solution e F5 sul progetto `Grail.App`.
 Da terminale, dalla root del repo:
 
 ```powershell
-dotnet run --project src\GeminiForWindows.App
+dotnet run --project src\Grail.App
 ```
 
 Attenzione: la **X minimizza in tray**, non chiude il processo (hotkey, kill switch
 e sync restano attivi). Per chiudere davvero: icona tray vicino all'orologio, tasto
-destro, **Esci**. Se un rebuild fallisce con "file locked by GeminiForWindows.App",
+destro, **Esci**. Se un rebuild fallisce con "file locked by Grail.App",
 l'app è ancora viva in tray: chiudila da lì o con
-`Get-Process GeminiForWindows.App | Stop-Process`.
+`Get-Process Grail.App | Stop-Process`.
 
 ### Prima configurazione
 
 1. Apri la sezione di configurazione chiave Gemini.
 2. Incolla la chiave API e salva: finisce protetta con DPAPI in
-   `%LOCALAPPDATA%\GeminiForWindows\`, mai nel repo. In alternativa variabile
-   d'ambiente `GEMINI_API_KEY`.
+   `%LOCALAPPDATA%\Grail\`, mai nel repo. In alternativa variabile
+   d'ambiente `GRAIL_GEMINI_API_KEY`.
 3. Usa il test di connessione: deve rispondere ok col modello free tier di default
-   (sovrascrivibile con `GEMINI_MODEL`).
+   (sovrascrivibile con `GRAIL_GEMINI_MODEL`).
 
 ### UI e funzionalità
 
@@ -68,10 +68,10 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Voce (Gemini Live)**: pulsante Avvia/Ferma Voce esplicito, badge visibile
   **MICROFONO ATTIVO** quando il microfono è aperto. Gli strumenti vocali passano
   dalle stesse policy e conferme della chat. Modello sovrascrivibile con
-  `GEMINI_LIVE_MODEL`.
+  `GRAIL_GEMINI_LIVE_MODEL`.
 - **Snapshot PC**: genera un report JSON versionato e redatto (hardware, build
   Windows, driver, app, servizi, rete, dischi, errori recenti; niente username,
-  seriali, MAC, IP pubblici) in `%LOCALAPPDATA%\GeminiForWindows\snapshots\`.
+  seriali, MAC, IP pubblici) in `%LOCALAPPDATA%\Grail\snapshots\`.
 - **Diff / Integrità**: confronta due snapshot (app aggiunte/rimosse/aggiornate,
   servizi, driver, dischi, errori) e verifica la hash chain SHA-256 dei report.
 - **Sync cifrata (opt-in)**: expander dedicato. Attiva l'opt-in, imposta owner/repo/
@@ -84,10 +84,16 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Antigravity CLI `agy` (opt-in)**: expander dedicato, allowlist vuote di default:
   devi indicare eseguibile e workspace consentiti. Ogni avvio richiede conferma
   locale, timeout con kill dell'albero processi, output redatto.
-- **Impostazioni Windows reversibili** (Task 17, dopo il merge): lista chiusa di
+- **Impostazioni Windows reversibili**: lista chiusa di
   impostazioni HKCU (tema app/sistema, trasparenza, estensioni file, file nascosti,
   allineamento taskbar, notifiche toast), valore precedente salvato prima della
   modifica, undo esplicito, conferma per modifica e undo.
+- **Helper elevato separato**: `Grail.ElevatedHelper.exe` si eleva via UAC solo per una
+  singola operazione da lista chiusa (stato/riavvio servizi non critici e flush DNS) via
+  named pipe con ACL utente corrente, poi esce. L'app principale non gira mai come admin.
+- **UI Automation e fallback Computer Use**: lettura libera redatta di finestre/controlli,
+  click/testo con selettori stabili e conferma; screenshot/click coordinate solo come
+  fallback esplicito con conferma e motivazione.
 
 ## 3. Backend ASP.NET Core
 
@@ -99,9 +105,9 @@ Gemini, passphrase o token: una guardia rifiuta payload con dati in chiaro o seg
 In un terminale dedicato (resta in esecuzione):
 
 ```powershell
-cd src\GeminiForWindows.Backend
-$env:BACKEND_CLIENT_API_KEY="una-chiave-lunga-client"
-$env:BACKEND_AGENTLINK_API_KEY="una-chiave-lunga-agentlink-diversa"
+cd src\Grail.Backend
+$env:GRAIL_BACKEND_CLIENT_API_KEY="una-chiave-lunga-client"
+$env:GRAIL_BACKEND_AGENTLINK_API_KEY="una-chiave-lunga-agentlink-diversa"
 dotnet run --urls http://localhost:5080
 ```
 
@@ -113,8 +119,8 @@ di sviluppo è normale in locale; forzando `--urls http://...` lo salti.
 Le chiavi le inventi tu, lunghe e casuali, solo da variabili d'ambiente del processo
 (o del provider in deploy), mai nel repo:
 
-- `BACKEND_CLIENT_API_KEY` — ruolo client: dashboard, invio/lettura report cifrati.
-- `BACKEND_AGENTLINK_API_KEY` — ruolo agentlink: ponte AgentLink dell'app.
+- `GRAIL_BACKEND_CLIENT_API_KEY` — ruolo client: dashboard, invio/lettura report cifrati.
+- `GRAIL_BACKEND_AGENTLINK_API_KEY` — ruolo agentlink: ponte AgentLink dell'app.
 - Le due chiavi devono essere **diverse**: usare la chiave client sul ponte dà 403
   (ruolo errato), e viceversa.
 - Revoca: `POST /api/auth/revoke` o pulsante Revoca nell'app. La revoca è persistita
@@ -141,13 +147,13 @@ Solo polling in uscita dall'app, nessuna porta in ascolto sul PC.
 1. Backend avviato con entrambe le chiavi (sezione 3).
 2. Nell'app apri l'expander **Ponte AgentLink — Adolf Muser**, attiva l'opt-in.
 3. URL backend: `http://localhost:5080`. Device ID: a piacere, es. `pc-lorenzo`.
-4. Campo chiave: lo stesso valore di `BACKEND_AGENTLINK_API_KEY`, carattere per
+4. Campo chiave: lo stesso valore di `GRAIL_BACKEND_AGENTLINK_API_KEY`, carattere per
    carattere. **Salva**: finisce in DPAPI.
 5. Prova **Invia riepilogo redatto** o il polling manuale. Le indicazioni ricevute
    compaiono in lista con pulsanti **Applica (Policy)** e **Ack / Ignora**.
 
 Errori tipici: **403** = chiave client al posto di quella AgentLink o backend senza
-`BACKEND_AGENTLINK_API_KEY`; **401 chiave revocata** = quel valore è stato revocato
+`GRAIL_BACKEND_AGENTLINK_API_KEY`; **401 chiave revocata** = quel valore è stato revocato
 prima, cambialo nel backend e nell'app.
 
 ## 5. Dashboard Angular
@@ -162,13 +168,13 @@ in memoria.
 Backend acceso (sezione 3), poi in un secondo terminale:
 
 ```powershell
-cd src\GeminiForWindows.Dashboard
+cd src\Grail.Dashboard
 npm install
 npm start
 ```
 
 Apri `http://localhost:4200`, inserisci URL backend `http://localhost:5080` e la
-chiave **client** (`BACKEND_CLIENT_API_KEY`). La passphrase di recovery serve solo
+chiave **client** (`GRAIL_BACKEND_CLIENT_API_KEY`). La passphrase di recovery serve solo
 quando decifri un report nella vista diff: la decifratura avviene nel browser
 (Web Crypto, PBKDF2 + AES-256-GCM) con verifica hash chain, il backend non vede
 mai il chiaro.
@@ -179,7 +185,7 @@ operazioni). Errori mostrati in chiaro: 401 chiave mancante/invalida/revocata, 4
 ruolo errato, 429 con tempo di attesa, rete/CORS.
 
 Deploy statico gratuito previsto: Render Static Site o Cloudflare Pages, con
-`BACKEND_CORS_ALLOWED_ORIGINS` sul backend impostata all'origine della dashboard
+`GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` sul backend impostata all'origine della dashboard
 (in produzione il CORS è fail-closed: senza configurazione, nessuna origine passa).
 
 ## 6. Server MCP per Antigravity
@@ -195,16 +201,16 @@ README, senza credenziali reali.
 Dalla root del repo:
 
 ```powershell
-dotnet build GeminiForWindows.slnx -c Release
-dotnet test GeminiForWindows.slnx -c Release
-cd src\GeminiForWindows.Dashboard
+dotnet build Grail.slnx -c Release
+dotnet test Grail.slnx -c Release
+cd src\Grail.Dashboard
 npm test -- --watch=false
 npm run build -- --configuration production
 ```
 
 ## 8. Problemi frequenti
 
-- **Build: file locked by GeminiForWindows.App** — app viva in tray: Esci dal menu
+- **Build: file locked by Grail.App** — app viva in tray: Esci dal menu
   tray e rebuild.
 - **Dashboard: `npm.ps1` non firmato** — usa `npm.cmd` o
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
@@ -216,3 +222,126 @@ npm run build -- --configuration production
   **Sincronizza ora**, infine **Verifica / Ripristina**.
 - **Verifica sync: latest.json assente** — non hai ancora sincronizzato: passphrase,
   Salva, Snapshot, Sincronizza, poi Verifica.
+
+---
+
+## 9. Ripartenza da capo (passaggio a Grail — taglio netto)
+
+Con il Task 20 il progetto passa al nome definitivo **Grail** con **taglio netto**:
+nessun fallback sui vecchi dati DPAPI, database o variabili d'ambiente. Prima di usare
+la nuova versione, esegui questi passi in ordine sul tuo PC.
+
+### Passo 1 — Chiudi la vecchia app e il vecchio backend
+
+1. Trova l'icona della vecchia app nella system tray (vicino all'orologio), clic destro
+   e **Esci**.
+2. Chiudi eventuali terminali con il vecchio backend o la vecchia dashboard accesi.
+3. Verifica in PowerShell che non restino processi attivi:
+
+```powershell
+Get-Process | Where-Object { $_.ProcessName -like 'GeminiForWindows*' }
+```
+
+Se ne compare qualcuno, chiudilo prima di procedere (`Stop-Process -Id <PID>`).
+
+### Passo 2 — Elimina la vecchia cartella dati locale
+
+La nuova app salva tutto in `%LOCALAPPDATA%\Grail\` (con nuova entropia DPAPI e database
+`grail.db`). Rimuovi la vecchia cartella dati locale:
+
+```powershell
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\GeminiForWindows" -ErrorAction SilentlyContinue
+```
+
+### Passo 3 — Rimuovi le vecchie variabili d'ambiente utente
+
+Rimuovi eventuali variabili d'ambiente utente rimaste dalla configurazione precedente
+(puoi farlo anche da *Impostazioni di sistema avanzate → Variabili d'ambiente*):
+
+```powershell
+$vecchieVar = @(
+  'GEMINI_API_KEY',
+  'GEMINI_MODEL',
+  'GEMINI_LIVE_MODEL',
+  'GEMINI_LIVE_TEST',
+  'GEMINI_AGENTLINK_API_KEY',
+  'GEMINI_MCP_CONFIRMATION_MODE',
+  'BACKEND_CLIENT_API_KEY',
+  'BACKEND_AGENTLINK_API_KEY',
+  'BACKEND_API_KEYS',
+  'BACKEND_REVOKED_KEY_IDS',
+  'BACKEND_DB_PATH',
+  'BACKEND_RATE_LIMIT_PERMITS',
+  'BACKEND_RATE_LIMIT_WINDOW_SECONDS',
+  'BACKEND_CORS_ALLOWED_ORIGINS'
+)
+foreach ($v in $vecchieVar) {
+  [Environment]::SetEnvironmentVariable($v, $null, 'User')
+  Remove-Item "Env:$v" -ErrorAction SilentlyContinue
+}
+```
+
+Dopo averle rimosse, **chiudi e riapri PowerShell / Visual Studio** così ereditano
+l'ambiente pulito.
+
+### Passo 4 — Rimuovi la vecchia chiave di avvio automatico (Run)
+
+Se avevi attivato l'avvio automatico con Windows nella vecchia versione, rimuovi la voce
+dal registro utente (`HKCU`, nessun privilegio admin):
+
+```powershell
+Remove-ItemProperty `
+  -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' `
+  -Name 'GeminiForWindows' `
+  -ErrorAction SilentlyContinue
+```
+
+### Passo 5 — Revoca e rigenera token GitHub report e chiavi backend
+
+Per ripartire pulito anche sui segreti esterni:
+
+1. **Token GitHub report**:
+   - Vai su GitHub → *Settings → Developer settings → Personal access tokens → Fine-grained tokens*.
+   - Revoca/elimina il vecchio token usato per `Grail-Reports`.
+   - Generane uno nuovo limitato **solo** al repo privato dei report (`Grail-Reports`),
+     permesso `Contents: Read and write`, scadenza breve.
+2. **Chiavi backend** (`GRAIL_BACKEND_CLIENT_API_KEY` e `GRAIL_BACKEND_AGENTLINK_API_KEY`):
+   - Genera due nuove stringhe casuali lunghe e distinte (es. 32+ caratteri, mai salvate nel repo).
+   - Se hai un backend su Render, aggiorna **Dockerfile Path** a `src/Grail.Backend/Dockerfile`,
+     sostituisci le vecchie variabili `BACKEND_*` con `GRAIL_BACKEND_CLIENT_API_KEY`,
+     `GRAIL_BACKEND_AGENTLINK_API_KEY` e `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS`, quindi esegui
+     un nuovo deploy.
+   - Se avevi pubblicato la dashboard su Render Static Site / Cloudflare Pages, aggiorna
+     Root Directory a `src/Grail.Dashboard` e Publish Directory a `dist/grail-dashboard/browser`.
+3. **Configurazione MCP Antigravity** (se usata): aggiorna `~/.gemini/antigravity/mcp_config.json`
+   sostituendo la voce con `"grail"` e il percorso a
+   `src\Grail.McpServer\bin\Release\net10.0-windows\Grail.McpServer.exe`.
+
+### Passo 6 — Nuova configurazione col nome Grail
+
+1. Compila e avvia la nuova solution:
+   ```powershell
+   dotnet build Grail.slnx -c Release
+   dotnet run --project src\Grail.App
+   ```
+2. **Chiave Gemini API**: incollala in `Grail.App` e clicca **Salva in DPAPI** (verrà
+   salvata in `%LOCALAPPDATA%\Grail\gemini_api_key.dpapi`), oppure imposta la nuova
+   variabile d'ambiente `GRAIL_GEMINI_API_KEY`. Verifica con **Testa connessione Free Tier**.
+3. **Sync cifrata (opzionale)**: attiva l'opt-in, inserisci owner/repo/branch di
+   `Grail-Reports`, il **nuovo** token GitHub fine-grained e la tua passphrase di recovery
+   (conservata fuori dal PC), clicca **Salva**, poi **Snapshot PC**, **Sincronizza ora**
+   e **Verifica / Ripristina ultimo**.
+4. **Backend + Ponte AgentLink + Dashboard (opzionale)**:
+   - Avvia il backend con `GRAIL_BACKEND_CLIENT_API_KEY` e `GRAIL_BACKEND_AGENTLINK_API_KEY`:
+     ```powershell
+     cd src\Grail.Backend
+     $env:GRAIL_BACKEND_CLIENT_API_KEY="<nuova-chiave-client>"
+     $env:GRAIL_BACKEND_AGENTLINK_API_KEY="<nuova-chiave-agentlink>"
+     dotnet run --urls http://localhost:5080
+     ```
+   - Nell'app apri **Ponte AgentLink**, attiva l'opt-in, inserisci URL, Device ID e la
+     nuova `GRAIL_BACKEND_AGENTLINK_API_KEY`, poi **Salva**.
+   - Avvia la dashboard da `src\Grail.Dashboard` (`npm ci && npm start`) e connettiti con
+     la nuova `GRAIL_BACKEND_CLIENT_API_KEY`.
+5. **Avvio automatico (opzionale)**: se lo desideri, riattiva la spunta *Avvia con Windows*
+   nell'app (creerà la nuova voce `HKCU\...\Run\Grail`).

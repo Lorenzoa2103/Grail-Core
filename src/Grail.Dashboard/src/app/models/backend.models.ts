@@ -1,0 +1,222 @@
+/**
+ * Data Transfer Objects matching Grail.Backend (Task 12)
+ * and Grail.Core snapshot/crypto contracts (Tasks 9-11).
+ * The backend never serves cleartext reports; all report payloads are
+ * AES-256-GCM envelopes decrypted strictly client-side in the browser.
+ */
+
+export interface HealthResponseDto {
+  status: string;
+  service: string;
+  version: string;
+  timestamp_utc: string;
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  message: string;
+}
+
+export interface EncryptedReportMetadataDto {
+  id: string;
+  device_id: string;
+  sequence: number;
+  snapshot_id: string;
+  format_version: string;
+  captured_utc: string;
+  received_utc: string;
+  content_sha256: string;
+  previous_chain_hash: string;
+  chain_hash: string;
+  payload_bytes: number;
+}
+
+export interface ReportKdfMetadata {
+  algorithm: string;
+  iterations: number;
+  salt_base64: string;
+}
+
+export interface WrappedKeyMetadata {
+  algorithm: string;
+  nonce_base64: string;
+  wrapped_key_base64: string;
+  tag_base64: string;
+}
+
+export interface EncryptedCipherPayload {
+  algorithm: string;
+  nonce_base64: string;
+  ciphertext_base64: string;
+  tag_base64: string;
+}
+
+export interface EncryptedReportEnvelope {
+  format_version: string;
+  sequence: number;
+  snapshot_id: string;
+  captured_utc: string;
+  content_sha256: string;
+  previous_chain_hash: string;
+  chain_hash: string;
+  kdf: ReportKdfMetadata;
+  key_wrap: WrappedKeyMetadata;
+  cipher: EncryptedCipherPayload;
+}
+
+export interface EncryptedReportRecordDto {
+  id: string;
+  device_id: string;
+  received_utc: string;
+  envelope: EncryptedReportEnvelope;
+}
+
+export interface BackendAuditEntryDto {
+  id: number;
+  timestamp_utc: string;
+  method: string;
+  path: string;
+  key_id: string;
+  role: string;
+  status_code: number;
+  outcome: string;
+  summary: string;
+}
+
+export interface HardwareSnapshot {
+  cpu_name: string;
+  architecture: string;
+  logical_processors: number;
+  total_memory_mb: number | null;
+  available_memory_mb: number | null;
+  gpus: string[];
+}
+
+export interface WindowsBuildSnapshot {
+  os_description: string;
+  product_name: string;
+  edition_id: string;
+  display_version: string;
+  current_build: string;
+  ubr: number | null;
+  os_version: string;
+  uptime_minutes: number;
+}
+
+export interface DriverSnapshot {
+  name: string;
+  display_name: string;
+  status: string;
+  service_type: string;
+  start_type: string;
+  image_path: string | null;
+}
+
+export interface InstalledAppSnapshot {
+  name: string;
+  version: string;
+  publisher: string;
+  install_date: string | null;
+}
+
+export interface ServiceSnapshot {
+  name: string;
+  display_name: string;
+  status: string;
+  start_type: string;
+}
+
+export interface NetworkInterfaceSnapshot {
+  name: string;
+  description: string;
+  interface_type: string;
+  operational_status: string;
+  speed_mbps: number | null;
+  ip_addresses: string[];
+  gateway_addresses: string[];
+  dns_addresses: string[];
+}
+
+export interface DiskSnapshot {
+  name: string;
+  drive_type: string;
+  format: string;
+  total_gb: number;
+  free_gb: number;
+  used_percent: number;
+}
+
+export interface RecentErrorSnapshot {
+  log_name: string;
+  time_utc: string;
+  level: string;
+  source: string;
+  event_id: number;
+  message: string;
+}
+
+export interface SystemSnapshot {
+  schema_version: string;
+  snapshot_id: string;
+  captured_utc: string;
+  app_version: string;
+  redacted: boolean;
+  hardware: HardwareSnapshot;
+  windows_build: WindowsBuildSnapshot;
+  drivers: DriverSnapshot[];
+  installed_apps: InstalledAppSnapshot[];
+  services: ServiceSnapshot[];
+  network: NetworkInterfaceSnapshot[];
+  disks: DiskSnapshot[];
+  recent_errors: RecentErrorSnapshot[];
+}
+
+export type ApiErrorKind =
+  | 'not_configured'
+  | 'auth_missing'
+  | 'auth_invalid'
+  | 'auth_revoked'
+  | 'forbidden'
+  | 'rate_limited'
+  | 'not_found'
+  | 'network'
+  | 'server'
+  | 'unknown';
+
+export interface NormalizedApiError {
+  kind: ApiErrorKind;
+  status: number;
+  errorCode: string;
+  message: string;
+  retryAfterSeconds: number | null;
+}
+
+export interface DecryptedReportResult {
+  ok: boolean;
+  snapshot?: SystemSnapshot;
+  fileName?: string;
+  chainVerified?: boolean;
+  errorMessage?: string;
+}
+
+export type DiffChangeKind = 'added' | 'removed' | 'changed';
+
+export interface DiffChangeItem {
+  section: string;
+  kind: DiffChangeKind;
+  name: string;
+  detail: string;
+}
+
+export interface SnapshotDiffSummary {
+  fromSnapshotId: string;
+  toSnapshotId: string;
+  fromCapturedUtc: string;
+  toCapturedUtc: string;
+  totalChanges: number;
+  addedCount: number;
+  removedCount: number;
+  changedCount: number;
+  items: DiffChangeItem[];
+}
+
