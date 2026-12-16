@@ -105,6 +105,19 @@ public sealed record ReportSyncAuditEntry(
     int PendingCount,
     string Summary);
 
+public sealed record McpAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string SessionId,
+    string Method,
+    string? ToolName,
+    string? RiskLevel,
+    string? PolicyDecision,
+    bool IsSuccess,
+    bool WasTruncated,
+    int OutputLength,
+    string Summary);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
@@ -802,6 +815,81 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Records a metadata-only audit entry for a local MCP JSON-RPC request.
+    /// Never stores raw JSON-RPC payloads, tool arguments, tool outputs, or secrets.
+    /// </summary>
+    public void AppendMcpAuditEntry(
+        string sessionId,
+        string method,
+        string? toolName,
+        ToolRiskLevel? riskLevel,
+        string? policyDecision,
+        bool isSuccess,
+        bool wasTruncated,
+        int outputLength,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO mcp_audit_log (
+                timestamp_utc, session_id, method, tool_name, risk_level,
+                policy_decision, is_success, was_truncated, output_length, summary)
+            VALUES (
+                $ts, $sid, $method, $tool, $risk,
+                $decision, $ok, $trunc, $len, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        cmd.Parameters.AddWithValue("$method", method);
+        cmd.Parameters.AddWithValue("$tool", (object?)toolName ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$risk", riskLevel.HasValue ? riskLevel.Value.ToString() : DBNull.Value);
+        cmd.Parameters.AddWithValue("$decision", (object?)policyDecision ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$trunc", wasTruncated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$len", Math.Max(0, outputLength));
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<McpAuditEntry> GetRecentMcpAuditEntries(int limit = 20)
+    {
+        var entries = new List<McpAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, session_id, method, tool_name, risk_level,
+                   policy_decision, is_success, was_truncated, output_length, summary
+            FROM mcp_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new McpAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                SessionId: reader.GetString(2),
+                Method: reader.GetString(3),
+                ToolName: reader.IsDBNull(4) ? null : reader.GetString(4),
+                RiskLevel: reader.IsDBNull(5) ? null : reader.GetString(5),
+                PolicyDecision: reader.IsDBNull(6) ? null : reader.GetString(6),
+                IsSuccess: reader.GetInt64(7) == 1,
+                WasTruncated: reader.GetInt64(8) == 1,
+                OutputLength: reader.GetInt32(9),
+                Summary: reader.GetString(10)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -943,6 +1031,23 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_report_sync_audit_log_ts
                 ON report_sync_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS mcp_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                session_id TEXT NOT NULL,
+                method TEXT NOT NULL,
+                tool_name TEXT NULL,
+                risk_level TEXT NULL,
+                policy_decision TEXT NULL,
+                is_success INTEGER NOT NULL,
+                was_truncated INTEGER NOT NULL,
+                output_length INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_mcp_audit_log_ts
+                ON mcp_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

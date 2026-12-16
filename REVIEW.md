@@ -2,10 +2,10 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
-## Revisione task 13 — Dashboard Angular (2026-12-16)
-- Va bene: nessun segreto nel bundle, API key solo a runtime in memoria/sessionStorage mai localStorage, passphrase solo in memoria, decifratura client-side Web Crypto compatibile .NET con verifica hash chain, CORS fail-closed in produzione, endpoint report per id che restituisce solo envelope cifrato, 66/66 test .NET e 12/12 Angular riportati, build produzione pulita. Fase 3 chiusa con questo merge.
-- Da correggere: niente di bloccante. Deploy statico e CORS sul backend live a Lorenzo.
-- Prossimo task consigliato: Fase 4, Task 14 server MCP che espone gli strumenti PC ad Antigravity, stessi vincoli policy/kill switch/audit, solo locale/stdio o loopback autenticato.
+## Revisione task 14 — Server MCP locale (2026-12-16)
+- Va bene: trasporto solo stdio, nessuna porta di rete; stessi registry chiuso, policy fail-closed, conferme con default No e kill switch condiviso cross-process con l'app; output redatti e troncati come nel function calling; audit MCP con soli metadati; modalità read-only/deny fail-closed; 71/71 test riportati e smoke end-to-end via pipe.
+- Da correggere: niente di bloccante. Collegamento live da Antigravity e dialogo di conferma interattivo a Lorenzo.
+- Prossimo task consigliato: Task 15 ponte AgentLink con Adolf Muser: report in uscita e indicazioni in entrata via backend Task 12, chiave dedicata revocabile, indicazioni mai eseguite senza conferma locale se rischiose.
 - Verdetto: approvato, merge a Lorenzo.
 
 ## Revisione task 12 — Backend ASP.NET Core (2026-12-16)

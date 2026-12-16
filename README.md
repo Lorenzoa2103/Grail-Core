@@ -15,7 +15,7 @@ Solution: `GeminiForWindows.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarn
 - `src/GeminiForWindows.Dashboard` — Dashboard web Angular SPA (stato PC, elenco report cifrati, diff client-side, audit log; deploy statico gratuito).
 - `src/GeminiForWindows.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
 - `src/GeminiForWindows.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
-- `src/GeminiForWindows.McpServer` — Server MCP per esporre gli strumenti PC ad Antigravity (`net10.0-windows`, stub per Fase 4).
+- `src/GeminiForWindows.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad Antigravity con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
 - `tests/GeminiForWindows.Tests` — Test automatici xUnit (`net10.0-windows`).
 
 ## Prerequisiti
@@ -56,7 +56,7 @@ Per verificare la connessione free tier:
 
 ## Storico Chat e Audit Log (SQLite)
 
-Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`, `snapshot_audit_log`, `snapshot_chain_audit_log`, `report_sync_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale e metadati snapshot/diff/catena hash/sync) — mai chiavi API, token GitHub, passphrase né contenuti, percorsi utente, audio o trascrizioni.
+Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`, `snapshot_audit_log`, `snapshot_chain_audit_log`, `report_sync_audit_log`, `mcp_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale, metadati snapshot/diff/catena hash/sync e metadati delle chiamate MCP) — mai chiavi API, token GitHub, passphrase né contenuti, argomenti/output grezzi, percorsi utente, audio o trascrizioni.
 
 ## Strumenti Windows tipizzati e Policy Engine
 
@@ -130,29 +130,33 @@ Scelta consigliata a costo **0 €** (nessuna carta richiesta, HTTPS automatico,
 
 > **Nota sul free tier Render**: il filesystem `/tmp` del piano Free è effimero (si azzera a ogni redeploy/sleep). La persistenza a lungo termine dei report cifrati resta garantita dal repo GitHub privato del Task 11, mentre il backend funge da gateway API, coda AgentLink e vista di stato; in seguito potrà essere collegato a uno storage persistente esterno senza cambiare gli endpoint.
 
-## Dashboard Angular (Stato PC, Report, Diff, Audit)
+## Server MCP per Antigravity (solo locale via `stdio`)
 
-Il progetto `src/GeminiForWindows.Dashboard` è una SPA Angular statica che consuma le API del backend senza mai includere segreti nel bundle o nel repo:
+Il progetto `src/GeminiForWindows.McpServer` espone gli stessi 11 strumenti tipizzati di `ToolsCatalog.CreateDefaultRegistry(snapshotService)` a client MCP locali come **Antigravity** tramite **JSON-RPC 2.0 su `stdio`** (nessuna porta TCP/HTTP in ascolto, mai esposto in rete; diagnostica esclusivamente su `stderr`).
 
-- **Credenziali solo a runtime**: URL backend e API key ruolo `client` (`X-Api-Key`, sempre in header e mai in query string) sono inseriti dall'utente a runtime e conservati solo in memoria (o opzionalmente in `sessionStorage`, mai `localStorage`), con pulsante **Disconnetti** che ripulisce tutto.
-- **Zero report in chiaro dal backend**: il backend restituisce solo envelope `AES-256-GCM` (`GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`); la decifratura (`PBKDF2-HMAC-SHA256` + `AES-256-GCM` + verifica `SHA-256` e hash chain) e il **Diff** tra snapshot avvengono interamente nel browser via Web Crypto API con passphrase tenuta solo in memoria.
-- **Gestione errori chiara**: distingue e mostra chiaramente `401` (chiave mancante/non valida/revocata), `403` (ruolo errato, es. `agentlink` invece di `client`), `429` con attesa `Retry-After` ed errori di rete/CORS.
+### Garanzie di sicurezza (nessuna scorciatoia per il client MCP)
 
-### Avvio locale della dashboard
+- **Stesso registry chiuso**: solo gli strumenti tipizzati registrati (nessuna shell libera; chiamate fuori registry bloccate con `DeniedToolNotAllowed`).
+- **Stesso `PolicyEngine` fail-closed e conferme**: gli strumenti `ReadOnly` sono consentiti e auditati; le azioni `ReversibleWrite` (`start_app`) e `DestructiveOrAdmin` (`kill_process`) mostrano un dialogo Windows modale (`Win32ConfirmationHandler`, pulsante di default **No**, con anteprima parametri redatta) in sessione desktop interattiva. In modalità `--read-only` (o `GEMINI_MCP_CONFIRMATION_MODE=deny` / sessione non interattiva) il server è fail-closed e blocca ogni azione non `ReadOnly`.
+- **Kill switch globale condiviso**: attivare il Kill Switch nell'app WPF (pulsante, `Ctrl+Shift+Esc`, `Ctrl+Alt+K` o tray) scrive il marker locale `%LOCALAPPDATA%\GeminiForWindows\kill_switch.engaged` (fuori dal repo) e blocca immediatamente anche tutte le chiamate MCP fino al ripristino.
+- **Redazione e troncamento identici al function calling**: ogni output e messaggio di errore passa da `ToolOutputSanitizer.Sanitize` (redazione segreti/chiavi/token e troncamento a 4000 caratteri).
+- **Audit solo metadati**: ogni chiamata JSON-RPC (`initialize`, `ping`, `tools/list`, `tools/call`, errori) viene registrata in SQLite (`mcp_audit_log`, più `policy_audit_log` e `tool_audit_log` per ogni tool) con soli metadati (mai payload, argomenti, output o segreti).
 
-```powershell
-cd src/GeminiForWindows.Dashboard
-npm ci
-npm start
-# Test e build di produzione:
-npm test -- --watch=false
-npm run build -- --configuration production
-```
+### Collegamento ad Antigravity (senza credenziali nel file)
 
-Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CORS su `http://localhost:4200` è già attivo).
-
-### Deploy statico gratuito (0 €)
-
-1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/GeminiForWindows.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/gemini-for-windows-dashboard/browser`.
-2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
-3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
+1. Compila il server in Release:
+   ```powershell
+   dotnet build src/GeminiForWindows.McpServer/GeminiForWindows.McpServer.csproj -c Release
+   ```
+2. Aggiungi il server nella configurazione MCP locale di Antigravity (es. `~/.gemini/antigravity/mcp_config.json`), sostituendo `<PERCORSO_REPO>` con il percorso locale del repository (nessuna chiave API o segreto necessario nella configurazione):
+   ```json
+   {
+     "mcpServers": {
+       "geminiforwindows": {
+         "command": "<PERCORSO_REPO>\\src\\GeminiForWindows.McpServer\\bin\\Release\\net10.0-windows\\GeminiForWindows.McpServer.exe",
+         "args": ["--stdio"]
+       }
+     }
+   }
+   ```
+   Per forzare la modalità solo lettura senza finestre di conferma (fail-closed su `start_app` e `kill_process`), usa `"args": ["--stdio", "--read-only"]`.
