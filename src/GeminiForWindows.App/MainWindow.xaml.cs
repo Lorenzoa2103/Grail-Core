@@ -40,7 +40,7 @@ public partial class MainWindow : Window
             _keyStore,
             geminiClient,
             chatStore,
-            ToolsCatalog.CreateReadOnlyRegistry(),
+            ToolsCatalog.CreateDefaultRegistry(),
             policyEngine: policyEngine);
 
         MessagesList.ItemsSource = _messages;

@@ -147,4 +147,70 @@ internal static class ToolArgumentParser
         value = raw;
         return true;
     }
+
+    public static bool TryGetRequiredString(
+        JsonElement arguments,
+        string name,
+        int maxLength,
+        out string value,
+        out string? error)
+    {
+        value = string.Empty;
+        error = null;
+
+        if (arguments.ValueKind != JsonValueKind.Object)
+        {
+            error = "Gli argomenti devono essere un oggetto JSON.";
+            return false;
+        }
+
+        if (!arguments.TryGetProperty(name, out JsonElement prop) || prop.ValueKind != JsonValueKind.String)
+        {
+            error = $"Il parametro obbligatorio '{name}' deve essere una stringa.";
+            return false;
+        }
+
+        string raw = (prop.GetString() ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(raw))
+        {
+            error = $"Il parametro obbligatorio '{name}' non può essere vuoto.";
+            return false;
+        }
+
+        if (raw.Length > maxLength)
+        {
+            error = $"Il parametro '{name}' supera la lunghezza massima ({maxLength}).";
+            return false;
+        }
+
+        value = raw;
+        return true;
+    }
+
+    public static bool TryGetRequiredInt(
+        JsonElement arguments,
+        string name,
+        out int value,
+        out string? error)
+    {
+        value = 0;
+        error = null;
+
+        if (arguments.ValueKind != JsonValueKind.Object)
+        {
+            error = "Gli argomenti devono essere un oggetto JSON.";
+            return false;
+        }
+
+        if (!arguments.TryGetProperty(name, out JsonElement prop) ||
+            prop.ValueKind != JsonValueKind.Number ||
+            !prop.TryGetInt32(out int parsed))
+        {
+            error = $"Il parametro obbligatorio '{name}' deve essere un intero.";
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
 }

@@ -7,10 +7,10 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 2. `done` — Configurazione chiave Gemini API da variabile d'ambiente/DPAPI, mai nel repo. Test di connessione con modello free tier.
 - [x] 3. `done` — Chat testuale minima nell'app WPF collegata a Gemini API, con storico in SQLite.
 - [x] 4. `done` — Function calling con 3 strumenti di sola lettura: stato sistema (CPU/RAM/dischi), lista processi, lista servizi.
-- [ ] 5. `review` — Policy engine v1: livelli di rischio, conferma per azioni rischiose, audit log in SQLite, kill switch.
+- [x] 5. `done` — Policy engine v1: livelli di rischio, conferma per azioni rischiose, audit log in SQLite, kill switch.
 
 ## Fase 1 — Assistente utile
-- [ ] 6. `todo` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
+- [ ] 6. `review` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
 - [ ] 7. `todo` — Tray icon, hotkey globale, avvio con Windows opzionale.
 - [ ] 8. `todo` — Voce in entrata e uscita (Gemini Live API).
 
