@@ -2,6 +2,7 @@ using System.Globalization;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
+using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Security;
 using Grail.Core.Settings;
@@ -127,7 +128,7 @@ public sealed record McpAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore
+public sealed class SqliteChatStore : IFileNavigationAuditSink
 {
     private readonly string _connectionString;
 
@@ -1368,6 +1369,65 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    public void AppendFileNavigationAuditEntry(
+        string operation,
+        FileNavigationOutcome outcome,
+        int entryCount,
+        bool wasTruncated,
+        bool isDirectory,
+        string summary)
+    {
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 160).Text;
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO file_navigation_audit_log (
+                timestamp_utc, operation, outcome, entry_count, was_truncated, is_directory, summary)
+            VALUES ($ts, $op, $outcome, $count, $trunc, $isDir, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$outcome", outcome.ToString());
+        cmd.Parameters.AddWithValue("$count", Math.Max(0, entryCount));
+        cmd.Parameters.AddWithValue("$trunc", wasTruncated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$isDir", isDirectory ? 1 : 0);
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<FileNavigationAuditEntry> GetRecentFileNavigationAuditEntries(int limit = 20)
+    {
+        var entries = new List<FileNavigationAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, outcome, entry_count, was_truncated, is_directory, summary
+            FROM file_navigation_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            FileNavigationOutcome parsedOutcome = Enum.TryParse<FileNavigationOutcome>(reader.GetString(3), out var o)
+                ? o
+                : FileNavigationOutcome.Error;
+            entries.Add(new FileNavigationAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                Outcome: parsedOutcome,
+                EntryCount: reader.GetInt32(4),
+                WasTruncated: reader.GetInt64(5) == 1,
+                IsDirectory: reader.GetInt64(6) == 1,
+                Summary: reader.GetString(7)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1619,6 +1679,20 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_ui_automation_audit_log_ts
                 ON ui_automation_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS file_navigation_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                entry_count INTEGER NOT NULL,
+                was_truncated INTEGER NOT NULL,
+                is_directory INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_file_navigation_audit_log_ts
+                ON file_navigation_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }

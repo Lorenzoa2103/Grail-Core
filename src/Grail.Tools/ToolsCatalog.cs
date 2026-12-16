@@ -1,11 +1,13 @@
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
+using Grail.Core.FileNavigation;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
 using Grail.Core.Tools;
 using Grail.Core.UiAutomation;
 using Grail.Tools.Actions;
 using Grail.Tools.Elevated;
+using Grail.Tools.FileNavigation;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
@@ -29,7 +31,8 @@ public static class ToolsCatalog
         AntigravityCliService? antigravityCliService = null,
         ReversibleSettingsService? settingsService = null,
         ElevatedHelperClientService? elevatedHelperService = null,
-        UiAutomationService? uiAutomationService = null)
+        UiAutomationService? uiAutomationService = null,
+        FileNavigationService? fileNavigationService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -75,6 +78,14 @@ public static class ToolsCatalog
             tools.Add(new UiSetControlTextTool(uiAutomationService));
             tools.Add(new UiCaptureScreenshotFallbackTool(uiAutomationService));
             tools.Add(new UiComputerUseFallbackTool(uiAutomationService));
+        }
+
+        if (fileNavigationService is not null)
+        {
+            tools.Add(new ListDirectoryTool(fileNavigationService));
+            tools.Add(new SearchFilesTool(fileNavigationService));
+            tools.Add(new GetFileInfoTool(fileNavigationService));
+            tools.Add(new OpenInExplorerTool(fileNavigationService));
         }
 
         return new ToolRegistry(tools);

@@ -18,6 +18,7 @@ using Grail.Core.Antigravity;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
+using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
 using Grail.Core.Policy;
@@ -31,6 +32,7 @@ using Grail.Core.Voice;
 using Grail.Tools;
 using Grail.Tools.Audio;
 using Grail.Tools.Elevated;
+using Grail.Tools.FileNavigation;
 using Grail.Tools.Security;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
@@ -58,6 +60,7 @@ public partial class MainWindow : FluentWindow
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
     private readonly UiAutomationService _uiAutomationService;
+    private readonly FileNavigationService _fileNavigationService;
     private readonly AgentLinkBridgeService _agentLinkService;
     private readonly OnlineEndpointsConfigStore _onlineEndpointsStore;
     private readonly OnlineBackendHealthChecker _onlineBackendHealthChecker;
@@ -138,12 +141,21 @@ public partial class MainWindow : FluentWindow
             sharedKillSwitch: _sharedKillSwitch,
             activeApiKeyProvider: () => _keyStore.ResolveApiKey().ApiKey);
 
+        _fileNavigationService = new FileNavigationService(
+            new FileNavigationConfigStore(),
+            killSwitch,
+            new WindowsExplorerLauncher(),
+            chatStore,
+            _sharedKillSwitch,
+            activeSecretProvider: () => _keyStore.ResolveApiKey().ApiKey);
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
             _settingsService,
             _elevatedHelperService,
-            _uiAutomationService);
+            _uiAutomationService,
+            _fileNavigationService);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -255,7 +267,8 @@ public partial class MainWindow : FluentWindow
             _backupScheduler,
             _antigravityCliService,
             _agentLinkService,
-            _onlineEndpointsStore);
+            _onlineEndpointsStore,
+            _fileNavigationService);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);
@@ -669,6 +682,7 @@ public partial class MainWindow : FluentWindow
         FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
         FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
         FeatureStatusReport frontend = GuidedSetupHelper.EvaluateOnlineDashboardStatus(_onlineEndpointsStore);
+        FeatureStatusReport files = GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService);
 
         ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, chat);
         ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, github);
@@ -680,6 +694,7 @@ public partial class MainWindow : FluentWindow
         MenuGitHubDot.Fill = MapHealthDot(github.State);
         MenuAgyDot.Fill = MapHealthDot(agy.State);
         MenuAgentLinkDot.Fill = MapHealthDot(agentLink.State);
+        MenuFilesDot.Fill = MapHealthDot(files.State);
     }
 
     private static void ApplySidebarItemStatus(System.Windows.Controls.Button button, Ellipse dot, System.Windows.Controls.TextBlock subLabel, FeatureStatusReport report)

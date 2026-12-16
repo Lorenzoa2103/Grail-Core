@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Chat;
 using Grail.Core.Config;
+using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Sync;
 
@@ -21,12 +24,14 @@ public partial class GuidedSettingsSectionView : UserControl
     private AntigravityCliService? _agyService;
     private AgentLinkBridgeService? _agentLinkService;
     private OnlineEndpointsConfigStore? _onlineEndpointsStore;
+    private FileNavigationService? _fileNavigationService;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
     private string? _lastGitHubError;
     private string? _lastAgyError;
     private string? _lastAgentLinkError;
+    private string? _lastFilesError;
 
     public event EventHandler? SettingsChanged;
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
@@ -44,7 +49,8 @@ public partial class GuidedSettingsSectionView : UserControl
         PeriodicReportBackupScheduler backupScheduler,
         AntigravityCliService agyService,
         AgentLinkBridgeService agentLinkService,
-        OnlineEndpointsConfigStore onlineEndpointsStore)
+        OnlineEndpointsConfigStore onlineEndpointsStore,
+        FileNavigationService fileNavigationService)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -54,6 +60,7 @@ public partial class GuidedSettingsSectionView : UserControl
         _agyService = agyService;
         _agentLinkService = agentLinkService;
         _onlineEndpointsStore = onlineEndpointsStore;
+        _fileNavigationService = fileNavigationService;
 
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         RefreshAllFields(prefillDetectedValues: true);
@@ -67,6 +74,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "github" => GitHubTab,
             "agy" => AgyTab,
             "agentlink" => AgentLinkTab,
+            "files" => FilesTab,
             _ => GeminiTab
         };
     }
@@ -142,6 +150,13 @@ public partial class GuidedSettingsSectionView : UserControl
             AgentLinkUrlBox.Text = url;
             AgentLinkDeviceIdBox.Text = string.IsNullOrWhiteSpace(al.DeviceId) ? "primary-pc" : al.DeviceId;
             AgentLinkPollSecBox.Text = al.PollIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (_fileNavigationService is not null)
+        {
+            FeatureStatusReport filesStatus = GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService);
+            FilesCurrentStatusText.Text = $"Stato cartelle autorizzate: {filesStatus.ShortStatusLabel} — {filesStatus.DetailedReason}";
+            AllowedFoldersListBox.ItemsSource = _fileNavigationService.GetSettings().AllowedFolders;
         }
     }
 
@@ -696,6 +711,110 @@ public partial class GuidedSettingsSectionView : UserControl
         if (!string.IsNullOrWhiteSpace(_lastAgentLinkError))
         {
             SendErrorToChatRequested?.Invoke(this, ("Impostazioni Muse / AgentLink", _lastAgentLinkError));
+        }
+    }
+
+    // --- 5) Cartelle autorizzate (Navigazione file in sola lettura) ---
+    private void BrowseAllowedFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Scegli una cartella da autorizzare in sola lettura",
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
+        {
+            AddAuthorizedFolderCore(dialog.FolderName);
+        }
+    }
+
+    private void AddQuickDocuments_Click(object sender, RoutedEventArgs e) =>
+        AddAuthorizedFolderCore(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+
+    private void AddQuickDesktop_Click(object sender, RoutedEventArgs e) =>
+        AddAuthorizedFolderCore(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+
+    private void AddQuickDownloads_Click(object sender, RoutedEventArgs e)
+    {
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        AddAuthorizedFolderCore(Path.Combine(profile, "Downloads"));
+    }
+
+    private void AddQuickPictures_Click(object sender, RoutedEventArgs e) =>
+        AddAuthorizedFolderCore(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
+
+    private void RemoveSelectedAllowedFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileNavigationService is null)
+        {
+            return;
+        }
+
+        if (AllowedFoldersListBox.SelectedItem is not string selected || string.IsNullOrWhiteSpace(selected))
+        {
+            SetFilesError("Seleziona prima una cartella dall'elenco per rimuoverla.");
+            return;
+        }
+
+        try
+        {
+            _fileNavigationService.RemoveAllowedFolder(selected);
+            ClearFilesError($"Cartella rimossa dalle autorizzate: {selected}");
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetFilesError($"Impossibile rimuovere la cartella: {ex.Message}");
+        }
+    }
+
+    private void AddAuthorizedFolderCore(string? folderPath)
+    {
+        if (_fileNavigationService is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+        {
+            SetFilesError("La cartella selezionata non esiste su questo PC.");
+            return;
+        }
+
+        try
+        {
+            _fileNavigationService.AddAllowedFolder(folderPath);
+            ClearFilesError($"Cartella autorizzata in sola lettura: {folderPath}");
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetFilesError($"Impossibile autorizzare la cartella: {ex.Message}");
+        }
+    }
+
+    private void SetFilesError(string error)
+    {
+        _lastFilesError = error;
+        FilesFeedbackText.Text = error;
+        FilesSendErrorButton.Visibility = Visibility.Visible;
+    }
+
+    private void ClearFilesError(string status)
+    {
+        _lastFilesError = null;
+        FilesFeedbackText.Text = status;
+        FilesSendErrorButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void FilesSendError_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastFilesError))
+        {
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni Cartelle autorizzate", _lastFilesError));
         }
     }
 
