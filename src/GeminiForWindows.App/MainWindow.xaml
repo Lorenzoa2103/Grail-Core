@@ -12,6 +12,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -50,7 +51,63 @@
             </Border>
         </Expander>
 
-        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+        <Expander x:Name="SyncExpander" Grid.Row="1"
+                  Header="Sync Cifrata Report (GitHub Privato — Opt-in)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <CheckBox x:Name="SyncEnabledCheckBox" Margin="0,0,0,8"
+                              Content="Abilita sync cifrata dei report su repo GitHub privato (opt-in esplicito)"
+                              Click="SyncEnabledCheckBox_Click" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="GitHub Owner:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncOwnerTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Repo Privato Report:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncRepoTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Branch:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="SyncBranchTextBox" Height="26" Padding="6,3" Text="main" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Fine-grained GitHub Token (solo Contents R/W sul repo report; protetto con DPAPI):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="SyncTokenPasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Passphrase di recovery (cifratura client AES-GCM + PBKDF2-SHA256; usata anche per restore da altro dispositivo):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="SyncPassphrasePasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveSyncConfigButton" Content="Salva Config / Token / Passphrase"
+                                Padding="10,5" Margin="0,0,8,4" Click="SaveSyncConfig_Click" />
+                        <Button x:Name="ClearSyncTokenButton" Content="Rimuovi Token"
+                                Padding="10,5" Margin="0,0,8,4" Click="ClearSyncToken_Click" />
+                        <Button x:Name="SyncNowButton" Content="Sincronizza ora"
+                                Padding="10,5" Margin="0,0,8,4" Click="SyncNow_Click" />
+                        <Button x:Name="RestoreVerifyButton" Content="Verifica / Ripristina ultimo"
+                                Padding="10,5" Margin="0,0,0,4" Click="RestoreVerify_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="SyncStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Sync cifrata disattivata (opt-in)." />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <DockPanel Grid.Row="2" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                 <Button x:Name="SnapshotButton" Content="Snapshot PC"
                         Padding="12,5" Margin="0,0,8,0"
@@ -86,7 +143,7 @@
             </StackPanel>
         </DockPanel>
 
-        <ListBox x:Name="MessagesList" Grid.Row="2"
+        <ListBox x:Name="MessagesList" Grid.Row="3"
                  BorderBrush="#D0D0D0" BorderThickness="1"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  HorizontalContentAlignment="Stretch"
@@ -108,7 +165,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Grid Grid.Row="3" Margin="0,10,0,6">
+        <Grid Grid.Row="4" Margin="0,10,0,6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -123,7 +180,7 @@
                     Click="SendMessage_Click" />
         </Grid>
 
-        <TextBlock x:Name="ChatStatusText" Grid.Row="4"
+        <TextBlock x:Name="ChatStatusText" Grid.Row="5"
                    FontSize="12" Foreground="#444444" TextWrapping="Wrap"
                    Text="Storico e audit salvati localmente in SQLite (%LOCALAPPDATA%\GeminiForWindows)." />
     </Grid>
