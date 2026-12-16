@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 13 — Dashboard Angular (2026-12-16)
+- Va bene: nessun segreto nel bundle, API key solo a runtime in memoria/sessionStorage mai localStorage, passphrase solo in memoria, decifratura client-side Web Crypto compatibile .NET con verifica hash chain, CORS fail-closed in produzione, endpoint report per id che restituisce solo envelope cifrato, 66/66 test .NET e 12/12 Angular riportati, build produzione pulita. Fase 3 chiusa con questo merge.
+- Da correggere: niente di bloccante. Deploy statico e CORS sul backend live a Lorenzo.
+- Prossimo task consigliato: Fase 4, Task 14 server MCP che espone gli strumenti PC ad Antigravity, stessi vincoli policy/kill switch/audit, solo locale/stdio o loopback autenticato.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 12 — Backend ASP.NET Core (2026-12-16)
 - Va bene: auth fail-closed header-only con confronto constant-time, ruoli client/agentlink separati, revoca env+runtime, PayloadSecurityGuard che rifiuta chiaro/chiavi/token/passphrase, backend che non vede mai report in chiaro, rate limiting con Retry-After, audit soli metadati, 65/65 test riportati con integrazione HTTP end-to-end.
 - Da correggere: niente di bloccante nel codice. Attenzione al deploy: su Render Free il disco è effimero, SQLite si azzera a ogni redeploy/riavvio; per i report cifrati la fonte durevole resta il repo Grail-Reports del Task 11, il backend è canale/scratch finché non c'è storage persistente. Deploy reale a Lorenzo con chiavi da env del provider.
