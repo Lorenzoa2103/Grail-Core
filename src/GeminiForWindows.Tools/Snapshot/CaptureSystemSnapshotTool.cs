@@ -53,7 +53,9 @@ public sealed class CaptureSystemSnapshotTool : IAgentTool
             network_interfaces_count = result.NetworkInterfacesCount,
             disks_count = result.DisksCount,
             recent_errors_count = result.RecentErrorsCount,
-            redactions_applied = result.RedactionsApplied
+            redactions_applied = result.RedactionsApplied,
+            chain_sequence = result.ChainSequence,
+            chain_hash = result.ChainHash
         });
 
         return new ToolExecutionResult(IsSuccess: true, Output: json);

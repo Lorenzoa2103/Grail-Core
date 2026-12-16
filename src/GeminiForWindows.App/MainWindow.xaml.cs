@@ -408,8 +408,11 @@ public partial class MainWindow : Window
             SnapshotGenerationResult result = await _snapshotService.CaptureAndSaveAsync(triggerSource: "manual_ui");
             if (result.IsSuccess)
             {
+                string hashShort = string.IsNullOrWhiteSpace(result.ChainHash)
+                    ? string.Empty
+                    : $", chain #{result.ChainSequence} ({result.ChainHash[..Math.Min(12, result.ChainHash.Length)]})";
                 ChatStatusText.Text =
-                    $"Snapshot v{result.SchemaVersion} salvato ({result.FileName}, {result.FileSizeBytes} B): " +
+                    $"Snapshot v{result.SchemaVersion} salvato ({result.FileName}, {result.FileSizeBytes} B{hashShort}): " +
                     $"{result.DriversCount} driver, {result.AppsCount} app, {result.ServicesCount} servizi, " +
                     $"{result.NetworkInterfacesCount} reti, {result.DisksCount} dischi, {result.RecentErrorsCount} errori " +
                     $"({result.RedactionsApplied} redazioni applicate).";
@@ -422,6 +425,41 @@ public partial class MainWindow : Window
         finally
         {
             SnapshotButton.IsEnabled = true;
+        }
+    }
+
+    private async void SnapshotDiff_Click(object sender, RoutedEventArgs e)
+    {
+        SnapshotDiffButton.IsEnabled = false;
+        ChatStatusText.Text = "Verifica catena hash SHA-256 e diff ultimi snapshot in corso...";
+
+        try
+        {
+            SnapshotChainVerificationResult chain = await _snapshotService.VerifyChainAsync(triggerSource: "manual_ui");
+            string chainStatus = chain.IsValid
+                ? $"Catena integra ({chain.VerifiedEntries}/{chain.TotalEntries})"
+                : $"CATENA COMPROMESSA ({chain.Issues.Count} anomalie su {chain.TotalEntries} report)";
+
+            if (chain.TotalEntries < 2)
+            {
+                ChatStatusText.Text = $"{chainStatus}. Servono almeno 2 snapshot per il diff.";
+                return;
+            }
+
+            SnapshotDiffOperationResult diffResult = await _snapshotService.CompareLatestAsync(triggerSource: "manual_ui");
+            if (diffResult.IsSuccess && diffResult.Diff is not null)
+            {
+                string summary = string.Join(" | ", diffResult.Diff.Highlights.Take(4));
+                ChatStatusText.Text = $"{chainStatus} • Diff ({diffResult.Diff.TotalChangesCount} cambi): {summary}";
+            }
+            else
+            {
+                ChatStatusText.Text = $"{chainStatus} • Diff non disponibile: {diffResult.ErrorMessage}";
+            }
+        }
+        finally
+        {
+            SnapshotDiffButton.IsEnabled = true;
         }
     }
 

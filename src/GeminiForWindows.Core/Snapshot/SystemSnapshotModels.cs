@@ -120,5 +120,9 @@ public sealed record SnapshotGenerationResult(
     int RecentErrorsCount,
     int RedactionsApplied,
     string Summary,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    string? ContentSha256 = null,
+    string? PreviousChainHash = null,
+    string? ChainHash = null,
+    int? ChainSequence = null);
 
