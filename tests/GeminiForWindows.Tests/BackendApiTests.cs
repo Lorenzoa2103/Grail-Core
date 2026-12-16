@@ -389,6 +389,91 @@ public sealed class BackendApiTests
         Assert.True(throttledRes.Headers.Contains("Retry-After"));
     }
 
+    [Fact]
+    public async Task DashboardCorsPreflightAndReportById_WorkForConfiguredOriginAndReturnEncryptedEnvelopeOnly()
+    {
+        const string allowedOrigin = "https://dashboard.example.test";
+        using var harness = CreateHarness(extraConfig: new Dictionary<string, string?>
+        {
+            ["BACKEND_CORS_ALLOWED_ORIGINS"] = allowedOrigin
+        });
+        using var client = harness.CreateClient();
+
+        // CORS preflight OPTIONS for X-Api-Key should succeed without auth header for allowed origin.
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+        preflight.Headers.Add("Origin", allowedOrigin);
+        preflight.Headers.Add("Access-Control-Request-Method", "GET");
+        preflight.Headers.Add("Access-Control-Request-Headers", ApiKeyAuthenticator.ApiKeyHeaderName);
+        var preflightRes = await client.SendAsync(preflight);
+        Assert.Equal(HttpStatusCode.NoContent, preflightRes.StatusCode);
+        Assert.True(preflightRes.Headers.TryGetValues("Access-Control-Allow-Origin", out var allowedValues));
+        Assert.Contains(allowedOrigin, allowedValues);
+
+        // Disallowed origin does not receive Access-Control-Allow-Origin.
+        using var disallowedPreflight = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+        disallowedPreflight.Headers.Add("Origin", "https://evil.example.test");
+        disallowedPreflight.Headers.Add("Access-Control-Request-Method", "GET");
+        var disallowedRes = await client.SendAsync(disallowedPreflight);
+        Assert.False(disallowedRes.Headers.Contains("Access-Control-Allow-Origin"));
+
+        // Upload an encrypted report and retrieve it by ID.
+        var snapshot = new SystemSnapshot(
+            SchemaVersion: SystemSnapshotSchema.CurrentVersion,
+            SnapshotId: "snap-by-id-01",
+            CapturedUtc: new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.Zero),
+            AppVersion: GeminiForWindows.Core.AppInfo.Version,
+            Redacted: true,
+            Hardware: new HardwareSnapshot("Test CPU", "X64", 8, 16384, 8192, ["Test GPU"]),
+            WindowsBuild: new WindowsBuildSnapshot("Windows 11", "Windows 11 Pro", "Professional", "24H2", "26100", 1, "10.0.26100", 42),
+            Drivers: [],
+            InstalledApps: [],
+            Services: [],
+            Network: [],
+            Disks: [],
+            RecentErrors: []);
+
+        var snapshotBytes = JsonSerializer.SerializeToUtf8Bytes(snapshot);
+        var contentSha = SnapshotHashChainStore.ComputeSha256Hex(snapshotBytes);
+        var chainHash = SnapshotHashChainStore.ComputeChainHash(
+            1, snapshot.SnapshotId, snapshot.CapturedUtc, "snap-by-id.json", contentSha, SnapshotChainSchema.GenesisHash);
+        var entry = new SnapshotChainEntry(
+            1, snapshot.SnapshotId, snapshot.CapturedUtc, "snap-by-id.json", snapshotBytes.LongLength, contentSha, SnapshotChainSchema.GenesisHash, chainHash);
+        using var kek = ReportCryptoEngine.DeriveRecoveryKek("passphrase-by-id-test", iterations: EncryptedReportFormat.MinKdfIterations);
+        var envelope = ReportCryptoEngine.EncryptSnapshot(entry, snapshotBytes, kek);
+
+        using var uploadReq = new HttpRequestMessage(HttpMethod.Post, "/api/reports")
+        {
+            Content = JsonContent.Create(new EncryptedReportUploadRequest("my-pc", envelope))
+        };
+        uploadReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestClientKey);
+        var uploadRes = await client.SendAsync(uploadReq);
+        Assert.Equal(HttpStatusCode.Created, uploadRes.StatusCode);
+        var uploadedMeta = await uploadRes.Content.ReadFromJsonAsync<EncryptedReportMetadataDto>();
+        Assert.NotNull(uploadedMeta);
+
+        using var getByIdReq = new HttpRequestMessage(HttpMethod.Get, $"/api/reports/{uploadedMeta!.Id}");
+        getByIdReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestClientKey);
+        getByIdReq.Headers.Add("Origin", allowedOrigin);
+        var getByIdRes = await client.SendAsync(getByIdReq);
+        Assert.Equal(HttpStatusCode.OK, getByIdRes.StatusCode);
+        Assert.True(getByIdRes.Headers.TryGetValues("Access-Control-Expose-Headers", out var exposed));
+        Assert.Contains("Retry-After", string.Join(",", exposed));
+
+        var rawBody = await getByIdRes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Test CPU", rawBody, StringComparison.Ordinal);
+
+        var fetched = JsonSerializer.Deserialize<EncryptedReportRecordDto>(rawBody);
+        Assert.NotNull(fetched);
+        Assert.Equal(uploadedMeta.Id, fetched!.Id);
+        Assert.Equal(envelope.ChainHash, fetched.Envelope.ChainHash);
+
+        // Unknown ID returns 404.
+        using var missingReq = new HttpRequestMessage(HttpMethod.Get, "/api/reports/nonexistent-id");
+        missingReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestClientKey);
+        var missingRes = await client.SendAsync(missingReq);
+        Assert.Equal(HttpStatusCode.NotFound, missingRes.StatusCode);
+    }
+
     private static BackendTestHarness CreateHarness(
         bool configureKeys = true,
         Dictionary<string, string?>? extraConfig = null)

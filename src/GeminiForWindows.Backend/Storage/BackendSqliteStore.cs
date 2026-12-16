@@ -228,6 +228,44 @@ public sealed class BackendSqliteStore
             envelope);
     }
 
+    public async Task<EncryptedReportRecordDto?> GetEncryptedReportByIdAsync(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return null;
+        }
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, device_id, received_utc, envelope_json
+            FROM encrypted_reports
+            WHERE id = $id
+            LIMIT 1;
+            """;
+        cmd.Parameters.AddWithValue("$id", id.Trim());
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        var envelope = JsonSerializer.Deserialize<EncryptedReportEnvelope>(reader.GetString(3), JsonOptions);
+        if (envelope is null)
+        {
+            return null;
+        }
+
+        return new EncryptedReportRecordDto(
+            reader.GetString(0),
+            reader.GetString(1),
+            DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            envelope);
+    }
+
     public async Task<AgentLinkInboxItemDto> CreateAgentLinkOutboxItemAsync(
         string itemType,
         string deviceId,

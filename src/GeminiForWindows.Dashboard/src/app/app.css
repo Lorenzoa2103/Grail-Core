@@ -1,0 +1,6 @@
+/* Component-scoped minimal overrides; shared theme lives in src/styles.css */
+:host {
+  display: block;
+  min-height: 100vh;
+}
+

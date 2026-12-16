@@ -1,0 +1,284 @@
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import {
+  ApiErrorResponse,
+  BackendAuditEntryDto,
+  EncryptedReportMetadataDto,
+  EncryptedReportRecordDto,
+  HealthResponseDto,
+  NormalizedApiError,
+} from '../models/backend.models';
+import { SessionConfigService } from './session-config.service';
+
+export const API_KEY_HEADER = 'X-Api-Key';
+
+/**
+ * Typed HTTP client for GeminiForWindows.Backend (Task 12).
+ * Always transmits the API key in the X-Api-Key header (never in query strings)
+ * and normalizes 401/403/429/CORS/network errors into clear user-facing messages.
+ */
+@Injectable({ providedIn: 'root' })
+export class BackendApiService {
+  private readonly http = inject(HttpClient);
+  private readonly session = inject(SessionConfigService);
+
+  async getHealth(): Promise<HealthResponseDto> {
+    const baseUrl = this.requireBackendUrl();
+    try {
+      return await firstValueFrom(this.http.get<HealthResponseDto>(`${baseUrl}/health`));
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async listReports(limit = 30): Promise<EncryptedReportMetadataDto[]> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    let params = new HttpParams().set('limit', String(limit));
+    const deviceId = this.session.deviceId().trim();
+    if (deviceId) {
+      params = params.set('deviceId', deviceId);
+    }
+
+    try {
+      return await firstValueFrom(
+        this.http.get<EncryptedReportMetadataDto[]>(`${baseUrl}/api/reports`, {
+          headers,
+          params,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getLatestReport(): Promise<EncryptedReportRecordDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    let params = new HttpParams();
+    const deviceId = this.session.deviceId().trim();
+    if (deviceId) {
+      params = params.set('deviceId', deviceId);
+    }
+
+    try {
+      return await firstValueFrom(
+        this.http.get<EncryptedReportRecordDto>(`${baseUrl}/api/reports/latest`, {
+          headers,
+          params,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getReportById(id: string): Promise<EncryptedReportRecordDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    const encodedId = encodeURIComponent(id.trim());
+
+    try {
+      return await firstValueFrom(
+        this.http.get<EncryptedReportRecordDto>(`${baseUrl}/api/reports/${encodedId}`, {
+          headers,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getAuditEntries(limit = 100): Promise<BackendAuditEntryDto[]> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    const params = new HttpParams().set('limit', String(limit));
+
+    try {
+      return await firstValueFrom(
+        this.http.get<BackendAuditEntryDto[]>(`${baseUrl}/api/audit`, {
+          headers,
+          params,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  normalizeError(err: unknown): NormalizedApiError {
+    if (this.isNormalizedApiError(err)) {
+      return err;
+    }
+
+    if (!(err instanceof HttpErrorResponse)) {
+      return {
+        kind: 'unknown',
+        status: 0,
+        errorCode: 'unexpected_error',
+        message: 'Errore imprevisto durante la chiamata al backend.',
+        retryAfterSeconds: null,
+      };
+    }
+
+    const body = this.extractApiErrorBody(err.error);
+    const errorCode = body?.error ?? `http_${err.status}`;
+
+    if (err.status === 0) {
+      return {
+        kind: 'network',
+        status: 0,
+        errorCode: 'network_or_cors',
+        message:
+          'Impossibile raggiungere il backend. Verifica che il server sia avviato, che l\'URL sia corretto e che l\'origine della dashboard sia autorizzata in BACKEND_CORS_ALLOWED_ORIGINS.',
+        retryAfterSeconds: null,
+      };
+    }
+
+    if (err.status === 401) {
+      if (errorCode === 'api_key_revoked') {
+        return {
+          kind: 'auth_revoked',
+          status: 401,
+          errorCode,
+          message:
+            'API key revocata (401). Genera o inserisci una nuova chiave client attiva nel pannello Connessione.',
+          retryAfterSeconds: null,
+        };
+      }
+
+      if (errorCode === 'api_key_missing') {
+        return {
+          kind: 'auth_missing',
+          status: 401,
+          errorCode,
+          message: 'Header X-Api-Key mancante (401). Inserisci la API key client per continuare.',
+          retryAfterSeconds: null,
+        };
+      }
+
+      return {
+        kind: 'auth_invalid',
+        status: 401,
+        errorCode,
+        message:
+          'Autenticazione rifiutata (401): API key non valida o backend configurato senza chiavi.',
+        retryAfterSeconds: null,
+      };
+    }
+
+    if (err.status === 403) {
+      return {
+        kind: 'forbidden',
+        status: 403,
+        errorCode,
+        message:
+          'Accesso negato (403): questa operazione richiede una chiave con ruolo "client" (non "agentlink").',
+        retryAfterSeconds: null,
+      };
+    }
+
+    if (err.status === 429) {
+      const retryHeader = err.headers?.get('Retry-After');
+      const retrySeconds = retryHeader ? Number.parseInt(retryHeader, 10) : Number.NaN;
+      const validRetry = Number.isFinite(retrySeconds) && retrySeconds > 0 ? retrySeconds : null;
+
+      return {
+        kind: 'rate_limited',
+        status: 429,
+        errorCode: body?.error ?? 'rate_limited',
+        message: validRetry
+          ? `Limite richieste superato (429 Too Many Requests). Attendi ${validRetry} secondi prima di riprovare.`
+          : 'Limite richieste superato (429 Too Many Requests). Attendi qualche secondo prima di riprovare.',
+        retryAfterSeconds: validRetry,
+      };
+    }
+
+    if (err.status === 404) {
+      return {
+        kind: 'not_found',
+        status: 404,
+        errorCode,
+        message: body?.message || 'Risorsa non trovata sul backend (404).',
+        retryAfterSeconds: null,
+      };
+    }
+
+    if (err.status >= 500) {
+      return {
+        kind: 'server',
+        status: err.status,
+        errorCode,
+        message: `Errore interno del backend (${err.status}). Riprova tra poco o verifica /health.`,
+        retryAfterSeconds: null,
+      };
+    }
+
+    return {
+      kind: 'unknown',
+      status: err.status,
+      errorCode,
+      message: body?.message || `Richiesta rifiutata dal backend (HTTP ${err.status}).`,
+      retryAfterSeconds: null,
+    };
+  }
+
+  private requireBackendUrl(): string {
+    const url = this.session.normalizeUrl(this.session.backendUrl());
+    if (!this.session.isValidHttpUrl(url)) {
+      const error: NormalizedApiError = {
+        kind: 'not_configured',
+        status: 0,
+        errorCode: 'backend_url_missing',
+        message: 'Configura l\'URL del backend nella barra di connessione in alto.',
+        retryAfterSeconds: null,
+      };
+      throw error;
+    }
+
+    return url;
+  }
+
+  private requireAuthHeaders(): HttpHeaders {
+    const key = this.session.apiKey().trim();
+    if (!key) {
+      const error: NormalizedApiError = {
+        kind: 'auth_missing',
+        status: 401,
+        errorCode: 'api_key_missing',
+        message: 'Inserisci la API key client (ruolo client) nella barra di connessione.',
+        retryAfterSeconds: null,
+      };
+      throw error;
+    }
+
+    return new HttpHeaders({
+      [API_KEY_HEADER]: key,
+    });
+  }
+
+  private extractApiErrorBody(raw: unknown): ApiErrorResponse | null {
+    if (raw && typeof raw === 'object' && 'error' in raw) {
+      const candidate = raw as Partial<ApiErrorResponse>;
+      return {
+        error: typeof candidate.error === 'string' ? candidate.error : 'unknown',
+        message: typeof candidate.message === 'string' ? candidate.message : '',
+      };
+    }
+
+    return null;
+  }
+
+  private isNormalizedApiError(err: unknown): err is NormalizedApiError {
+    return (
+      typeof err === 'object' &&
+      err !== null &&
+      'kind' in err &&
+      'status' in err &&
+      'errorCode' in err &&
+      'message' in err
+    );
+  }
+}
+
