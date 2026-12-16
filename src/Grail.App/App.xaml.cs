@@ -17,7 +17,7 @@ public partial class App : Application
             string.Equals(arg, WindowsStartupManager.BackgroundStartupArg, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
 
-        var mainWindow = new MainWindow();
+        var mainWindow = new MainWindow(startedWithWindows: startInBackground);
         MainWindow = mainWindow;
 
         if (startInBackground)

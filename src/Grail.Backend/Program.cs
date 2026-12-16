@@ -846,13 +846,49 @@ static string[] ParseCorsOrigins(string? raw, bool isDevelopment)
             : [];
     }
 
-    return raw
-        .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Select(o => o.TrimEnd('/'))
-        .Where(o => Uri.TryCreate(o, UriKind.Absolute, out var uri) &&
-                    (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
-                     uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToArray();
+    var results = new List<string>();
+    foreach (var candidate in raw.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (candidate.Contains('*', StringComparison.Ordinal))
+        {
+            continue;
+        }
+
+        var trimmed = candidate.TrimEnd('/');
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        {
+            continue;
+        }
+
+        var isHttp = uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase);
+        var isHttps = uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
+        if (!isHttp && !isHttps)
+        {
+            continue;
+        }
+
+        // Origins must not carry userinfo, paths, query strings, or fragments.
+        if (!string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment) ||
+            (uri.AbsolutePath.Length > 0 && uri.AbsolutePath != "/"))
+        {
+            continue;
+        }
+
+        // In non-Development (Production), remote origins must use HTTPS (fail-closed).
+        if (!isDevelopment && isHttp && !uri.IsLoopback)
+        {
+            continue;
+        }
+
+        var normalized = uri.GetLeftPart(UriPartial.Authority);
+        if (!results.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+        {
+            results.Add(normalized);
+        }
+    }
+
+    return results.ToArray();
 }
 

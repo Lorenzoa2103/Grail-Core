@@ -5,20 +5,38 @@ const SESSION_KEY_API_KEY = 'grail_dashboard_api_key';
 const SESSION_KEY_DEVICE_ID = 'grail_dashboard_device_id';
 const SESSION_KEY_PERSIST_SESSION = 'grail_dashboard_persist_session';
 
+const LOCAL_DEFAULT_BACKEND_URL = 'http://localhost:5080';
+const FORBIDDEN_URL_SECRET_PARAMS = [
+  'api_key',
+  'apikey',
+  'x-api-key',
+  'key',
+  'token',
+  'passphrase',
+  'secret',
+];
+
+export interface RuntimeDashboardConfig {
+  defaultBackendUrl?: string;
+}
+
 /**
  * Runtime-only connection and credential state.
- * - Never embeds secrets or defaults to production URLs.
- * - API key is kept strictly in memory, or optionally in sessionStorage
- *   (cleared automatically when the browser tab closes). Never localStorage.
+ * - Never embeds secrets in the bundle or reads credentials from URL/GET parameters.
+ * - Pre-fills the non-secret backend URL from /runtime-config.json (Cloudflare Pages)
+ *   or loopback default (http://localhost:5080) when running locally.
+ * - API key is entered once and remembered in sessionStorage by default (cleared on tab close
+ *   or Disconnect), never in localStorage.
  * - Recovery passphrase is kept strictly in memory only (never even sessionStorage).
  */
 @Injectable({ providedIn: 'root' })
 export class SessionConfigService {
+  readonly defaultBackendUrl = signal<string>('');
   readonly backendUrl = signal<string>(this.readSessionValue(SESSION_KEY_BACKEND_URL) ?? '');
   readonly apiKey = signal<string>(this.readSessionValue(SESSION_KEY_API_KEY) ?? '');
   readonly deviceId = signal<string>(this.readSessionValue(SESSION_KEY_DEVICE_ID) ?? '');
   readonly persistInSessionStorage = signal<boolean>(
-    this.readSessionValue(SESSION_KEY_PERSIST_SESSION) === '1',
+    this.readSessionValue(SESSION_KEY_PERSIST_SESSION) !== '0',
   );
 
   // Strictly in-memory only; never persisted to any Web Storage.
@@ -30,6 +48,82 @@ export class SessionConfigService {
   );
   readonly hasPassphrase = computed(() => this.recoveryPassphrase().length > 0);
 
+  async loadRuntimeConfig(
+    fetcher: typeof fetch | null = typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null,
+  ): Promise<void> {
+    let resolvedDefault = '';
+
+    if (fetcher) {
+      try {
+        const response = await fetcher('/runtime-config.json', { cache: 'no-store' });
+        if (response.ok) {
+          const parsed = (await response.json()) as RuntimeDashboardConfig | null;
+          const candidate = this.normalizeOriginOnly(parsed?.defaultBackendUrl ?? '');
+          if (candidate) {
+            resolvedDefault = candidate;
+          }
+        }
+      } catch {
+        // Non-fatal: runtime-config.json may be absent in unit tests or custom static setups.
+      }
+    }
+
+    if (!resolvedDefault && this.isLocalLoopbackHost()) {
+      resolvedDefault = LOCAL_DEFAULT_BACKEND_URL;
+    }
+
+    if (resolvedDefault) {
+      this.applyDefaultBackendUrl(resolvedDefault);
+    }
+  }
+
+  applyDefaultBackendUrl(rawUrl: string): void {
+    const normalized = this.normalizeOriginOnly(rawUrl);
+    if (!normalized) {
+      return;
+    }
+
+    this.defaultBackendUrl.set(normalized);
+    if (!this.backendUrl().trim()) {
+      this.backendUrl.set(normalized);
+    }
+  }
+
+  /**
+   * Detects and strips any accidental secret parameters from the browser URL
+   * (query string or hash). Never imports credentials from GET/URL.
+   */
+  stripForbiddenUrlSecrets(loc: Location | null = typeof window !== 'undefined' ? window.location : null): boolean {
+    if (!loc) {
+      return false;
+    }
+
+    const combined = `${loc.search ?? ''}&${(loc.hash ?? '').replace(/^#/, '')}`.toLowerCase();
+    if (!combined || combined === '&') {
+      return false;
+    }
+
+    const hasForbidden = FORBIDDEN_URL_SECRET_PARAMS.some(
+      (param) =>
+        combined.includes(`${param}=`) ||
+        combined.includes(`?${param}`) ||
+        combined.includes(`&${param}`),
+    );
+
+    if (hasForbidden) {
+      try {
+        if (typeof window !== 'undefined' && window.history?.replaceState) {
+          window.history.replaceState(null, '', loc.pathname || '/');
+        }
+      } catch {
+        // Ignore history API restrictions in synthetic test environments.
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   configure(options: {
     backendUrl: string;
     apiKey: string;
@@ -40,7 +134,7 @@ export class SessionConfigService {
     if (!this.isValidHttpUrl(normalizedUrl)) {
       return {
         ok: false,
-        error: 'Inserisci un URL backend valido (http:// o https://, es. http://localhost:5000).',
+        error: 'Inserisci un URL backend valido (http:// o https://, senza credenziali o parametri query).',
       };
     }
 
@@ -59,6 +153,7 @@ export class SessionConfigService {
       this.writeSessionValue(SESSION_KEY_DEVICE_ID, trimmedDevice);
     } else {
       this.clearSessionStorageOnly();
+      this.writeSessionValue(SESSION_KEY_PERSIST_SESSION, '0');
     }
 
     return { ok: true };
@@ -73,16 +168,39 @@ export class SessionConfigService {
   }
 
   clearAll(): void {
-    this.backendUrl.set('');
+    this.backendUrl.set(this.defaultBackendUrl());
     this.apiKey.set('');
     this.deviceId.set('');
     this.recoveryPassphrase.set('');
-    this.persistInSessionStorage.set(false);
+    this.persistInSessionStorage.set(true);
     this.clearSessionStorageOnly();
   }
 
   normalizeUrl(raw: string): string {
     return raw.trim().replace(/\/+$/, '');
+  }
+
+  normalizeOriginOnly(raw: string): string {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.includes('*')) {
+      return '';
+    }
+
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return '';
+      }
+      if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+        return '';
+      }
+      if (parsed.pathname && parsed.pathname !== '/') {
+        return '';
+      }
+      return parsed.origin;
+    } catch {
+      return '';
+    }
   }
 
   isValidHttpUrl(raw: string): boolean {
@@ -92,7 +210,22 @@ export class SessionConfigService {
 
     try {
       const parsed = new URL(raw);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return false;
+      }
+      if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private isLocalLoopbackHost(): boolean {
+    try {
+      const host = typeof window !== 'undefined' ? window.location?.hostname : '';
+      return host === 'localhost' || host === '127.0.0.1';
     } catch {
       return false;
     }
@@ -129,4 +262,3 @@ export class SessionConfigService {
     }
   }
 }
-

@@ -37,37 +37,40 @@ describe('App & SessionConfigService', () => {
 
     const session = TestBed.inject(SessionConfigService);
     expect(session.apiKey()).toBe('');
-    expect(session.backendUrl()).toBe('');
     expect(session.recoveryPassphrase()).toBe('');
+    expect(session.persistInSessionStorage()).toBe(true);
   });
 
-  it('keeps API key strictly in memory by default and never writes to localStorage', () => {
+  it('pre-fills backendUrl from runtime-config.json without embedding any API key', async () => {
     const session = TestBed.inject(SessionConfigService);
+    const fakeFetch = (async () =>
+      new Response(JSON.stringify({ defaultBackendUrl: 'https://grail-api.onrender.com/' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as unknown as typeof fetch;
 
-    const result = session.configure({
-      backendUrl: 'http://localhost:5000/',
-      apiKey: 'runtime-only-key',
-      deviceId: 'my-pc',
-      persistInSessionStorage: false,
-    });
+    await session.loadRuntimeConfig(fakeFetch);
 
-    expect(result.ok).toBe(true);
-    expect(session.backendUrl()).toBe('http://localhost:5000');
-    expect(session.apiKey()).toBe('runtime-only-key');
-    expect(sessionStorage.length).toBe(0);
+    expect(session.defaultBackendUrl()).toBe('https://grail-api.onrender.com');
+    expect(session.backendUrl()).toBe('https://grail-api.onrender.com');
+    expect(session.apiKey()).toBe('');
     expect(localStorage.length).toBe(0);
   });
 
-  it('persists API key only in sessionStorage when opted-in and keeps passphrase memory-only', () => {
+  it('remembers API key in sessionStorage by default, never localStorage, and keeps passphrase memory-only', () => {
     const session = TestBed.inject(SessionConfigService);
+    session.applyDefaultBackendUrl('https://grail-api.onrender.com');
 
-    session.configure({
-      backendUrl: 'https://backend.example.test',
+    const result = session.configure({
+      backendUrl: 'https://grail-api.onrender.com/',
       apiKey: 'session-only-key',
+      deviceId: 'my-pc',
       persistInSessionStorage: true,
     });
     session.setRecoveryPassphrase('my-recovery-passphrase');
 
+    expect(result.ok).toBe(true);
+    expect(session.backendUrl()).toBe('https://grail-api.onrender.com');
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.getItem('grail_dashboard_api_key')).toBe('session-only-key');
 
@@ -77,9 +80,41 @@ describe('App & SessionConfigService', () => {
       expect(sessionStorage.getItem(k)).not.toContain('my-recovery-passphrase');
     }
 
+    // Disconnect wipes credentials while keeping defaultBackendUrl pre-filled.
     session.clearAll();
     expect(session.apiKey()).toBe('');
     expect(session.recoveryPassphrase()).toBe('');
+    expect(session.backendUrl()).toBe('https://grail-api.onrender.com');
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it('allows memory-only mode when persistInSessionStorage is unchecked and rejects query/secret URLs', () => {
+    const session = TestBed.inject(SessionConfigService);
+
+    const badUrl = session.configure({
+      backendUrl: 'https://grail-api.onrender.com/?api_key=leak',
+      apiKey: 'runtime-only-key',
+      persistInSessionStorage: false,
+    });
+    expect(badUrl.ok).toBe(false);
+
+    const ok = session.configure({
+      backendUrl: 'http://localhost:5080/',
+      apiKey: 'runtime-only-key',
+      persistInSessionStorage: false,
+    });
+    expect(ok.ok).toBe(true);
+    expect(sessionStorage.getItem('grail_dashboard_api_key')).toBeNull();
+    expect(sessionStorage.getItem('grail_dashboard_persist_session')).toBe('0');
+    expect(localStorage.length).toBe(0);
+
+    // Passing a key in GET query or hash must be flagged and never imported.
+    const fakeLocation = {
+      pathname: '/status',
+      search: '?api_key=should-never-be-read',
+      hash: '',
+    } as Location;
+    expect(session.stripForbiddenUrlSecrets(fakeLocation)).toBe(true);
+    expect(session.apiKey()).toBe('runtime-only-key');
   });
 });

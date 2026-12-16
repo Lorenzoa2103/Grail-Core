@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 22 — Cloudflare Pages ed email accensione (2026-12-16)
+- Va bene: preparazione deploy Pages senza segreti nel bundle, runtime-config con sola origine backend validata, CORS backend fail-closed in produzione con sole origini HTTPS esatte, dashboard con URL precompilato e chiave ricordata in sessionStorage mai in GET, email solo ad avvio automatico con deduplicazione per boot, password SMTP in DPAPI, TLS forzato, audit soli metadati, 118/118 test riportati. Fase 7 chiusa con questo merge.
+- Da correggere: niente di bloccante. Deploy effettivo Pages/Render e prova email a Lorenzo seguendo la guida.
+- Prossimo task consigliato: Fase 8, Task 23 nuova UI con sidebar, sezioni e topbar a pallini.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 21 — Sempre attivo in background (2026-12-16)
 - Va bene: opt-in spento di default, avvio automatico solo meccanismi utente senza admin, backend e frontend supervisionati con health check, riavvio su crash con backoff e circuit breaker, chiusura pulita dei processi figli, nessun segreto nei comandi di avvio, topbar con pallini di stato, audit soli metadati, 113/113 test riportati.
 - Da correggere: niente di bloccante. Prova live: riavvio PC con opt-in attivo e verifica che app, backend e frontend salgano da soli.

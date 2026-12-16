@@ -4,8 +4,9 @@ Dashboard web statica Angular (SPA) per consultare da browser o telefono lo stat
 
 ## Principi di sicurezza
 
-- **Nessun segreto nel bundle o nel repo**: URL backend e API key (`X-Api-Key`) vengono inseriti dall'utente a runtime.
-- **Storage minimo**: la API key resta solo in memoria di default, oppure opzionalmente in `sessionStorage` (mai `localStorage`, mai query string).
+- **Nessun segreto nel bundle o nel repo**: la API key (`X-Api-Key`) viene inserita dall'utente a runtime e mai passata in GET o nell'URL (eventuali parametri sensibili nell'URL vengono ignorati e rimossi).
+- **URL backend precompilato senza segreti**: all'avvio la dashboard legge `/runtime-config.json` (generato a build time da `GRAIL_DASHBOARD_BACKEND_URL` su Cloudflare Pages) oppure usa `http://localhost:5080` in locale.
+- **Storage minimo**: la API key viene inserita una sola volta e ricordata in `sessionStorage` per la sessione del browser (o solo in RAM deselezionando la spunta; mai `localStorage`). Il pulsante *Disconnetti* azzera subito chiave e passphrase.
 - **Zero report in chiaro dal backend**: il backend restituisce solo envelope `AES-256-GCM`; la decifratura e la verifica SHA-256 / hash chain avvengono interamente nel browser via Web Crypto API (`crypto.subtle`) con la passphrase di recovery tenuta **solo in memoria**.
 
 ## Avvio locale
@@ -18,24 +19,24 @@ npm ci
 npm start
 ```
 
-Apri `http://localhost:4200`. In locale il backend in modalità `Development` autorizza automaticamente `http://localhost:4200` via CORS (in produzione impostare `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS`).
+Apri `http://localhost:4200`. Il campo Backend URL è precompilato su `http://localhost:5080`; in modalità `Development` il backend autorizza automaticamente `http://localhost:4200` via CORS (in produzione il CORS è fail-closed finché non imposti `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS`).
 
 ## Test e Build di produzione
 
 ```powershell
 cd src/Grail.Dashboard
 npm test -- --watch=false
-npm run build -- --configuration production
+npm run build:pages
 ```
 
-Output statico pronto per deploy in `dist/grail-dashboard/browser`.
+Output statico pronto per Cloudflare Pages in `dist/grail-dashboard/browser` (include `_redirects`, `_headers` e `runtime-config.json`).
 
-## Deploy statico gratuito (0 €)
+## Deploy su Cloudflare Pages (0 €)
 
-- **Render Static Site** (consigliato insieme al backend su Render):
-  - Root Directory: `src/Grail.Dashboard`
-  - Build Command: `npm ci && npm run build -- --configuration production`
-  - Publish Directory: `dist/grail-dashboard/browser`
-  - Rewrite rule SPA: `/*` -> `/index.html` (`Rewrite`)
-- **Cloudflare Pages**: stessi comandi di build e directory `dist/grail-dashboard/browser` (fallback SPA automatico).
-- **Backend CORS**: aggiungi l'origine HTTPS della dashboard pubblicata nella variabile d'ambiente `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` del backend (es. `https://<tua-dashboard>.onrender.com`).
+- **Root directory**: `src/Grail.Dashboard`
+- **Build command**: `npm run build:pages`
+- **Build output directory**: `dist/grail-dashboard/browser`
+- **Environment variables (non segrete)**:
+  - `NODE_VERSION` = `22` (anche dichiarato in `.node-version`)
+  - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com`
+- **Backend CORS (Render Free)**: imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, nessun wildcard).

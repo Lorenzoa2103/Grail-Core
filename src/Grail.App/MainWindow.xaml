@@ -404,6 +404,65 @@
                 </StackPanel>
             </Border>
         </Expander>
+        <Expander x:Name="StartupEmailExpander"
+                  Header="Email Informativa all'Accensione PC (Dashboard Cloudflare Pages — Opt-in)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <CheckBox x:Name="StartupEmailEnabledCheckBox" Margin="0,0,0,8"
+                              Content="Invia email con il link alla dashboard solo all'avvio automatico con Windows (--background, opt-in)" />
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Email destinatario:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="StartupEmailRecipientTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Link Dashboard HTTPS (Cloudflare Pages, senza chiavi):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="StartupEmailDashboardUrlTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Host SMTP (TLS/STARTTLS):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="StartupEmailSmtpHostTextBox" Height="26" Padding="6,3" Text="smtp.gmail.com" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Porta:" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="StartupEmailSmtpPortTextBox" Height="26" Padding="6,3" Text="587" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Utente SMTP (email mittente):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="StartupEmailSmtpUserTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="App Password / Password SMTP (solo DPAPI utente corrente o env GRAIL_STARTUP_EMAIL_SMTP_PASSWORD, mai in chiaro):"
+                               FontSize="11" Margin="0,0,0,2" />
+                    <PasswordBox x:Name="StartupEmailPasswordBox" Height="26" Padding="6,3" Margin="0,0,0,8" />
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button x:Name="SaveStartupEmailButton" Content="Salva impostazioni email"
+                                Padding="10,5" Margin="0,0,8,0" Click="SaveStartupEmailConfig_Click" />
+                        <Button x:Name="ClearStartupEmailPasswordButton" Content="Rimuovi password DPAPI"
+                                Padding="10,5" Margin="0,0,8,0" Click="ClearStartupEmailPassword_Click" />
+                        <Button x:Name="SendStartupEmailTestButton" Content="Invia email di test"
+                                Padding="10,5" Click="SendStartupEmailTest_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="StartupEmailStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Notifica email all'accensione disattivata (opt-in). Nessuna password in chiaro." />
+                </StackPanel>
+            </Border>
+        </Expander>
         </StackPanel>
 
         <DockPanel Grid.Row="4" Margin="0,0,0,8">
