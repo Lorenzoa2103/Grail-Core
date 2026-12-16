@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using Grail.Core.Background;
 using Grail.Core.Elevated;
 using Grail.Core.Policy;
 using Grail.Core.Settings;
@@ -15,7 +14,6 @@ public partial class WindowsSettingsSectionView : UserControl
     private ElevatedHelperClientService? _elevatedHelperService;
     private UiAutomationService? _uiAutomationService;
     private WindowsStartupManager? _startupManager;
-    private BackgroundServicesSupervisor? _backgroundSupervisor;
     private KillSwitch? _killSwitch;
 
     public WindowsSettingsSectionView()
@@ -28,19 +26,17 @@ public partial class WindowsSettingsSectionView : UserControl
         ElevatedHelperClientService elevatedHelperService,
         UiAutomationService uiAutomationService,
         WindowsStartupManager startupManager,
-        BackgroundServicesSupervisor backgroundSupervisor,
         KillSwitch killSwitch)
     {
         _settingsService = settingsService;
         _elevatedHelperService = elevatedHelperService;
         _uiAutomationService = uiAutomationService;
         _startupManager = startupManager;
-        _backgroundSupervisor = backgroundSupervisor;
         _killSwitch = killSwitch;
 
         StartupCheckBox.IsChecked = _startupManager.IsEnabled();
         StartupStatusText.Text = StartupCheckBox.IsChecked == true
-            ? "Avvio automatico attivo per il tuo account Windows."
+            ? "Avvio automatico in background attivo per il tuo account Windows."
             : "Avvio automatico disattivato.";
 
         SettingsComboBox.ItemsSource = ReversibleSettingsCatalog.All;
@@ -67,7 +63,7 @@ public partial class WindowsSettingsSectionView : UserControl
 
     private void StartupCheckBox_Click(object sender, RoutedEventArgs e)
     {
-        if (_startupManager is null || _backgroundSupervisor is null)
+        if (_startupManager is null)
         {
             return;
         }
@@ -75,12 +71,11 @@ public partial class WindowsSettingsSectionView : UserControl
         bool requested = StartupCheckBox.IsChecked == true;
         try
         {
-            bool startMinimized = _backgroundSupervisor.CurrentSettings.StartAppMinimized;
-            bool changed = _startupManager.SetEnabled(requested, startMinimized: startMinimized);
+            bool changed = _startupManager.SetEnabled(requested, startMinimized: true);
             if (changed)
             {
                 StartupStatusText.Text = requested
-                    ? $"Avvio automatico con Windows attivato{(startMinimized ? " (ridotto accanto all'orologio)" : string.Empty)}."
+                    ? "Avvio automatico con Windows attivato (Grail si avvia in background accanto all'orologio)."
                     : "Avvio automatico con Windows disattivato.";
             }
         }

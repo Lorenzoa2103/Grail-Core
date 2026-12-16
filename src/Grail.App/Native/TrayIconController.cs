@@ -1,21 +1,20 @@
-using Grail.Core.Background;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
 
 namespace Grail.App.Native;
 
 /// <summary>
-/// Manages the Windows system tray icon and context menu (Open/Hide, Kill Switch, Background status, Exit).
+/// Manages the Windows system tray icon and context menu (Open/Hide, Online Backend status, Kill Switch, Exit).
 /// </summary>
 public sealed class TrayIconController : IDisposable
 {
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripMenuItem _killSwitchItem;
-    private readonly WinForms.ToolStripMenuItem _servicesStatusItem;
+    private readonly WinForms.ToolStripMenuItem _onlineStatusItem;
     private bool _isKillSwitchEngaged;
     private bool _isMicrophoneActive;
-    private string _servicesShortStatus = "BG: OFF";
+    private string _onlineShortStatus = "Online: ...";
     private bool _disposed;
 
     public TrayIconController(
@@ -28,19 +27,19 @@ public sealed class TrayIconController : IDisposable
         var openItem = new WinForms.ToolStripMenuItem("Apri / Nascondi (Ctrl+Alt+G)");
         openItem.Click += (_, _) => onToggleWindow();
 
-        _servicesStatusItem = new WinForms.ToolStripMenuItem("Servizi: Backend OFF | Frontend OFF")
+        _onlineStatusItem = new WinForms.ToolStripMenuItem("Backend online: controllo...")
         {
             Enabled = false
         };
 
-        _killSwitchItem = new WinForms.ToolStripMenuItem("Kill Switch (STOP) (Ctrl+Alt+K)");
+        _killSwitchItem = new WinForms.ToolStripMenuItem("Stop emergenza (Ctrl+Alt+K)");
         _killSwitchItem.Click += (_, _) => onToggleKillSwitch();
 
         var exitItem = new WinForms.ToolStripMenuItem("Esci");
         exitItem.Click += (_, _) => onExit();
 
         _menu.Items.Add(openItem);
-        _menu.Items.Add(_servicesStatusItem);
+        _menu.Items.Add(_onlineStatusItem);
         _menu.Items.Add(_killSwitchItem);
         _menu.Items.Add(new WinForms.ToolStripSeparator());
         _menu.Items.Add(exitItem);
@@ -64,8 +63,8 @@ public sealed class TrayIconController : IDisposable
 
         _isKillSwitchEngaged = isEngaged;
         _killSwitchItem.Text = isEngaged
-            ? "Ripristina Agente (Ctrl+Alt+K)"
-            : "Kill Switch (STOP) (Ctrl+Alt+K)";
+            ? "Ripristina Grail (Ctrl+Alt+K)"
+            : "Stop emergenza (Ctrl+Alt+K)";
         RefreshTooltip();
     }
 
@@ -80,37 +79,37 @@ public sealed class TrayIconController : IDisposable
         RefreshTooltip();
     }
 
-    public void UpdateBackgroundServicesState(BackgroundSupervisorSnapshot snapshot)
+    public void UpdateOnlineBackendState(bool? isReachable)
     {
-        if (_disposed || snapshot is null)
+        if (_disposed)
         {
             return;
         }
 
-        string backendLabel = FormatShortState(snapshot.Backend.State);
-        string frontendLabel = FormatShortState(snapshot.Frontend.State);
-        _servicesStatusItem.Text = $"Servizi: Backend {backendLabel} (:{snapshot.Backend.Port}) | Frontend {frontendLabel} (:{snapshot.Frontend.Port})";
-        _servicesShortStatus = $"BE:{backendLabel} FE:{frontendLabel}";
+        string label = isReachable switch
+        {
+            true => "raggiungibile",
+            false => "non raggiungibile",
+            _ => "controllo..."
+        };
+
+        _onlineStatusItem.Text = $"Backend online: {label}";
+        _onlineShortStatus = isReachable switch
+        {
+            true => "Backend: OK",
+            false => "Backend: offline",
+            _ => "Backend: ..."
+        };
         RefreshTooltip();
     }
-
-    private static string FormatShortState(BackgroundServiceState state) => state switch
-    {
-        BackgroundServiceState.Running => "ON",
-        BackgroundServiceState.Starting => "...",
-        BackgroundServiceState.Restarting => "RIAVVIO",
-        BackgroundServiceState.Crashed => "CRASH",
-        BackgroundServiceState.StoppedByKillSwitch => "STOP",
-        _ => "OFF"
-    };
 
     private void RefreshTooltip()
     {
         string text = _isKillSwitchEngaged
-            ? "Grail — BLOCCATO (Kill Switch)"
+            ? "Grail — BLOCCATO (Stop emergenza)"
             : _isMicrophoneActive
                 ? "Grail — MICROFONO ATTIVO"
-                : $"Grail ({_servicesShortStatus})";
+                : $"Grail ({_onlineShortStatus})";
 
         // Windows NotifyIcon.Text allows at most 63 characters.
         _notifyIcon.Text = text.Length <= 63 ? text : text[..63];

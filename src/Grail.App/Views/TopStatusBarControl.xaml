@@ -51,19 +51,19 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
 
-                <Border x:Name="FrontendPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                <Border x:Name="AppPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
                         Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="FrontendDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
-                        <TextBlock x:Name="FrontendLabel" Text="Dashboard" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Ellipse x:Name="AppDot" Width="8" Height="8" Fill="#22C55E" Margin="0,0,6,0" />
+                        <TextBlock x:Name="AppLabel" Text="App" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
                 <Border x:Name="BackendPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
                         Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="BackendDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
-                        <TextBlock x:Name="BackendLabel" Text="Server" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Ellipse x:Name="BackendDot" Width="8" Height="8" Fill="#F59E0B" Margin="0,0,6,0" />
+                        <TextBlock x:Name="BackendLabel" Text="Backend online" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 

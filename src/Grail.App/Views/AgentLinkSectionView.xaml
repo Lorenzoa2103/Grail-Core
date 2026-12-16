@@ -116,7 +116,7 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Indirizzo server:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                             <TextBox x:Name="AgentLinkUrlTextBox" Height="32" Padding="8,4"
-                                     ToolTip="Indirizzo del server Grail (es. http://localhost:5080 oppure il tuo indirizzo HTTPS su Render)." />
+                                     ToolTip="Indirizzo HTTPS del tuo backend online su Render (es. https://grail-backend.onrender.com)." />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Nome di questo PC:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />

@@ -68,7 +68,7 @@ public partial class GuideWindow : FluentWindow
         3. AGY (Codice): chiedi ad Antigravity CLI di scrivere codice o rispondere a domande tecniche solo nelle cartelle autorizzate, sempre con conferma prima dell'avvio.
         4. Muse / AgentLink: invia riepiloghi sicuri del PC a Muse (Adolf Muser) e controlla eventuali indicazioni in arrivo (mai eseguite senza il tuo consenso).
         5. Impostazioni Windows: modifica impostazioni sicure del tuo account con possibilità di annullare l'ultima modifica, gestisci l'avvio con Windows, i servizi e l'ispezione delle finestre.
-        6. Frontend (Dashboard): apri la dashboard web, gestisci i servizi in background e l'email informativa all'accensione del PC.
+        6. Dashboard Web: apri la dashboard online su Cloudflare Pages e verifica il collegamento con il backend online su Render.
 
         PALLINI IN ALTO:
         - Verde: attivo e pronto.
