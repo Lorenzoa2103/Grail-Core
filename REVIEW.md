@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 4 — Function calling read-only (2026-12-16)
+- Va bene: registry chiuso con 3 strumenti tipizzati di sola lettura (stato sistema, processi, servizi), nessuna shell libera e strumenti non consentiti bloccati (test su run_powershell), loop function calling limitato a 4 round, output redatti (chiave attiva, pattern AIza, Bearer, assegnazioni segrete) e troncati a 4000 caratteri prima di tornare al modello, tool audit con soli metadati, 24/24 test riportati.
+- Da correggere: niente di bloccante. Resta la verifica live di Lorenzo in UI (function calling provato solo con stub HTTP): domanda tipo «che processi stanno consumando di più?» e conferma che gli strumenti vengano davvero chiamati.
+- Prossimo task consigliato: Task 5, policy engine v1: livelli di rischio per strumento, conferma esplicita per azioni rischiose, kill switch globale, ogni decisione in audit. Branch task/5-policy-engine da master aggiornato.
+- Verdetto: approvato, merge a Lorenzo dopo la prova live.
+
 ## Revisione task 3 — Chat WPF + SQLite + audit (2026-12-16)
 - Va bene: SQLite locale fuori dal repo in %LOCALAPPDATA%, query parametrizzate, audit con soli metadati (mai chiave o contenuti), Core resta net10.0 senza WPF, riuso integrale di errori/redazione del Task 2, chaining previous_interaction_id, 17/17 test riportati inclusi persistenza tra riaperture e audit senza segreti. Test live del Task 2 confermato da Lorenzo.
 - Da correggere: niente di bloccante. Nota consapevole: con previous_interaction_id la conversazione è conservata lato Google per il chaining (il test connessione resta store:false); accettabile per uso personale, da ricordare quando si farà il report/recovery. GUI non avviata in headless: Lorenzo la prova al merge.
