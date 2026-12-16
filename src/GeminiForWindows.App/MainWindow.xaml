@@ -108,7 +108,66 @@
             </Border>
         </Expander>
 
-        <Expander x:Name="AgentLinkExpander" Grid.Row="2"
+        <Expander x:Name="AntigravityExpander" Grid.Row="2"
+                  Header="Antigravity CLI (agy) — Compiti di Codice (Opt-in, Permessi Stretti)"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <CheckBox x:Name="AgyEnabledCheckBox" Margin="0,0,0,8"
+                              Content="Abilita Antigravity CLI (agy) — opt-in esplicito con conferma locale obbligatoria" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Percorso assoluto eseguibile agy (es. C:\...\agy.exe, mai shell/PATH):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgyExecutableTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Timeout (5..600s):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgyTimeoutTextBox" Height="26" Padding="6,3" Text="120" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Workspace di progetto in allowlist (un percorso assoluto per riga):" FontSize="11" Margin="0,0,0,2" />
+                    <TextBox x:Name="AgyWorkspacesTextBox" Height="52" Padding="6,3" Margin="0,0,0,8"
+                             AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveAgyConfigButton" Content="Salva Configurazione agy"
+                                Padding="10,5" Margin="0,0,8,0" Click="SaveAgyConfig_Click" />
+                    </WrapPanel>
+
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Compito di codice per agy (lavora solo nel primo workspace in allowlist):" FontSize="11" Margin="0,0,0,2" />
+                            <TextBox x:Name="AgyPromptTextBox" Height="26" Padding="6,3" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Modalità:" FontSize="11" Margin="0,0,0,2" />
+                            <ComboBox x:Name="AgyModeComboBox" Height="26" SelectedIndex="0">
+                                <ComboBoxItem Content="code" />
+                                <ComboBoxItem Content="ask" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button x:Name="RunAgyTaskButton" Content="Esegui agy (con Conferma)"
+                                Padding="10,5" Click="RunAgyTask_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" Foreground="#333333" FontSize="12"
+                               Text="Antigravity CLI (agy) disattivata (opt-in)." />
+<Expander x:Name="AgentLinkExpander" Grid.Row="2"
                   Header="Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)"
                   Margin="0,0,0,10">
             <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">

@@ -2,6 +2,11 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 16 — Antigravity CLI (2026-12-16)
+- Va bene: opt-in con allowlist vuote di default, guard fail-closed su eseguibile e workspace con blocco shell/symlink/traversal, ArgumentList tipizzati mai shell libera, conferma locale obbligatoria DestructiveOrAdmin, timeout con kill albero processi, kill switch in-process e cross-process, output redatto/troncato, audit soli metadati, 79/79 test riportati. Fase 4 chiusa con i merge di Task 15 e 16.
+- Da correggere: niente di bloccante nel codice. Attenzione ai merge: Task 15 in conflitto e Task 16 partito prima del merge del 15, verificare PROGRESS/REVIEW/TASKS e MainWindow/SqliteChatStore dopo la risoluzione, non mergiare alla cieca.
+- Prossimo task consigliato: Fase 5, Task 17 impostazioni Windows reversibili con undo, solo operazioni da lista chiusa con valore precedente salvato.
+- Verdetto: approvato, merge a Lorenzo dopo verifica post-conflitti.
 ## Revisione task 15 — Ponte AgentLink (2026-12-16)
 - Va bene: opt-in spento di default con 0 chiamate HTTP, guardia outbound che blocca chiaro e segreti prima di ogni richiesta, solo polling in uscita nessuna porta in ascolto, indicazioni in entrata trattate come dati non fidati e mai eseguite senza policy e conferma locale, kill switch rispettato, revoca chiave remota+locale, audit soli metadati, 73/73 test riportati.
 - Da correggere: niente di bloccante. Verificare in TASKS.md lo stato del Task 14 (done) al merge, dopo il merge conflict precedente.

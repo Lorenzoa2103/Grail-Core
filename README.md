@@ -197,3 +197,14 @@ Il progetto `src/GeminiForWindows.McpServer` espone gli stessi 11 strumenti tipi
    }
    ```
    Per forzare la modalità solo lettura senza finestre di conferma (fail-closed su `start_app` e `kill_process`), usa `"args": ["--stdio", "--read-only"]`.
+
+## Antigravity CLI (`agy`) per compiti di codice (Task 16)
+
+Integrazione opt-in con permessi stretti per affidare compiti di codice ad Antigravity CLI (`agy`) dall'app WPF (expander **Antigravity CLI (`agy`)**) oppure dallo strumento tipizzato `run_antigravity_cli`:
+
+- **Opt-in e allowlist esplicita (fail-closed)**: disattivata di default (`%LOCALAPPDATA%\GeminiForWindows\antigravity_cli_config.json`). Richiede percorso assoluto esplicito del binario `agy.exe`/`agy` (nessuna risoluzione via `PATH`, shell `cmd`/`powershell`/`pwsh`/`bash` esplicitamente vietate) e elenco esplicito delle cartelle di progetto consentite.
+- **Confine stretto del progetto**: nessun lavoro fuori dai workspace in allowlist; blocco traversal (`..`), sottocartelle assolute e symlink/junction che puntano fuori dal progetto.
+- **Nessuna shell libera**: esecuzione diretta con `UseShellExecute = false` e argomenti passati esclusivamente tramite `ProcessStartInfo.ArgumentList` (`chat --mode <code|ask> --workspace <dir> --prompt <prompt>`).
+- **Conferma locale obbligatoria**: `run_antigravity_cli` è classificato `DestructiveOrAdmin`; ogni avvio (da UI o da chat/voce) richiede conferma locale esplicita tramite `PolicyEngine` con anteprima redatta.
+- **Timeout + Kill Switch globale**: timeout configurabile (`5..600s`, default `120s`) e Kill Switch globale (in-process + `SharedKillSwitchState` cross-process) terminano immediatamente l'intero albero processi (`Process.Kill(entireProcessTree: true)`).
+- **Output e audit sicuri**: stdout/stderr catturati in modo limitato, redatti (`SecretRedactor` + `ToolOutputSanitizer` + PEM) e troncati; tabella SQLite `antigravity_cli_audit_log` con soli metadati (mai prompt, output, percorsi utente completi o segreti).

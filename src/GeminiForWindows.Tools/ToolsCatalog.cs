@@ -1,3 +1,4 @@
+using GeminiForWindows.Core.Antigravity;
 using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Tools.Actions;
@@ -17,7 +18,9 @@ public static class ToolsCatalog
             new ListServicesTool()
         ]);
 
-    public static ToolRegistry CreateDefaultRegistry(SystemSnapshotService? snapshotService = null)
+    public static ToolRegistry CreateDefaultRegistry(
+        SystemSnapshotService? snapshotService = null,
+        AntigravityCliService? antigravityCliService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -36,6 +39,11 @@ public static class ToolsCatalog
             tools.Add(new CaptureSystemSnapshotTool(snapshotService));
             tools.Add(new CompareSystemSnapshotsTool(snapshotService));
             tools.Add(new VerifySnapshotChainTool(snapshotService));
+        }
+
+        if (antigravityCliService is not null)
+        {
+            tools.Add(new RunAntigravityCliTool(antigravityCliService));
         }
 
         return new ToolRegistry(tools);

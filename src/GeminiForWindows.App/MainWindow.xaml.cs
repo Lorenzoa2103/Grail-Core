@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using GeminiForWindows.App.Native;
+using GeminiForWindows.Core.Antigravity;
 using GeminiForWindows.Core.AgentLink;
 using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
@@ -51,7 +52,8 @@ public partial class MainWindow : Window
     private readonly SystemSnapshotService _snapshotService;
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
-    private readonly AgentLinkBridgeService _agentLinkService;
+    private readonly AntigravityCliService _antigravityCliService;
+private readonly AgentLinkBridgeService _agentLinkService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly SharedKillSwitchState _sharedKillSwitch = new();
@@ -84,7 +86,15 @@ public partial class MainWindow : Window
 
         killSwitch.StateChanged += (_, engaged) => _sharedKillSwitch.SetEngaged(engaged);
         var policyEngine = new PolicyEngine(killSwitch, new WpfConfirmationHandler(this));
-        _agentLinkService = new AgentLinkBridgeService(
+        _antigravityCliService = new AntigravityCliService(
+            new AntigravityCliConfigStore(),
+            new ProcessTreeAntigravityRunner(_sharedKillSwitch),
+            policyEngine,
+            chatStore,
+            sharedKillSwitch: _sharedKillSwitch,
+            activeApiKeyProvider: () => _keyStore.ResolveApiKey().ApiKey);
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService, _antigravityCliService);
+_agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
             new HttpAgentLinkTransport(SharedHttpClient),
             policyEngine,
@@ -92,7 +102,6 @@ public partial class MainWindow : Window
             activeSecretsProvider: CollectActiveLocalSecrets);
         _agentLinkService.RepliesPolled += (_, pollResult) =>
             Dispatcher.BeginInvoke(() => UpdateAgentLinkRepliesUi(pollResult));
-        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService);
         _chatService = new ChatService(
             _keyStore,
             geminiClient,
@@ -127,7 +136,8 @@ public partial class MainWindow : Window
 
         bool isKeyConfigured = RefreshStatus();
         RefreshSyncUiState();
-        RefreshAgentLinkUiState();
+        RefreshAntigravityUiState();
+RefreshAgentLinkUiState();
         _agentLinkService.StartAutoPolling();
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
@@ -1006,6 +1016,82 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RefreshAntigravityUiState()
+    {
+        AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
+        AgyEnabledCheckBox.IsChecked = settings.Enabled;
+        AgyExecutableTextBox.Text = settings.ExecutablePath;
+        AgyTimeoutTextBox.Text = settings.DefaultTimeoutSeconds.ToString();
+        AgyWorkspacesTextBox.Text = string.Join(Environment.NewLine, settings.EffectiveAllowedWorkspaces);
+        AgyStatusText.Text = settings.Enabled
+            ? $"Antigravity CLI attiva (allowlist: {settings.EffectiveAllowedWorkspaces.Count} workspace, timeout {settings.DefaultTimeoutSeconds}s)."
+            : "Antigravity CLI (agy) disattivata (opt-in).";
+    }
+
+    private void SaveAgyConfig_Click(object sender, RoutedEventArgs e)
+    {
+        int timeout = int.TryParse(AgyTimeoutTextBox.Text.Trim(), out int parsed)
+            ? parsed
+            : AntigravityCliDefaults.DefaultTimeoutSeconds;
+
+        string[] workspaces = AgyWorkspacesTextBox.Text
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        AntigravityCliSettings saved = _antigravityCliService.SaveSettings(new AntigravityCliSettings(
+            Enabled: AgyEnabledCheckBox.IsChecked == true,
+            ExecutablePath: AgyExecutableTextBox.Text.Trim(),
+            AllowedWorkspaces: workspaces,
+            DefaultTimeoutSeconds: timeout));
+
+        RefreshAntigravityUiState();
+        AgyStatusText.Text = saved.Enabled
+            ? $"Configurazione agy salvata ({saved.EffectiveAllowedWorkspaces.Count} workspace in allowlist, timeout {saved.DefaultTimeoutSeconds}s)."
+            : "Configurazione agy salvata (disattivata).";
+    }
+
+    private async void RunAgyTask_Click(object sender, RoutedEventArgs e)
+    {
+        string prompt = AgyPromptTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            AgyStatusText.Text = "Inserisci un prompt per Antigravity CLI.";
+            return;
+        }
+
+        AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
+        string workspace = settings.EffectiveAllowedWorkspaces.FirstOrDefault() ?? string.Empty;
+        string modeText = (AgyModeComboBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() ?? "code";
+        AntigravityTaskMode mode = string.Equals(modeText, "ask", StringComparison.OrdinalIgnoreCase)
+            ? AntigravityTaskMode.Ask
+            : AntigravityTaskMode.Code;
+
+        RunAgyTaskButton.IsEnabled = false;
+        AgyStatusText.Text = "Avvio Antigravity CLI in attesa di conferma locale...";
+        try
+        {
+            AntigravityCliResult result = await _antigravityCliService.RunTaskAsync(
+                new AntigravityCliRequest(
+                    Prompt: prompt,
+                    WorkspacePath: workspace,
+                    Mode: mode,
+                    TriggerSource: "ui"));
+
+            if (result.IsSuccess)
+            {
+                string preview = string.IsNullOrWhiteSpace(result.Output) ? "(nessun output)" : result.Output;
+                AgyStatusText.Text = $"OK ({result.WorkspaceName}, {result.DurationMs} ms{(result.WasTruncated ? ", troncato" : "")}): {preview}";
+            }
+            else
+            {
+                AgyStatusText.Text = $"Bloccato/Errore ({result.Outcome}): {result.ErrorMessage}";
+            }
+        }
+        finally
+        {
+            RunAgyTaskButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
     private void SetChatInputEnabled(bool enabled)
     {
         bool allow = enabled && !_chatService.KillSwitch.IsEngaged;
@@ -1014,6 +1100,7 @@ public partial class MainWindow : Window
         MessageInputBox.IsEnabled = allow;
         TestConnectionButton.IsEnabled = allow;
         VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        RunAgyTaskButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
     }
 
     private sealed class WpfConfirmationHandler(Window owner) : IActionConfirmationHandler
