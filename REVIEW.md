@@ -2,6 +2,11 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 15 — Ponte AgentLink (2026-12-16)
+- Va bene: opt-in spento di default con 0 chiamate HTTP, guardia outbound che blocca chiaro e segreti prima di ogni richiesta, solo polling in uscita nessuna porta in ascolto, indicazioni in entrata trattate come dati non fidati e mai eseguite senza policy e conferma locale, kill switch rispettato, revoca chiave remota+locale, audit soli metadati, 73/73 test riportati.
+- Da correggere: niente di bloccante. Verificare in TASKS.md lo stato del Task 14 (done) al merge, dopo il merge conflict precedente.
+- Prossimo task consigliato: Task 16 chiamata ad Antigravity CLI (agy) per compiti di codice con permessi stretti: workspace limitato, timeout, kill switch, audit, nessuna esecuzione fuori dal repo del progetto.
+
 ## Revisione task 14 — Server MCP locale (2026-12-16)
 - Va bene: trasporto solo stdio, nessuna porta di rete; stessi registry chiuso, policy fail-closed, conferme con default No e kill switch condiviso cross-process con l'app; output redatti e troncati come nel function calling; audit MCP con soli metadati; modalità read-only/deny fail-closed; 71/71 test riportati e smoke end-to-end via pipe.
 - Da correggere: niente di bloccante. Collegamento live da Antigravity e dialogo di conferma interattivo a Lorenzo.

@@ -25,7 +25,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 4 — Collegamenti
 - [x] 14. `done` — Server MCP che espone gli strumenti PC ad Antigravity.
-- [ ] 15. `todo` — Ponte AgentLink con Adolf Muser (report in uscita, indicazioni in entrata).
+- [ ] 15. `review` — Ponte AgentLink con Adolf Muser (report in uscita, indicazioni in entrata).
 - [ ] 16. `todo` — Chiamata ad Antigravity CLI (`agy`) per compiti di codice, con permessi stretti.
 
 ## Fase 5 — Potenza con cautela
