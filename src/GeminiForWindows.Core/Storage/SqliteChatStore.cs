@@ -1,0 +1,356 @@
+using System.Globalization;
+using GeminiForWindows.Core.Gemini;
+using Microsoft.Data.Sqlite;
+
+namespace GeminiForWindows.Core.Storage;
+
+public sealed record ChatConversation(
+    string Id,
+    string Title,
+    string? LastInteractionId,
+    DateTimeOffset CreatedUtc,
+    DateTimeOffset UpdatedUtc);
+
+public sealed record ChatMessage(
+    long Id,
+    string ConversationId,
+    string Role,
+    string Content,
+    string? Model,
+    DateTimeOffset CreatedUtc);
+
+public sealed record ApiAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string Operation,
+    string Model,
+    bool IsSuccess,
+    int? HttpStatusCode,
+    string ErrorKind,
+    string Summary);
+
+/// <summary>
+/// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
+/// </summary>
+public sealed class SqliteChatStore
+{
+    private readonly string _connectionString;
+
+    public string DatabasePath { get; }
+
+    public SqliteChatStore(string? databasePath = null)
+    {
+        DatabasePath = string.IsNullOrWhiteSpace(databasePath)
+            ? GetDefaultDatabasePath()
+            : databasePath;
+
+        string? directory = Path.GetDirectoryName(DatabasePath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        _connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = DatabasePath,
+            Pooling = false
+        }.ToString();
+
+        InitializeSchema();
+    }
+
+    public ChatConversation CreateConversation(string? title = null)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        string effectiveTitle = string.IsNullOrWhiteSpace(title) ? "Nuova chat" : title.Trim();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        string nowIso = now.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO conversations (id, title, last_interaction_id, created_utc, updated_utc)
+            VALUES ($id, $title, NULL, $created, $updated);
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$title", effectiveTitle);
+        cmd.Parameters.AddWithValue("$created", nowIso);
+        cmd.Parameters.AddWithValue("$updated", nowIso);
+        cmd.ExecuteNonQuery();
+
+        return new ChatConversation(id, effectiveTitle, null, now, now);
+    }
+
+    public ChatConversation? GetLatestConversation()
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, title, last_interaction_id, created_utc, updated_utc
+            FROM conversations
+            ORDER BY updated_utc DESC, rowid DESC
+            LIMIT 1;
+            """;
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadConversation(reader) : null;
+    }
+
+    public ChatConversation? GetConversation(string conversationId)
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, title, last_interaction_id, created_utc, updated_utc
+            FROM conversations
+            WHERE id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", conversationId);
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadConversation(reader) : null;
+    }
+
+    public ChatMessage AddMessage(string conversationId, string role, string content, string? model = null)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId))
+        {
+            throw new ArgumentException("Conversation ID obbligatorio.", nameof(conversationId));
+        }
+
+        if (role is not ("user" or "model"))
+        {
+            throw new ArgumentException("Ruolo non valido: usare 'user' o 'model'.", nameof(role));
+        }
+
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new ArgumentException("Contenuto messaggio obbligatorio.", nameof(content));
+        }
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        string nowIso = now.ToString("O", CultureInfo.InvariantCulture);
+        string cleanContent = content.Trim();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteTransaction tx = connection.BeginTransaction();
+
+        long id;
+        using (SqliteCommand insert = connection.CreateCommand())
+        {
+            insert.Transaction = tx;
+            insert.CommandText = """
+                INSERT INTO chat_messages (conversation_id, role, content, model, created_utc)
+                VALUES ($convId, $role, $content, $model, $created);
+                SELECT last_insert_rowid();
+                """;
+            insert.Parameters.AddWithValue("$convId", conversationId);
+            insert.Parameters.AddWithValue("$role", role);
+            insert.Parameters.AddWithValue("$content", cleanContent);
+            insert.Parameters.AddWithValue("$model", (object?)model ?? DBNull.Value);
+            insert.Parameters.AddWithValue("$created", nowIso);
+            id = (long)(insert.ExecuteScalar() ?? 0L);
+        }
+
+        using (SqliteCommand update = connection.CreateCommand())
+        {
+            update.Transaction = tx;
+            update.CommandText = """
+                UPDATE conversations
+                SET updated_utc = $updated
+                WHERE id = $convId;
+                """;
+            update.Parameters.AddWithValue("$updated", nowIso);
+            update.Parameters.AddWithValue("$convId", conversationId);
+            update.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return new ChatMessage(id, conversationId, role, cleanContent, model, now);
+    }
+
+    public void UpdateLastInteractionId(string conversationId, string? interactionId)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE conversations
+            SET last_interaction_id = $interactionId, updated_utc = $updated
+            WHERE id = $convId;
+            """;
+        cmd.Parameters.AddWithValue("$interactionId", (object?)interactionId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$updated", nowIso);
+        cmd.Parameters.AddWithValue("$convId", conversationId);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ChatMessage> GetMessages(string conversationId)
+    {
+        var messages = new List<ChatMessage>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, conversation_id, role, content, model, created_utc
+            FROM chat_messages
+            WHERE conversation_id = $convId
+            ORDER BY id ASC;
+            """;
+        cmd.Parameters.AddWithValue("$convId", conversationId);
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            messages.Add(new ChatMessage(
+                Id: reader.GetInt64(0),
+                ConversationId: reader.GetString(1),
+                Role: reader.GetString(2),
+                Content: reader.GetString(3),
+                Model: reader.IsDBNull(4) ? null : reader.GetString(4),
+                CreatedUtc: DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
+        }
+
+        return messages;
+    }
+
+    public void AppendAuditEntry(
+        string operation,
+        string model,
+        bool isSuccess,
+        int? httpStatusCode,
+        GeminiConnectionErrorKind errorKind)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        string safeSummary = FormatSafeAuditSummary(isSuccess, errorKind, httpStatusCode);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO api_audit_log (timestamp_utc, operation, model, is_success, http_status_code, error_kind, summary)
+            VALUES ($ts, $op, $model, $ok, $status, $errKind, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$model", model);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$status", (object?)httpStatusCode ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$errKind", errorKind.ToString());
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ApiAuditEntry> GetRecentAuditEntries(int limit = 20)
+    {
+        var entries = new List<ApiAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, model, is_success, http_status_code, error_kind, summary
+            FROM api_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ApiAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                Model: reader.GetString(3),
+                IsSuccess: reader.GetInt32(4) == 1,
+                HttpStatusCode: reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                ErrorKind: reader.GetString(6),
+                Summary: reader.GetString(7)));
+        }
+
+        return entries;
+    }
+
+    private void InitializeSchema()
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            PRAGMA journal_mode=WAL;
+            PRAGMA foreign_keys=ON;
+
+            CREATE TABLE IF NOT EXISTS conversations (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                last_interaction_id TEXT NULL,
+                created_utc TEXT NOT NULL,
+                updated_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                model TEXT NULL,
+                created_utc TEXT NOT NULL,
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_chat_messages_conv
+                ON chat_messages(conversation_id, id);
+
+            CREATE TABLE IF NOT EXISTS api_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                model TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                http_status_code INTEGER NULL,
+                error_kind TEXT NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_api_audit_log_ts
+                ON api_audit_log(timestamp_utc DESC, id DESC);
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    private SqliteConnection OpenConnection()
+    {
+        var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        return connection;
+    }
+
+    private static ChatConversation ReadConversation(SqliteDataReader reader) =>
+        new(
+            Id: reader.GetString(0),
+            Title: reader.GetString(1),
+            LastInteractionId: reader.IsDBNull(2) ? null : reader.GetString(2),
+            CreatedUtc: DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            UpdatedUtc: DateTimeOffset.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+
+    private static string FormatSafeAuditSummary(
+        bool isSuccess,
+        GeminiConnectionErrorKind errorKind,
+        int? httpStatusCode)
+    {
+        if (isSuccess)
+        {
+            return httpStatusCode is int okCode ? $"OK (HTTP {okCode})" : "OK";
+        }
+
+        return httpStatusCode is int code
+            ? $"{errorKind} (HTTP {code})"
+            : errorKind.ToString();
+    }
+
+    private static string GetDefaultDatabasePath()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(localAppData, "GeminiForWindows", "geminiforwindows.db");
+    }
+}

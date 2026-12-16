@@ -1,7 +1,11 @@
-﻿using System.Net.Http;
+﻿using System.Collections.ObjectModel;
+using System.Net.Http;
 using System.Windows;
+using System.Windows.Input;
+using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
+using GeminiForWindows.Core.Storage;
 using GeminiForWindows.Tools.Security;
 
 namespace GeminiForWindows.App;
@@ -10,21 +14,30 @@ public partial class MainWindow : Window
 {
     private static readonly HttpClient SharedHttpClient = new()
     {
-        Timeout = TimeSpan.FromSeconds(20)
+        Timeout = TimeSpan.FromSeconds(30)
     };
 
     private readonly GeminiApiKeyStore _keyStore;
-    private readonly GeminiClient _geminiClient;
+    private readonly ChatService _chatService;
+    private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
+    private string _activeConversationId = string.Empty;
 
     public MainWindow()
     {
         InitializeComponent();
         _keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
-        _geminiClient = new GeminiClient(SharedHttpClient);
-        RefreshStatus();
+        var geminiClient = new GeminiClient(SharedHttpClient);
+        var chatStore = new SqliteChatStore();
+        _chatService = new ChatService(_keyStore, geminiClient, chatStore);
+
+        MessagesList.ItemsSource = _messages;
+
+        bool isKeyConfigured = RefreshStatus();
+        ConfigExpander.IsExpanded = !isKeyConfigured;
+        LoadActiveConversation();
     }
 
-    private void RefreshStatus()
+    private bool RefreshStatus()
     {
         ModelText.Text = $"Modello attivo: {_keyStore.ResolveModel()}";
 
@@ -37,11 +50,39 @@ public partial class MainWindow : Window
                 ApiKeySource.Dpapi => "Origine chiave: DPAPI utente corrente (%LOCALAPPDATA%\\GeminiForWindows)",
                 _ => "Origine chiave: Non configurata"
             };
+            return resolution.IsConfigured;
         }
         catch (InvalidOperationException ex)
         {
             KeySourceText.Text = "Origine chiave: Errore DPAPI";
-            StatusText.Text = ex.Message;
+            ConfigStatusText.Text = ex.Message;
+            return false;
+        }
+    }
+
+    private void LoadActiveConversation()
+    {
+        ChatConversation conversation = _chatService.EnsureActiveConversation();
+        _activeConversationId = conversation.Id;
+        ReloadMessages();
+    }
+
+    private void ReloadMessages()
+    {
+        _messages.Clear();
+        foreach (ChatMessage msg in _chatService.GetMessages(_activeConversationId))
+        {
+            _messages.Add(ChatMessageViewItem.From(msg));
+        }
+
+        ScrollToLatestMessage();
+    }
+
+    private void ScrollToLatestMessage()
+    {
+        if (_messages.Count > 0)
+        {
+            MessagesList.ScrollIntoView(_messages[^1]);
         }
     }
 
@@ -52,45 +93,110 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrWhiteSpace(rawKey))
         {
-            StatusText.Text = "Inserisci una chiave API valida prima di salvare in DPAPI.";
+            ConfigStatusText.Text = "Inserisci una chiave API valida prima di salvare in DPAPI.";
             return;
         }
 
         _keyStore.SaveToDpapi(rawKey);
         RefreshStatus();
-        StatusText.Text = "Chiave salvata in DPAPI per l'utente corrente (fuori dal repository).";
+        ConfigStatusText.Text = "Chiave salvata in DPAPI per l'utente corrente (fuori dal repository).";
     }
 
     private void ClearDpapi_Click(object sender, RoutedEventArgs e)
     {
         _keyStore.ClearDpapi();
         RefreshStatus();
-        StatusText.Text = "Eventuale chiave salvata in DPAPI rimossa.";
+        ConfigStatusText.Text = "Eventuale chiave salvata in DPAPI rimossa.";
     }
 
     private async void TestConnection_Click(object sender, RoutedEventArgs e)
     {
         TestConnectionButton.IsEnabled = false;
-        StatusText.Text = "Test di connessione free tier in corso...";
+        ConfigStatusText.Text = "Test di connessione free tier in corso...";
 
         try
         {
-            ApiKeyResolution resolution = _keyStore.ResolveApiKey();
-            string model = _keyStore.ResolveModel();
-            GeminiConnectionResult result = await _geminiClient.TestConnectionAsync(resolution.ApiKey, model);
-
-            StatusText.Text = string.IsNullOrWhiteSpace(result.ReplyPreview)
+            GeminiConnectionResult result = await _chatService.TestConnectionAsync();
+            ConfigStatusText.Text = string.IsNullOrWhiteSpace(result.ReplyPreview)
                 ? result.Message
                 : $"{result.Message} Risposta: {result.ReplyPreview}";
-        }
-        catch (InvalidOperationException ex)
-        {
-            StatusText.Text = ex.Message;
         }
         finally
         {
             TestConnectionButton.IsEnabled = true;
             RefreshStatus();
         }
+    }
+
+    private void NewChat_Click(object sender, RoutedEventArgs e)
+    {
+        ChatConversation conversation = _chatService.StartNewConversation();
+        _activeConversationId = conversation.Id;
+        _messages.Clear();
+        ChatStatusText.Text = "Nuova conversazione avviata.";
+        MessageInputBox.Focus();
+    }
+
+    private void MessageInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            e.Handled = true;
+            if (SendButton.IsEnabled)
+            {
+                SendMessage_Click(sender, e);
+            }
+        }
+    }
+
+    private async void SendMessage_Click(object sender, RoutedEventArgs e)
+    {
+        string text = MessageInputBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        SetChatInputEnabled(false);
+        MessageInputBox.Clear();
+        ChatStatusText.Text = "Invio in corso...";
+
+        try
+        {
+            ChatTurnResult turn = await _chatService.SendMessageAsync(_activeConversationId, text);
+            _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
+            if (turn.AssistantMessage is not null)
+            {
+                _messages.Add(ChatMessageViewItem.From(turn.AssistantMessage));
+            }
+
+            ScrollToLatestMessage();
+            ChatStatusText.Text = turn.ApiResult.Message;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            ChatStatusText.Text = ex.Message;
+        }
+        finally
+        {
+            SetChatInputEnabled(true);
+            RefreshStatus();
+            MessageInputBox.Focus();
+        }
+    }
+
+    private void SetChatInputEnabled(bool enabled)
+    {
+        SendButton.IsEnabled = enabled;
+        NewChatButton.IsEnabled = enabled;
+        MessageInputBox.IsEnabled = enabled;
+    }
+
+    private sealed record ChatMessageViewItem(string RoleLabel, string TimestampText, string Content)
+    {
+        public static ChatMessageViewItem From(ChatMessage message) => new(
+            RoleLabel: message.Role == "user" ? "Tu" : $"Gemini ({message.Model ?? "model"})",
+            TimestampText: message.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"),
+            Content: message.Content);
     }
 }

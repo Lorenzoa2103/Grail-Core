@@ -4,31 +4,90 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="GeminiForWindows" Height="480" Width="760"
+        Title="GeminiForWindows" Height="680" Width="900"
+        MinHeight="500" MinWidth="680"
         WindowStartupLocation="CenterScreen">
-    <StackPanel Margin="24">
-        <TextBlock Text="GeminiForWindows — Configurazione API Gemini (Fase 0)"
-                   FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <TextBlock x:Name="KeySourceText" Margin="0,0,0,4" />
-        <TextBlock x:Name="ModelText" Margin="0,0,0,16" />
+        <Expander x:Name="ConfigExpander" Grid.Row="0"
+                  Header="Configurazione API Gemini &amp; Test Connessione"
+                  Margin="0,0,0,10">
+            <Border BorderBrush="#D0D0D0" BorderThickness="1" Padding="12" Margin="0,6,0,0" Background="#FAFAFA">
+                <StackPanel>
+                    <TextBlock x:Name="KeySourceText" Margin="0,0,0,2" />
+                    <TextBlock x:Name="ModelText" Margin="0,0,0,8" />
 
-        <TextBlock Text="Chiave API Google AI Studio (salvata cifrata con DPAPI utente corrente, mai nel repo):"
-                   Margin="0,0,0,6" />
-        <PasswordBox x:Name="ApiKeyPasswordBox" Height="30" Padding="6,4" Margin="0,0,0,10" />
+                    <TextBlock Text="Chiave API Google AI Studio (cifrata con DPAPI utente corrente, mai nel repo):"
+                               Margin="0,0,0,4" />
+                    <PasswordBox x:Name="ApiKeyPasswordBox" Height="28" Padding="6,3" Margin="0,0,0,8" />
 
-        <WrapPanel Margin="0,0,0,16">
-            <Button x:Name="SaveDpapiButton" Content="Salva in DPAPI"
-                    Padding="12,6" Margin="0,0,8,0" Click="SaveDpapi_Click" />
-            <Button x:Name="ClearDpapiButton" Content="Rimuovi DPAPI"
-                    Padding="12,6" Margin="0,0,8,0" Click="ClearDpapi_Click" />
-            <Button x:Name="TestConnectionButton" Content="Testa connessione Free Tier"
-                    Padding="12,6" Click="TestConnection_Click" />
-        </WrapPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="SaveDpapiButton" Content="Salva in DPAPI"
+                                Padding="10,5" Margin="0,0,8,0" Click="SaveDpapi_Click" />
+                        <Button x:Name="ClearDpapiButton" Content="Rimuovi DPAPI"
+                                Padding="10,5" Margin="0,0,8,0" Click="ClearDpapi_Click" />
+                        <Button x:Name="TestConnectionButton" Content="Testa connessione Free Tier"
+                                Padding="10,5" Click="TestConnection_Click" />
+                    </WrapPanel>
 
-        <Border BorderBrush="#CCCCCC" BorderThickness="1" Padding="12" Background="#FAFAFA">
-            <TextBlock x:Name="StatusText" TextWrapping="Wrap"
-                       Text="Pronto. Inserisci una chiave API oppure usa GEMINI_API_KEY." />
-        </Border>
-    </StackPanel>
+                    <TextBlock x:Name="ConfigStatusText" TextWrapping="Wrap" Foreground="#333333"
+                               Text="Pronto. Inserisci una chiave API oppure usa GEMINI_API_KEY." />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+            <Button x:Name="NewChatButton" Content="Nuova chat" DockPanel.Dock="Right"
+                    Padding="12,5" Click="NewChat_Click" />
+            <TextBlock Text="Chat Gemini" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <ListBox x:Name="MessagesList" Grid.Row="2"
+                 BorderBrush="#D0D0D0" BorderThickness="1"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 HorizontalContentAlignment="Stretch"
+                 Padding="6">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="4"
+                            Padding="10,8" Margin="0,0,0,8" Background="#FFFFFF">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
+                                           FontSize="11" Foreground="#777777" />
+                                <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Grid Grid.Row="3" Margin="0,10,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="MessageInputBox" Grid.Column="0"
+                     MinHeight="44" MaxHeight="110" Padding="8,6"
+                     AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
+            <Button x:Name="SendButton" Grid.Column="1" Content="Invia"
+                    Margin="8,0,0,0" Padding="18,0" MinHeight="44"
+                    Click="SendMessage_Click" />
+        </Grid>
+
+        <TextBlock x:Name="ChatStatusText" Grid.Row="4"
+                   FontSize="12" Foreground="#444444" TextWrapping="Wrap"
+                   Text="Storico e audit salvati localmente in SQLite (%LOCALAPPDATA%\GeminiForWindows)." />
+    </Grid>
 </Window>
