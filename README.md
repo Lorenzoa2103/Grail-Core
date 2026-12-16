@@ -61,4 +61,10 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 - **Sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera)**: `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM), `list_services` (servizi Windows), `read_event_log` (Application/System), `list_installed_apps` (registro Uninstall), `list_startup_items` (chiavi Run e cartelle Startup).
 - **Azioni controllate con conferma obbligatoria via `PolicyEngine`**: `start_app` (`ReversibleWrite`, allowlist chiusa senza shell: `notepad`, `calc`, `mspaint`, `explorer`, `taskmgr`, `mstsc`, `snippingtool`) e `kill_process` (`DestructiveOrAdmin`, blocca PID `<= 4`, il processo stesso e processi critici di sistema). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
 
-`PolicyEngine` v1 applica una policy fail-closed per livello di rischio (`ReadOnly` consentito automaticamente, `ReversibleWrite` e `DestructiveOrAdmin` bloccati senza conferma esplicita `IActionConfirmationHandler` nell'app WPF) e un `KillSwitch` globale (pulsante **Kill Switch (STOP)** e scorciatoia `Ctrl+Shift+Esc` nella finestra) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
+`PolicyEngine` v1 applica una policy fail-closed per livello di rischio (`ReadOnly` consentito automaticamente, `ReversibleWrite` e `DestructiveOrAdmin` bloccati senza conferma esplicita `IActionConfirmationHandler` nell'app WPF) e un `KillSwitch` globale (pulsante **Kill Switch (STOP)**, scorciatoia `Ctrl+Shift+Esc` in finestra, hotkey globale `Ctrl+Alt+K` e menu tray) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
+
+## Tray Icon, Hotkey Globali e Avvio con Windows
+
+- **System Tray**: icona in tray con menu (*Apri / Nascondi*, *Kill Switch / Ripristina Agente*, *Esci*); la chiusura della finestra minimizza in tray fino a *Esci*.
+- **Hotkey globali OS-wide** (Win32 `RegisterHotKey`): `Ctrl+Alt+G` per mostrare/nascondere la finestra, `Ctrl+Alt+K` per il Kill Switch.
+- **Avvio con Windows (opt-in)**: disattivato di default, attivabile/disattivabile esplicitamente dalla checkbox in *Configurazione* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GeminiForWindows`, ogni cambio registrato in `policy_audit_log`).

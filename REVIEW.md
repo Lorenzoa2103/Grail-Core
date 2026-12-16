@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 7 — Tray, hotkey globali, avvio Windows (2026-12-16)
+- Va bene: avvio con Windows solo opt-in HKCU reversibile e auditato, hotkey OS-wide RegisterHotKey con conflitti non bloccanti e cleanup, tray con kill switch nel menu, zero NuGet esterni per la tray, 41/41 test riportati senza toccare il registro reale.
+- Da correggere: niente di bloccante. Verifica visuale tray/hotkey a Lorenzo in sessione desktop. Nota: branch partito da task/6 in attesa di merge, allineare a master prima del merge finale.
+- Prossimo task consigliato: Task 8, voce in/out via Gemini Live API, chiude la Fase 1. Microfono solo su attivazione esplicita dell'utente, mai ascolto continuo di default, audit delle sessioni vocali senza contenuti.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 6 — Strumenti Fase 1 (2026-12-16)
 - Va bene: start_app solo da allowlist chiusa, UseShellExecute=false, nessun argomento libero; kill_process DestructiveOrAdmin con conferma obbligatoria e protezioni interne (PID<=4, app stessa, processi critici inclusi lsass/csrss/svchost/explorer); read_event_log solo Application/System con scan limitato; registry 8 strumenti; 38/38 test riportati con stub per le azioni.
 - Da correggere: niente di bloccante. Due note per i prossimi task: gli eseguibili in allowlist sono nomi nudi risolti via PATH, meglio percorsi assoluti System32 quando l'allowlist crescerà; mstsc in allowlist è potente (desktop remoto), valutare se tenerlo. Verifica interattiva MessageBox a Lorenzo al merge.

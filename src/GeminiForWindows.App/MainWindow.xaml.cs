@@ -1,8 +1,11 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using GeminiForWindows.App.Native;
 using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
@@ -11,6 +14,7 @@ using GeminiForWindows.Core.Storage;
 using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Security;
+using GeminiForWindows.Tools.System;
 
 namespace GeminiForWindows.App;
 
@@ -26,8 +30,13 @@ public partial class MainWindow : Window
 
     private readonly GeminiApiKeyStore _keyStore;
     private readonly ChatService _chatService;
+    private readonly WindowsStartupManager _startupManager;
+    private readonly GlobalHotkeyManager _hotkeyManager = new();
+    private readonly TrayIconController _trayIcon;
     private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
     private string _activeConversationId = string.Empty;
+    private HwndSource? _hwndSource;
+    private bool _isExplicitExit;
 
     public MainWindow()
     {
@@ -43,12 +52,94 @@ public partial class MainWindow : Window
             ToolsCatalog.CreateDefaultRegistry(),
             policyEngine: policyEngine);
 
+        _startupManager = new WindowsStartupManager(
+            onAudit: (decision, reason) =>
+                _chatService.RecordPolicyEvent("windows_startup", ToolRiskLevel.ReversibleWrite, decision, reason));
+
+        _hotkeyManager.ToggleWindowRequested += (_, _) => Dispatcher.Invoke(ToggleWindowVisibility);
+        _hotkeyManager.KillSwitchRequested += (_, _) => Dispatcher.Invoke(ToggleKillSwitch);
+
+        _trayIcon = new TrayIconController(
+            onToggleWindow: () => Dispatcher.Invoke(ToggleWindowVisibility),
+            onToggleKillSwitch: () => Dispatcher.Invoke(ToggleKillSwitch),
+            onExit: () => Dispatcher.Invoke(ExitApplication));
+
         MessagesList.ItemsSource = _messages;
+        StartupCheckBox.IsChecked = _startupManager.IsEnabled();
 
         bool isKeyConfigured = RefreshStatus();
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
         LoadActiveConversation();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        nint handle = new WindowInteropHelper(this).Handle;
+        _hwndSource = HwndSource.FromHwnd(handle);
+        _hwndSource?.AddHook(WndProcHook);
+
+        HotkeyRegistrationSummary reg = _hotkeyManager.Register(handle);
+        if (!reg.ToggleWindowRegistered || !reg.KillSwitchRegistered)
+        {
+            HotkeysInfoText.Text =
+                $"Hotkey globali parziali (conflitto con altra app): Apri/Nascondi={(reg.ToggleWindowRegistered ? "OK" : "occupata")}, Kill Switch={(reg.KillSwitchRegistered ? "OK" : "occupata")}.";
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!_isExplicitExit)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _hwndSource?.RemoveHook(WndProcHook);
+        _hotkeyManager.Dispose();
+        _trayIcon.Dispose();
+        base.OnClosed(e);
+    }
+
+    private nint WndProcHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (_hotkeyManager.TryHandleMessage(msg, wParam))
+        {
+            handled = true;
+        }
+
+        return 0;
+    }
+
+    private void ToggleWindowVisibility()
+    {
+        if (IsVisible && WindowState != WindowState.Minimized)
+        {
+            Hide();
+            return;
+        }
+
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    private void ExitApplication()
+    {
+        _isExplicitExit = true;
+        Close();
+        Application.Current.Shutdown();
     }
 
     private bool RefreshStatus()
@@ -114,7 +205,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void KillSwitch_Click(object sender, RoutedEventArgs e)
+    private void KillSwitch_Click(object sender, RoutedEventArgs e) => ToggleKillSwitch();
+
+    private void ToggleKillSwitch()
     {
         if (_chatService.KillSwitch.IsEngaged)
         {
@@ -135,7 +228,28 @@ public partial class MainWindow : Window
         bool engaged = _chatService.KillSwitch.IsEngaged;
         KillSwitchButton.Content = engaged ? "Ripristina Agente" : "Kill Switch (STOP)";
         KillSwitchButton.Background = engaged ? KillSwitchEngagedBrush : KillSwitchReadyBrush;
+        _trayIcon.UpdateKillSwitchState(engaged);
         SetChatInputEnabled(!engaged);
+    }
+
+    private void StartupCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        bool requested = StartupCheckBox.IsChecked == true;
+        try
+        {
+            bool changed = _startupManager.SetEnabled(requested);
+            if (changed)
+            {
+                ConfigStatusText.Text = requested
+                    ? "Avvio automatico con Windows attivato (opt-in registrato in audit)."
+                    : "Avvio automatico con Windows disattivato (registrato in audit).";
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupCheckBox.IsChecked = _startupManager.IsEnabled();
+            ConfigStatusText.Text = $"Impossibile aggiornare l'avvio automatico: {ex.Message}";
+        }
     }
 
     private void SaveDpapi_Click(object sender, RoutedEventArgs e)

@@ -11,7 +11,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 1 — Assistente utile
 - [ ] 6. `review` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
-- [ ] 7. `todo` — Tray icon, hotkey globale, avvio con Windows opzionale.
+- [ ] 7. `review` — Tray icon, hotkey globale, avvio con Windows opzionale.
 - [ ] 8. `todo` — Voce in entrata e uscita (Gemini Live API).
 
 ## Fase 2 — Report e recovery
