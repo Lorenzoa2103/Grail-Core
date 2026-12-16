@@ -11,6 +11,8 @@ public sealed class TrayIconController : IDisposable
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripMenuItem _killSwitchItem;
+    private bool _isKillSwitchEngaged;
+    private bool _isMicrophoneActive;
     private bool _disposed;
 
     public TrayIconController(
@@ -51,12 +53,31 @@ public sealed class TrayIconController : IDisposable
             return;
         }
 
+        _isKillSwitchEngaged = isEngaged;
         _killSwitchItem.Text = isEngaged
             ? "Ripristina Agente (Ctrl+Alt+K)"
             : "Kill Switch (STOP) (Ctrl+Alt+K)";
-        _notifyIcon.Text = isEngaged
+        RefreshTooltip();
+    }
+
+    public void UpdateMicrophoneState(bool isMicrophoneActive)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _isMicrophoneActive = isMicrophoneActive;
+        RefreshTooltip();
+    }
+
+    private void RefreshTooltip()
+    {
+        _notifyIcon.Text = _isKillSwitchEngaged
             ? "GeminiForWindows — BLOCCATO (Kill Switch)"
-            : "GeminiForWindows";
+            : _isMicrophoneActive
+                ? "GeminiForWindows — MICROFONO ATTIVO"
+                : "GeminiForWindows";
     }
 
     public void Dispose()

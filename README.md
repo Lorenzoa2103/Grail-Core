@@ -41,7 +41,7 @@ Da Visual Studio: aprire `GeminiForWindows.slnx`, impostare `GeminiForWindows.Ap
 
 La chiave API di Google AI Studio **non va mai inserita nel repository**. L'app la legge in quest'ordine di priorità:
 
-1. **Variabile d'ambiente** `GEMINI_API_KEY` (processo o utente Windows). Opzionale: `GEMINI_MODEL` (default free tier: `gemini-3.5-flash-lite`).
+1. **Variabile d'ambiente** `GEMINI_API_KEY` (processo o utente Windows). Opzionali: `GEMINI_MODEL` (default free tier: `gemini-3.5-flash-lite`) e `GEMINI_LIVE_MODEL` (default voce Live API: `gemini-2.5-flash-native-audio-latest`).
 2. **DPAPI utente corrente** (`%LOCALAPPDATA%\GeminiForWindows\gemini_api_key.dpapi`), salvabile direttamente dalla finestra principale dell'app tramite *Salva in DPAPI*.
 
 Per verificare la connessione free tier:
@@ -54,7 +54,7 @@ Per verificare la connessione free tier:
 
 ## Storico Chat e Audit Log (SQLite)
 
-Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, eventuale troncamento) — mai la chiave API né contenuti o argomenti/output grezzi.
+Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati localmente **fuori dal repository** in `%LOCALAPPDATA%\GeminiForWindows\geminiforwindows.db` (tabelle `conversations`, `chat_messages`, `api_audit_log`, `tool_audit_log`, `policy_audit_log`, `voice_session_audit_log`). L'audit log registra solo metadati non sensibili (timestamp UTC, operazione/strumento, modello/livello di rischio, decisione/esito, contatori di sessione vocale) — mai la chiave API né contenuti, audio o trascrizioni.
 
 ## Strumenti Windows tipizzati e Policy Engine
 
@@ -68,3 +68,10 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 - **System Tray**: icona in tray con menu (*Apri / Nascondi*, *Kill Switch / Ripristina Agente*, *Esci*); la chiusura della finestra minimizza in tray fino a *Esci*.
 - **Hotkey globali OS-wide** (Win32 `RegisterHotKey`): `Ctrl+Alt+G` per mostrare/nascondere la finestra, `Ctrl+Alt+K` per il Kill Switch.
 - **Avvio con Windows (opt-in)**: disattivato di default, attivabile/disattivabile esplicitamente dalla checkbox in *Configurazione* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GeminiForWindows`, ogni cambio registrato in `policy_audit_log`).
+
+## Voce in entrata e uscita (Gemini Live API)
+
+- **Attivazione esplicita**: il microfono è **sempre spento di default** e si apre solo cliccando **Avvia Voce** (cattura PCM 16 kHz mono e riproduzione PCM 24 kHz mono via Win32 `winmm`, zero NuGet esterni).
+- **Indicatore visibile**: badge **MICROFONO ATTIVO** in finestra e tooltip aggiornato nella tray icon quando il microfono è in ascolto.
+- **Sicurezza e Kill Switch**: la connessione WebSocket usa l'header `x-goog-api-key` (mai la chiave nell'URI); il Kill Switch interrompe immediatamente microfono, audio in uscita e sessione Live; le azioni richieste a voce passano dallo stesso `PolicyEngine` e dalle stesse conferme degli strumenti testuali.
+- **Audit privacy-first**: `voice_session_audit_log` registra solo metadati (`session_id`, inizio/fine UTC, modello, motivo chiusura, contatori chunk/tool), mai audio né trascrizioni.
