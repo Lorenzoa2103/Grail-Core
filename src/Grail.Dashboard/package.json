@@ -18,7 +18,11 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@spartan-ng/brain": "^1.11.3",
+    "@tailwindcss/postcss": "^4.3.5",
+    "postcss": "^8.5.35",
     "rxjs": "~7.8.0",
+    "tailwindcss": "^4.3.5",
     "tslib": "^2.3.0"
   },
   "devDependencies": {

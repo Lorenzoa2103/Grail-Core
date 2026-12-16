@@ -1,18 +1,31 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { BrnSeparatorImports } from '@spartan-ng/brain/separator';
 import { BackendApiService } from './services/backend-api.service';
 import { SessionConfigService } from './services/session-config.service';
+import { ThemeService } from './services/theme.service';
+import { HoldToConfirmButtonComponent } from './ui/hold-to-confirm-button.component';
+import { SquashToggleComponent } from './ui/squash-toggle.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    FormsModule,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    BrnSeparatorImports,
+    SquashToggleComponent,
+    HoldToConfirmButtonComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
   readonly session = inject(SessionConfigService);
+  readonly theme = inject(ThemeService);
   private readonly api = inject(BackendApiService);
 
   readonly urlInput = signal(this.session.backendUrl());
@@ -22,6 +35,7 @@ export class App {
 
   readonly connectionBanner = signal<{ kind: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   readonly checking = signal(false);
+  readonly settingsMenuOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -34,9 +48,17 @@ export class App {
     if (this.session.stripForbiddenUrlSecrets()) {
       this.connectionBanner.set({
         kind: 'warn',
-        text: 'Parametri sensibili rimossi dall\'URL: la API key non va mai passata in GET o nell\'indirizzo, inseriscila solo nel campo qui sopra.',
+        text: "Per sicurezza abbiamo rimosso i dati riservati dall'indirizzo web: inserisci la chiave solo nel campo qui sopra.",
       });
     }
+  }
+
+  toggleSettingsMenu(): void {
+    this.settingsMenuOpen.update((v) => !v);
+  }
+
+  closeSettingsMenu(): void {
+    this.settingsMenuOpen.set(false);
   }
 
   async applyAndVerify(): Promise<void> {
@@ -49,7 +71,7 @@ export class App {
     });
 
     if (!saved.ok) {
-      this.connectionBanner.set({ kind: 'danger', text: saved.error ?? 'Configurazione non valida.' });
+      this.connectionBanner.set({ kind: 'danger', text: saved.error ?? 'Impostazioni non valide.' });
       return;
     }
 
@@ -59,22 +81,22 @@ export class App {
       if (!this.session.apiKey().trim()) {
         this.connectionBanner.set({
           kind: 'warn',
-          text: `Backend raggiungibile (${health.status}, v${health.version}), ma manca la API key client per leggere report e audit.`,
+          text: `Server raggiungibile (v${health.version}), ma serve la chiave di accesso per vedere report e cronologia.`,
         });
         return;
       }
 
-      // Verify client key immediately with a lightweight authenticated call.
+      // Verifica immediata della chiave con una chiamata leggera.
       await this.api.listReports(1);
       this.connectionBanner.set({
         kind: 'ok',
-        text: `Connesso a ${health.service} v${health.version} (${health.status}). Chiave client ricordata solo in ${this.session.persistInSessionStorage() ? 'sessionStorage (sessione browser)' : 'memoria RAM'}.`,
+        text: `Collegato a ${health.service} (v${health.version}). Chiave ricordata ${this.session.persistInSessionStorage() ? 'solo finché resta aperta questa scheda del browser' : 'solo fino al ricaricamento della pagina'}.`,
       });
     } catch (err) {
       const normalized = this.api.normalizeError(err);
       this.connectionBanner.set({
         kind: normalized.kind === 'rate_limited' ? 'warn' : 'danger',
-        text: `${normalized.errorCode}: ${normalized.message}`,
+        text: `${normalized.message}`,
       });
     } finally {
       this.checking.set(false);
@@ -89,7 +111,7 @@ export class App {
     this.persistSessionInput.set(this.session.persistInSessionStorage());
     this.connectionBanner.set({
       kind: 'ok',
-      text: 'Sessione pulita: API key e passphrase rimosse da memoria e sessionStorage.',
+      text: 'Disconnesso: chiave di accesso e frase segreta rimosse dal browser.',
     });
   }
 }

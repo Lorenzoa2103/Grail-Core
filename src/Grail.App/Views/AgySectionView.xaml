@@ -1,112 +1,132 @@
 <UserControl x:Class="Grail.App.Views.AgySectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Grail.App.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="0,0,4,12">
-            <TextBlock Text="AGY — Codice e domande" FontSize="20" FontWeight="Bold" Foreground="#0F172A" />
-            <TextBlock Text="Chiedi ad Antigravity CLI (AGY) di scrivere o modificare codice oppure di rispondere a domande sui tuoi progetti autorizzati. Ogni avvio richiede prima la tua conferma."
-                       FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,10" />
+        <StackPanel Margin="0,0,4,14">
+            <TextBlock Text="AGY — Codice e domande" FontSize="20" FontWeight="Bold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="Chiedi ad AGY di scrivere o modificare codice oppure di rispondere a domande sui tuoi progetti autorizzati. Ogni avvio chiede prima la tua conferma."
+                       FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
             <!-- Banner stato AGY con accesso rapido configurazione guidata -->
-            <Border x:Name="AgyStatusBanner" Visibility="Collapsed" CornerRadius="8" Padding="10,8" Margin="0,0,0,12"
-                    Background="#FFF8E1" BorderBrush="#FFE082" BorderThickness="1">
+            <Border x:Name="AgyStatusBanner" Visibility="Collapsed" CornerRadius="10" Padding="12,9" Margin="0,0,0,12"
+                    Background="#26F59E0B" BorderBrush="#66F59E0B" BorderThickness="1">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Configura ora" Padding="10,5" Margin="10,0,0,0"
-                            ToolTip="Apre la configurazione guidata AGY (rilevamento automatico e creazione workspace)."
-                            Click="OpenGuidedAgy_Click" />
-                    <TextBlock x:Name="AgyBannerText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" Foreground="#8D6E00" />
+                    <ui:Button DockPanel.Dock="Right" Content="Configura ora" Appearance="Primary" Padding="10,5" Margin="10,0,0,0"
+                               ToolTip="Apre la configurazione guidata AGY (rilevamento automatico e creazione cartella progetto)."
+                               Click="OpenGuidedAgy_Click" />
+                    <TextBlock x:Name="AgyBannerText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 </DockPanel>
             </Border>
 
             <!-- Richiesta codice o domanda -->
-            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Nuova richiesta per AGY" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+                    <TextBlock Text="Nuova richiesta per AGY" FontSize="14.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
 
-                    <TextBlock Text="Scrivi la tua richiesta (lavora sulla prima cartella autorizzata in elenco):" FontSize="11.5" Margin="0,0,0,4" />
+                    <TextBlock Text="Scrivi la tua richiesta (lavora sulla prima cartella progetto in elenco):" FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
                     <TextBox x:Name="AgyPromptTextBox"
-                             Height="74"
+                             Height="78"
                              Padding="8,6"
-                             Margin="0,0,0,8"
+                             Margin="0,0,0,10"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
                              ToolTip="Descrivi cosa vuoi chiedere o far scrivere ad AGY." />
 
-                    <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
-                        <TextBlock Text="Tipo di richiesta:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
-                        <ComboBox x:Name="AgyModeComboBox" Width="190" Height="28" SelectedIndex="0" Margin="0,0,10,0"
+                    <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
+                        <TextBlock Text="Tipo di richiesta:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <ComboBox x:Name="AgyModeComboBox" Width="210" Height="32" SelectedIndex="0" Margin="0,0,10,0"
                                   ToolTip="Scegli se chiedere una modifica di codice oppure una semplice domanda.">
                             <ComboBoxItem Content="Codice (scrivi o modifica)" Tag="code" />
                             <ComboBoxItem Content="Domanda (solo risposta)" Tag="ask" />
                         </ComboBox>
-                        <Button x:Name="RunAgyTaskButton"
-                                Content="Avvia AGY (chiede conferma)"
-                                Padding="12,6"
-                                FontWeight="SemiBold"
-                                ToolTip="Chiede la tua conferma esplicita e poi esegue AGY nella cartella autorizzata."
-                                Click="RunAgyTask_Click" />
+                        <ui:Button x:Name="RunAgyTaskButton"
+                                   Content="Avvia AGY (chiede conferma)"
+                                   Appearance="Primary"
+                                   Icon="{ui:SymbolIcon Play20}"
+                                   Padding="14,6"
+                                   ToolTip="Chiede la tua conferma esplicita e poi avvia AGY nella cartella autorizzata."
+                                   Click="RunAgyTask_Click" />
                     </WrapPanel>
 
-                    <TextBlock Text="Risposta / Esito:" FontSize="11.5" Foreground="#475569" Margin="0,2,0,4" />
+                    <!-- Skeleton animato durante l'attesa di risposta AGY -->
+                    <controls:SkeletonPlaceholder x:Name="AgyResponseSkeleton"
+                                                  Caption="AGY sta lavorando sulla tua richiesta..."
+                                                  Margin="0,0,0,10"
+                                                  Visibility="Collapsed" />
+
+                    <TextBlock Text="Risposta / Esito:" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,4" />
                     <TextBox x:Name="AgyOutputTextBox"
                              IsReadOnly="True"
-                             MinHeight="72"
-                             MaxHeight="220"
-                             Padding="8,6"
+                             MinHeight="78"
+                             MaxHeight="240"
+                             Padding="10,8"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
-                             Background="#FFFFFF"
-                             BorderBrush="#CBD5E1"
-                             Text="AGY è disattivato finché non lo abiliti nella configurazione qui sotto." />
+                             Text="AGY è spento finché non lo attivi nella configurazione qui sotto." />
                 </StackPanel>
             </Border>
 
             <!-- Configurazione AGY -->
-            <Border Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="1" CornerRadius="8" Padding="12">
+            <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Configurazione AGY" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+                    <TextBlock Text="Configurazione AGY" FontSize="14.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,10" />
 
-                    <CheckBox x:Name="AgyEnabledCheckBox" Margin="0,0,0,10"
-                              Content="Abilita AGY (richiede sempre conferma prima di ogni esecuzione)"
-                              ToolTip="Attiva o disattiva l'uso di Antigravity CLI da Grail." />
+                    <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox"
+                                                 Margin="0,0,0,12"
+                                                 Content="Attiva AGY (chiede sempre conferma prima di ogni avvio)"
+                                                 ToolTip="Attiva o disattiva l'uso di AGY da Grail." />
 
-                    <Grid Margin="0,0,0,8">
+                    <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="150" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Percorso completo del programma AGY (es. C:\...\agy.exe):" FontSize="11.5" Margin="0,0,0,2" />
-                            <TextBox x:Name="AgyExecutableTextBox" Height="28" Padding="6,4"
-                                     ToolTip="Indica il percorso completo del file eseguibile agy.exe sul tuo PC." />
+                            <TextBlock Text="Percorso completo del programma AGY (es. C:\...\agy.exe):" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="AgyExecutableTextBox" Height="32" Padding="8,4"
+                                     ToolTip="Indica il percorso del file agy.exe sul tuo PC." />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Tempo massimo (5-600s):" FontSize="11.5" Margin="0,0,0,2" />
-                            <TextBox x:Name="AgyTimeoutTextBox" Height="28" Padding="6,4" Text="120"
-                                     ToolTip="Dopo quanti secondi interrompere automaticamente il comando se non termina." />
+                            <TextBlock Text="Tempo massimo (5-600s):" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="AgyTimeoutTextBox" Height="32" Padding="8,4" Text="120"
+                                     ToolTip="Dopo quanti secondi interrompere automaticamente il lavoro se non termina." />
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="Cartelle di progetto autorizzate (una cartella completa per riga):" FontSize="11.5" Margin="0,0,0,2" />
-                    <TextBox x:Name="AgyWorkspacesTextBox" Height="64" Padding="6,4" Margin="0,0,0,10"
+                    <TextBlock Text="Cartelle di progetto autorizzate (una cartella completa per riga):" FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                    <TextBox x:Name="AgyWorkspacesTextBox" Height="68" Padding="8,6" Margin="0,0,0,12"
                              AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
                              ToolTip="AGY potrà lavorare solo dentro le cartelle elencate qui." />
 
                     <WrapPanel Margin="0,0,0,8">
-                        <Button x:Name="SaveAgyConfigButton" Content="Salva configurazione AGY"
-                                Padding="12,6"
-                                ToolTip="Salva lo stato di attivazione, il percorso eseguibile e le cartelle autorizzate."
-                                Click="SaveAgyConfig_Click" />
+                        <ui:Button x:Name="SaveAgyConfigButton" Content="Salva configurazione AGY"
+                                   Appearance="Primary"
+                                   Padding="14,6"
+                                   ToolTip="Salva lo stato di attivazione, il percorso del programma e le cartelle autorizzate."
+                                   Click="SaveAgyConfig_Click" />
                     </WrapPanel>
 
                     <DockPanel>
-                        <Button x:Name="SendErrorToChatButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
-                                Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
-                                ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
-                                Click="SendErrorToChat_Click" />
-                        <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#334155" VerticalAlignment="Center"
+                        <ui:Button x:Name="SendErrorToChatButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                   Appearance="Secondary"
+                                   Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                   ToolTip="Porta questo errore nella chat Gemini per fartelo spiegare in modo semplice."
+                                   Click="SendErrorToChat_Click" />
+                        <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                    Text="AGY non attivo." />
                     </DockPanel>
                 </StackPanel>
@@ -114,4 +134,3 @@
         </StackPanel>
     </ScrollViewer>
 </UserControl>
-

@@ -4,104 +4,124 @@ import { FormsModule } from '@angular/forms';
 import { BackendAuditEntryDto, NormalizedApiError } from '../models/backend.models';
 import { BackendApiService } from '../services/backend-api.service';
 import { SessionConfigService } from '../services/session-config.service';
+import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
 type StatusFilter = 'all' | 'ok' | 'auth' | 'rate_limit' | 'errors';
 
 @Component({
   selector: 'app-audit-page',
   standalone: true,
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, SkeletonCardComponent],
   template: `
-    <section class="page-header">
-      <div>
-        <h2>Audit Log Backend</h2>
-        <p class="muted">
-          Registro immutabile di soli metadati (<code>GET /api/audit</code>): nessuna chiave grezza,
-          passphrase o payload in chiaro.
-        </p>
-      </div>
-      <div class="actions">
-        <button class="btn primary" type="button" (click)="loadAudit()" [disabled]="loading()">
-          {{ loading() ? 'Caricamento...' : 'Aggiorna audit' }}
-        </button>
-      </div>
-    </section>
-
-    @if (error(); as err) {
-      <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
-        <strong>{{ err.errorCode }}</strong>: {{ err.message }}
-      </div>
-    }
-
-    <article class="card">
-      <div class="filter-bar">
-        <div class="filter-chips">
-          <button type="button" class="chip" [class.active]="statusFilter() === 'all'" (click)="statusFilter.set('all')">
-            Tutti ({{ entries().length }})
-          </button>
-          <button type="button" class="chip" [class.active]="statusFilter() === 'ok'" (click)="statusFilter.set('ok')">
-            2xx OK
-          </button>
-          <button type="button" class="chip" [class.active]="statusFilter() === 'auth'" (click)="statusFilter.set('auth')">
-            401/403 Auth
-          </button>
-          <button type="button" class="chip" [class.active]="statusFilter() === 'rate_limit'" (click)="statusFilter.set('rate_limit')">
-            429 Rate Limit
-          </button>
-          <button type="button" class="chip" [class.active]="statusFilter() === 'errors'" (click)="statusFilter.set('errors')">
-            4xx/5xx
-          </button>
+    <div class="page-enter space-y-4">
+      <section class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">Registro attività</h2>
+          <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
+            Cronologia delle operazioni del server: registra solo gli eventi e gli esiti, mai password o contenuti privati.
+          </p>
         </div>
+        <button class="grail-btn grail-btn-primary" type="button" (click)="loadAudit()" [disabled]="loading()">
+          {{ loading() ? 'Caricamento...' : 'Aggiorna registro' }}
+        </button>
+      </section>
 
-        <input
-          type="search"
-          name="auditSearch"
-          [ngModel]="searchText()"
-          (ngModelChange)="searchText.set($event)"
-          placeholder="Filtra per path, key_id, outcome..."
-        />
-      </div>
-
-      @if (filteredEntries().length === 0 && !loading()) {
-        <p class="muted mt-sm">Nessuna voce di audit corrispondente.</p>
-      } @else {
-        <div class="table-wrap mt-sm">
-          <table>
-            <thead>
-              <tr>
-                <th>UTC</th>
-                <th>HTTP</th>
-                <th>Richiesta</th>
-                <th>Key ID / Ruolo</th>
-                <th>Esito</th>
-                <th>Summary</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (e of filteredEntries(); track e.id) {
-                <tr>
-                  <td class="nowrap">{{ e.timestamp_utc | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</td>
-                  <td>
-                    <span
-                      class="badge"
-                      [class.badge-ok]="e.status_code >= 200 && e.status_code < 300"
-                      [class.badge-warn]="e.status_code === 429"
-                      [class.badge-danger]="e.status_code >= 400 && e.status_code !== 429"
-                    >
-                      {{ e.status_code }}
-                    </span>
-                  </td>
-                  <td class="nowrap"><code>{{ e.method }} {{ e.path }}</code></td>
-                  <td class="nowrap"><code>{{ e.key_id }}</code> ({{ e.role }})</td>
-                  <td><code>{{ e.outcome }}</code></td>
-                  <td>{{ e.summary }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+      @if (error(); as err) {
+        <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
+          {{ err.message }}
         </div>
       }
-    </article>
+
+      @if (loading() && entries().length === 0) {
+        <app-skeleton-card caption="Caricamento registro attività..." [rows]="4" />
+      } @else {
+        <article class="grail-card p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                class="grail-btn rounded-full px-3 py-1 text-xs"
+                [class.grail-btn-primary]="statusFilter() === 'all'"
+                (click)="statusFilter.set('all')"
+              >Tutti ({{ entries().length }})</button>
+              <button
+                type="button"
+                class="grail-btn rounded-full px-3 py-1 text-xs"
+                [class.grail-btn-primary]="statusFilter() === 'ok'"
+                (click)="statusFilter.set('ok')"
+              >Riuscite</button>
+              <button
+                type="button"
+                class="grail-btn rounded-full px-3 py-1 text-xs"
+                [class.grail-btn-primary]="statusFilter() === 'auth'"
+                (click)="statusFilter.set('auth')"
+              >Accesso negato</button>
+              <button
+                type="button"
+                class="grail-btn rounded-full px-3 py-1 text-xs"
+                [class.grail-btn-primary]="statusFilter() === 'rate_limit'"
+                (click)="statusFilter.set('rate_limit')"
+              >Limite richieste</button>
+              <button
+                type="button"
+                class="grail-btn rounded-full px-3 py-1 text-xs"
+                [class.grail-btn-primary]="statusFilter() === 'errors'"
+                (click)="statusFilter.set('errors')"
+              >Errori</button>
+            </div>
+
+            <input
+              class="grail-input max-w-xs"
+              type="search"
+              name="auditSearch"
+              [ngModel]="searchText()"
+              (ngModelChange)="searchText.set($event)"
+              placeholder="Cerca nel registro..."
+            />
+          </div>
+
+          @if (filteredEntries().length === 0) {
+            <p class="m-0 mt-4 text-sm text-[var(--fg-secondary)]">Nessuna attività trovata con questi filtri.</p>
+          } @else {
+            <div class="mt-4 overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Stato</th>
+                    <th>Operazione</th>
+                    <th>Chiave / Ruolo</th>
+                    <th>Esito</th>
+                    <th>Dettagli</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of filteredEntries(); track e.id) {
+                    <tr>
+                      <td class="whitespace-nowrap">{{ e.timestamp_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }}</td>
+                      <td>
+                        <span
+                          class="badge"
+                          [class.badge-ok]="e.status_code >= 200 && e.status_code < 300"
+                          [class.badge-warn]="e.status_code === 429"
+                          [class.badge-danger]="e.status_code >= 400 && e.status_code !== 429"
+                        >
+                          {{ e.status_code }}
+                        </span>
+                      </td>
+                      <td class="whitespace-nowrap"><code>{{ e.method }} {{ e.path }}</code></td>
+                      <td class="whitespace-nowrap"><code>{{ e.key_id }}</code> ({{ e.role }})</td>
+                      <td><code>{{ e.outcome }}</code></td>
+                      <td>{{ e.summary }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      }
+    </div>
   `,
 })
 export class AuditPage implements OnInit {
@@ -154,4 +174,3 @@ export class AuditPage implements OnInit {
     }
   }
 }
-

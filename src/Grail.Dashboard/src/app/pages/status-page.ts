@@ -11,251 +11,285 @@ import {
 import { BackendApiService } from '../services/backend-api.service';
 import { ReportCryptoService } from '../services/report-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
+import { HoldToConfirmButtonComponent } from '../ui/hold-to-confirm-button.component';
+import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
 @Component({
   selector: 'app-status-page',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    FormsModule,
+    RouterLink,
+    HoldToConfirmButtonComponent,
+    SkeletonCardComponent,
+  ],
   template: `
-    <section class="page-header">
-      <div>
-        <h2>Stato PC &amp; Backend</h2>
-        <p class="muted">
-          Verifica lo stato del backend e decifra localmente l'ultimo report cifrato nel browser.
-        </p>
-      </div>
-      <div class="actions">
-        <button class="btn primary" type="button" (click)="refresh()" [disabled]="loading()">
+    <div class="page-enter space-y-4">
+      <section class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">Stato del PC</h2>
+          <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
+            Controlla lo stato del server e apri in sicurezza l'ultimo report ricevuto dal tuo computer.
+          </p>
+        </div>
+        <button class="grail-btn grail-btn-primary" type="button" (click)="refresh()" [disabled]="loading()">
           {{ loading() ? 'Aggiornamento...' : 'Aggiorna stato' }}
         </button>
-      </div>
-    </section>
+      </section>
 
-    @if (error(); as err) {
-      <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
-        <strong>{{ err.errorCode }}</strong>: {{ err.message }}
-      </div>
-    }
-
-    <div class="grid-2">
-      <article class="card">
-        <div class="card-head">
-          <h3>Backend Health (<code>/health</code>)</h3>
-          @if (health(); as h) {
-            <span class="badge" [class.badge-ok]="h.status === 'healthy'" [class.badge-danger]="h.status !== 'healthy'">
-              {{ h.status }}
-            </span>
-          } @else {
-            <span class="badge badge-neutral">Non verificato</span>
-          }
+      @if (error(); as err) {
+        <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
+          {{ err.message }}
         </div>
-        @if (health(); as h) {
-          <dl class="kv">
-            <dt>Servizio</dt>
-            <dd>{{ h.service }}</dd>
-            <dt>Versione</dt>
-            <dd>{{ h.version }}</dd>
-            <dt>Timestamp UTC</dt>
-            <dd>{{ h.timestamp_utc | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC</dd>
-          </dl>
-        } @else {
-          <p class="muted">Inserisci l'URL del backend in alto e clicca <em>Aggiorna stato</em>.</p>
-        }
-      </article>
+      }
 
-      <article class="card">
-        <div class="card-head">
-          <h3>Ultimo Report Cifrato</h3>
-          @if (latestRecord(); as rec) {
-            <span class="badge badge-ok">Seq #{{ rec.envelope.sequence }}</span>
-          } @else {
-            <span class="badge badge-neutral">Nessun report</span>
-          }
+      @if (loading() && !health()) {
+        <div class="grid gap-4 md:grid-cols-2">
+          <app-skeleton-card caption="Controllo stato del server..." [rows]="3" />
+          <app-skeleton-card caption="Recupero ultimo report del PC..." [rows]="4" />
         </div>
-        @if (latestRecord(); as rec) {
-          <dl class="kv">
-            <dt>Dispositivo</dt>
-            <dd><code>{{ rec.device_id }}</code></dd>
-            <dt>Snapshot ID</dt>
-            <dd><code>{{ rec.envelope.snapshot_id }}</code></dd>
-            <dt>Catturato UTC</dt>
-            <dd>{{ rec.envelope.captured_utc | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC</dd>
-            <dt>Formato</dt>
-            <dd><code>{{ rec.envelope.cipher.algorithm }}</code> ({{ rec.envelope.kdf.algorithm }})</dd>
-            <dt>Chain Hash</dt>
-            <dd><code>{{ rec.envelope.chain_hash.slice(0, 16) }}…</code></dd>
-          </dl>
-        } @else {
-          <p class="muted">
-            Il backend non conserva mai report in chiaro. Quando l'app PC sincronizza un report
-            cifrato, i suoi metadati appariranno qui.
-          </p>
-        }
-      </article>
-    </div>
-
-    @if (latestRecord()) {
-      <article class="card mt">
-        <div class="card-head">
-          <h3>Decifratura Client-Side (Zero Cleartext sul Backend)</h3>
-          @if (decryptedSnapshot()) {
-            <span class="badge badge-ok">Decifrato &amp; Hash Chain Verificata</span>
-          } @else {
-            <span class="badge badge-warn">Cifrato (AES-256-GCM)</span>
-          }
-        </div>
-        <p class="muted small">
-          La passphrase di recovery rimane solo nella memoria del browser, non viene mai salvata né
-          inviata al backend.
-        </p>
-        <form class="inline-form" (ngSubmit)="decryptLatest()">
-          <input
-            type="password"
-            name="passphrase"
-            [ngModel]="passphraseInput()"
-            (ngModelChange)="passphraseInput.set($event)"
-            placeholder="Passphrase di recovery (solo in memoria)"
-            autocomplete="off"
-          />
-          <button class="btn primary" type="submit" [disabled]="decrypting()">
-            {{ decrypting() ? 'Decifratura PBKDF2...' : 'Decifra in locale' }}
-          </button>
-          @if (session.hasPassphrase() || decryptedSnapshot()) {
-            <button class="btn" type="button" (click)="lockDecrypted()">Blocca / Pulisci</button>
-          }
-        </form>
-        @if (decryptError(); as derr) {
-          <div class="alert alert-danger mt-sm">{{ derr }}</div>
-        }
-      </article>
-    }
-
-    @if (decryptedSnapshot(); as snap) {
-      <div class="grid-2 mt">
-        <article class="card">
-          <h3>Hardware &amp; Sistema</h3>
-          <dl class="kv">
-            <dt>OS</dt>
-            <dd>{{ snap.windows_build.product_name }} {{ snap.windows_build.display_version }} (Build {{ snap.windows_build.current_build }}.{{ snap.windows_build.ubr ?? 0 }})</dd>
-            <dt>CPU</dt>
-            <dd>{{ snap.hardware.cpu_name }} ({{ snap.hardware.logical_processors }} core logici, {{ snap.hardware.architecture }})</dd>
-            <dt>RAM</dt>
-            <dd>
-              @if (snap.hardware.total_memory_mb) {
-                {{ (snap.hardware.total_memory_mb / 1024) | number: '1.1-1' }} GB totali
-                @if (snap.hardware.available_memory_mb !== null) {
-                  ({{ (snap.hardware.available_memory_mb / 1024) | number: '1.1-1' }} GB liberi)
-                }
+      } @else {
+        <div class="grid gap-4 md:grid-cols-2">
+          <article class="grail-card p-5">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Stato del server</h3>
+              @if (health(); as h) {
+                <span class="badge" [class.badge-ok]="h.status === 'healthy'" [class.badge-danger]="h.status !== 'healthy'">
+                  {{ h.status === 'healthy' ? 'Online' : h.status }}
+                </span>
               } @else {
-                n/d
+                <span class="badge badge-neutral">Non verificato</span>
               }
-            </dd>
-            <dt>GPU</dt>
-            <dd>{{ snap.hardware.gpus.join(', ') || 'n/d' }}</dd>
-            <dt>Uptime</dt>
-            <dd>{{ snap.windows_build.uptime_minutes | number: '1.0-0' }} min</dd>
-            <dt>Redatto</dt>
-            <dd>{{ snap.redacted ? 'Sì (dati sensibili redatti)' : 'No' }}</dd>
-          </dl>
-        </article>
+            </div>
+            @if (health(); as h) {
+              <dl class="m-0 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+                <dt class="text-[var(--fg-secondary)]">Servizio</dt>
+                <dd class="m-0">{{ h.service }}</dd>
+                <dt class="text-[var(--fg-secondary)]">Versione</dt>
+                <dd class="m-0">{{ h.version }}</dd>
+                <dt class="text-[var(--fg-secondary)]">Ultimo controllo</dt>
+                <dd class="m-0">{{ h.timestamp_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC</dd>
+              </dl>
+            } @else {
+              <p class="m-0 text-sm text-[var(--fg-secondary)]">
+                Inserisci l'indirizzo del server in alto e clicca <em>Connetti</em> o <em>Aggiorna stato</em>.
+              </p>
+            }
+          </article>
 
-        <article class="card">
-          <h3>Riepilogo Sezioni</h3>
-          <div class="stat-grid">
-            <div class="stat-box">
-              <span class="stat-val">{{ snap.disks.length }}</span>
-              <span class="stat-label">Dischi</span>
+          <article class="grail-card p-5">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Ultimo report ricevuto</h3>
+              @if (latestRecord(); as rec) {
+                <span class="badge badge-ok">Report #{{ rec.envelope.sequence }}</span>
+              } @else {
+                <span class="badge badge-neutral">Nessun report</span>
+              }
             </div>
-            <div class="stat-box">
-              <span class="stat-val">{{ snap.installed_apps.length }}</span>
-              <span class="stat-label">App installate</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-val">{{ snap.services.length }}</span>
-              <span class="stat-label">Servizi</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-val">{{ snap.drivers.length }}</span>
-              <span class="stat-label">Driver</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-val">{{ snap.network.length }}</span>
-              <span class="stat-label">Interfacce rete</span>
-            </div>
-            <div class="stat-box" [class.stat-alert]="snap.recent_errors.length > 0">
-              <span class="stat-val">{{ snap.recent_errors.length }}</span>
-              <span class="stat-label">Errori recenti</span>
-            </div>
-          </div>
-          <div class="mt-sm">
-            <a class="btn" routerLink="/diff">Confronta con un altro report →</a>
-          </div>
-        </article>
-      </div>
+            @if (latestRecord(); as rec) {
+              <dl class="m-0 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+                <dt class="text-[var(--fg-secondary)]">Dispositivo</dt>
+                <dd class="m-0"><code>{{ rec.device_id }}</code></dd>
+                <dt class="text-[var(--fg-secondary)]">Codice report</dt>
+                <dd class="m-0"><code>{{ rec.envelope.snapshot_id }}</code></dd>
+                <dt class="text-[var(--fg-secondary)]">Data e ora</dt>
+                <dd class="m-0">{{ rec.envelope.captured_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC</dd>
+                <dt class="text-[var(--fg-secondary)]">Protezione</dt>
+                <dd class="m-0">Report protetto con firma di integrità</dd>
+              </dl>
+            } @else {
+              <p class="m-0 text-sm text-[var(--fg-secondary)]">
+                Quando Grail invia un report dal tuo PC, i dettagli compariranno qui.
+              </p>
+            }
+          </article>
+        </div>
+      }
 
-      @if (snap.disks.length > 0) {
-        <article class="card mt">
-          <h3>Dischi</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Unità</th>
-                  <th>Tipo / FS</th>
-                  <th>Totale</th>
-                  <th>Libero</th>
-                  <th>Utilizzo</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (d of snap.disks; track d.name) {
-                  <tr>
-                    <td><code>{{ d.name }}</code></td>
-                    <td>{{ d.drive_type }} / {{ d.format }}</td>
-                    <td>{{ d.total_gb | number: '1.1-1' }} GB</td>
-                    <td>{{ d.free_gb | number: '1.1-1' }} GB</td>
-                    <td>
-                      <div class="bar-wrap">
-                        <div class="bar-fill" [style.width.%]="d.used_percent" [class.bar-high]="d.used_percent >= 85"></div>
-                      </div>
-                      <span class="small">{{ d.used_percent | number: '1.0-1' }}%</span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+      @if (latestRecord()) {
+        <article class="grail-card p-5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Sblocca report sul tuo dispositivo</h3>
+            @if (decryptedSnapshot()) {
+              <span class="badge badge-ok">Aperto e verificato</span>
+            } @else {
+              <span class="badge badge-warn">Protetto con frase segreta</span>
+            }
           </div>
+          <p class="m-0 mb-3 text-xs text-[var(--fg-secondary)]">
+            La frase segreta di recupero viene usata solo qui nel browser per aprire il report e non viene mai inviata al server.
+          </p>
+          <form class="flex flex-wrap items-center gap-2.5" (ngSubmit)="decryptLatest()">
+            <input
+              class="grail-input min-w-[240px] flex-1"
+              type="password"
+              name="passphrase"
+              [ngModel]="passphraseInput()"
+              (ngModelChange)="passphraseInput.set($event)"
+              placeholder="Inserisci la tua frase segreta di recupero"
+              autocomplete="off"
+            />
+            <button class="grail-btn grail-btn-primary" type="submit" [disabled]="decrypting()">
+              {{ decrypting() ? 'Apertura in corso...' : 'Apri report' }}
+            </button>
+            @if (session.hasPassphrase() || decryptedSnapshot()) {
+              <app-hold-to-confirm-button
+                label="Blocca e pulisci"
+                hint="Tieni premuto per 1 secondo per chiudere il report e dimenticare la frase segreta."
+                (confirmed)="lockDecrypted()"
+              />
+            }
+          </form>
+          @if (decrypting()) {
+            <div class="mt-3">
+              <app-skeleton-card caption="Verifica integrità e apertura del report..." [rows]="3" />
+            </div>
+          }
+          @if (decryptError(); as derr) {
+            <div class="alert alert-danger mt-3">{{ derr }}</div>
+          }
         </article>
       }
 
-      @if (snap.recent_errors.length > 0) {
-        <article class="card mt">
-          <h3>Errori Recenti Event Log ({{ snap.recent_errors.length }})</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>UTC</th>
-                  <th>Log</th>
-                  <th>Origine / ID</th>
-                  <th>Messaggio</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (e of snap.recent_errors.slice(0, 15); track $index) {
-                  <tr>
-                    <td class="nowrap">{{ e.time_utc | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>
-                    <td><span class="badge badge-danger">{{ e.log_name }}</span></td>
-                    <td>{{ e.source }} (#{{ e.event_id }})</td>
-                    <td>{{ e.message }}</td>
-                  </tr>
+      @if (decryptedSnapshot(); as snap) {
+        <div class="grid gap-4 md:grid-cols-2">
+          <article class="grail-card p-5">
+            <h3 class="m-0 mb-3 text-base font-semibold text-[var(--fg-primary)]">Hardware e Sistema</h3>
+            <dl class="m-0 grid grid-cols-[115px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt class="text-[var(--fg-secondary)]">Sistema</dt>
+              <dd class="m-0">{{ snap.windows_build.product_name }} {{ snap.windows_build.display_version }} (Build {{ snap.windows_build.current_build }}.{{ snap.windows_build.ubr ?? 0 }})</dd>
+              <dt class="text-[var(--fg-secondary)]">Processore</dt>
+              <dd class="m-0">{{ snap.hardware.cpu_name }} ({{ snap.hardware.logical_processors }} core, {{ snap.hardware.architecture }})</dd>
+              <dt class="text-[var(--fg-secondary)]">Memoria RAM</dt>
+              <dd class="m-0">
+                @if (snap.hardware.total_memory_mb) {
+                  {{ (snap.hardware.total_memory_mb / 1024) | number: '1.1-1' }} GB totali
+                  @if (snap.hardware.available_memory_mb !== null) {
+                    ({{ (snap.hardware.available_memory_mb / 1024) | number: '1.1-1' }} GB liberi)
+                  }
+                } @else {
+                  n/d
                 }
-              </tbody>
-            </table>
-          </div>
-        </article>
+              </dd>
+              <dt class="text-[var(--fg-secondary)]">Scheda video</dt>
+              <dd class="m-0">{{ snap.hardware.gpus.join(', ') || 'n/d' }}</dd>
+              <dt class="text-[var(--fg-secondary)]">Acceso da</dt>
+              <dd class="m-0">{{ snap.windows_build.uptime_minutes | number: '1.0-0' }} minuti</dd>
+              <dt class="text-[var(--fg-secondary)]">Privacy</dt>
+              <dd class="m-0">{{ snap.redacted ? 'Dati personali oscurati' : 'Standard' }}</dd>
+            </dl>
+          </article>
+
+          <article class="grail-card p-5">
+            <h3 class="m-0 mb-3 text-base font-semibold text-[var(--fg-primary)]">Riepilogo del PC</h3>
+            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+                <span class="block text-xl font-bold">{{ snap.disks.length }}</span>
+                <span class="text-xs text-[var(--fg-secondary)]">Dischi</span>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+                <span class="block text-xl font-bold">{{ snap.installed_apps.length }}</span>
+                <span class="text-xs text-[var(--fg-secondary)]">App installate</span>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+                <span class="block text-xl font-bold">{{ snap.services.length }}</span>
+                <span class="text-xs text-[var(--fg-secondary)]">Servizi</span>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+                <span class="block text-xl font-bold">{{ snap.drivers.length }}</span>
+                <span class="text-xs text-[var(--fg-secondary)]">Driver</span>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+                <span class="block text-xl font-bold">{{ snap.network.length }}</span>
+                <span class="text-xs text-[var(--fg-secondary)]">Schede di rete</span>
+              </div>
+              <div
+                class="rounded-xl border bg-[var(--surface-alt)] p-3 text-center"
+                [class.border-red-500/60]="snap.recent_errors.length > 0"
+                [class.border-[var(--border)]]="snap.recent_errors.length === 0"
+              >
+                <span class="block text-xl font-bold">{{ snap.recent_errors.length }}</span>
+                <span class="text-xs text-[var(--fg-secondary)]">Errori recenti</span>
+              </div>
+            </div>
+            <div class="mt-3">
+              <a class="grail-btn" routerLink="/diff">Confronta con un altro report →</a>
+            </div>
+          </article>
+        </div>
+
+        @if (snap.disks.length > 0) {
+          <article class="grail-card p-5">
+            <h3 class="m-0 mb-3 text-base font-semibold text-[var(--fg-primary)]">Spazio su disco</h3>
+            <div class="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Unità</th>
+                    <th>Tipo</th>
+                    <th>Totale</th>
+                    <th>Libero</th>
+                    <th>Spazio usato</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of snap.disks; track d.name) {
+                    <tr>
+                      <td><code>{{ d.name }}</code></td>
+                      <td>{{ d.drive_type }} / {{ d.format }}</td>
+                      <td>{{ d.total_gb | number: '1.1-1' }} GB</td>
+                      <td>{{ d.free_gb | number: '1.1-1' }} GB</td>
+                      <td>
+                        <div class="mr-2 inline-block h-2 w-28 overflow-hidden rounded-full bg-[var(--surface-alt)] align-middle">
+                          <div
+                            class="h-full rounded-full transition-all duration-300"
+                            [style.width.%]="d.used_percent"
+                            [style.background]="d.used_percent >= 85 ? 'var(--danger)' : 'var(--accent)'"
+                          ></div>
+                        </div>
+                        <span class="text-xs text-[var(--fg-secondary)]">{{ d.used_percent | number: '1.0-1' }}%</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </article>
+        }
+
+        @if (snap.recent_errors.length > 0) {
+          <article class="grail-card p-5">
+            <h3 class="m-0 mb-3 text-base font-semibold text-[var(--fg-primary)]">
+              Errori recenti di Windows ({{ snap.recent_errors.length }})
+            </h3>
+            <div class="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Registro</th>
+                    <th>Origine</th>
+                    <th>Dettaglio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of snap.recent_errors.slice(0, 15); track $index) {
+                    <tr>
+                      <td class="whitespace-nowrap">{{ e.time_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</td>
+                      <td><span class="badge badge-danger">{{ e.log_name }}</span></td>
+                      <td>{{ e.source }} (#{{ e.event_id }})</td>
+                      <td>{{ e.message }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </article>
+        }
       }
-    }
+    </div>
   `,
 })
 export class StatusPage implements OnInit {
@@ -332,7 +366,7 @@ export class StatusPage implements OnInit {
       const res = await this.crypto.decryptAndVerify(rec.envelope, pass);
       if (!res.ok || !res.snapshot) {
         this.decryptedSnapshot.set(null);
-        this.decryptError.set(res.errorMessage ?? 'Decifratura fallita.');
+        this.decryptError.set(res.errorMessage ?? 'Impossibile aprire il report: controlla la frase segreta.');
         return;
       }
 
@@ -350,4 +384,3 @@ export class StatusPage implements OnInit {
     this.decryptError.set(null);
   }
 }
-

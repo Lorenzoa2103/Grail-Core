@@ -11,138 +11,150 @@ import { BackendApiService } from '../services/backend-api.service';
 import { ReportCryptoService } from '../services/report-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
 import { SnapshotDiffService } from '../services/snapshot-diff.service';
+import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
 @Component({
   selector: 'app-diff-page',
   standalone: true,
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, SkeletonCardComponent],
   template: `
-    <section class="page-header">
-      <div>
-        <h2>Diff tra Snapshot</h2>
-        <p class="muted">
-          Scarica due report cifrati dal backend, li decifra localmente nel browser e mostra cosa è
-          cambiato.
-        </p>
-      </div>
-      <div class="actions">
-        <button class="btn" type="button" (click)="loadList()" [disabled]="loading()">
+    <div class="page-enter space-y-4">
+      <section class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">Confronto modifiche</h2>
+          <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
+            Scegli due report del PC per vedere in modo chiaro quali app, servizi o impostazioni sono cambiati.
+          </p>
+        </div>
+        <button class="grail-btn" type="button" (click)="loadList()" [disabled]="loading()">
           Aggiorna elenco
         </button>
-      </div>
-    </section>
+      </section>
 
-    @if (error(); as err) {
-      <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
-        <strong>{{ err.errorCode }}</strong>: {{ err.message }}
-      </div>
-    }
-
-    <article class="card">
-      @if (reports().length < 2) {
-        <p class="muted">
-          Servono almeno 2 report cifrati sul backend per calcolare un diff (trovati:
-          {{ reports().length }}).
-        </p>
-      } @else {
-        <form class="diff-controls" (ngSubmit)="runDiff()">
-          <label>
-            <span>Report base (Da)</span>
-            <select name="fromId" [ngModel]="fromId()" (ngModelChange)="fromId.set($event)">
-              @for (r of reports(); track r.id) {
-                <option [value]="r.id">
-                  #{{ r.sequence }} — {{ r.captured_utc | date: 'yyyy-MM-dd HH:mm' : 'UTC' }} UTC ({{ r.snapshot_id }})
-                </option>
-              }
-            </select>
-          </label>
-
-          <label>
-            <span>Report target (A)</span>
-            <select name="toId" [ngModel]="toId()" (ngModelChange)="toId.set($event)">
-              @for (r of reports(); track r.id) {
-                <option [value]="r.id">
-                  #{{ r.sequence }} — {{ r.captured_utc | date: 'yyyy-MM-dd HH:mm' : 'UTC' }} UTC ({{ r.snapshot_id }})
-                </option>
-              }
-            </select>
-          </label>
-
-          <label>
-            <span>Passphrase di recovery (solo in memoria)</span>
-            <input
-              type="password"
-              name="diffPassphrase"
-              [ngModel]="passphraseInput()"
-              (ngModelChange)="passphraseInput.set($event)"
-              placeholder="Passphrase per decifrare entrambi"
-              autocomplete="off"
-            />
-          </label>
-
-          <div class="align-end">
-            <button class="btn primary" type="submit" [disabled]="comparing()">
-              {{ comparing() ? 'Decifratura e calcolo diff...' : 'Calcola Diff' }}
-            </button>
-          </div>
-        </form>
-      }
-
-      @if (cryptoError(); as cerr) {
-        <div class="alert alert-danger mt-sm">{{ cerr }}</div>
-      }
-    </article>
-
-    @if (diff(); as d) {
-      <article class="card mt">
-        <div class="card-head">
-          <h3>
-            Risultato Diff: <code>{{ d.fromSnapshotId }}</code> → <code>{{ d.toSnapshotId }}</code>
-          </h3>
-          <div class="badges">
-            <span class="badge badge-ok">+{{ d.addedCount }} aggiunti</span>
-            <span class="badge badge-danger">-{{ d.removedCount }} rimossi</span>
-            <span class="badge badge-warn">~{{ d.changedCount }} modificati</span>
-          </div>
+      @if (error(); as err) {
+        <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
+          {{ err.message }}
         </div>
+      }
 
-        @if (d.items.length === 0) {
-          <p class="muted">Nessun cambiamento rilevante rilevato tra i due snapshot.</p>
-        } @else {
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Tipo</th>
-                  <th>Sezione</th>
-                  <th>Elemento</th>
-                  <th>Dettaglio</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of d.items; track $index) {
-                  <tr>
-                    <td>
-                      <span
-                        class="badge"
-                        [class.badge-ok]="item.kind === 'added'"
-                        [class.badge-danger]="item.kind === 'removed'"
-                        [class.badge-warn]="item.kind === 'changed'"
-                      >
-                        {{ item.kind === 'added' ? '+ Aggiunto' : item.kind === 'removed' ? '- Rimosso' : '~ Modificato' }}
-                      </span>
-                    </td>
-                    <td>{{ item.section }}</td>
-                    <td><code>{{ item.name }}</code></td>
-                    <td>{{ item.detail }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+      @if (loading() && reports().length === 0) {
+        <app-skeleton-card caption="Caricamento report disponibili..." [rows]="3" />
+      } @else {
+        <article class="grail-card p-5">
+          @if (reports().length < 2) {
+            <p class="m-0 text-sm text-[var(--fg-secondary)]">
+              Servono almeno 2 report salvati per vedere cosa è cambiato (al momento presenti: {{ reports().length }}).
+            </p>
+          } @else {
+            <form class="grid gap-3 md:grid-cols-4 md:items-end" (ngSubmit)="runDiff()">
+              <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
+                <span>Report precedente (Da)</span>
+                <select class="grail-input" name="fromId" [ngModel]="fromId()" (ngModelChange)="fromId.set($event)">
+                  @for (r of reports(); track r.id) {
+                    <option [value]="r.id">
+                      #{{ r.sequence }} — {{ r.captured_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC
+                    </option>
+                  }
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
+                <span>Report recente (A)</span>
+                <select class="grail-input" name="toId" [ngModel]="toId()" (ngModelChange)="toId.set($event)">
+                  @for (r of reports(); track r.id) {
+                    <option [value]="r.id">
+                      #{{ r.sequence }} — {{ r.captured_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC
+                    </option>
+                  }
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
+                <span>Frase segreta di recupero</span>
+                <input
+                  class="grail-input"
+                  type="password"
+                  name="diffPassphrase"
+                  [ngModel]="passphraseInput()"
+                  (ngModelChange)="passphraseInput.set($event)"
+                  placeholder="Frase segreta per aprire i report"
+                  autocomplete="off"
+                />
+              </label>
+
+              <div>
+                <button class="grail-btn grail-btn-primary w-full" type="submit" [disabled]="comparing()">
+                  {{ comparing() ? 'Confronto in corso...' : 'Confronta report' }}
+                </button>
+              </div>
+            </form>
+          }
+
+          @if (comparing()) {
+            <div class="mt-4">
+              <app-skeleton-card caption="Apertura e confronto dei due report..." [rows]="4" />
+            </div>
+          }
+
+          @if (cryptoError(); as cerr) {
+            <div class="alert alert-danger mt-3">{{ cerr }}</div>
+          }
+        </article>
+      }
+
+      @if (diff(); as d) {
+        <article class="grail-card p-5">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">
+              Modifiche rilevate: <code>{{ d.fromSnapshotId }}</code> → <code>{{ d.toSnapshotId }}</code>
+            </h3>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="badge badge-ok">+{{ d.addedCount }} aggiunti</span>
+              <span class="badge badge-danger">-{{ d.removedCount }} rimossi</span>
+              <span class="badge badge-warn">~{{ d.changedCount }} modificati</span>
+            </div>
           </div>
-        }
-      </article>
-    }
+
+          @if (d.items.length === 0) {
+            <p class="m-0 text-sm text-[var(--fg-secondary)]">
+              Nessun cambiamento rilevante tra i due report selezionati.
+            </p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Sezione</th>
+                    <th>Elemento</th>
+                    <th>Dettaglio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of d.items; track $index) {
+                    <tr>
+                      <td>
+                        <span
+                          class="badge"
+                          [class.badge-ok]="item.kind === 'added'"
+                          [class.badge-danger]="item.kind === 'removed'"
+                          [class.badge-warn]="item.kind === 'changed'"
+                        >
+                          {{ item.kind === 'added' ? '+ Aggiunto' : item.kind === 'removed' ? '- Rimosso' : '~ Modificato' }}
+                        </span>
+                      </td>
+                      <td>{{ item.section }}</td>
+                      <td><code>{{ item.name }}</code></td>
+                      <td>{{ item.detail }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      }
+    </div>
   `,
 })
 export class DiffPage implements OnInit {
@@ -209,13 +221,13 @@ export class DiffPage implements OnInit {
       const pass = this.passphraseInput();
       const fromRes = await this.crypto.decryptAndVerify(fromRec.envelope, pass);
       if (!fromRes.ok || !fromRes.snapshot) {
-        this.cryptoError.set(`Report base: ${fromRes.errorMessage ?? 'decifratura fallita.'}`);
+        this.cryptoError.set(`Report precedente: ${fromRes.errorMessage ?? 'impossibile aprire il report.'}`);
         return;
       }
 
       const toRes = await this.crypto.decryptAndVerify(toRec.envelope, pass);
       if (!toRes.ok || !toRes.snapshot) {
-        this.cryptoError.set(`Report target: ${toRes.errorMessage ?? 'decifratura fallita.'}`);
+        this.cryptoError.set(`Report recente: ${toRes.errorMessage ?? 'impossibile aprire il report.'}`);
         return;
       }
 
@@ -228,4 +240,3 @@ export class DiffPage implements OnInit {
     }
   }
 }
-

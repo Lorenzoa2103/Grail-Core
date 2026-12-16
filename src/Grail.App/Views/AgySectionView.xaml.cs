@@ -110,6 +110,8 @@ public partial class AgySectionView : UserControl
             : AntigravityTaskMode.Code;
 
         RunAgyTaskButton.IsEnabled = false;
+        AgyResponseSkeleton.Caption = "AGY sta lavorando sulla tua richiesta...";
+        AgyResponseSkeleton.Visibility = Visibility.Visible;
         AgyOutputTextBox.Text = "In attesa della tua conferma prima di avviare AGY...";
         try
         {
@@ -138,6 +140,7 @@ public partial class AgySectionView : UserControl
         }
         finally
         {
+            AgyResponseSkeleton.Visibility = Visibility.Collapsed;
             RunAgyTaskButton.IsEnabled = _killSwitch is null || !_killSwitch.IsEngaged;
         }
     }
