@@ -37,7 +37,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 20. `done` — Rinominare l'app da GeminiForWindows a **Grail** ovunque in locale (il repo GitHub resta Grail-Core, il cuore/codice): solution, progetti, namespace, cartelle `src/`, eseguibili, titolo app, dashboard, backend, documenti. Taglio netto, nessuna compatibilità col vecchio: in GUIDA_ALL_USO.md istruzioni per eliminare dati locali, variabili d'ambiente e segreti del vecchio nome e ripartire da capo. Da fare prima della nuova UI, così sidebar e testi nascono già col nome Grail.
 
 ## Fase 7 — Sempre attivo e raggiungibile
-- [ ] 21. `review` — Backend e frontend sempre attivi in background come l'app: avvio automatico di tutti e tre all'accensione del PC (opt-in, tray/servizi utente, niente admin), riavvio in caso di crash, stato visibile con pallini rosso/verde in topbar.
+- [x] 21. `done` — Backend e frontend sempre attivi in background come l'app: avvio automatico di tutti e tre all'accensione del PC (opt-in, tray/servizi utente, niente admin), riavvio in caso di crash, stato visibile con pallini rosso/verde in topbar.
 - [ ] 22. `todo` — Frontend pubblicato su un dominio consultabile da remoto su cloud gratuito da decidere insieme a Lorenzo, CORS ristretto a quel dominio, nessun segreto nel bundle. A ogni accensione del PC, email informativa a un indirizzo configurato nelle impostazioni con il link alla dashboard.
 
 ## Fase 8 — UI e usabilità
