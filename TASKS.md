@@ -15,9 +15,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 8. `done` — Voce in entrata e uscita (Gemini Live API).
 
 ## Fase 2 — Report e recovery
-- [ ] 9. `review` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
-- [ ] 10. `review` — Diff tra snapshot e hash chain dei report.
-- [ ] 11. `todo` — Sync cifrata del report su cloud gratuito.
+- [x] 9. `done` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
+- [x] 10. `done` — Diff tra snapshot e hash chain dei report.
+- [ ] 11. `review` — Sync cifrata del report su cloud gratuito.
 
 ## Fase 3 — Backend e dashboard
 - [ ] 12. `todo` — Backend ASP.NET Core: autenticazione, ricezione report, API AgentLink.

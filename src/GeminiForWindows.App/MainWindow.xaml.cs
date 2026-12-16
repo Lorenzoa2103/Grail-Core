@@ -12,6 +12,7 @@ using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Policy;
 using GeminiForWindows.Core.Snapshot;
 using GeminiForWindows.Core.Storage;
+using GeminiForWindows.Core.Sync;
 using GeminiForWindows.Core.Tools;
 using GeminiForWindows.Core.Voice;
 using GeminiForWindows.Tools;
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
     private readonly SystemSnapshotService _snapshotService;
+    private readonly EncryptedReportSyncService _syncService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly TrayIconController _trayIcon;
@@ -58,10 +60,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
+        var dpapiProtector = new DpapiByteProtector();
+        _keyStore = new GeminiApiKeyStore(dpapiProtector);
         var geminiClient = new GeminiClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
         _snapshotService = new SystemSnapshotService(new WindowsSystemSnapshotCollector(), chatStore);
+        _syncService = new EncryptedReportSyncService(
+            new ReportSyncConfigStore(dpapiProtector),
+            new OfflineSyncQueueStore(),
+            new GitHubContentsSyncTransport(SharedHttpClient),
+            chatStore);
         var policyEngine = new PolicyEngine(new KillSwitch(), new WpfConfirmationHandler(this));
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(_snapshotService);
         _chatService = new ChatService(
@@ -96,6 +104,7 @@ public partial class MainWindow : Window
         StartupCheckBox.IsChecked = _startupManager.IsEnabled();
 
         bool isKeyConfigured = RefreshStatus();
+        RefreshSyncUiState();
         ConfigExpander.IsExpanded = !isKeyConfigured;
         UpdateKillSwitchVisuals();
         LoadActiveConversation();
@@ -416,6 +425,17 @@ public partial class MainWindow : Window
                     $"{result.DriversCount} driver, {result.AppsCount} app, {result.ServicesCount} servizi, " +
                     $"{result.NetworkInterfacesCount} reti, {result.DisksCount} dischi, {result.RecentErrorsCount} errori " +
                     $"({result.RedactionsApplied} redazioni applicate).";
+
+                if (_syncService.GetSettings().Enabled)
+                {
+                    SyncUploadOperationResult syncResult = await _syncService.EnqueueAndSyncSnapshotAsync(
+                        _snapshotService,
+                        snapshotId: result.SnapshotId,
+                        triggerSource: "snapshot_ui");
+                    SyncStatusText.Text = syncResult.IsSuccess
+                        ? $"Sync cifrata completata ({syncResult.UploadedCount} caricati, coda: {syncResult.PendingCount})."
+                        : $"Sync cifrata rimandata in coda ({syncResult.PendingCount} in attesa): {syncResult.ErrorMessage}";
+                }
             }
             else
             {
@@ -460,6 +480,135 @@ public partial class MainWindow : Window
         finally
         {
             SnapshotDiffButton.IsEnabled = true;
+        }
+    }
+
+    private void RefreshSyncUiState()
+    {
+        ReportSyncSettings settings = _syncService.GetSettings();
+        SyncEnabledCheckBox.IsChecked = settings.Enabled;
+        SyncOwnerTextBox.Text = settings.Owner;
+        SyncRepoTextBox.Text = settings.Repository;
+        SyncBranchTextBox.Text = string.IsNullOrWhiteSpace(settings.Branch) ? "main" : settings.Branch;
+
+        string tokenState = _syncService.HasGitHubToken() ? "presente (DPAPI)" : "assente";
+        string kekState = _syncService.HasRecoveryKek() ? "impostata (DPAPI + recovery passphrase)" : "assente";
+        SyncStatusText.Text = settings.Enabled
+            ? $"Sync opt-in ATTIVA • Repo: {settings.Owner}/{settings.Repository} ({settings.Branch}) • Token: {tokenState} • Chiave: {kekState}."
+            : $"Sync cifrata DISATTIVA (opt-in) • Token: {tokenState} • Chiave: {kekState}.";
+    }
+
+    private void SyncEnabledCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        bool enabled = SyncEnabledCheckBox.IsChecked == true;
+        var updated = new ReportSyncSettings(
+            Enabled: enabled,
+            Owner: SyncOwnerTextBox.Text.Trim(),
+            Repository: SyncRepoTextBox.Text.Trim(),
+            Branch: string.IsNullOrWhiteSpace(SyncBranchTextBox.Text) ? "main" : SyncBranchTextBox.Text.Trim());
+        _syncService.UpdateSettings(updated, triggerSource: "ui_toggle");
+        RefreshSyncUiState();
+    }
+
+    private void SaveSyncConfig_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var settings = new ReportSyncSettings(
+                Enabled: SyncEnabledCheckBox.IsChecked == true,
+                Owner: SyncOwnerTextBox.Text.Trim(),
+                Repository: SyncRepoTextBox.Text.Trim(),
+                Branch: string.IsNullOrWhiteSpace(SyncBranchTextBox.Text) ? "main" : SyncBranchTextBox.Text.Trim());
+            _syncService.UpdateSettings(settings, triggerSource: "ui_save");
+
+            string token = SyncTokenPasswordBox.Password.Trim();
+            if (!string.IsNullOrEmpty(token))
+            {
+                _syncService.SaveGitHubToken(token, triggerSource: "ui_save");
+                SyncTokenPasswordBox.Clear();
+            }
+
+            string passphrase = SyncPassphrasePasswordBox.Password;
+            if (!string.IsNullOrWhiteSpace(passphrase))
+            {
+                _syncService.SetRecoveryPassphrase(passphrase, triggerSource: "ui_save");
+                SyncPassphrasePasswordBox.Clear();
+            }
+
+            RefreshSyncUiState();
+            SyncStatusText.Text = "Configurazione sync cifrata salvata (segreti protetti in DPAPI).";
+        }
+        catch (Exception ex)
+        {
+            SyncStatusText.Text = $"Errore salvataggio configurazione sync: {ex.Message}";
+        }
+    }
+
+    private void ClearSyncToken_Click(object sender, RoutedEventArgs e)
+    {
+        _syncService.ClearGitHubToken(triggerSource: "ui_clear");
+        SyncTokenPasswordBox.Clear();
+        RefreshSyncUiState();
+        SyncStatusText.Text = "Token GitHub rimosso da DPAPI.";
+    }
+
+    private async void SyncNow_Click(object sender, RoutedEventArgs e)
+    {
+        SyncNowButton.IsEnabled = false;
+        SyncStatusText.Text = "Sincronizzazione cifrata in corso...";
+        try
+        {
+            IReadOnlyList<PendingSyncItem> pending = await _syncService.GetPendingItemsAsync();
+            SyncUploadOperationResult result = pending.Count > 0
+                ? await _syncService.FlushQueueAsync(triggerSource: "ui_manual")
+                : await _syncService.EnqueueAndSyncSnapshotAsync(_snapshotService, triggerSource: "ui_manual");
+
+            SyncStatusText.Text = result.IsSuccess
+                ? $"Sync completata: {result.UploadedCount} report cifrati caricati, {result.PendingCount} in coda."
+                : $"Sync incompleta ({result.PendingCount} in coda): {result.ErrorMessage}";
+        }
+        finally
+        {
+            SyncNowButton.IsEnabled = true;
+        }
+    }
+
+    private async void RestoreVerify_Click(object sender, RoutedEventArgs e)
+    {
+        string passphrase = SyncPassphrasePasswordBox.Password;
+        if (string.IsNullOrWhiteSpace(passphrase))
+        {
+            SyncStatusText.Text = "Inserisci la passphrase di recovery nel campo dedicato per verificare/ripristinare l'ultimo report remoto.";
+            return;
+        }
+
+        RestoreVerifyButton.IsEnabled = false;
+        SyncStatusText.Text = "Download e verifica crittografica (AES-GCM + hash chain) dell'ultimo report remoto...";
+        try
+        {
+            ReportRestoreResult result = await _syncService.RestoreAndVerifyLatestAsync(
+                recoveryPassphrase: passphrase,
+                triggerSource: "ui_restore_verify");
+            SyncPassphrasePasswordBox.Clear();
+
+            if (result.IsSuccess && result.Snapshot is not null && result.Manifest is not null)
+            {
+                string shortHash = result.Manifest.ChainHash.Length > 12
+                    ? result.Manifest.ChainHash[..12]
+                    : result.Manifest.ChainHash;
+                SyncStatusText.Text =
+                    $"Verifica OK (in memoria, nulla scritto in chiaro): seq #{result.Manifest.Sequence}, " +
+                    $"chain {shortHash}, {result.Snapshot.InstalledApps.Count} app, {result.Snapshot.Services.Count} servizi, " +
+                    $"{result.Snapshot.Disks.Count} dischi (formato v{result.Manifest.FormatVersion}).";
+            }
+            else
+            {
+                SyncStatusText.Text = $"Verifica/Restore fallito ({result.ErrorKind}): {result.ErrorMessage}";
+            }
+        }
+        finally
+        {
+            RestoreVerifyButton.IsEnabled = true;
         }
     }
 

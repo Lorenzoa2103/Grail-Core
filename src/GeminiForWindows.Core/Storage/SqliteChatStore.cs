@@ -93,6 +93,18 @@ public sealed record SnapshotChainAuditEntry(
     string? ChainHashPrefix,
     string Summary);
 
+public sealed record ReportSyncAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string Operation,
+    string TriggerSource,
+    bool IsSuccess,
+    int? HttpStatusCode,
+    int? Sequence,
+    string? ChainHashPrefix,
+    int PendingCount,
+    string Summary);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
@@ -715,6 +727,81 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    /// <summary>
+    /// Records a metadata-only audit entry for encrypted report sync and restore operations.
+    /// Never stores tokens, passphrases, repo contents, or local paths.
+    /// </summary>
+    public void RecordReportSyncAudit(
+        string operation,
+        string triggerSource,
+        bool isSuccess,
+        int? httpStatusCode,
+        int? sequence,
+        string? chainHash,
+        int pendingCount,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        string? hashPrefix = string.IsNullOrWhiteSpace(chainHash)
+            ? null
+            : (chainHash.Length > 16 ? chainHash[..16] : chainHash);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO report_sync_audit_log (
+                timestamp_utc, operation, trigger_source, is_success,
+                http_status_code, sequence, chain_hash_prefix, pending_count, summary)
+            VALUES (
+                $ts, $op, $trigger, $ok,
+                $status, $seq, $hashPrefix, $pending, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$status", (object?)httpStatusCode ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$seq", (object?)sequence ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$hashPrefix", (object?)hashPrefix ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$pending", Math.Max(0, pendingCount));
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ReportSyncAuditEntry> GetRecentReportSyncAuditEntries(int limit = 20)
+    {
+        var entries = new List<ReportSyncAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, trigger_source, is_success,
+                   http_status_code, sequence, chain_hash_prefix, pending_count, summary
+            FROM report_sync_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ReportSyncAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                TriggerSource: reader.GetString(3),
+                IsSuccess: reader.GetInt64(4) == 1,
+                HttpStatusCode: reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                Sequence: reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                ChainHashPrefix: reader.IsDBNull(7) ? null : reader.GetString(7),
+                PendingCount: reader.GetInt32(8),
+                Summary: reader.GetString(9)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -840,6 +927,22 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_snapshot_chain_audit_log_ts
                 ON snapshot_chain_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS report_sync_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                http_status_code INTEGER NULL,
+                sequence INTEGER NULL,
+                chain_hash_prefix TEXT NULL,
+                pending_count INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_report_sync_audit_log_ts
+                ON report_sync_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }
