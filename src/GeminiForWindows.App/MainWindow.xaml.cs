@@ -6,6 +6,7 @@ using GeminiForWindows.Core.Chat;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Storage;
+using GeminiForWindows.Tools;
 using GeminiForWindows.Tools.Security;
 
 namespace GeminiForWindows.App;
@@ -28,7 +29,7 @@ public partial class MainWindow : Window
         _keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
         var geminiClient = new GeminiClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
-        _chatService = new ChatService(_keyStore, geminiClient, chatStore);
+        _chatService = new ChatService(_keyStore, geminiClient, chatStore, ToolsCatalog.CreateReadOnlyRegistry());
 
         MessagesList.ItemsSource = _messages;
 

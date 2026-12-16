@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using GeminiForWindows.Core.Config;
 using GeminiForWindows.Core.Security;
+using GeminiForWindows.Core.Tools;
 
 namespace GeminiForWindows.Core.Gemini;
 
@@ -24,6 +25,16 @@ public sealed record GeminiConnectionResult(
     int? HttpStatusCode = null,
     string? ReplyPreview = null);
 
+public sealed record GeminiFunctionCall(
+    string CallId,
+    string Name,
+    JsonElement Arguments);
+
+public sealed record GeminiFunctionResult(
+    string CallId,
+    string Name,
+    string Result);
+
 public sealed record GeminiChatResult(
     bool IsSuccess,
     string Model,
@@ -31,14 +42,16 @@ public sealed record GeminiChatResult(
     GeminiConnectionErrorKind ErrorKind = GeminiConnectionErrorKind.None,
     int? HttpStatusCode = null,
     string? ReplyText = null,
-    string? InteractionId = null);
+    string? InteractionId = null,
+    IReadOnlyList<GeminiFunctionCall>? FunctionCalls = null);
 
 /// <summary>
-/// Minimal REST client for the Gemini Interactions API supporting free-tier connection checks and text chat.
+/// Minimal REST client for the Gemini Interactions API supporting connection checks, text chat, and function calling.
 /// </summary>
 public sealed class GeminiClient(HttpClient httpClient)
 {
     private static readonly Uri InteractionsEndpoint = new("https://generativelanguage.googleapis.com/v1beta/interactions");
+    private static readonly JsonElement EmptyArguments = ParseEmptyObject();
     private readonly HttpClient _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
 
     public async Task<GeminiConnectionResult> TestConnectionAsync(
@@ -48,10 +61,11 @@ public sealed class GeminiClient(HttpClient httpClient)
     {
         GeminiChatResult result = await SendInteractionAsync(
             apiKey,
-            input: "Reply only with OK.",
+            inputPayload: "Reply only with OK.",
             model,
             previousInteractionId: null,
             store: false,
+            tools: null,
             successMessage: resolvedModel => $"Connessione free tier riuscita (modello: {resolvedModel}).",
             cancellationToken).ConfigureAwait(false);
 
@@ -73,6 +87,7 @@ public sealed class GeminiClient(HttpClient httpClient)
         string userMessage,
         string? model = null,
         string? previousInteractionId = null,
+        IReadOnlyList<ToolDefinition>? tools = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(userMessage))
@@ -83,20 +98,63 @@ public sealed class GeminiClient(HttpClient httpClient)
         // shortcut: relies on Interactions API previous_interaction_id (1-day free-tier retention); add client-side history replay if longer server-independent context is needed.
         return SendInteractionAsync(
             apiKey,
-            input: userMessage.Trim(),
+            inputPayload: userMessage.Trim(),
             model,
             previousInteractionId,
             store: true,
+            tools,
+            successMessage: resolvedModel => $"Risposta ricevuta ({resolvedModel}).",
+            cancellationToken);
+    }
+
+    public Task<GeminiChatResult> SendToolResultsAsync(
+        string? apiKey,
+        IReadOnlyList<GeminiFunctionResult> toolResults,
+        string previousInteractionId,
+        string? model = null,
+        IReadOnlyList<ToolDefinition>? tools = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(toolResults);
+        if (toolResults.Count == 0)
+        {
+            throw new ArgumentException("È necessario almeno un risultato strumento.", nameof(toolResults));
+        }
+
+        if (string.IsNullOrWhiteSpace(previousInteractionId))
+        {
+            throw new ArgumentException("previousInteractionId obbligatorio per inviare risultati strumento.", nameof(previousInteractionId));
+        }
+
+        var inputBlocks = toolResults.Select(r => new
+        {
+            type = "function_result",
+            call_id = r.CallId,
+            name = r.Name,
+            result = new[]
+            {
+                new { type = "text", text = r.Result }
+            }
+        }).ToArray();
+
+        return SendInteractionAsync(
+            apiKey,
+            inputPayload: inputBlocks,
+            model,
+            previousInteractionId,
+            store: true,
+            tools,
             successMessage: resolvedModel => $"Risposta ricevuta ({resolvedModel}).",
             cancellationToken);
     }
 
     private async Task<GeminiChatResult> SendInteractionAsync(
         string? apiKey,
-        string input,
+        object inputPayload,
         string? model,
         string? previousInteractionId,
         bool store,
+        IReadOnlyList<ToolDefinition>? tools,
         Func<string, string> successMessage,
         CancellationToken cancellationToken)
     {
@@ -117,12 +175,23 @@ public sealed class GeminiClient(HttpClient httpClient)
         var bodyMap = new Dictionary<string, object>
         {
             ["model"] = targetModel,
-            ["input"] = input,
+            ["input"] = inputPayload,
             ["store"] = store
         };
         if (!string.IsNullOrWhiteSpace(previousInteractionId))
         {
             bodyMap["previous_interaction_id"] = previousInteractionId.Trim();
+        }
+
+        if (tools is { Count: > 0 })
+        {
+            bodyMap["tools"] = tools.Select(t => new
+            {
+                type = "function",
+                name = t.Name,
+                description = t.Description,
+                parameters = t.ParametersSchema
+            }).ToArray();
         }
 
         string payload = JsonSerializer.Serialize(bodyMap);
@@ -216,6 +285,7 @@ public sealed class GeminiClient(HttpClient httpClient)
             string? safeReply = reply is null
                 ? null
                 : SecretRedactor.Redact(reply, secret);
+            IReadOnlyList<GeminiFunctionCall> functionCalls = ExtractFunctionCalls(doc.RootElement);
 
             return new GeminiChatResult(
                 IsSuccess: true,
@@ -224,7 +294,8 @@ public sealed class GeminiClient(HttpClient httpClient)
                 ErrorKind: GeminiConnectionErrorKind.None,
                 HttpStatusCode: statusCode,
                 ReplyText: safeReply,
-                InteractionId: interactionId);
+                InteractionId: interactionId,
+                FunctionCalls: functionCalls);
         }
         catch (JsonException)
         {
@@ -323,6 +394,102 @@ public sealed class GeminiClient(HttpClient httpClient)
                 }
             }
         }
+    }
+
+    private static IReadOnlyList<GeminiFunctionCall> ExtractFunctionCalls(JsonElement root)
+    {
+        var calls = new List<GeminiFunctionCall>();
+        CollectFunctionCallsFromArrayProperty(root, "outputs", calls);
+
+        if (calls.Count == 0 &&
+            root.TryGetProperty("steps", out JsonElement steps) &&
+            steps.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement step in steps.EnumerateArray())
+            {
+                if (TryReadFunctionCallItem(step, out GeminiFunctionCall? directCall))
+                {
+                    calls.Add(directCall!);
+                }
+
+                CollectFunctionCallsFromArrayProperty(step, "outputs", calls);
+                CollectFunctionCallsFromArrayProperty(step, "content", calls);
+            }
+        }
+
+        return calls;
+    }
+
+    private static void CollectFunctionCallsFromArrayProperty(
+        JsonElement container,
+        string propertyName,
+        List<GeminiFunctionCall> calls)
+    {
+        if (!container.TryGetProperty(propertyName, out JsonElement array) ||
+            array.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            if (TryReadFunctionCallItem(item, out GeminiFunctionCall? call))
+            {
+                calls.Add(call!);
+            }
+        }
+    }
+
+    private static bool TryReadFunctionCallItem(JsonElement item, out GeminiFunctionCall? call)
+    {
+        call = null;
+        if (item.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!item.TryGetProperty("type", out JsonElement typeProp) ||
+            typeProp.ValueKind != JsonValueKind.String ||
+            !string.Equals(typeProp.GetString(), "function_call", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!item.TryGetProperty("name", out JsonElement nameProp) ||
+            nameProp.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        string? name = nameProp.GetString();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        string? callId = TryGetStringProperty(item, "id") ?? TryGetStringProperty(item, "call_id");
+        if (string.IsNullOrWhiteSpace(callId))
+        {
+            callId = Guid.NewGuid().ToString("N");
+        }
+
+        JsonElement args = item.TryGetProperty("arguments", out JsonElement argsProp)
+            ? argsProp.Clone()
+            : EmptyArguments;
+
+        call = new GeminiFunctionCall(callId, name.Trim(), args);
+        return true;
+    }
+
+    private static string? TryGetStringProperty(JsonElement obj, string propertyName) =>
+        obj.TryGetProperty(propertyName, out JsonElement prop) && prop.ValueKind == JsonValueKind.String
+            ? prop.GetString()
+            : null;
+
+    private static JsonElement ParseEmptyObject()
+    {
+        using JsonDocument doc = JsonDocument.Parse("{}");
+        return doc.RootElement.Clone();
     }
 
     private static string Truncate(string value, int maxLength) =>
