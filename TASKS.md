@@ -10,9 +10,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 5. `done` — Policy engine v1: livelli di rischio, conferma per azioni rischiose, audit log in SQLite, kill switch.
 
 ## Fase 1 — Assistente utile
-- [ ] 6. `review` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
-- [ ] 7. `review` — Tray icon, hotkey globale, avvio con Windows opzionale.
-- [ ] 8. `todo` — Voce in entrata e uscita (Gemini Live API).
+- [x] 6. `done` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
+- [x] 7. `done` — Tray icon, hotkey globale, avvio con Windows opzionale.
+- [ ] 8. `review` — Voce in entrata e uscita (Gemini Live API).
 
 ## Fase 2 — Report e recovery
 - [ ] 9. `todo` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.

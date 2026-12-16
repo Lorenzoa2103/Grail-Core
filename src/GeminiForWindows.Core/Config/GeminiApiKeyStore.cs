@@ -33,7 +33,9 @@ public sealed class GeminiApiKeyStore
 {
     public const string ApiKeyEnvVar = "GEMINI_API_KEY";
     public const string ModelEnvVar = "GEMINI_MODEL";
+    public const string LiveModelEnvVar = "GEMINI_LIVE_MODEL";
     public const string DefaultFreeTierModel = "gemini-3.5-flash-lite";
+    public const string DefaultLiveModel = "gemini-2.5-flash-native-audio-latest";
 
     private readonly IByteProtector _protector;
     private readonly Func<string, string?> _envReader;
@@ -99,6 +101,14 @@ public sealed class GeminiApiKeyStore
         var envModel = _envReader(ModelEnvVar);
         return string.IsNullOrWhiteSpace(envModel)
             ? DefaultFreeTierModel
+            : envModel.Trim();
+    }
+
+    public string ResolveLiveModel()
+    {
+        var envModel = _envReader(LiveModelEnvVar);
+        return string.IsNullOrWhiteSpace(envModel)
+            ? DefaultLiveModel
             : envModel.Trim();
     }
 

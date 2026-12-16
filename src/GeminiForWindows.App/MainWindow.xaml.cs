@@ -12,7 +12,9 @@ using GeminiForWindows.Core.Gemini;
 using GeminiForWindows.Core.Policy;
 using GeminiForWindows.Core.Storage;
 using GeminiForWindows.Core.Tools;
+using GeminiForWindows.Core.Voice;
 using GeminiForWindows.Tools;
+using GeminiForWindows.Tools.Audio;
 using GeminiForWindows.Tools.Security;
 using GeminiForWindows.Tools.System;
 
@@ -27,9 +29,21 @@ public partial class MainWindow : Window
 
     private static readonly SolidColorBrush KillSwitchReadyBrush = new(Color.FromRgb(0xB7, 0x1C, 0x1C));
     private static readonly SolidColorBrush KillSwitchEngagedBrush = new(Color.FromRgb(0x2E, 0x7D, 0x32));
+    private static readonly SolidColorBrush MicOffBgBrush = new(Color.FromRgb(0xEE, 0xEE, 0xEE));
+    private static readonly SolidColorBrush MicOffBorderBrush = new(Color.FromRgb(0xCC, 0xCC, 0xCC));
+    private static readonly SolidColorBrush MicOffDotBrush = new(Color.FromRgb(0x9E, 0x9E, 0x9E));
+    private static readonly SolidColorBrush MicOffTextBrush = new(Color.FromRgb(0x55, 0x55, 0x55));
+    private static readonly SolidColorBrush MicConnBgBrush = new(Color.FromRgb(0xFF, 0xF8, 0xE1));
+    private static readonly SolidColorBrush MicConnBorderBrush = new(Color.FromRgb(0xF9, 0xA8, 0x25));
+    private static readonly SolidColorBrush MicConnTextBrush = new(Color.FromRgb(0x8D, 0x6E, 0x00));
+    private static readonly SolidColorBrush MicOnBgBrush = new(Color.FromRgb(0xFF, 0xEB, 0xEE));
+    private static readonly SolidColorBrush MicOnBorderBrush = new(Color.FromRgb(0xC6, 0x28, 0x28));
+    private static readonly SolidColorBrush MicOnDotBrush = new(Color.FromRgb(0xD3, 0x2F, 0x2F));
+    private static readonly SolidColorBrush MicOnTextBrush = new(Color.FromRgb(0xB7, 0x1C, 0x1C));
 
     private readonly GeminiApiKeyStore _keyStore;
     private readonly ChatService _chatService;
+    private readonly VoiceSessionService _voiceService;
     private readonly WindowsStartupManager _startupManager;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly TrayIconController _trayIcon;
@@ -45,12 +59,22 @@ public partial class MainWindow : Window
         var geminiClient = new GeminiClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
         var policyEngine = new PolicyEngine(new KillSwitch(), new WpfConfirmationHandler(this));
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry();
         _chatService = new ChatService(
             _keyStore,
             geminiClient,
             chatStore,
-            ToolsCatalog.CreateDefaultRegistry(),
+            toolRegistry,
             policyEngine: policyEngine);
+        _voiceService = new VoiceSessionService(
+            _keyStore,
+            chatStore,
+            policyEngine,
+            toolRegistry,
+            new WindowsMicrophoneInput(),
+            new WindowsPcmAudioOutput());
+        _voiceService.StateChanged += (_, snapshot) =>
+            Dispatcher.BeginInvoke(() => UpdateVoiceVisuals(snapshot));
 
         _startupManager = new WindowsStartupManager(
             onAudit: (decision, reason) =>
@@ -105,6 +129,15 @@ public partial class MainWindow : Window
         _hwndSource?.RemoveHook(WndProcHook);
         _hotkeyManager.Dispose();
         _trayIcon.Dispose();
+        try
+        {
+            _voiceService.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        }
+        catch
+        {
+            // Ignore shutdown teardown timeout.
+        }
+
         base.OnClosed(e);
     }
 
@@ -230,6 +263,64 @@ public partial class MainWindow : Window
         KillSwitchButton.Background = engaged ? KillSwitchEngagedBrush : KillSwitchReadyBrush;
         _trayIcon.UpdateKillSwitchState(engaged);
         SetChatInputEnabled(!engaged);
+    }
+
+    private async void VoiceToggle_Click(object sender, RoutedEventArgs e)
+    {
+        VoiceToggleButton.IsEnabled = false;
+        try
+        {
+            if (_voiceService.State is VoiceSessionState.Connecting or VoiceSessionState.Listening)
+            {
+                await _voiceService.StopSessionAsync("UserStopped");
+            }
+            else
+            {
+                VoiceSessionStartResult result = await _voiceService.StartSessionAsync();
+                ChatStatusText.Text = result.Message;
+            }
+        }
+        finally
+        {
+            VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
+    private void UpdateVoiceVisuals(VoiceStateSnapshot snapshot)
+    {
+        if (snapshot.IsMicrophoneActive)
+        {
+            MicIndicatorBorder.Background = MicOnBgBrush;
+            MicIndicatorBorder.BorderBrush = MicOnBorderBrush;
+            MicIndicatorDot.Fill = MicOnDotBrush;
+            MicIndicatorText.Text = "MICROFONO ATTIVO";
+            MicIndicatorText.Foreground = MicOnTextBrush;
+            VoiceToggleButton.Content = "Ferma Voce";
+        }
+        else if (snapshot.State == VoiceSessionState.Connecting)
+        {
+            MicIndicatorBorder.Background = MicConnBgBrush;
+            MicIndicatorBorder.BorderBrush = MicConnBorderBrush;
+            MicIndicatorDot.Fill = MicConnBorderBrush;
+            MicIndicatorText.Text = "Connessione voce...";
+            MicIndicatorText.Foreground = MicConnTextBrush;
+            VoiceToggleButton.Content = "Annulla Voce";
+        }
+        else
+        {
+            MicIndicatorBorder.Background = MicOffBgBrush;
+            MicIndicatorBorder.BorderBrush = MicOffBorderBrush;
+            MicIndicatorDot.Fill = MicOffDotBrush;
+            MicIndicatorText.Text = "Microfono spento";
+            MicIndicatorText.Foreground = MicOffTextBrush;
+            VoiceToggleButton.Content = "Avvia Voce";
+        }
+
+        _trayIcon.UpdateMicrophoneState(snapshot.IsMicrophoneActive);
+        if (!string.IsNullOrWhiteSpace(snapshot.StatusMessage))
+        {
+            ChatStatusText.Text = snapshot.StatusMessage;
+        }
     }
 
     private void StartupCheckBox_Click(object sender, RoutedEventArgs e)
@@ -361,6 +452,7 @@ public partial class MainWindow : Window
         NewChatButton.IsEnabled = allow;
         MessageInputBox.IsEnabled = allow;
         TestConnectionButton.IsEnabled = allow;
+        VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
     }
 
     private sealed class WpfConfirmationHandler(Window owner) : IActionConfirmationHandler

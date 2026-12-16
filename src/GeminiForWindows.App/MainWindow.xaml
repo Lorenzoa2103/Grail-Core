@@ -52,15 +52,30 @@
 
         <DockPanel Grid.Row="1" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="VoiceToggleButton" Content="Avvia Voce"
+                        Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Attiva o ferma la sessione vocale Gemini Live (microfono solo su attivazione esplicita)"
+                        Click="VoiceToggle_Click" />
                 <Button x:Name="KillSwitchButton" Content="Kill Switch (STOP)"
                         Padding="12,5" Margin="0,0,8,0"
                         Background="#B71C1C" Foreground="White" FontWeight="SemiBold"
-                        ToolTip="Ferma subito l'agente (Ctrl+Shift+Esc)"
+                        ToolTip="Ferma subito l'agente e la voce (Ctrl+Shift+Esc / Ctrl+Alt+K)"
                         Click="KillSwitch_Click" />
                 <Button x:Name="NewChatButton" Content="Nuova chat"
                         Padding="12,5" Click="NewChat_Click" />
             </StackPanel>
-            <TextBlock Text="Chat Gemini" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Chat Gemini" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border x:Name="MicIndicatorBorder" CornerRadius="4" Padding="8,3" Margin="12,0,0,0"
+                        Background="#EEEEEE" BorderBrush="#CCCCCC" BorderThickness="1" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="MicIndicatorDot" Width="10" Height="10" Fill="#9E9E9E"
+                                 Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MicIndicatorText" Text="Microfono spento"
+                                   FontSize="12" FontWeight="SemiBold" Foreground="#555555" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </DockPanel>
 
         <ListBox x:Name="MessagesList" Grid.Row="2"

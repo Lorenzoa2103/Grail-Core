@@ -50,6 +50,17 @@ public sealed record PolicyAuditEntry(
     string Decision,
     string ReasonCode);
 
+public sealed record VoiceSessionAuditEntry(
+    long Id,
+    string SessionId,
+    DateTimeOffset StartedUtc,
+    DateTimeOffset? EndedUtc,
+    string Model,
+    string EndReason,
+    int AudioChunksSent,
+    int AudioChunksReceived,
+    int ToolCallsCount);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
@@ -407,6 +418,93 @@ public sealed class SqliteChatStore
         return entries;
     }
 
+    public void StartVoiceSessionAudit(string sessionId, string model)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            throw new ArgumentException("Session ID obbligatorio.", nameof(sessionId));
+        }
+
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO voice_session_audit_log (
+                session_id, started_utc, ended_utc, model, end_reason,
+                audio_chunks_sent, audio_chunks_received, tool_calls_count)
+            VALUES ($sid, $started, NULL, $model, 'Active', 0, 0, 0);
+            """;
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        cmd.Parameters.AddWithValue("$started", nowIso);
+        cmd.Parameters.AddWithValue("$model", model);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void CompleteVoiceSessionAudit(
+        string sessionId,
+        string endReason,
+        int audioChunksSent,
+        int audioChunksReceived,
+        int toolCallsCount)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE voice_session_audit_log
+            SET ended_utc = $ended,
+                end_reason = $reason,
+                audio_chunks_sent = $sent,
+                audio_chunks_received = $recv,
+                tool_calls_count = $tools
+            WHERE session_id = $sid;
+            """;
+        cmd.Parameters.AddWithValue("$ended", nowIso);
+        cmd.Parameters.AddWithValue("$reason", endReason);
+        cmd.Parameters.AddWithValue("$sent", Math.Max(0, audioChunksSent));
+        cmd.Parameters.AddWithValue("$recv", Math.Max(0, audioChunksReceived));
+        cmd.Parameters.AddWithValue("$tools", Math.Max(0, toolCallsCount));
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<VoiceSessionAuditEntry> GetRecentVoiceSessionAuditEntries(int limit = 20)
+    {
+        var entries = new List<VoiceSessionAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, session_id, started_utc, ended_utc, model, end_reason,
+                   audio_chunks_sent, audio_chunks_received, tool_calls_count
+            FROM voice_session_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new VoiceSessionAuditEntry(
+                Id: reader.GetInt64(0),
+                SessionId: reader.GetString(1),
+                StartedUtc: DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                EndedUtc: reader.IsDBNull(3)
+                    ? null
+                    : DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Model: reader.GetString(4),
+                EndReason: reader.GetString(5),
+                AudioChunksSent: reader.GetInt32(6),
+                AudioChunksReceived: reader.GetInt32(7),
+                ToolCallsCount: reader.GetInt32(8)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -477,6 +575,21 @@ public sealed class SqliteChatStore
 
             CREATE INDEX IF NOT EXISTS idx_policy_audit_log_ts
                 ON policy_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS voice_session_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                started_utc TEXT NOT NULL,
+                ended_utc TEXT NULL,
+                model TEXT NOT NULL,
+                end_reason TEXT NOT NULL,
+                audio_chunks_sent INTEGER NOT NULL,
+                audio_chunks_received INTEGER NOT NULL,
+                tool_calls_count INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_voice_session_audit_log_ts
+                ON voice_session_audit_log(started_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
     }
