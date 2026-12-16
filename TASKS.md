@@ -30,7 +30,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 5 — Potenza con cautela
 - [x] 17. `done` — Impostazioni Windows reversibili con undo.
-- [ ] 18. `review` — Helper elevato separato via named pipe con ACL.
+- [x] 18. `done` — Helper elevato separato via named pipe con ACL.
 - [ ] 19. `todo` — UI Automation (FlaUI); Computer Use con screenshot solo come fallback con conferma.
 
 ## Fase 6 — Refactor nome: Grail
