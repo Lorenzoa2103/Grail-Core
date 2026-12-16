@@ -1,11 +1,13 @@
 ﻿using System.Text;
 using Grail.Core;
 using Grail.Core.Config;
+using Grail.Core.FileNavigation;
 using Grail.Core.Policy;
 using Grail.Core.Snapshot;
 using Grail.Core.Storage;
 using Grail.Core.Tools;
 using Grail.Tools;
+using Grail.Tools.FileNavigation;
 using Grail.Tools.Security;
 using Grail.Tools.Snapshot;
 
@@ -67,17 +69,26 @@ public static class Program
 
         var chatStore = new SqliteChatStore();
         var snapshotService = new SystemSnapshotService(new WindowsSystemSnapshotCollector(), chatStore);
-        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(snapshotService);
-
         using var killSwitch = new KillSwitch();
         var sharedKillSwitch = new SharedKillSwitchState();
+        var keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
+        var fileNavigationService = new FileNavigationService(
+            new FileNavigationConfigStore(),
+            killSwitch,
+            new WindowsExplorerLauncher(),
+            chatStore,
+            sharedKillSwitch,
+            activeSecretProvider: () => keyStore.ResolveApiKey().ApiKey);
+        ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
+            snapshotService,
+            fileNavigationService: fileNavigationService);
+
         IActionConfirmationHandler? confirmationHandler =
             !readOnlyMode && Environment.UserInteractive
                 ? new Win32ConfirmationHandler()
                 : null;
 
         var policyEngine = new PolicyEngine(killSwitch, confirmationHandler);
-        var keyStore = new GeminiApiKeyStore(new DpapiByteProtector());
 
         var server = new McpToolServer(
             toolRegistry,

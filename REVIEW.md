@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 26 — Navigazione file sola lettura (2026-12-16)
+- Va bene: allowlist vuota di default, guard traversal/UNC/symlink, filtro file sensibili, tool read-only più open_in_explorer con conferma, audit soli metadati senza percorsi, impostazioni guidate cartelle autorizzate, esempio Documenti coperto da test, 135/135 riportati.
+- Da correggere: niente di bloccante. Verifica live a Lorenzo autorizzando Documenti.
+- Prossimo task consigliato: Task 26B markdown Grail Chat e AGY streaming.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 25C — Grail Chat scala AI (2026-12-16)
 - Va bene: provider Groq con chiave protetta e redazione gsk_, cascata Groq -> Gemini 3.8 Flash -> 3.5 Flash-Lite su errore/quota senza rieseguire tool, badge modello su ogni risposta, tool identici su tutti i modelli, avvio diretto da Gemini senza chiave Groq, rinomina Grail Chat, 130/130 test riportati.
 - Da correggere: niente di bloccante. Prova live con chiave Groq reale a Lorenzo.

@@ -69,6 +69,18 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.
+- **Navigazione file in sola lettura (solo cartelle autorizzate)**: in **Impostazioni →
+  5. Cartelle autorizzate** scegli le cartelle che Grail Chat può esplorare (es.
+  *Documenti*, *Desktop*, *Download*, oppure qualsiasi cartella locale dal selettore).
+  Strumenti tipizzati disponibili su tutti i modelli della scala (Groq e Gemini):
+  `list_directory` (elenca contenuti), `search_files` (cerca per nome/pattern),
+  `get_file_info` (dimensione, date, tipo) e `open_in_explorer` (apre la cartella o
+  seleziona il file in Esplora file, sempre con conferma locale). Nessuna lettura di
+  contenuto file, nessuna scrittura/spostamento/cancellazione; blocco automatico di
+  percorsi fuori allowlist, traversal (`..`), symlink/junction esterni e file sensibili
+  (`.env`, chiavi, certificati); risultati redatti e limitati con indicazione di
+  troncamento; audit con soli metadati e rispetto dello Stop emergenza. Esempio:
+  *"aprimmi la cartella Documenti e dimmi cosa contiene"*.
 - **Kill Switch**: pulsante in UI e hotkey globale `Ctrl+Alt+K`. Blocca subito ogni
   strumento, anche MCP e Antigravity CLI (stato condiviso tra processi). Ripristino
   solo esplicito.

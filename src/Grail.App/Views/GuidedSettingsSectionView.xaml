@@ -413,6 +413,66 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- 5) Cartelle autorizzate (Navigazione file in sola lettura) -->
+            <TabItem x:Name="FilesTab" Header="5. Cartelle autorizzate"
+                     ToolTip="Scegli quali cartelle del PC Grail Chat può esplorare in sola lettura o aprire in Esplora file.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 5 — Cartelle autorizzate (sola lettura)" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Grail Chat può elencare i file, cercarli per nome, vedere dimensione e data, o aprire una cartella in Esplora file (con tua conferma) solo dentro le cartelle che autorizzi qui. Non legge mai il contenuto dei file e non può modificare, spostare o eliminare nulla."
+                                   FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="FilesCurrentStatusText" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Aggiungi subito una cartella comune o scegline una dal tuo PC:" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
+                                <WrapPanel Margin="0,0,0,12">
+                                    <ui:Button Content="Scegli cartella..." Appearance="Primary" Icon="{ui:SymbolIcon FolderOpen20}"
+                                               Padding="12,6" Margin="0,0,8,6"
+                                               ToolTip="Apre il selettore di Windows per scegliere una cartella da autorizzare."
+                                               Click="BrowseAllowedFolder_Click" />
+                                    <ui:Button Content="+ Documenti" Appearance="Secondary" Padding="10,6" Margin="0,0,6,6"
+                                               ToolTip="Autorizza la tua cartella Documenti in sola lettura."
+                                               Click="AddQuickDocuments_Click" />
+                                    <ui:Button Content="+ Desktop" Appearance="Secondary" Padding="10,6" Margin="0,0,6,6"
+                                               ToolTip="Autorizza la tua cartella Desktop in sola lettura."
+                                               Click="AddQuickDesktop_Click" />
+                                    <ui:Button Content="+ Download" Appearance="Secondary" Padding="10,6" Margin="0,0,6,6"
+                                               ToolTip="Autorizza la tua cartella Download in sola lettura."
+                                               Click="AddQuickDownloads_Click" />
+                                    <ui:Button Content="+ Immagini" Appearance="Secondary" Padding="10,6" Margin="0,0,0,6"
+                                               ToolTip="Autorizza la tua cartella Immagini in sola lettura."
+                                               Click="AddQuickPictures_Click" />
+                                </WrapPanel>
+
+                                <TextBlock Text="Cartelle attualmente autorizzate:" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                                <ListBox x:Name="AllowedFoldersListBox" Height="130" Margin="0,0,0,10"
+                                         ToolTip="Seleziona una cartella se vuoi rimuoverla dall'elenco delle cartelle autorizzate." />
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <ui:Button Content="Rimuovi selezionata" Appearance="Secondary" Padding="12,6"
+                                               ToolTip="Revoca l'autorizzazione per la cartella selezionata nell'elenco."
+                                               Click="RemoveSelectedAllowedFolder_Click" />
+                                </WrapPanel>
+
+                                <DockPanel>
+                                    <ui:Button x:Name="FilesSendErrorButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                               Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                               Click="FilesSendError_Click" />
+                                    <TextBlock x:Name="FilesFeedbackText" TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.FileNavigation;
 using Grail.Core.Security;
 using Grail.Core.Sync;
 using Grail.Core.Tools;
@@ -535,6 +536,39 @@ public static partial class GuidedSetupHelper
             FeatureHealthState.NotConfigured,
             "Da configurare",
             "Inserisci il dominio Cloudflare della tua dashboard nella scheda Dashboard Web.");
+    }
+
+    public static FeatureStatusReport EvaluateFileNavigationStatus(FileNavigationService fileNavigationService)
+    {
+        ArgumentNullException.ThrowIfNull(fileNavigationService);
+        FileNavigationSettings settings = fileNavigationService.GetSettings();
+        if (settings.AllowedFolders.Count == 0)
+        {
+            return new FeatureStatusReport(
+                "files",
+                "files",
+                FeatureHealthState.NotConfigured,
+                "Nessuna cartella",
+                "Nessuna cartella autorizzata per la navigazione file in sola lettura. Aggiungile in Impostazioni → 5. Cartelle autorizzate.");
+        }
+
+        int existingCount = settings.AllowedFolders.Count(Directory.Exists);
+        if (existingCount == 0)
+        {
+            return new FeatureStatusReport(
+                "files",
+                "files",
+                FeatureHealthState.Misconfigured,
+                "Cartelle non trovate",
+                "Le cartelle autorizzate configurate non esistono più su disco: aggiornale nelle Impostazioni guidate.");
+        }
+
+        return new FeatureStatusReport(
+            "files",
+            "files",
+            FeatureHealthState.Active,
+            existingCount == 1 ? "1 cartella" : $"{existingCount} cartelle",
+            $"Navigazione file in sola lettura attiva su {existingCount} cartell{(existingCount == 1 ? "a" : "e")} autorizzat{(existingCount == 1 ? "a" : "e")}.");
     }
 
     public static string BuildExplainErrorPrompt(
