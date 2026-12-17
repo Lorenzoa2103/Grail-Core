@@ -16,6 +16,7 @@ public sealed class TrayIconController : IDisposable
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripMenuItem _widgetItem;
+    private readonly WinForms.ToolStripMenuItem _voiceItem;
     private readonly WinForms.ToolStripMenuItem _observerItem;
     private readonly WinForms.ToolStripMenuItem _killSwitchItem;
     private readonly WinForms.ToolStripMenuItem _onlineStatusItem;
@@ -23,6 +24,7 @@ public sealed class TrayIconController : IDisposable
 
     private bool _isKillSwitchEngaged;
     private bool _isMicrophoneActive;
+    private string? _voiceTooltipOverride;
     private bool _isObserverEnabled = true;
     private string _onlineShortStatus = "Online ...";
     private bool _disposed;
@@ -33,7 +35,8 @@ public sealed class TrayIconController : IDisposable
         Action onExit,
         Action? onToggleWidget = null,
         Action? onRunObserverNow = null,
-        Action? onOpenObserverSettings = null)
+        Action? onOpenObserverSettings = null,
+        Action? onToggleVoice = null)
     {
         _menu = new WinForms.ContextMenuStrip();
 
@@ -50,6 +53,16 @@ public sealed class TrayIconController : IDisposable
         {
             _widgetItem.Click += (_, _) => onToggleWidget();
             _menu.Items.Add(_widgetItem);
+        }
+
+        _voiceItem = new WinForms.ToolStripMenuItem("Voce: avvia (Ctrl+Alt+V)")
+        {
+            Visible = onToggleVoice is not null
+        };
+        if (onToggleVoice is not null)
+        {
+            _voiceItem.Click += (_, _) => onToggleVoice();
+            _menu.Items.Add(_voiceItem);
         }
 
         _menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -161,6 +174,19 @@ public sealed class TrayIconController : IDisposable
         RefreshTooltip();
     }
 
+    public void UpdateVoiceReadyState(bool isMicrophoneActive, bool isVoiceActive, string? shortStatus)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _isMicrophoneActive = isMicrophoneActive;
+        _voiceTooltipOverride = isMicrophoneActive || isVoiceActive ? shortStatus : null;
+        _voiceItem.Text = isVoiceActive ? "Voce: ferma (Ctrl+Alt+V)" : "Voce: avvia (Ctrl+Alt+V)";
+        RefreshTooltip();
+    }
+
     public void UpdateOnlineBackendState(bool? isReachable)
     {
         if (_disposed)
@@ -217,6 +243,10 @@ public sealed class TrayIconController : IDisposable
         if (_isKillSwitchEngaged)
         {
             text = "Grail — BLOCCATO (Stop emergenza)";
+        }
+        else if (!string.IsNullOrWhiteSpace(_voiceTooltipOverride))
+        {
+            text = $"Grail — {_voiceTooltipOverride}";
         }
         else if (_isMicrophoneActive)
         {

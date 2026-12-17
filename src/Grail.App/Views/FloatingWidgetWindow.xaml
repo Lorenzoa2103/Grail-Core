@@ -58,6 +58,21 @@
                    Stretch="Uniform"
                    RenderOptions.BitmapScalingMode="HighQuality"
                    IsHitTestVisible="False" />
+
+            <!-- Piccolo indicatore microfono attivo sull'orbe (zero animazioni) -->
+            <Border x:Name="OrbMicBadge"
+                    Visibility="Collapsed"
+                    Width="16" Height="16"
+                    CornerRadius="8"
+                    Background="#EF4444"
+                    BorderBrush="White"
+                    BorderThickness="1.5"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,1,1"
+                    IsHitTestVisible="False">
+                <ui:SymbolIcon Symbol="Mic20" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
         </Grid>
 
         <!-- Stato espanso: mini-chat compatta collegata alla stessa Grail Chat -->
@@ -208,7 +223,9 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="6" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
@@ -223,8 +240,19 @@
                                  FontSize="12.5"
                                  PreviewKeyDown="MiniInputBox_PreviewKeyDown" />
 
-                        <ui:Button x:Name="MiniSendButton"
+                        <ui:Button x:Name="MiniMicButton"
                                    Grid.Column="2"
+                                   Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Mic20}"
+                                   Height="34"
+                                   Width="36"
+                                   Padding="0"
+                                   VerticalAlignment="Bottom"
+                                   ToolTip="Avvia o ferma la voicechat (Ctrl+Alt+V)"
+                                   Click="MiniMicButton_Click" />
+
+                        <ui:Button x:Name="MiniSendButton"
+                                   Grid.Column="4"
                                    Appearance="Primary"
                                    Icon="{ui:SymbolIcon Send20}"
                                    Height="34"

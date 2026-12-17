@@ -1180,6 +1180,11 @@
                      ToolTip="Permessi a tempo, regole per cartella, coda assenza, autodiagnosi e riparazione guidata.">
                 <views:SafeAutonomyControl x:Name="SafeAutonomyPanel" />
             </TabItem>
+
+            <TabItem x:Name="VoiceReadyTab" Header="14. Voce sempre pronta"
+                     ToolTip="Wake word locale &quot;Hey Grail&quot;, modalità voicechat, sensibilità, timeout silenzio e privacy.">
+                <views:VoiceReadyControl x:Name="VoiceReadyPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

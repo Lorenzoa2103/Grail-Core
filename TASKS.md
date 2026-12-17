@@ -77,7 +77,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 37. `done` — Authorization leases, regole path-scoped, coda away, configurazione parlando, autodiagnosi capacità e repair guidato.
 
 ## Fase 19 — Co-pilota sistema operativo (grill me con Lorenzo 2026-12-17, dopo Task 34)
-- [ ] 38. `todo` — Voce sempre pronta: wake word locale gratuita "Hey Grail" sempre in ascolto (opt-in, badge microfono visibile, kill switch), ripristino icona microfono in Grail Chat e mini-chat widget, modalità voicechat on = voce+testo / off = solo testo, notifiche solo per attività background o finestra chiusa.
+- [ ] 38. `review` — Voce sempre pronta: wake word locale gratuita "Hey Grail" sempre in ascolto (opt-in, badge microfono visibile, kill switch), ripristino icona microfono in Grail Chat e mini-chat widget, modalità voicechat on = voce+testo / off = solo testo, notifiche solo per attività background o finestra chiusa.
 - [ ] 39. `todo` — Occhi co-pilota: monitoraggio schermo continuo opt-in, oscuramento e stop automatico su campi sensibili (password, carte, codici), contesto finestra attiva per il loop agente, mai salvataggio silenzioso screenshot.
 - [ ] 40. `todo` — Browser co-pilota: controllo del browser vero dell'utente già loggato via strumenti gratuiti valutati da Adolf (Playwright MCP/CDP), compilazione moduli con anteprima, conferma obbligatoria prima di invia/paga/elimina, niente CAPTCHA aggirati né password inserite.
 - [ ] 41. `todo` — App, file e media: comandi sistema operativo tipizzati (prossima canzone, volume, apri app/file e modificalo, finestre), UI Automation + API media Windows, fa da solo con conferma solo invia/paga/elimina, undo Task 33.

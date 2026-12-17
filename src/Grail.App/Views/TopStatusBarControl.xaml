@@ -99,13 +99,25 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="VisionBadge" CornerRadius="12" Padding="9,3.5" Margin="0,2,0,2"
+                <Border x:Name="VisionBadge" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
                         Visibility="Collapsed"
                         Background="#26F59E0B" BorderBrush="#80F59E0B" BorderThickness="1"
                         ToolTip="Grail sta acquisendo una schermata su tua richiesta. Nessun file viene salvato in silenzio.">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon Symbol="Eye20" FontSize="13" Foreground="#F59E0B" Margin="0,0,5,0" />
                         <TextBlock Text="Sta guardando lo schermo" FontSize="11.5" FontWeight="SemiBold" Foreground="#F59E0B" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="MicBadge" CornerRadius="12" Padding="9,3.5" Margin="0,2,0,2"
+                        Visibility="Collapsed"
+                        Cursor="Hand"
+                        Background="#26EF4444" BorderBrush="#66EF4444" BorderThickness="1"
+                        ToolTip="Microfono attivo. Clicca per aprire le impostazioni voce (Ctrl+Alt+V avvia/ferma, Ctrl+Alt+K stop emergenza)."
+                        MouseLeftButtonUp="MicBadge_Click">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="MicBadgeDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MicBadgeText" Text="MICROFONO ATTIVO" FontSize="11.5" FontWeight="SemiBold" Foreground="#DC2626" />
                     </StackPanel>
                 </Border>
             </WrapPanel>

@@ -16,6 +16,7 @@
   <ItemGroup>
     <PackageReference Include="System.Diagnostics.EventLog" Version="11.0.1" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
+    <PackageReference Include="System.Speech" Version="10.0.0" />
   </ItemGroup>
 
 </Project>

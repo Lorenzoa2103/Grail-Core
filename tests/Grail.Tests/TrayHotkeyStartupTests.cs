@@ -56,28 +56,34 @@ public sealed class TrayHotkeyStartupTests
         var fakeApi = new FakeGlobalHotkeyApi();
         int toggleHits = 0;
         int killSwitchHits = 0;
+        int voiceHits = 0;
 
         using (var manager = new GlobalHotkeyManager(fakeApi))
         {
             manager.ToggleWindowRequested += (_, _) => toggleHits++;
             manager.KillSwitchRequested += (_, _) => killSwitchHits++;
+            manager.ToggleVoiceRequested += (_, _) => voiceHits++;
 
             HotkeyRegistrationSummary summary = manager.Register(0x1234);
             Assert.True(summary.ToggleWindowRegistered);
             Assert.True(summary.KillSwitchRegistered);
-            Assert.Equal(2, fakeApi.RegisteredIds.Count);
+            Assert.True(summary.ToggleVoiceRegistered);
+            Assert.Equal(3, fakeApi.RegisteredIds.Count);
 
             Assert.True(manager.TryHandleMessage(GlobalHotkeyManager.WmHotkey, GlobalHotkeyManager.ToggleWindowHotkeyId));
             Assert.True(manager.TryHandleMessage(GlobalHotkeyManager.WmHotkey, GlobalHotkeyManager.KillSwitchHotkeyId));
+            Assert.True(manager.TryHandleMessage(GlobalHotkeyManager.WmHotkey, GlobalHotkeyManager.ToggleVoiceHotkeyId));
             Assert.False(manager.TryHandleMessage(0x0001, GlobalHotkeyManager.ToggleWindowHotkeyId));
             Assert.False(manager.TryHandleMessage(GlobalHotkeyManager.WmHotkey, 9999));
 
             Assert.Equal(1, toggleHits);
             Assert.Equal(1, killSwitchHits);
+            Assert.Equal(1, voiceHits);
         }
 
         Assert.Contains(GlobalHotkeyManager.ToggleWindowHotkeyId, fakeApi.UnregisteredIds);
         Assert.Contains(GlobalHotkeyManager.KillSwitchHotkeyId, fakeApi.UnregisteredIds);
+        Assert.Contains(GlobalHotkeyManager.ToggleVoiceHotkeyId, fakeApi.UnregisteredIds);
     }
 
     [Fact]

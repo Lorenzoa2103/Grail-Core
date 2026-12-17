@@ -10,6 +10,7 @@ using Grail.Core.Agent;
 using Grail.Core.Chat;
 using Grail.Core.Presence;
 using Grail.Core.Storage;
+using Grail.Core.Voice;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
 
@@ -56,6 +57,7 @@ public partial class FloatingWidgetWindow : Window
     public event EventHandler? OpenFullWindowRequested;
     public event EventHandler? HideWidgetRequested;
     public event EventHandler<ChatTurnResult>? TurnCompleted;
+    public event EventHandler? VoiceToggleRequested;
 
     public bool IsExpanded => _isExpanded;
 
@@ -424,7 +426,54 @@ public partial class FloatingWidgetWindow : Window
         bool allow = !_isBusy && !_isKillSwitchEngaged && !_chatService.KillSwitch.IsEngaged;
         MiniInputBox.IsEnabled = allow;
         MiniSendButton.IsEnabled = allow;
+        MiniMicButton.IsEnabled = !_isKillSwitchEngaged && !_chatService.KillSwitch.IsEngaged;
     }
+
+    public void UpdateVoiceReadyVisuals(VoiceReadySnapshot snapshot)
+    {
+        OrbMicBadge.Visibility = snapshot.ShowAlwaysVisibleMicBadge ? Visibility.Visible : Visibility.Collapsed;
+        switch (snapshot.State)
+        {
+            case VoiceReadyState.CommandListening:
+                OrbMicBadge.Background = UiStatusPalette.RedDot;
+                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Danger;
+                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Stop20);
+                MiniMicButton.ToolTip = "In ascolto — clicca per fermare (Ctrl+Alt+V)";
+                MiniChatStatusText.Text = "In ascolto...";
+                break;
+            case VoiceReadyState.Speaking:
+                OrbMicBadge.Background = UiStatusPalette.GreenDot;
+                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Success;
+                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Speaker220);
+                MiniMicButton.ToolTip = "Sta parlando — clicca per fermare (Ctrl+Alt+V)";
+                MiniChatStatusText.Text = "Sta parlando...";
+                break;
+            case VoiceReadyState.WakeListening:
+            case VoiceReadyState.Processing:
+                OrbMicBadge.Background = UiStatusPalette.AmberDot;
+                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Caution;
+                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                MiniMicButton.ToolTip = $"{snapshot.BadgeText} (Ctrl+Alt+V)";
+                break;
+            case VoiceReadyState.Muted:
+                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.MicOff20);
+                MiniMicButton.ToolTip = "Muto — clicca per riattivare (Ctrl+Alt+V)";
+                break;
+            default:
+                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                MiniMicButton.ToolTip = "Avvia o ferma la voicechat (Ctrl+Alt+V)";
+                if (!_isBusy && !_isKillSwitchEngaged)
+                {
+                    MiniChatStatusText.Text = snapshot.IsVoiceChatModeEnabled ? "Voicechat pronta" : "Pronta";
+                }
+                break;
+        }
+    }
+
+    private void MiniMicButton_Click(object sender, RoutedEventArgs e) =>
+        VoiceToggleRequested?.Invoke(this, EventArgs.Empty);
 
     private async Task SendMessageAsync()
     {
