@@ -68,33 +68,23 @@ public sealed class GrailChatLadderTests : IDisposable
     }
 
     [Fact]
-    public async Task GrailChatLadder_UsesGroqFirst_AndStoresModelBadgeWithoutCallingGemini()
+    public async Task GrailChatLadder_UsesGeminiFirst_AndStoresModelBadgeWithoutCallingGroq()
     {
-        const string fakeGroqKey = "gsk_TEST_GROQ_PRIMARY_9876543210abcdef";
-        const string fakeGeminiKey = "AIzaSyFAKE_GEMINI_KEY_UNUSED_123456789";
+        const string fakeGroqKey = "gsk_TEST_GROQ_RESERVE_9876543210abcdef";
+        const string fakeGeminiKey = "AIzaSyFAKE_GEMINI_PRIMARY_1234567890";
         int groqCalls = 0;
         int geminiCalls = 0;
 
-        using var groqHttp = new HttpClient(new StubHandler(req =>
+        using var groqHttp = new HttpClient(new StubHandler(_ =>
         {
             groqCalls++;
-            Assert.Equal("Bearer", req.Headers.Authorization?.Scheme);
-            Assert.Equal(fakeGroqKey, req.Headers.Authorization?.Parameter);
-            return JsonResponse(HttpStatusCode.OK, """
-                {
-                  "id": "chatcmpl-1",
-                  "model": "openai/gpt-oss-120b",
-                  "choices": [
-                    { "message": { "role": "assistant", "content": "Ciao da Groq!" } }
-                  ]
-                }
-                """);
+            return JsonResponse(HttpStatusCode.OK, """{"id":"chatcmpl-1","model":"openai/gpt-oss-120b","choices":[{"message":{"role":"assistant","content":"Groq"}}]}""");
         }));
 
         using var geminiHttp = new HttpClient(new StubHandler(_ =>
         {
             geminiCalls++;
-            return JsonResponse(HttpStatusCode.OK, """{"id":"int_1","outputs":[{"type":"text","text":"Gemini"}]}""");
+            return JsonResponse(HttpStatusCode.OK, """{"id":"int_1","outputs":[{"type":"text","text":"Ciao da Gemini!"}]}""");
         }));
 
         ChatService service = CreateLadderService(fakeGroqKey, fakeGeminiKey, groqHttp, geminiHttp);
@@ -103,15 +93,15 @@ public sealed class GrailChatLadderTests : IDisposable
         ChatTurnResult turn = await service.SendMessageAsync(conv.Id, "Ciao Grail!");
 
         Assert.True(turn.ApiResult.IsSuccess);
-        Assert.Equal("Ciao da Groq!", turn.AssistantMessage?.Content);
-        Assert.Equal("Groq · openai/gpt-oss-120b", turn.AssistantMessage?.Model);
-        Assert.Equal(1, groqCalls);
-        Assert.Equal(0, geminiCalls);
+        Assert.Equal("Ciao da Gemini!", turn.AssistantMessage?.Content);
+        Assert.Equal(GeminiApiKeyStore.DefaultPrimaryChatModel, turn.AssistantMessage?.Model);
+        Assert.Equal(1, geminiCalls);
+        Assert.Equal(0, groqCalls);
 
         IReadOnlyList<ApiAuditEntry> audits = service.GetRecentAuditEntries();
         Assert.Single(audits);
-        Assert.Equal("groq/openai/gpt-oss-120b", audits[0].Model);
-        Assert.DoesNotContain(fakeGroqKey, audits[0].Summary, StringComparison.Ordinal);
+        Assert.Equal(GeminiApiKeyStore.DefaultPrimaryChatModel, audits[0].Model);
+        Assert.DoesNotContain(fakeGeminiKey, audits[0].Summary, StringComparison.Ordinal);
     }
 
     [Fact]

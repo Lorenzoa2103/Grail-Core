@@ -62,9 +62,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 30C. `done` — Presenza JARVIS: icona tray ufficiale orbe/G azzurra a sinistra della freccia ^ e widget volante orbe trascinabile, clic espande mini-chat, freccia apre finestra completa.
 
 ## Fase 12 — Cervello (fusione aceFelix/JARVIS, piano in FUSION_JARVIS.md)
-- [ ] 31. `todo` — Cervello vero: Gemini principale a contesto pieno, Groq riserva veloce, OpenRouter free terza gamba, provider custom OpenAI-compatibile (Qwen/DashScope, DeepSeek, Ollama locale), cambio modello a caldo, via il router che affama la chat (contesto ricco di default, taglio solo in emergenza quota), badge modello sempre.
+- [ ] 31. `review` — Cervello vero: Gemini principale a contesto pieno, Groq riserva veloce, OpenRouter free terza gamba, provider custom OpenAI-compatibile (Qwen/DashScope, DeepSeek, Ollama locale), cambio modello a caldo, via il router che affama la chat (contesto ricco di default, taglio solo in emergenza quota), badge modello sempre.
 ## Fase 13 — Memoria
-- [ ] 32. `todo` — Memoria a 4 strati: sessioni persistenti, lungo termine visibile/modificabile, profilo abitudini, persona card residente; compattazione contesto; "ricordati..." in chat.
+- [ ] 32. `review` — Memoria a 4 strati: sessioni persistenti, lungo termine visibile/modificabile, profilo abitudini, persona card residente; compattazione contesto; "ricordati..." in chat.
 ## Fase 14 — Agente
 - [ ] 33. `todo` — Loop agente multi-passo con verifica, plan mode sola lettura, scoperta progressiva dei tool, timeline/cockpit in UI, undo con snapshot per modifiche file.
 ## Fase 15 — Mani

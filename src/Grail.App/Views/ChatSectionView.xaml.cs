@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Grail.Core.Antigravity;
+using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
@@ -20,6 +21,7 @@ public partial class ChatSectionView : UserControl
 
     private GeminiApiKeyStore? _keyStore;
     private GroqApiKeyStore? _groqKeyStore;
+    private BrainConfigStore? _brainConfigStore;
     private ChatService? _chatService;
     private VoiceSessionService? _voiceService;
     private SystemSnapshotService? _snapshotService;
@@ -27,6 +29,7 @@ public partial class ChatSectionView : UserControl
     private AntigravityCliService? _antigravityCliService;
     private string _activeConversationId = string.Empty;
     private bool _suppressSessionSelection;
+    private bool _suppressProviderSelection;
 
     public event EventHandler? StatusChanged;
     public event EventHandler? ConversationChanged;
@@ -48,15 +51,22 @@ public partial class ChatSectionView : UserControl
         VoiceSessionService voiceService,
         SystemSnapshotService snapshotService,
         EncryptedReportSyncService syncService,
-        AntigravityCliService? antigravityCliService = null)
+        AntigravityCliService? antigravityCliService = null,
+        BrainConfigStore? brainConfigStore = null)
     {
         if (_antigravityCliService is not null)
         {
             _antigravityCliService.ProgressChanged -= AntigravityCliService_ProgressChanged;
         }
 
+        if (_chatService is not null)
+        {
+            _chatService.BrainSelectionChanged -= ChatService_BrainSelectionChanged;
+        }
+
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
+        _brainConfigStore = brainConfigStore;
         _chatService = chatService;
         _voiceService = voiceService;
         _snapshotService = snapshotService;
@@ -68,9 +78,54 @@ public partial class ChatSectionView : UserControl
             _antigravityCliService.ProgressChanged += AntigravityCliService_ProgressChanged;
         }
 
+        _chatService.BrainSelectionChanged += ChatService_BrainSelectionChanged;
+
         bool isKeyConfigured = RefreshKeyStatus();
         GeminiConfigExpander.IsExpanded = !isKeyConfigured;
         LoadActiveConversationAndSessions();
+    }
+
+    private void ChatService_BrainSelectionChanged(object? sender, BrainSettings settings) =>
+        Dispatcher.BeginInvoke(() => SyncProviderCombo(settings.ActiveProviderMode));
+
+    private void SyncProviderCombo(AiProviderMode mode)
+    {
+        _suppressProviderSelection = true;
+        try
+        {
+            string tag = mode.ToString();
+            foreach (object? item in ProviderModeComboBox.Items)
+            {
+                if (item is ComboBoxItem cbi && string.Equals(cbi.Tag as string, tag, StringComparison.Ordinal))
+                {
+                    ProviderModeComboBox.SelectedItem = cbi;
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _suppressProviderSelection = false;
+        }
+    }
+
+    private void ProviderModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressProviderSelection || _chatService is null)
+        {
+            return;
+        }
+
+        if (ProviderModeComboBox.SelectedItem is ComboBoxItem cbi &&
+            cbi.Tag is string tag &&
+            Enum.TryParse<AiProviderMode>(tag, out AiProviderMode mode))
+        {
+            BrainSettings updated = _chatService.SetBrainSelection(mode, _chatService.GetBrainSettings().SelectedModelOverride);
+            string label = mode == AiProviderMode.Auto ? "Auto (Gemini → Groq → OpenRouter)" : mode.ToString();
+            ChatStatusText.Text = $"Provider attivo aggiornato al volo: {label}.";
+            RefreshKeyStatus();
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     public bool RefreshKeyStatus()
@@ -80,20 +135,14 @@ public partial class ChatSectionView : UserControl
             return false;
         }
 
-        string groqModel = _groqKeyStore?.ResolveModel() ?? GroqApiKeyStore.DefaultModel;
-        bool hasGroq = false;
-        try
-        {
-            hasGroq = _groqKeyStore?.ResolveApiKey().IsConfigured == true;
-        }
-        catch (InvalidOperationException)
-        {
-            hasGroq = false;
-        }
+        BrainSettings brain = _chatService?.GetBrainSettings() ?? BrainSettings.Default;
+        SyncProviderCombo(brain.ActiveProviderMode);
 
-        ModelText.Text = hasGroq
-            ? $"Scala AI: Groq ({groqModel}) → {GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel} • Voce: Gemini Live"
-            : $"Scala AI: {GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel} (Groq non configurato) • Voce: Gemini Live";
+        FeatureStatusReport overall = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore, _brainConfigStore);
+        string overrideHint = string.IsNullOrWhiteSpace(brain.SelectedModelOverride)
+            ? string.Empty
+            : $" • Modello forzato: {brain.SelectedModelOverride}";
+        ModelText.Text = $"{overall.DetailedReason}{overrideHint}";
 
         try
         {
@@ -104,15 +153,14 @@ public partial class ChatSectionView : UserControl
                 ApiKeySource.Dpapi => "Gemini: salvata su questo PC",
                 _ => "Gemini: non configurata"
             };
-            string groqSource = hasGroq ? "Groq: attiva" : "Groq: non configurata";
-            KeySourceText.Text = $"{groqSource} • {geminiSource}";
-            return resolution.IsConfigured || hasGroq;
+            KeySourceText.Text = $"{overall.ShortStatusLabel} • {geminiSource}";
+            return overall.State == FeatureHealthState.Active;
         }
         catch (InvalidOperationException ex)
         {
             KeySourceText.Text = "Chiave Gemini non leggibile: reinseriscila e salvala di nuovo";
             ConfigStatusText.Text = ex.Message;
-            return hasGroq;
+            return overall.State == FeatureHealthState.Active;
         }
     }
 
@@ -516,7 +564,9 @@ public partial class ChatSectionView : UserControl
 
             RefreshSessionsList(_activeConversationId);
             ScrollToLatestMessage();
-            ChatStatusText.Text = turn.ApiResult.Message;
+            ChatStatusText.Text = string.IsNullOrWhiteSpace(turn.MemoryNotice)
+                ? turn.ApiResult.Message
+                : $"{turn.ApiResult.Message} • {turn.MemoryNotice}";
             ConversationChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
@@ -656,7 +706,8 @@ public partial class ChatSectionView : UserControl
             }
 
             string trimmed = model.Trim();
-            if (trimmed.StartsWith("Groq", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.Contains(" · ", StringComparison.Ordinal) ||
+                trimmed.StartsWith("Groq", StringComparison.OrdinalIgnoreCase))
             {
                 return trimmed;
             }

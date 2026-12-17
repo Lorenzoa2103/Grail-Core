@@ -421,6 +421,16 @@
                         </DockPanel>
                     </Button>
 
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="memory" Click="OriginMenuStep_Click">
+                        <DockPanel>
+                            <Ellipse x:Name="MenuMemoryDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="BrainCircuit20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                <TextBlock Text="9. Memoria locale" FontSize="12.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+
                     <Separator Margin="6,8" Opacity="0.35" />
 
                     <TextBlock Text="ASPETTO"

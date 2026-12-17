@@ -6,10 +6,12 @@ using System.Windows.Controls;
 using Microsoft.Win32;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
+using Grail.Core.Memory;
 using Grail.Core.Observer;
 using Grail.Core.Power;
 using Grail.Core.Presence;
@@ -31,6 +33,8 @@ public partial class GuidedSettingsSectionView : UserControl
     private IWakeOnLanInspector? _wolInspector;
     private BackgroundObserverService? _observerService;
     private PresenceConfigStore? _presenceStore;
+    private BrainConfigStore? _brainConfigStore;
+    private MemoryService? _memoryService;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -59,7 +63,9 @@ public partial class GuidedSettingsSectionView : UserControl
         FileNavigationService fileNavigationService,
         IWakeOnLanInspector? wolInspector = null,
         BackgroundObserverService? observerService = null,
-        PresenceConfigStore? presenceStore = null)
+        PresenceConfigStore? presenceStore = null,
+        BrainConfigStore? brainConfigStore = null,
+        MemoryService? memoryService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -73,6 +79,8 @@ public partial class GuidedSettingsSectionView : UserControl
         _wolInspector = wolInspector;
         _observerService = observerService;
         _presenceStore = presenceStore;
+        _brainConfigStore = brainConfigStore;
+        _memoryService = memoryService;
         if (_observerService is not null)
         {
             _observerService.CheckCompleted += (_, result) =>
@@ -95,6 +103,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "wol" => WolTab,
             "observer" => ObserverTab,
             "presence" => PresenceTab,
+            "memory" => MemoryTab,
             _ => GeminiTab
         };
     }
@@ -185,6 +194,7 @@ public partial class GuidedSettingsSectionView : UserControl
         RefreshWolInfo();
         RefreshObserverInfo();
         RefreshPresenceInfo();
+        RefreshBrainAndMemoryInfo();
     }
 
     // --- 1A) Groq API ---
@@ -1136,6 +1146,377 @@ public partial class GuidedSettingsSectionView : UserControl
 
     private void OpenWindowsTaskbarSettings_Click(object sender, RoutedEventArgs e) =>
         OpenExternalUrl("ms-settings:taskbar", msg => PresenceFeedbackText.Text = msg);
+
+    // --- 1C/1D) Cervello: selezione a caldo, OpenRouter, Custom ---
+    private void RefreshBrainAndMemoryInfo()
+    {
+        if (_brainConfigStore is not null)
+        {
+            BrainSettings brain = _brainConfigStore.LoadSettings();
+            string modeTag = brain.ActiveProviderMode.ToString();
+            foreach (object? item in SettingsProviderModeCombo.Items)
+            {
+                if (item is ComboBoxItem cbi && string.Equals(cbi.Tag as string, modeTag, StringComparison.Ordinal))
+                {
+                    SettingsProviderModeCombo.SelectedItem = cbi;
+                    break;
+                }
+            }
+
+            SettingsModelOverrideBox.Text = brain.SelectedModelOverride ?? string.Empty;
+            EmergencyQuotaToggle.IsChecked = brain.EmergencyQuotaMode;
+            OpenRouterModelBox.Text = _brainConfigStore.ResolveOpenRouterModel();
+
+            FeatureStatusReport orStatus = GuidedSetupHelper.EvaluateOpenRouterStatus(_brainConfigStore);
+            OpenRouterStatusText.Text = $"Stato OpenRouter: {orStatus.ShortStatusLabel} — {orStatus.DetailedReason}";
+
+            CustomProviderSettings custom = brain.CustomProvider ?? new CustomProviderSettings();
+            CustomEnabledToggle.IsChecked = custom.Enabled;
+            CustomInCascadeToggle.IsChecked = brain.AllowCustomInAutoCascade;
+            CustomNameBox.Text = custom.Name;
+            CustomBaseUrlBox.Text = custom.BaseUrl;
+            CustomModelBox.Text = custom.Model;
+
+            FeatureStatusReport customStatus = GuidedSetupHelper.EvaluateCustomProviderStatus(_brainConfigStore);
+            CustomProviderStatusText.Text = $"Stato provider custom: {customStatus.ShortStatusLabel} — {customStatus.DetailedReason}";
+        }
+
+        if (_memoryService is not null)
+        {
+            MemorySettings ms = _memoryService.GetSettings();
+            MemoryEnabledToggle.IsChecked = ms.Enabled;
+            MemoryLearnHabitsToggle.IsChecked = ms.AutoLearnHabits;
+            MemShareGeminiCheck.IsChecked = ms.ShareWithGemini;
+            MemShareGroqCheck.IsChecked = ms.ShareWithGroq;
+            MemShareOpenRouterCheck.IsChecked = ms.ShareWithOpenRouter;
+            MemShareCustomCheck.IsChecked = ms.ShareWithCustom;
+            MemoryExportOptInToggle.IsChecked = ms.AllowExportToReportsOrAgentLink;
+
+            PersonaCard card = _memoryService.GetPersonaCard();
+            PersonaNameBox.Text = card.UserName;
+            PersonaRoleBox.Text = card.RoleOrContext;
+            PersonaToneBox.Text = card.Tone;
+            PersonaStyleBox.Text = card.ResponseStyle;
+            PersonaNotesBox.Text = card.CustomNotes;
+
+            RefreshMemoryFactsList();
+            RefreshHabitsSummary();
+        }
+    }
+
+    private void ApplyBrainSelection_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null) return;
+        AiProviderMode mode = AiProviderMode.Auto;
+        if (SettingsProviderModeCombo.SelectedItem is ComboBoxItem cbi &&
+            cbi.Tag is string tag &&
+            Enum.TryParse<AiProviderMode>(tag, out AiProviderMode parsed))
+        {
+            mode = parsed;
+        }
+
+        string? modelOverride = string.IsNullOrWhiteSpace(SettingsModelOverrideBox.Text)
+            ? null
+            : SettingsModelOverrideBox.Text.Trim();
+        bool emergency = EmergencyQuotaToggle.IsChecked == true;
+
+        BrainSettings updated = _chatService.SetBrainSelection(mode, modelOverride, emergency);
+        BrainSelectionFeedbackText.Text = $"Applicato subito senza riavvio: {updated.ActiveProviderMode}" +
+            (string.IsNullOrWhiteSpace(updated.SelectedModelOverride) ? string.Empty : $" ({updated.SelectedModelOverride})") +
+            (updated.EmergencyQuotaMode ? " • emergenza quota attiva." : " • contesto pieno.");
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenOpenRouterKeys_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(BrainDefaults.OpenRouterKeysUrl, msg => OpenRouterFeedbackText.Text = msg);
+
+    private void SaveOpenRouter_Click(object sender, RoutedEventArgs e)
+    {
+        if (_brainConfigStore is null) return;
+        string rawKey = OpenRouterApiKeyBox.Password;
+        OpenRouterApiKeyBox.Clear();
+        try
+        {
+            BrainSettings current = _brainConfigStore.LoadSettings();
+            string model = string.IsNullOrWhiteSpace(OpenRouterModelBox.Text)
+                ? BrainDefaults.DefaultOpenRouterModel
+                : OpenRouterModelBox.Text.Trim();
+            _brainConfigStore.SaveSettings(current with { OpenRouterModel = model });
+            if (!string.IsNullOrWhiteSpace(rawKey))
+            {
+                _brainConfigStore.SaveOpenRouterApiKey(rawKey);
+                OpenRouterFeedbackText.Text = $"Chiave e modello OpenRouter ({model}) salvati in modo sicuro.";
+            }
+            else
+            {
+                OpenRouterFeedbackText.Text = $"Modello OpenRouter aggiornato ({model}).";
+            }
+
+            RefreshBrainAndMemoryInfo();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            OpenRouterFeedbackText.Text = $"Errore salvataggio OpenRouter: {ex.Message}";
+        }
+    }
+
+    private void ClearOpenRouter_Click(object sender, RoutedEventArgs e)
+    {
+        if (_brainConfigStore is null) return;
+        _brainConfigStore.ClearOpenRouterApiKey();
+        OpenRouterFeedbackText.Text = "Chiave OpenRouter rimossa da questo PC.";
+        RefreshBrainAndMemoryInfo();
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void TestOpenRouter_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null) return;
+        TestOpenRouterButton.IsEnabled = false;
+        OpenRouterFeedbackText.Text = "Verifica connessione OpenRouter in corso...";
+        try
+        {
+            GeminiConnectionResult result = await _chatService.TestOpenRouterConnectionAsync();
+            OpenRouterFeedbackText.Text = result.IsSuccess && !string.IsNullOrWhiteSpace(result.ReplyPreview)
+                ? $"{result.Message} Risposta: {result.ReplyPreview}"
+                : result.Message;
+        }
+        finally
+        {
+            TestOpenRouterButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
+    private void ApplyCustomPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.Tag is not string presetId) return;
+        CustomProviderPreset? preset = BrainDefaults.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+        if (preset is null) return;
+
+        CustomNameBox.Text = preset.Name;
+        CustomBaseUrlBox.Text = preset.BaseUrl;
+        CustomModelBox.Text = preset.DefaultModel;
+        CustomEnabledToggle.IsChecked = true;
+        CustomProviderFeedbackText.Text = preset.RequiresApiKey
+            ? $"Preset {preset.Label} applicato. Inserisci la tua chiave API e clicca Salva provider custom."
+            : $"Preset {preset.Label} applicato (nessuna chiave richiesta). Clicca Salva provider custom e verifica che Ollama sia avviato.";
+    }
+
+    private void SaveCustomProvider_Click(object sender, RoutedEventArgs e)
+    {
+        if (_brainConfigStore is null) return;
+        string rawKey = CustomApiKeyBox.Password;
+        CustomApiKeyBox.Clear();
+        bool enabled = CustomEnabledToggle.IsChecked == true;
+        string baseUrl = CustomBaseUrlBox.Text.Trim();
+        if (enabled && !BrainUrlValidator.TryNormalizeChatCompletionsEndpoint(baseUrl, out _, out _, out string? urlError))
+        {
+            CustomProviderFeedbackText.Text = urlError ?? "URL non valido.";
+            return;
+        }
+
+        try
+        {
+            BrainSettings current = _brainConfigStore.LoadSettings();
+            var custom = new CustomProviderSettings(
+                Enabled: enabled,
+                Name: CustomNameBox.Text.Trim(),
+                BaseUrl: baseUrl,
+                Model: CustomModelBox.Text.Trim());
+            _brainConfigStore.SaveSettings(current with
+            {
+                CustomProvider = custom,
+                AllowCustomInAutoCascade = CustomInCascadeToggle.IsChecked == true
+            });
+            if (!string.IsNullOrWhiteSpace(rawKey))
+            {
+                _brainConfigStore.SaveCustomApiKey(rawKey);
+            }
+
+            CustomProviderFeedbackText.Text = "Provider personalizzato salvato in modo sicuro.";
+            RefreshBrainAndMemoryInfo();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            CustomProviderFeedbackText.Text = $"Errore salvataggio provider custom: {ex.Message}";
+        }
+    }
+
+    private void ClearCustomProviderKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_brainConfigStore is null) return;
+        _brainConfigStore.ClearCustomApiKey();
+        CustomProviderFeedbackText.Text = "Chiave del provider personalizzato rimossa.";
+        RefreshBrainAndMemoryInfo();
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void TestCustomProvider_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null) return;
+        TestCustomProviderButton.IsEnabled = false;
+        CustomProviderFeedbackText.Text = "Test connessione in corso...";
+        try
+        {
+            GeminiConnectionResult result = await _chatService.TestCustomProviderConnectionAsync();
+            CustomProviderFeedbackText.Text = result.IsSuccess && !string.IsNullOrWhiteSpace(result.ReplyPreview)
+                ? $"{result.Message} Risposta: {result.ReplyPreview}"
+                : result.Message;
+        }
+        finally
+        {
+            TestCustomProviderButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+        }
+    }
+
+    // --- 9) Memoria locale (4 strati) ---
+    private void RefreshMemoryFactsList()
+    {
+        if (_memoryService is null) return;
+        MemoryFactsList.ItemsSource = _memoryService.GetAllFacts()
+            .Select(f => new MemoryFactViewItem(
+                f.Id,
+                f.Category,
+                f.Content,
+                $"[{f.Category}] • {f.UpdatedUtc.ToLocalTime():dd/MM/yyyy HH:mm} • origine: {f.Source}"))
+            .ToList();
+    }
+
+    private void RefreshHabitsSummary()
+    {
+        if (_memoryService is null) return;
+        HabitProfile h = _memoryService.GetHabitProfile();
+        if (h.TotalTurnsObserved == 0)
+        {
+            HabitsSummaryText.Text = "Nessuna abitudine osservata finora. Grail registra solo conteggi aggregati, mai il testo dei tuoi messaggi.";
+            return;
+        }
+
+        string topBucket = h.HourBucketCounts.OrderByDescending(kv => kv.Value).FirstOrDefault().Key ?? "—";
+        string topTools = h.ToolCounts.Count == 0
+            ? "nessuno"
+            : string.Join(", ", h.ToolCounts.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key} ({kv.Value})"));
+        HabitsSummaryText.Text =
+            $"Turni osservati: {h.TotalTurnsObserved} • Fascia abituale: {topBucket} • " +
+            $"Stile rilevato: {h.PreferredResponseStyle ?? "non ancora determinato"}\nStrumenti più usati: {topTools}";
+    }
+
+    private void SaveMemorySettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null) return;
+        _memoryService.SaveSettings(new MemorySettings(
+            Enabled: MemoryEnabledToggle.IsChecked == true,
+            AutoLearnHabits: MemoryLearnHabitsToggle.IsChecked == true,
+            ShareWithGemini: MemShareGeminiCheck.IsChecked == true,
+            ShareWithGroq: MemShareGroqCheck.IsChecked == true,
+            ShareWithOpenRouter: MemShareOpenRouterCheck.IsChecked == true,
+            ShareWithCustom: MemShareCustomCheck.IsChecked == true,
+            AllowExportToReportsOrAgentLink: MemoryExportOptInToggle.IsChecked == true));
+        MemoryFeedbackText.Text = "Impostazioni memoria salvate.";
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SavePersonaCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null) return;
+        _memoryService.SavePersonaCard(new PersonaCard(
+            UserName: PersonaNameBox.Text,
+            RoleOrContext: PersonaRoleBox.Text,
+            Tone: PersonaToneBox.Text,
+            Language: "italiano",
+            ResponseStyle: PersonaStyleBox.Text,
+            CustomNotes: PersonaNotesBox.Text));
+        MemoryFeedbackText.Text = "Persona card residente salvata (eventuali segreti vengono rimossi in automatico).";
+        RefreshBrainAndMemoryInfo();
+    }
+
+    private void MemoryFactsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MemoryFactsList.SelectedItem is not MemoryFactViewItem item) return;
+        MemoryFactContentBox.Text = item.Content;
+        foreach (object? obj in MemoryFactCategoryCombo.Items)
+        {
+            if (obj is ComboBoxItem cbi && string.Equals(cbi.Content as string, item.Category, StringComparison.OrdinalIgnoreCase))
+            {
+                MemoryFactCategoryCombo.SelectedItem = cbi;
+                break;
+            }
+        }
+    }
+
+    private string GetSelectedMemoryCategory() =>
+        (MemoryFactCategoryCombo.SelectedItem as ComboBoxItem)?.Content as string ?? MemoryCategories.Fact;
+
+    private void AddMemoryFact_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null) return;
+        try
+        {
+            _memoryService.AddOrUpdateFact(MemoryFactContentBox.Text, GetSelectedMemoryCategory(), source: "manual");
+            MemoryFactContentBox.Clear();
+            RefreshMemoryFactsList();
+            MemoryFeedbackText.Text = "Ricordo aggiunto alla memoria locale.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            MemoryFeedbackText.Text = ex.Message;
+        }
+    }
+
+    private void UpdateMemoryFact_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null || MemoryFactsList.SelectedItem is not MemoryFactViewItem item)
+        {
+            MemoryFeedbackText.Text = "Seleziona prima un ricordo dall'elenco.";
+            return;
+        }
+
+        try
+        {
+            _memoryService.UpdateFactById(item.Id, MemoryFactContentBox.Text, GetSelectedMemoryCategory());
+            RefreshMemoryFactsList();
+            MemoryFeedbackText.Text = "Ricordo aggiornato.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            MemoryFeedbackText.Text = ex.Message;
+        }
+    }
+
+    private void DeleteMemoryFact_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null || MemoryFactsList.SelectedItem is not MemoryFactViewItem item)
+        {
+            MemoryFeedbackText.Text = "Seleziona prima un ricordo da eliminare.";
+            return;
+        }
+
+        _memoryService.DeleteFact(item.Id);
+        MemoryFactContentBox.Clear();
+        RefreshMemoryFactsList();
+        MemoryFeedbackText.Text = "Ricordo eliminato.";
+    }
+
+    private void ClearAllMemoryFacts_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null) return;
+        _memoryService.ClearAllFacts();
+        MemoryFactContentBox.Clear();
+        RefreshMemoryFactsList();
+        MemoryFeedbackText.Text = "Tutta la memoria a lungo termine è stata svuotata.";
+    }
+
+    private void ResetHabits_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryService is null) return;
+        _memoryService.ResetHabitProfile();
+        RefreshHabitsSummary();
+        MemoryFeedbackText.Text = "Profilo abitudini azzerato.";
+    }
+
+    private sealed record MemoryFactViewItem(string Id, string Category, string Content, string HeaderLabel);
 
     private static void OpenExternalUrl(string url, Action<string> onError)
     {
