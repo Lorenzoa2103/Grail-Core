@@ -107,7 +107,11 @@ Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
 - [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md.
+- [ ] 47. `todo` — Potatura e semplificazione (valutazione Adolf 2026-12-17): rimuovere ridondanze e concetti superati, ridurre interruttori visibili all'utente normale, dichiarare onestamente limiti servizi gratuiti, primo avvio guidato impeccabile, streaming e velocità percepita, README open source con GIF/architettura/video demo.
+
+## Fase 25 — Collaudo completo pre build finale
+- [ ] 48. `todo` — Collaudo Lorenzo di OGNI funzione app e servizi, anche da remoto: checklist guidata funzione per funzione, esito pass/fail, correzioni prima della build finale.
 
 ## Fase 11 — Prodotto finale (dopo le fasi 12-18)
-- [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni.
+- [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni. Include prova installazione da zero su altro PC pulito.
 

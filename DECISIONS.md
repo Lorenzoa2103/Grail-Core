@@ -55,3 +55,6 @@ Lorenzo ha scelto Tailscale, openWakeWord, Playwright MCP e Sentry. Ollama local
 
 ## 2026-12-17 — n8n e principio exe finale open source
 Lorenzo: fase n8n come operaio delegato di Grail. Exe finale open source per altri utenti/PC, strumenti auto-configurati, eccezioni API key e scelte personali; AI locali con pulsante "Scarica e aggiungi" automatico; target persona normale con qualche base.
+
+## 2026-12-17 — Potatura, collaudo completo, altro PC
+Task 47 potatura/semplificazione nella fase ottimizzazione; Fase 25 Task 48 collaudo Lorenzo di ogni funzione anche da remoto prima della build finale; prova su altro PC pulito nel task build finale.
