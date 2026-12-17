@@ -1,0 +1,168 @@
+<UserControl x:Class="Grail.App.Views.SafeAutonomyControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Grail.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,8,4,8">
+        <StackPanel MaxWidth="820">
+            <!-- 1. AUTODIAGNOSI E RIPARAZIONE GUIDATA -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <ui:Button x:Name="RunDiagnosticsButton"
+                                   DockPanel.Dock="Right"
+                                   Content="Controlla ora"
+                                   Appearance="Primary"
+                                   Padding="12,5"
+                                   FontSize="12"
+                                   Click="RunDiagnostics_Click" />
+                        <TextBlock Text="Autodiagnosi e riparazione guidata"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Controlla le 7 aree principali (presenza chiavi senza mai mostrarle, backend, dashboard web, collegamenti esterni, voce, permessi e spazio su disco). Le riparazioni sono sempre guidate passo passo, mai silenziose."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                    <TextBlock x:Name="DiagnosticsSummaryText"
+                               Text="Premi &quot;Controlla ora&quot; per verificare cosa è pronto."
+                               FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+                    <StackPanel x:Name="DiagnosticsListPanel" />
+                    <Border x:Name="RepairGuideBorder"
+                            Visibility="Collapsed"
+                            CornerRadius="8"
+                            Padding="10,8"
+                            Margin="0,8,0,0"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+                        <StackPanel>
+                            <TextBlock x:Name="RepairGuideTitle" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                            <TextBlock x:Name="RepairGuideBody" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. PERMESSI A TEMPO -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Permessi a tempo"
+                               FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock Text="Concedi a Grail un'autorizzazione temporanea per modificare file in una cartella già autorizzata senza chiedere conferma ogni volta. Scade da sola (massimo 24 ore), puoi revocarla subito e non vale mai per eliminazioni o azioni irreversibili."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox x:Name="LeaseFolderCombo" Width="210" Margin="0,0,8,6"
+                                  ToolTip="Scegli una cartella già autorizzata." />
+                        <ComboBox x:Name="LeaseDurationCombo" Width="125" Margin="0,0,8,6" SelectedIndex="2">
+                            <ComboBoxItem Content="15 minuti" Tag="15" />
+                            <ComboBoxItem Content="30 minuti" Tag="30" />
+                            <ComboBoxItem Content="1 ora" Tag="60" />
+                            <ComboBoxItem Content="4 ore" Tag="240" />
+                            <ComboBoxItem Content="24 ore (max)" Tag="1440" />
+                        </ComboBox>
+                        <TextBox x:Name="LeaseReasonBox" Width="220" Margin="0,0,8,6" Padding="8,5"
+                                 ToolTip="Motivo breve (facoltativo, mai segreti o password)." />
+                        <ui:Button Content="Concedi permesso" Appearance="Secondary" Padding="10,6" Margin="0,0,0,6"
+                                   Click="GrantLease_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="LeaseStatusText" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+
+                    <StackPanel x:Name="ActiveLeasesPanel" />
+
+                    <WrapPanel Margin="0,8,0,0">
+                        <controls:HoldToConfirmButton Content="Revoca tutti i permessi"
+                                                      ToolTip="Tieni premuto per 1 secondo per revocare subito tutti i permessi temporanei attivi."
+                                                      HoldConfirmed="RevokeAllLeases_Confirmed" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. REGOLE PER CARTELLA -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <ui:Button DockPanel.Dock="Right" Content="Gestisci cartelle" Appearance="Secondary"
+                                   Padding="10,4" FontSize="12" Click="OpenFilesSettings_Click" />
+                        <TextBlock Text="Regole per cartella"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Ogni nuova cartella autorizzata parte in Sola lettura (il livello più sicuro). Scegli se consentire solo lettura, scrittura con conferma oppure scrittura libera reversibile."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                    <StackPanel x:Name="FolderRulesPanel" />
+                    <TextBlock x:Name="FolderRuleStatusText" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. MODALITÀ ASSENZA E CODA ATTIVITÀ -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <controls:SquashToggleSwitch x:Name="AwayModeToggle"
+                                                     DockPanel.Dock="Right"
+                                                     Content="Sono via (modalità assenza)"
+                                                     VerticalAlignment="Center"
+                                                     Click="AwayModeToggle_Click" />
+                        <TextBlock Text="Coda assenza"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Lascia compiti a Grail mentre sei via. Verranno eseguiti solo entro i permessi concessi; invii, pagamenti ed eliminazioni restano sempre bloccati. Al ritorno trovi tutto nel riepilogo."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="AwayTitleBox" Grid.Column="0" Margin="0,0,8,0" Padding="8,5"
+                                 ToolTip="Titolo breve dell'attività" />
+                        <TextBox x:Name="AwayInstructionBox" Grid.Column="1" Margin="0,0,8,0" Padding="8,5"
+                                 ToolTip="Istruzione breve (niente segreti o password)" />
+                        <ui:Button Grid.Column="2" Content="Aggiungi" Appearance="Secondary" Padding="10,6"
+                                   Click="AddAwayTask_Click" />
+                    </Grid>
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ui:Button Content="Elabora coda ora" Appearance="Primary" Padding="10,5" Margin="0,0,8,6"
+                                   Click="ProcessAwayQueue_Click" />
+                        <ui:Button Content="Riepilogo ritorno" Appearance="Secondary" Padding="10,5" Margin="0,0,8,6"
+                                   Click="ShowAwaySummary_Click" />
+                        <ui:Button Content="Pulisci completate" Appearance="Secondary" Padding="10,5" Margin="0,0,0,6"
+                                   Click="ClearAwayTasks_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="AwayStatusText" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+
+                    <TextBox x:Name="AwaySummaryBox"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Visibility="Collapsed"
+                             MinHeight="70"
+                             MaxHeight="160"
+                             VerticalScrollBarVisibility="Auto"
+                             Padding="8,6"
+                             FontSize="12"
+                             Margin="0,0,0,8" />
+
+                    <StackPanel x:Name="AwayTasksPanel" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

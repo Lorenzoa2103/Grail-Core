@@ -2,6 +2,7 @@ using System.Globalization;
 using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Autonomy;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Memory;
@@ -157,7 +158,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink
 {
     private readonly string _connectionString;
 
@@ -1713,6 +1714,59 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         return entries;
     }
 
+    public void RecordAutonomyAudit(
+        string category,
+        string operation,
+        string outcome,
+        string? targetHash,
+        string summary)
+    {
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 180).Text;
+        string? safeHash = string.IsNullOrWhiteSpace(targetHash) ? null : targetHash.Trim();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO autonomy_audit_log (timestamp_utc, category, operation, outcome, target_hash, summary)
+            VALUES ($ts, $cat, $op, $out, $hash, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$cat", string.IsNullOrWhiteSpace(category) ? "general" : category.Trim());
+        cmd.Parameters.AddWithValue("$op", string.IsNullOrWhiteSpace(operation) ? "event" : operation.Trim());
+        cmd.Parameters.AddWithValue("$out", string.IsNullOrWhiteSpace(outcome) ? "unknown" : outcome.Trim());
+        cmd.Parameters.AddWithValue("$hash", (object?)safeHash ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<AutonomyAuditEntry> GetRecentAutonomyAuditEntries(int limit = 20)
+    {
+        var entries = new List<AutonomyAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, category, operation, outcome, target_hash, summary
+            FROM autonomy_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new AutonomyAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Category: reader.GetString(2),
+                Operation: reader.GetString(3),
+                Outcome: reader.GetString(4),
+                TargetHash: reader.IsDBNull(5) ? null : reader.GetString(5),
+                Summary: reader.GetString(6)));
+        }
+
+        return entries;
+    }
+
     public void RecordPerceptionAudit(
         string operation,
         string source,
@@ -2179,6 +2233,19 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_perception_audit_log_ts
                 ON perception_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS autonomy_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                category TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                target_hash TEXT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_autonomy_audit_log_ts
+                ON autonomy_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
 

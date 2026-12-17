@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Grail.Core.Agent;
+using Grail.Core.Autonomy;
 using Grail.Core.Brain;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
@@ -53,7 +54,8 @@ public sealed class ChatService(
     MaintenanceService? maintenanceService = null,
     SkillService? skillService = null,
     McpClientService? mcpClientService = null,
-    PerceptionService? perceptionService = null)
+    PerceptionService? perceptionService = null,
+    SafeAutonomyService? safeAutonomyService = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -79,6 +81,7 @@ public sealed class ChatService(
     private readonly SkillService? _skillService = skillService;
     private readonly McpClientService? _mcpClientService = mcpClientService;
     private readonly PerceptionService? _perceptionService = perceptionService;
+    private readonly SafeAutonomyService? _safeAutonomyService = safeAutonomyService;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -697,6 +700,19 @@ public sealed class ChatService(
                 var slashApi = new GeminiChatResult(true, "Grail · Manutenzione", slashReply, GeminiConnectionErrorKind.None, ReplyText: slashReply);
                 return new ChatTurnResult(savedUserMessage, slashMsg, slashApi);
             }
+        }
+
+        // Safe autonomy conversational config & diagnostics: deterministic zero-LLM with preview + confirmation.
+        ConversationalConfigResult? autonomyResult = forcedMode is null && _safeAutonomyService is not null
+            ? await _safeAutonomyService.TryHandleChatMessageAsync(conversation.Id, savedUserMessage.Content, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (autonomyResult is { Matched: true })
+        {
+            string replyText = autonomyResult.UserReply ?? "Operazione completata.";
+            string badge = string.IsNullOrWhiteSpace(autonomyResult.BadgeLabel) ? "Grail · Autonomia" : autonomyResult.BadgeLabel;
+            ChatMessage autoMsg = _store.AddMessage(conversation.Id, "model", replyText, badge);
+            var autoApi = new GeminiChatResult(true, badge, replyText, GeminiConnectionErrorKind.None, ReplyText: replyText);
+            return new ChatTurnResult(savedUserMessage, autoMsg, autoApi);
         }
 
         // Local reminders: handle explicit "ricordami..." / "remind me..." before memory or AI provider calls.
