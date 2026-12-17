@@ -89,6 +89,13 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 23 — Styling dashboard
 - [ ] 45. `todo` — Fase styling dedicata dashboard con librerie esterne gratuite o design curato equivalente: bella, fluida, coerente con identità Grail/JARVIS, tema chiaro/scuro, responsive telefono e desktop.
 
+## Strumenti esterni gratuiti scelti da Lorenzo (2026-12-17)
+- Tailscale: rete privata PC/telefono/Muse per dashboard PC2 senza esporla a internet.
+- openWakeWord: wake word locale "Hey Grail" nella Fase 19 Task 38.
+- Playwright MCP: browser co-pilota Fase 19 Task 40 e preset MCP Task 35.
+- Sentry gratuito: crash report exe finale, opt-in e senza dati personali.
+- Ollama locale: predisposto ma non installato; in impostazioni NON deve chiedere API key per endpoint loopback locale, guida installazione e rilevamento automatico modelli.
+
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
 - [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md.
 
