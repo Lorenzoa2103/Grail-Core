@@ -3,9 +3,9 @@
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
 ## Revisione task 44 — Dashboard PC2 remoto (2026-12-17)
-- Va bene: proiezione schermo cifrata RAM-only con pausa privacy, Grail Chat e comandi in dashboard, vista PC2 responsive, STOP emergenza e disconnessione immediata, Tailscale reale con stato onesto, 285/285 .NET e 23/23 Angular riportati.
-- Da correggere: niente di bloccante. Dopo merge redeploy backend Render e dashboard Cloudflare, prova live da telefono a Lorenzo.
-- Prossimo task consigliato: Task 45 styling dashboard.
+- Va bene: proiezione schermo opt-in con lease dashboard, cifratura AES-256-GCM compatibile .NET/Web Crypto, relay solo RAM con TTL 60s e wipe su pausa privacy/stop/Kill Switch, pausa automatica campi sensibili Task 39 senza pixel né titolo, Grail Chat e comandi PC2 firmati con livelli conferma (rischiose conferma dashboard, irreversibili solo locale PC), STOP EMERGENZA remoto con disattivazione solo locale, Tailscale vero via tailscale.exe/winget con stato onesto se assente, endpoint PC2 protetti da ruolo client e chiave solo in header, 285/285 .NET e 23/23 Angular riportati.
+- Da correggere: niente di bloccante. Dopo merge serve redeploy backend Render e dashboard Cloudflare, poi prova live da telefono (schermo, chat, STOP, disconnetti, campo password).
+- Prossimo task consigliato: Task 45 styling dedicato dashboard.
 - Verdetto: approvato, merge a Lorenzo.
 
 ## Revisione task 43 — Muse comanda Grail da remoto (2026-12-17)
