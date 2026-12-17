@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 39 — Occhi co-pilota (2026-12-17)
+- Va bene: monitoraggio opt-in, pausa privacy automatica su password/carte/codici, badge sempre visibile, screenshot mai salvati, comandi naturali sul contesto, CPU misurata quasi zero, 259/259 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo su campo password reale.
+- Prossimo task consigliato: Task 40 browser co-pilota Playwright MCP ufficiale con estensione, vietati surrogati self-made da principio vincolante.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 38 — Voce sempre pronta (2026-12-17)
 - Va bene: wake word locale opt-in, badge microfono sempre visibile, icona ripristinata in chat e mini-chat, voicechat voce+testo o solo testo, notifiche senza doppioni, CPU misurata bassissima, degrado onesto a Windows SAPI senza openWakeWord installato, 252/252 test riportati.
 - Da correggere: niente di bloccante. Installazione openWakeWord automatica da pulsante nella build finale open source. Prova live a Lorenzo.
