@@ -596,6 +596,303 @@ public sealed class BackendSqliteStore
         return entries;
     }
 
+    public async Task TouchDeviceContactAsync(
+        string deviceId,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId))
+        {
+            return;
+        }
+
+        string ts = timestampUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO device_status (device_id, state, last_contact_utc)
+            VALUES ($deviceId, 'online', $ts)
+            ON CONFLICT(device_id) DO UPDATE SET last_contact_utc = $ts;
+            """;
+        cmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+        cmd.Parameters.AddWithValue("$ts", ts);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task RecordDevicePowerStateAsync(
+        string deviceId,
+        string state,
+        string title,
+        string source,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken)
+    {
+        string normalizedDevice = deviceId.Trim();
+        string ts = timestampUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        string safeTitle = title.Length > 200 ? title[..200] : title;
+        string safeSource = source.Length > 64 ? source[..64] : source;
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO device_status (
+                device_id, state, last_contact_utc, last_power_event_utc, last_power_event_title, last_power_event_source)
+            VALUES (
+                $deviceId, $state, $ts, $ts, $title, $source)
+            ON CONFLICT(device_id) DO UPDATE SET
+                state = $state,
+                last_contact_utc = $ts,
+                last_power_event_utc = $ts,
+                last_power_event_title = $title,
+                last_power_event_source = $source;
+            """;
+        cmd.Parameters.AddWithValue("$deviceId", normalizedDevice);
+        cmd.Parameters.AddWithValue("$state", state);
+        cmd.Parameters.AddWithValue("$ts", ts);
+        cmd.Parameters.AddWithValue("$title", safeTitle);
+        cmd.Parameters.AddWithValue("$source", safeSource);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+
+        if (string.Equals(state, "online", StringComparison.OrdinalIgnoreCase))
+        {
+            await using var verifyCmd = conn.CreateCommand();
+            verifyCmd.CommandText = """
+                UPDATE wake_requests
+                SET status = 'verified_online', updated_utc = $ts, verified_online_utc = $ts
+                WHERE id = (
+                    SELECT id FROM wake_requests
+                    WHERE device_id = $deviceId AND status IN ('manual_required', 'pending_relay', 'sent')
+                    ORDER BY requested_utc DESC
+                    LIMIT 1
+                );
+                """;
+            verifyCmd.Parameters.AddWithValue("$deviceId", normalizedDevice);
+            verifyCmd.Parameters.AddWithValue("$ts", ts);
+            await verifyCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
+    public async Task<AgentLinkWakeRecordDto> CreateWakeRequestAsync(
+        string deviceId,
+        string channel,
+        string deliveryMode,
+        bool magicPacketSent,
+        string status,
+        string message,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var now = DateTimeOffset.UtcNow;
+        var ts = now.ToString("O", CultureInfo.InvariantCulture);
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO wake_requests (
+                id, device_id, channel, delivery_mode, magic_packet_sent,
+                status, message, reason, outcome_note, requested_utc, updated_utc, verified_online_utc)
+            VALUES (
+                $id, $deviceId, $channel, $deliveryMode, $magicPacketSent,
+                $status, $message, $reason, NULL, $ts, $ts, NULL);
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$deviceId", deviceId);
+        cmd.Parameters.AddWithValue("$channel", channel);
+        cmd.Parameters.AddWithValue("$deliveryMode", deliveryMode);
+        cmd.Parameters.AddWithValue("$magicPacketSent", magicPacketSent ? 1 : 0);
+        cmd.Parameters.AddWithValue("$status", status);
+        cmd.Parameters.AddWithValue("$message", message);
+        cmd.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ts", ts);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+
+        return new AgentLinkWakeRecordDto(
+            id, deviceId, channel, deliveryMode, magicPacketSent,
+            status, message, reason, null, now, now, null);
+    }
+
+    public async Task<IReadOnlyList<AgentLinkWakeRecordDto>> ListWakeRequestsAsync(
+        string? deviceId,
+        bool pendingOnly,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var clampedLimit = Math.Clamp(limit, 1, 50);
+        var items = new List<AgentLinkWakeRecordDto>();
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        var conditions = new List<string>();
+        if (!string.IsNullOrWhiteSpace(deviceId))
+        {
+            conditions.Add("device_id = $deviceId");
+            cmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+        }
+
+        if (pendingOnly)
+        {
+            conditions.Add("status = 'pending_relay'");
+        }
+
+        var whereClause = conditions.Count > 0 ? $"WHERE {string.Join(" AND ", conditions)}" : string.Empty;
+        cmd.CommandText = $"""
+            SELECT id, device_id, channel, delivery_mode, magic_packet_sent,
+                   status, message, reason, outcome_note, requested_utc, updated_utc, verified_online_utc
+            FROM wake_requests
+            {whereClause}
+            ORDER BY requested_utc DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", clampedLimit);
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            items.Add(ReadWakeRecord(reader));
+        }
+
+        return items;
+    }
+
+    public async Task<AgentLinkWakeRecordDto?> UpdateWakeRequestOutcomeAsync(
+        string id,
+        string status,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ts = now.ToString("O", CultureInfo.InvariantCulture);
+        bool isVerified = string.Equals(status, "verified_online", StringComparison.OrdinalIgnoreCase);
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = isVerified
+            ? """
+              UPDATE wake_requests
+              SET status = $status, outcome_note = COALESCE($note, outcome_note), updated_utc = $ts, verified_online_utc = $ts
+              WHERE id = $id;
+              """
+            : """
+              UPDATE wake_requests
+              SET status = $status, outcome_note = COALESCE($note, outcome_note), updated_utc = $ts
+              WHERE id = $id;
+              """;
+        cmd.Parameters.AddWithValue("$id", id.Trim());
+        cmd.Parameters.AddWithValue("$status", status);
+        cmd.Parameters.AddWithValue("$note", (object?)note ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ts", ts);
+        if (await cmd.ExecuteNonQueryAsync(cancellationToken) == 0)
+        {
+            return null;
+        }
+
+        await using var getCmd = conn.CreateCommand();
+        getCmd.CommandText = """
+            SELECT id, device_id, channel, delivery_mode, magic_packet_sent,
+                   status, message, reason, outcome_note, requested_utc, updated_utc, verified_online_utc
+            FROM wake_requests
+            WHERE id = $id
+            LIMIT 1;
+            """;
+        getCmd.Parameters.AddWithValue("$id", id.Trim());
+        await using var reader = await getCmd.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? ReadWakeRecord(reader) : null;
+    }
+
+    public async Task<DevicePowerStatusDto?> GetDeviceStatusAsync(
+        string? deviceId,
+        CancellationToken cancellationToken)
+    {
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = string.IsNullOrWhiteSpace(deviceId)
+            ? """
+              SELECT device_id, state, last_contact_utc, last_power_event_utc, last_power_event_title, last_power_event_source
+              FROM device_status
+              ORDER BY last_contact_utc DESC
+              LIMIT 1;
+              """
+            : """
+              SELECT device_id, state, last_contact_utc, last_power_event_utc, last_power_event_title, last_power_event_source
+              FROM device_status
+              WHERE device_id = $deviceId
+              LIMIT 1;
+              """;
+        if (!string.IsNullOrWhiteSpace(deviceId))
+        {
+            cmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+        }
+
+        string? resolvedDeviceId = null;
+        string state = "unknown";
+        DateTimeOffset lastContact = DateTimeOffset.MinValue;
+        DateTimeOffset? lastPowerEventUtc = null;
+        string? lastPowerEventTitle = null;
+        string? lastPowerEventSource = null;
+
+        await using (var reader = await cmd.ExecuteReaderAsync(cancellationToken))
+        {
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                resolvedDeviceId = reader.GetString(0);
+                state = reader.GetString(1);
+                lastContact = DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                lastPowerEventUtc = reader.IsDBNull(3) ? null : DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                lastPowerEventTitle = reader.IsDBNull(4) ? null : reader.GetString(4);
+                lastPowerEventSource = reader.IsDBNull(5) ? null : reader.GetString(5);
+            }
+        }
+
+        if (resolvedDeviceId is null)
+        {
+            return null;
+        }
+
+        AgentLinkWakeRecordDto? lastWake = null;
+        await using (var wakeCmd = conn.CreateCommand())
+        {
+            wakeCmd.CommandText = """
+                SELECT id, device_id, channel, delivery_mode, magic_packet_sent,
+                       status, message, reason, outcome_note, requested_utc, updated_utc, verified_online_utc
+                FROM wake_requests
+                WHERE device_id = $deviceId
+                ORDER BY requested_utc DESC
+                LIMIT 1;
+                """;
+            wakeCmd.Parameters.AddWithValue("$deviceId", resolvedDeviceId);
+            await using var wakeReader = await wakeCmd.ExecuteReaderAsync(cancellationToken);
+            if (await wakeReader.ReadAsync(cancellationToken))
+            {
+                lastWake = ReadWakeRecord(wakeReader);
+            }
+        }
+
+        return new DevicePowerStatusDto(
+            resolvedDeviceId,
+            state,
+            lastContact,
+            lastPowerEventUtc,
+            lastPowerEventTitle,
+            lastPowerEventSource,
+            lastWake);
+    }
+
+    private static AgentLinkWakeRecordDto ReadWakeRecord(SqliteDataReader reader) =>
+        new(
+            reader.GetString(0),
+            reader.GetString(1),
+            reader.GetString(2),
+            reader.GetString(3),
+            reader.GetInt32(4) != 0,
+            reader.GetString(5),
+            reader.GetString(6),
+            reader.IsDBNull(7) ? null : reader.GetString(7),
+            reader.IsDBNull(8) ? null : reader.GetString(8),
+            DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            DateTimeOffset.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            reader.IsDBNull(11) ? null : DateTimeOffset.Parse(reader.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+
     private void InitializeSchema()
     {
         using var conn = new SqliteConnection(_connectionString);
@@ -678,6 +975,33 @@ public sealed class BackendSqliteStore
                 outcome TEXT NOT NULL,
                 summary TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS device_status (
+                device_id TEXT PRIMARY KEY,
+                state TEXT NOT NULL,
+                last_contact_utc TEXT NOT NULL,
+                last_power_event_utc TEXT NULL,
+                last_power_event_title TEXT NULL,
+                last_power_event_source TEXT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS wake_requests (
+                id TEXT PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                delivery_mode TEXT NOT NULL,
+                magic_packet_sent INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                message TEXT NOT NULL,
+                reason TEXT NULL,
+                outcome_note TEXT NULL,
+                requested_utc TEXT NOT NULL,
+                updated_utc TEXT NOT NULL,
+                verified_online_utc TEXT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_wake_requests_device_requested
+                ON wake_requests (device_id, requested_utc DESC);
             """;
         cmd.ExecuteNonQuery();
     }

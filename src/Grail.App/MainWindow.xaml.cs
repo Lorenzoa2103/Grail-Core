@@ -293,7 +293,8 @@ public partial class MainWindow : FluentWindow
             _antigravityCliService,
             _agentLinkService,
             _onlineEndpointsStore,
-            _fileNavigationService);
+            _fileNavigationService,
+            new WindowsWakeOnLanInspector());
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);

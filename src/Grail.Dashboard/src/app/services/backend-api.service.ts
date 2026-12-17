@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import {
   ApiErrorResponse,
   BackendAuditEntryDto,
+  DevicePowerStatusDto,
   EncryptedReportMetadataDto,
   EncryptedReportRecordDto,
   HealthResponseDto,
@@ -83,6 +84,27 @@ export class BackendApiService {
       return await firstValueFrom(
         this.http.get<EncryptedReportRecordDto>(`${baseUrl}/api/reports/${encodedId}`, {
           headers,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getDeviceStatus(): Promise<DevicePowerStatusDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    let params = new HttpParams();
+    const deviceId = this.session.deviceId().trim();
+    if (deviceId) {
+      params = params.set('deviceId', deviceId);
+    }
+
+    try {
+      return await firstValueFrom(
+        this.http.get<DevicePowerStatusDto>(`${baseUrl}/api/device-status`, {
+          headers,
+          params,
         }),
       );
     } catch (err) {

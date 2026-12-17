@@ -10,6 +10,7 @@ using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
+using Grail.Core.Power;
 using Grail.Core.Sync;
 
 namespace Grail.App.Views;
@@ -25,6 +26,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private AgentLinkBridgeService? _agentLinkService;
     private OnlineEndpointsConfigStore? _onlineEndpointsStore;
     private FileNavigationService? _fileNavigationService;
+    private IWakeOnLanInspector? _wolInspector;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -50,7 +52,8 @@ public partial class GuidedSettingsSectionView : UserControl
         AntigravityCliService agyService,
         AgentLinkBridgeService agentLinkService,
         OnlineEndpointsConfigStore onlineEndpointsStore,
-        FileNavigationService fileNavigationService)
+        FileNavigationService fileNavigationService,
+        IWakeOnLanInspector? wolInspector = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -61,6 +64,7 @@ public partial class GuidedSettingsSectionView : UserControl
         _agentLinkService = agentLinkService;
         _onlineEndpointsStore = onlineEndpointsStore;
         _fileNavigationService = fileNavigationService;
+        _wolInspector = wolInspector;
 
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         RefreshAllFields(prefillDetectedValues: true);
@@ -75,6 +79,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "agy" => AgyTab,
             "agentlink" => AgentLinkTab,
             "files" => FilesTab,
+            "wol" => WolTab,
             _ => GeminiTab
         };
     }
@@ -161,6 +166,8 @@ public partial class GuidedSettingsSectionView : UserControl
             FilesCurrentStatusText.Text = $"Stato cartelle autorizzate: {filesStatus.ShortStatusLabel} — {filesStatus.DetailedReason}";
             AllowedFoldersListBox.ItemsSource = _fileNavigationService.GetSettings().AllowedFolders;
         }
+
+        RefreshWolInfo();
     }
 
     // --- 1A) Groq API ---
@@ -849,6 +856,62 @@ public partial class GuidedSettingsSectionView : UserControl
         if (!string.IsNullOrWhiteSpace(_lastFilesError))
         {
             SendErrorToChatRequested?.Invoke(this, ("Impostazioni Cartelle autorizzate", _lastFilesError));
+        }
+    }
+
+    // --- 6) Risveglio remoto (Wake-on-LAN) ---
+    private void RefreshWolInfo()
+    {
+        if (_wolInspector is null)
+        {
+            return;
+        }
+
+        WakeOnLanNetworkInfo info = _wolInspector.Inspect();
+        WolAdapterBox.Text = string.IsNullOrWhiteSpace(info.AdapterDescription)
+            ? info.AdapterName
+            : $"{info.AdapterName} — {info.AdapterDescription}";
+        WolConnectionTypeBox.Text = info.IsEthernet
+            ? "Ethernet (consigliato)"
+            : (info.ConnectionType == "Wi-Fi" ? "Wi-Fi (incerto)" : info.ConnectionType);
+        WolMacBox.Text = info.MacAddress ?? "Non rilevato";
+        WolLocalIpBox.Text = info.LocalIpAddress ?? "Non rilevato";
+        CopyWolMacButton.IsEnabled = !string.IsNullOrWhiteSpace(info.MacAddress);
+
+        WolStatusBadgeText.Text = info.WindowsWolStatus switch
+        {
+            WolWindowsStatus.Enabled => "Stato Wake-on-LAN in Windows: Abilitato",
+            WolWindowsStatus.Disabled => "Stato Wake-on-LAN in Windows: Disabilitato",
+            WolWindowsStatus.Partial => "Stato Wake-on-LAN in Windows: Da verificare",
+            _ => "Stato Wake-on-LAN in Windows: Non rilevato"
+        };
+        WolStatusDetailText.Text = info.WindowsWolDetail;
+        WolFastStartupText.Text = $"Avvio rapido Windows: {info.FastStartupDetail}";
+    }
+
+    private void RefreshWolInfo_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshWolInfo();
+        WolFeedbackText.Text = "Rilevamento rete e Wake-on-LAN aggiornato.";
+    }
+
+    private void CopyWolMac_Click(object sender, RoutedEventArgs e)
+    {
+        string mac = WolMacBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(mac) || mac == "Non rilevato")
+        {
+            WolFeedbackText.Text = "Nessun indirizzo MAC valido da copiare.";
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(mac);
+            WolFeedbackText.Text = "Indirizzo MAC copiato negli appunti.";
+        }
+        catch (Exception ex)
+        {
+            WolFeedbackText.Text = $"Impossibile copiare negli appunti: {ex.Message}";
         }
     }
 

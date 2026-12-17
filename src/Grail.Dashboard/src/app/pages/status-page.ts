@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  DevicePowerStatusDto,
   EncryptedReportRecordDto,
   HealthResponseDto,
   NormalizedApiError,
@@ -46,12 +47,13 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
       }
 
       @if (loading() && !health()) {
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid gap-4 md:grid-cols-3">
           <app-skeleton-card caption="Controllo stato del server..." [rows]="3" />
+          <app-skeleton-card caption="Recupero ultimo stato noto del PC..." [rows]="3" />
           <app-skeleton-card caption="Recupero ultimo report del PC..." [rows]="4" />
         </div>
       } @else {
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid gap-4 md:grid-cols-3">
           <article class="grail-card p-5">
             <div class="mb-3 flex items-center justify-between gap-2">
               <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Stato del server</h3>
@@ -75,6 +77,55 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
             } @else {
               <p class="m-0 text-sm text-[var(--fg-secondary)]">
                 Inserisci l'indirizzo del server in alto e clicca <em>Connetti</em> o <em>Aggiorna stato</em>.
+              </p>
+            }
+          </article>
+
+          <article class="grail-card p-5">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Stato del PC</h3>
+              @if (deviceStatus(); as ds) {
+                <span
+                  class="badge"
+                  [class.badge-ok]="ds.state === 'online'"
+                  [class.badge-warn]="ds.state === 'standby' || ds.state === 'hibernate'"
+                  [class.badge-neutral]="ds.state !== 'online' && ds.state !== 'standby' && ds.state !== 'hibernate'"
+                >
+                  {{ formatDeviceState(ds.state) }}
+                </span>
+              } @else {
+                <span class="badge badge-neutral">Non disponibile</span>
+              }
+            </div>
+            @if (deviceStatus(); as ds) {
+              <dl class="m-0 grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
+                <dt class="text-[var(--fg-secondary)]">Dispositivo</dt>
+                <dd class="m-0"><code>{{ ds.device_id }}</code></dd>
+                <dt class="text-[var(--fg-secondary)]">Ultimo contatto</dt>
+                <dd class="m-0">{{ ds.last_contact_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC</dd>
+                @if (ds.last_power_event_title) {
+                  <dt class="text-[var(--fg-secondary)]">Ultimo evento</dt>
+                  <dd class="m-0">{{ ds.last_power_event_title }}</dd>
+                }
+                @if (ds.last_wake_request; as wake) {
+                  <dt class="text-[var(--fg-secondary)]">Risveglio</dt>
+                  <dd class="m-0">
+                    {{ formatWakeStatus(wake.status) }}
+                    @if (wake.verified_online_utc) {
+                      <span class="block text-xs text-[var(--fg-secondary)]">
+                        Confermato {{ wake.verified_online_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC
+                      </span>
+                    } @else if (!wake.magic_packet_sent) {
+                      <span class="block text-xs text-[var(--fg-secondary)]">
+                        Avvio dal router o da dispositivo in rete locale
+                      </span>
+                    }
+                  </dd>
+                }
+              </dl>
+            } @else {
+              <p class="m-0 text-sm text-[var(--fg-secondary)]">
+                Quando Grail contatta il server o entra/esce da riposo, l'ultimo stato noto comparirà qui.
               </p>
             }
           </article>
@@ -299,6 +350,7 @@ export class StatusPage implements OnInit {
 
   readonly loading = signal(false);
   readonly health = signal<HealthResponseDto | null>(null);
+  readonly deviceStatus = signal<DevicePowerStatusDto | null>(null);
   readonly latestRecord = signal<EncryptedReportRecordDto | null>(null);
   readonly error = signal<NormalizedApiError | null>(null);
 
@@ -329,9 +381,20 @@ export class StatusPage implements OnInit {
     }
 
     if (!this.session.isConfigured()) {
+      this.deviceStatus.set(null);
       this.latestRecord.set(null);
       this.loading.set(false);
       return;
+    }
+
+    try {
+      const ds = await this.api.getDeviceStatus();
+      this.deviceStatus.set(ds);
+    } catch (err) {
+      const normalized = this.api.normalizeError(err);
+      if (normalized.kind === 'not_found') {
+        this.deviceStatus.set(null);
+      }
     }
 
     try {
@@ -382,5 +445,37 @@ export class StatusPage implements OnInit {
     this.passphraseInput.set('');
     this.decryptedSnapshot.set(null);
     this.decryptError.set(null);
+  }
+
+  formatDeviceState(state: string): string {
+    switch (state) {
+      case 'online':
+        return 'Online';
+      case 'standby':
+        return 'In standby';
+      case 'hibernate':
+        return 'In ibernazione';
+      default:
+        return 'Sconosciuto';
+    }
+  }
+
+  formatWakeStatus(status: string): string {
+    switch (status) {
+      case 'verified_online':
+        return 'PC tornato online';
+      case 'sent':
+        return 'Segnale inviato';
+      case 'pending_relay':
+        return 'In attesa di dispositivo in rete locale';
+      case 'manual_required':
+        return 'Richiesta registrata (serve router/LAN)';
+      case 'failed':
+        return 'Fallito';
+      case 'cancelled':
+        return 'Annullato';
+      default:
+        return status;
+    }
   }
 }

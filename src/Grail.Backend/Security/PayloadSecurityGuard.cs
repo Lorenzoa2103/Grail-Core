@@ -42,7 +42,10 @@ public static partial class PayloadSecurityGuard
         "kek",
         "token",
         "secret",
-        "password"
+        "password",
+        "mac_address",
+        "local_ip",
+        "public_ip"
     };
 
     private static readonly HashSet<string> AllowedRootReportProperties = new(StringComparer.Ordinal)
@@ -105,6 +108,12 @@ public static partial class PayloadSecurityGuard
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex SafeDeviceIdRegex();
+
+    [GeneratedRegex(@"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b", RegexOptions.CultureInvariant)]
+    private static partial Regex MacAddressRegex();
+
+    [GeneratedRegex(@"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])", RegexOptions.CultureInvariant)]
+    private static partial Regex Ipv4AddressRegex();
 
     public static string NormalizeDeviceId(string? deviceId)
     {
@@ -290,11 +299,38 @@ public static partial class PayloadSecurityGuard
                     "Payload rejected: API keys, tokens, passphrases, or private keys must never be sent to the backend.");
             }
 
+            if (MacAddressRegex().IsMatch(field))
+            {
+                return PayloadValidationResult.Fail(
+                    "mac_address_rejected",
+                    "Payload rejected: MAC addresses must stay local and must not be sent in backend summaries.");
+            }
+
             if (LooksLikeCleartextSnapshot(field))
             {
                 return PayloadValidationResult.Fail(
                     "cleartext_report_rejected",
                     "Payload rejected: cleartext PC snapshots must never be sent to the backend; upload only AES-256-GCM encrypted envelopes.");
+            }
+        }
+
+        return PayloadValidationResult.Ok();
+    }
+
+    public static PayloadValidationResult ValidateNoNetworkIdentifiers(params string?[] fields)
+    {
+        foreach (var field in fields)
+        {
+            if (string.IsNullOrEmpty(field))
+            {
+                continue;
+            }
+
+            if (MacAddressRegex().IsMatch(field) || Ipv4AddressRegex().IsMatch(field))
+            {
+                return PayloadValidationResult.Fail(
+                    "network_identifier_rejected",
+                    "Payload rejected: MAC addresses and IP addresses must not be included in wake requests or notes.");
             }
         }
 

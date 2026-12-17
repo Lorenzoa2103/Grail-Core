@@ -44,6 +44,9 @@ public static partial class AgentLinkOutboundGuard
     [GeneratedRegex(@"^[a-fA-F0-9]{64}$", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256HexRegex();
 
+    [GeneratedRegex(@"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b", RegexOptions.CultureInvariant)]
+    private static partial Regex MacAddressRegex();
+
     public static OutboundGuardResult ValidateDeviceId(string? deviceId)
     {
         if (string.IsNullOrWhiteSpace(deviceId) ||
@@ -100,6 +103,13 @@ public static partial class AgentLinkOutboundGuard
                 return OutboundGuardResult.Block(
                     "SecretPatternBlocked",
                     "Invio bloccato: chiavi Gemini, token, passphrase o chiavi private non possono mai essere inviati al backend.");
+            }
+
+            if (MacAddressRegex().IsMatch(field))
+            {
+                return OutboundGuardResult.Block(
+                    "MacAddressBlocked",
+                    "Invio bloccato: gli indirizzi MAC restano locali nelle impostazioni e non possono essere inviati nei riepiloghi.");
             }
 
             if (LooksLikeCleartextSnapshot(field))

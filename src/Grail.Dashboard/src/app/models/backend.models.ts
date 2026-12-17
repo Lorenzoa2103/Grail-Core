@@ -12,6 +12,31 @@ export interface HealthResponseDto {
   timestamp_utc: string;
 }
 
+export interface AgentLinkWakeRecordDto {
+  id: string;
+  device_id: string;
+  channel: string;
+  delivery_mode: string;
+  magic_packet_sent: boolean;
+  status: string;
+  message: string;
+  reason: string | null;
+  outcome_note: string | null;
+  requested_utc: string;
+  updated_utc: string;
+  verified_online_utc: string | null;
+}
+
+export interface DevicePowerStatusDto {
+  device_id: string;
+  state: 'online' | 'standby' | 'hibernate' | 'unknown' | string;
+  last_contact_utc: string;
+  last_power_event_utc: string | null;
+  last_power_event_title: string | null;
+  last_power_event_source: string | null;
+  last_wake_request: AgentLinkWakeRecordDto | null;
+}
+
 export interface ApiErrorResponse {
   error: string;
   message: string;
