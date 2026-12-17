@@ -3,10 +3,12 @@ using Grail.Core;
 using Grail.Core.Config;
 using Grail.Core.FileNavigation;
 using Grail.Core.Policy;
+using Grail.Core.Power;
 using Grail.Core.Snapshot;
 using Grail.Core.Storage;
 using Grail.Core.Tools;
 using Grail.Tools;
+using Grail.Tools.Actions;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Security;
 using Grail.Tools.Snapshot;
@@ -79,9 +81,13 @@ public static class Program
             chatStore,
             sharedKillSwitch,
             activeSecretProvider: () => keyStore.ResolveApiKey().ApiKey);
+        SystemPowerService? powerService = readOnlyMode
+            ? null
+            : new SystemPowerService(new WindowsSystemPowerBackend(), killSwitch, chatStore, sharedKillSwitch);
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             snapshotService,
-            fileNavigationService: fileNavigationService);
+            fileNavigationService: fileNavigationService,
+            powerService: powerService);
 
         IActionConfirmationHandler? confirmationHandler =
             !readOnlyMode && Environment.UserInteractive

@@ -27,6 +27,15 @@ public interface IAgentTool
 }
 
 /// <summary>
+/// Optional policy hook for tools where only a strictly explicit, product-approved action
+/// may bypass local interactive confirmation (KillSwitch and audit remain mandatory).
+/// </summary>
+public interface IConditionalConfirmationTool
+{
+    bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode);
+}
+
+/// <summary>
 /// Closed allowlist of typed tools available to the model.
 /// </summary>
 public sealed class ToolRegistry

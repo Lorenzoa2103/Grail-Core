@@ -22,6 +22,7 @@ using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
 using Grail.Core.Policy;
+using Grail.Core.Power;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
 using Grail.Core.Storage;
@@ -30,6 +31,7 @@ using Grail.Core.Tools;
 using Grail.Core.UiAutomation;
 using Grail.Core.Voice;
 using Grail.Tools;
+using Grail.Tools.Actions;
 using Grail.Tools.Audio;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
@@ -61,6 +63,7 @@ public partial class MainWindow : FluentWindow
     private readonly ElevatedHelperClientService _elevatedHelperService;
     private readonly UiAutomationService _uiAutomationService;
     private readonly FileNavigationService _fileNavigationService;
+    private readonly SystemPowerService _powerService;
     private readonly AgentLinkBridgeService _agentLinkService;
     private readonly OnlineEndpointsConfigStore _onlineEndpointsStore;
     private readonly OnlineBackendHealthChecker _onlineBackendHealthChecker;
@@ -149,20 +152,36 @@ public partial class MainWindow : FluentWindow
             _sharedKillSwitch,
             activeSecretProvider: () => _keyStore.ResolveApiKey().ApiKey);
 
+        _powerService = new SystemPowerService(
+            new WindowsSystemPowerBackend(),
+            killSwitch,
+            chatStore,
+            _sharedKillSwitch,
+            prepareForSleepAsync: PrepareForSleepAsync,
+            notifyResumedAsync: NotifyResumedAsync);
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
             _settingsService,
             _elevatedHelperService,
             _uiAutomationService,
-            _fileNavigationService);
+            _fileNavigationService,
+            _powerService);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
             new HttpAgentLinkTransport(SharedHttpClient),
             policyEngine,
             chatStore,
-            activeSecretsProvider: CollectActiveLocalSecrets);
+            activeSecretsProvider: CollectActiveLocalSecrets,
+            remoteSuspendHandler: async (_, ct) =>
+            {
+                PowerActionResult res = await _powerService
+                    .ExecuteAsync(PowerAction.Suspend, triggerSource: "agentlink", ct)
+                    .ConfigureAwait(false);
+                return res.IsSuccess;
+            });
         _agentLinkService.RepliesPolled += (_, pollResult) =>
             Dispatcher.BeginInvoke(() => AgentLinkView.UpdateRepliesUi(pollResult));
 
@@ -288,6 +307,7 @@ public partial class MainWindow : FluentWindow
         _agentLinkService.StartAutoPolling();
         _backupScheduler.RefreshSchedule();
         _onlineHealthTimer.Start();
+        _ = _powerService.NotifyResumedIfWasSleepingAsync();
 
         UpdateKillSwitchVisuals();
         RefreshAllTopBarStatuses();
@@ -351,12 +371,133 @@ public partial class MainWindow : FluentWindow
 
     private nint WndProcHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        const int WmPowerBroadcast = 0x0218;
+        const nint PbtApmResumeSuspend = 0x0007;
+        const nint PbtApmResumeAutomatic = 0x0012;
+
         if (_hotkeyManager.TryHandleMessage(msg, wParam))
         {
             handled = true;
         }
+        else if (msg == WmPowerBroadcast && (wParam == PbtApmResumeSuspend || wParam == PbtApmResumeAutomatic))
+        {
+            _ = _powerService.NotifyResumedAsync("power_resume");
+        }
 
         return 0;
+    }
+
+    private async Task<PreSuspendReportResult> PrepareForSleepAsync(PowerAction action, string triggerSource, CancellationToken cancellationToken)
+    {
+        string prepTrigger = $"pre_{SystemPowerService.ToActionName(action)}";
+        bool snapshotSaved = false;
+        bool reportSynced = false;
+        bool backendNotified = false;
+        string? snapshotId = null;
+
+        try
+        {
+            SnapshotGenerationResult snap = await _snapshotService
+                .CaptureAndSaveAsync(triggerSource: prepTrigger, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            snapshotSaved = snap.IsSuccess;
+            snapshotId = snap.SnapshotId;
+        }
+        catch
+        {
+            snapshotSaved = false;
+        }
+
+        if (snapshotSaved && _syncService.GetSettings().Enabled)
+        {
+            try
+            {
+                SyncUploadOperationResult sync = await _syncService
+                    .EnqueueAndSyncSnapshotAsync(_snapshotService, snapshotId: snapshotId, triggerSource: prepTrigger, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                reportSynced = sync.IsSuccess;
+            }
+            catch
+            {
+                reportSynced = false;
+            }
+        }
+
+        if (_agentLinkService.GetSettings().Enabled)
+        {
+            try
+            {
+                string stateLabel = action == PowerAction.Hibernate ? "hibernate" : "standby";
+                int? seq = null;
+                string? chainPrefix = null;
+                IReadOnlyList<SnapshotChainEntry> chain = await _snapshotService
+                    .GetChainEntriesAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                if (chain.Count > 0)
+                {
+                    seq = chain[^1].Sequence;
+                    chainPrefix = chain[^1].ChainHash.Length > 16 ? chain[^1].ChainHash[..16] : chain[^1].ChainHash;
+                }
+
+                string summary =
+                    $"Transizione intenzionale in {stateLabel} (origine: {triggerSource}). " +
+                    $"Snapshot: {(snapshotSaved ? "salvato" : "non salvato")}, sync cifrata: {(reportSynced ? "inviata" : "non attiva o in coda")}.";
+                AgentLinkOperationResult notify = await _agentLinkService
+                    .SendRedactedReportSummaryAsync(
+                        title: action == PowerAction.Hibernate ? "PC in ibernazione" : "PC in standby",
+                        summary: summary,
+                        kind: "power_state",
+                        severity: "info",
+                        reportSequence: seq,
+                        chainHash: chainPrefix,
+                        triggerSource: prepTrigger,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                backendNotified = notify.IsSuccess;
+            }
+            catch
+            {
+                backendNotified = false;
+            }
+        }
+
+        return new PreSuspendReportResult(snapshotSaved, reportSynced, backendNotified, snapshotId);
+    }
+
+    private async Task<bool> NotifyResumedAsync(PowerStateRecord? previousState, CancellationToken cancellationToken)
+    {
+        bool notified = false;
+        if (_agentLinkService.GetSettings().Enabled)
+        {
+            try
+            {
+                string summary = previousState is not null
+                    ? $"PC tornato online dopo {previousState.State} (registrato {previousState.TimestampUtc:O}, origine: {previousState.TriggerSource})."
+                    : "PC tornato online dopo risveglio di sistema.";
+                AgentLinkOperationResult res = await _agentLinkService
+                    .SendRedactedReportSummaryAsync(
+                        title: "PC tornato online",
+                        summary: summary,
+                        kind: "power_state",
+                        severity: "info",
+                        triggerSource: "power_resume",
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                notified = res.IsSuccess;
+            }
+            catch
+            {
+                notified = false;
+            }
+        }
+
+        await Dispatcher.BeginInvoke(() =>
+        {
+            RefreshAllTopBarStatuses();
+            _ = CheckOnlineBackendHealthAsync();
+        });
+
+        return notified;
     }
 
     private void ToggleWindowVisibility()

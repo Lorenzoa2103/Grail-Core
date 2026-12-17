@@ -70,6 +70,29 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.
+- **Alimentazione PC (`suspend_pc`)**: azioni da lista chiusa senza shell libera:
+  - `suspend` (**Sospendi / standby**): **non richiede conferma locale** (eccezione
+    approvata per consentire lo standby anche da remoto); audit e Kill Switch restano
+    sempre attivi.
+  - `lock` (**Blocca schermo**) e `hibernate` (**Ibernazione**): richiedono conferma
+    locale come le altre azioni non di sola lettura. Se l'ibernazione è disabilitata su
+    Windows o il sistema rifiuta l'operazione, Grail mostra un messaggio chiaro senza
+    crashare.
+  - **Come usarlo**: da **Grail Chat** (tutta la scala AI Groq/Gemini) o a **voce**
+    (es. *"metti il PC in standby"*, *"blocca lo schermo"*).
+  - **Da remoto tramite Muse (AgentLink)**: con AgentLink e controllo automatico attivi,
+    Muse può inviare una reply non scaduta con `requires_local_confirmation: false` e
+    istruzione esatta `suspend_pc:suspend` oppure
+    `{"tool":"suspend_pc","action":"suspend"}` (solo `suspend` viene eseguito in
+    automatico; prosa libera, `lock` e `hibernate` sono sempre ignorati). Grail invia
+    l'ACK `executed` prima di sospendere per evitare cicli al risveglio.
+  - **Prima della sospensione e al risveglio**: prima di entrare in standby o
+    ibernazione Grail salva uno snapshot locale, avvia la sync cifrata (se attiva),
+    registra lo stato in `%LOCALAPPDATA%\Grail\power_state.json` e invia un riepilogo
+    redatto `power_state` (*"PC in standby"*) via AgentLink, così dashboard e backend
+    distinguono lo standby intenzionale da un crash. Al risveglio (o al riavvio dopo
+    sospensione/ibernazione) Grail segnala automaticamente *"PC tornato online"* e
+    aggiorna i pallini di stato.
 - **Navigazione file in sola lettura (solo cartelle autorizzate)**: in **Impostazioni →
   5. Cartelle autorizzate** scegli le cartelle che Grail Chat può esplorare (es.
   *Documenti*, *Desktop*, *Download*, oppure qualsiasi cartella locale dal selettore).
