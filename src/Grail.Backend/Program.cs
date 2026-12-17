@@ -247,6 +247,7 @@ app.MapPost("/api/reports", async (HttpContext context, BackendSqliteStore store
         var payloadBytes = Encoding.UTF8.GetByteCount(canonicalJson);
 
         var saved = await store.SaveEncryptedReportAsync(deviceId, envelope, canonicalJson, payloadBytes, cancellationToken);
+        await store.TouchDeviceContactAsync(deviceId, saved.ReceivedUtc, cancellationToken);
         await store.RecordAuditAsync(
             context.Request.Method,
             context.Request.Path.Value ?? "/api/reports",
@@ -484,6 +485,16 @@ app.MapPost("/agentlink/reports", async (
         "report", deviceId, kind, severity, title, summary,
         request.ReportSequence, chainPrefix, null, cancellationToken);
 
+    if (string.Equals(kind, "power_state", StringComparison.OrdinalIgnoreCase))
+    {
+        var classifiedState = ClassifyPowerState(title, summary);
+        await store.RecordDevicePowerStateAsync(deviceId, classifiedState, title, "agentlink_power_state", created.CreatedUtc, cancellationToken);
+    }
+    else
+    {
+        await store.TouchDeviceContactAsync(deviceId, created.CreatedUtc, cancellationToken);
+    }
+
     await store.RecordAuditAsync(
         context.Request.Method,
         context.Request.Path.Value ?? "/agentlink/reports",
@@ -539,6 +550,7 @@ app.MapPost("/agentlink/messages", async (
     var created = await store.CreateAgentLinkOutboxItemAsync(
         "message", deviceId, "message", "info", subject, body,
         null, null, correlationId, cancellationToken);
+    await store.TouchDeviceContactAsync(deviceId, created.CreatedUtc, cancellationToken);
 
     await store.RecordAuditAsync(
         context.Request.Method,
@@ -716,6 +728,11 @@ app.MapGet("/agentlink/replies", async (
         limit ?? 50,
         cancellationToken);
 
+    if (!string.IsNullOrWhiteSpace(deviceId) && PayloadSecurityGuard.ValidateDeviceId(deviceId.Trim()).IsValid)
+    {
+        await store.TouchDeviceContactAsync(deviceId.Trim(), DateTimeOffset.UtcNow, cancellationToken);
+    }
+
     await store.RecordAuditAsync(
         context.Request.Method,
         context.Request.Path.Value ?? "/agentlink/replies",
@@ -776,7 +793,293 @@ app.MapPost("/agentlink/replies/{id}/ack", async (
     return Results.Ok(new { id, status = "acknowledged", outcome });
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
+// --- Device Status & Wake-on-LAN API ---
+
+app.MapGet("/api/device-status", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    string? deviceId,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to read device status.", cancellationToken);
+    }
+
+    var status = await store.GetDeviceStatusAsync(deviceId, cancellationToken);
+    if (status is null)
+    {
+        return Results.NotFound(new ApiErrorResponse("not_found", "No device status recorded yet."));
+    }
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/device-status",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "device_status_read",
+        $"Read device status device={status.DeviceId} state={status.State}.",
+        cancellationToken);
+
+    return Results.Ok(status);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/agentlink/device-status", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    string? deviceId,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to read device status.", cancellationToken);
+    }
+
+    var status = await store.GetDeviceStatusAsync(deviceId, cancellationToken);
+    if (status is null)
+    {
+        return Results.NotFound(new ApiErrorResponse("not_found", "No device status recorded yet."));
+    }
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/agentlink/device-status",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "agentlink_device_status_read",
+        $"Read device status device={status.DeviceId} state={status.State}.",
+        cancellationToken);
+
+    return Results.Ok(status);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/agentlink/wake", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to request wake-on-LAN.", cancellationToken);
+    }
+
+    AgentLinkWakeRequest? request = null;
+    if (context.Request.ContentLength is null or > 0)
+    {
+        JsonDocument rawDoc;
+        try
+        {
+            rawDoc = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return await BadRequestAsync(context, store, caller, "invalid_json", "Request body must be valid JSON.", cancellationToken);
+        }
+
+        using (rawDoc)
+        {
+            if (rawDoc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return await BadRequestAsync(context, store, caller, "invalid_payload", "Request body must be a JSON object.", cancellationToken);
+            }
+
+            foreach (var prop in rawDoc.RootElement.EnumerateObject())
+            {
+                if (prop.Name is not ("device_id" or "channel" or "reason"))
+                {
+                    return await BadRequestAsync(context, store, caller, "unexpected_property", $"Unexpected field '{prop.Name}'. MAC and IP addresses must not be sent to the backend.", cancellationToken);
+                }
+            }
+
+            request = rawDoc.RootElement.Deserialize<AgentLinkWakeRequest>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }
+    }
+
+    var deviceId = PayloadSecurityGuard.NormalizeDeviceId(request?.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(deviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var channel = string.IsNullOrWhiteSpace(request?.Channel) ? "manual_router" : request.Channel.Trim().ToLowerInvariant();
+    if (channel is not ("manual_router" or "lan_relay" or "cloud_direct"))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_channel", "channel must be manual_router, lan_relay, or cloud_direct.", cancellationToken);
+    }
+
+    var reason = string.IsNullOrWhiteSpace(request?.Reason) ? null : request.Reason.Trim();
+    if (reason is not null && reason.Length > 200)
+    {
+        return await BadRequestAsync(context, store, caller, "field_too_long", "reason must be <= 200 characters.", cancellationToken);
+    }
+
+    var secCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(reason);
+    if (!secCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secCheck.ErrorCode!, secCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var netCheck = PayloadSecurityGuard.ValidateNoNetworkIdentifiers(reason);
+    if (!netCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, netCheck.ErrorCode!, netCheck.ErrorMessage!, cancellationToken);
+    }
+
+    // Honest cloud boundary: Render Free cannot send a Layer-2/UDP Wake-on-LAN magic packet into a home LAN behind NAT.
+    var (deliveryMode, status, message) = channel switch
+    {
+        "lan_relay" => (
+            "lan_relay_queue",
+            "pending_relay",
+            "Richiesta registrata in coda per un dispositivo sempre acceso nella rete locale. Il backend su Render non può inviare magic packet direttamente nella LAN di casa."),
+        "cloud_direct" => (
+            "unsupported_from_cloud",
+            "manual_required",
+            "Invio diretto non possibile dal cloud: il backend su Render non può inviare magic packet nella rete locale di casa. Usa il router con Wake-on-LAN oppure un dispositivo sempre acceso in LAN."),
+        _ => (
+            "unsupported_from_cloud",
+            "manual_required",
+            "Richiesta registrata. Il magic packet non può partire da Render: avvia il risveglio dal pannello/app del router di casa (usando il MAC nelle impostazioni locali di Grail).")
+    };
+
+    var created = await store.CreateWakeRequestAsync(
+        deviceId,
+        channel,
+        deliveryMode,
+        magicPacketSent: false,
+        status,
+        message,
+        reason,
+        cancellationToken);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/agentlink/wake",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status202Accepted,
+        "agentlink_wake_requested",
+        $"Wake request id={created.Id} device={created.DeviceId} channel={created.Channel} status={created.Status}.",
+        cancellationToken);
+
+    return Results.Json(created, statusCode: StatusCodes.Status202Accepted);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/agentlink/wake", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    string? deviceId,
+    bool? pendingOnly,
+    int? limit,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to list wake requests.", cancellationToken);
+    }
+
+    var items = await store.ListWakeRequestsAsync(deviceId, pendingOnly ?? false, limit ?? 20, cancellationToken);
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/agentlink/wake",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "agentlink_wake_listed",
+        $"Listed {items.Count} wake requests.",
+        cancellationToken);
+
+    return Results.Ok(items);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/agentlink/wake/{id}/outcome", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    string id,
+    AgentLinkWakeOutcomeRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to record wake outcome.", cancellationToken);
+    }
+
+    var outcome = (request?.Outcome ?? string.Empty).Trim().ToLowerInvariant();
+    if (outcome is not ("sent" or "failed" or "cancelled" or "verified_online" or "manual_required"))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_outcome", "outcome must be sent, failed, cancelled, verified_online, or manual_required.", cancellationToken);
+    }
+
+    var note = string.IsNullOrWhiteSpace(request?.Note) ? null : request.Note.Trim();
+    if (note is not null && note.Length > 200)
+    {
+        return await BadRequestAsync(context, store, caller, "field_too_long", "note must be <= 200 characters.", cancellationToken);
+    }
+
+    var secCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(note);
+    if (!secCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secCheck.ErrorCode!, secCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var netCheck = PayloadSecurityGuard.ValidateNoNetworkIdentifiers(note);
+    if (!netCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, netCheck.ErrorCode!, netCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var updated = await store.UpdateWakeRequestOutcomeAsync(id, outcome, note, cancellationToken);
+    if (updated is null)
+    {
+        return Results.NotFound(new ApiErrorResponse("not_found", "Wake request not found."));
+    }
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/agentlink/wake/outcome",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "agentlink_wake_outcome",
+        $"Wake request id={updated.Id} outcome={updated.Status}.",
+        cancellationToken);
+
+    return Results.Ok(updated);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
 app.Run();
+
+static string ClassifyPowerState(string title, string summary)
+{
+    var combined = $"{title} {summary}";
+    if (combined.Contains("tornato online", StringComparison.OrdinalIgnoreCase) ||
+        combined.Contains("online", StringComparison.OrdinalIgnoreCase))
+    {
+        return "online";
+    }
+
+    if (combined.Contains("ibernazione", StringComparison.OrdinalIgnoreCase) ||
+        combined.Contains("hibernate", StringComparison.OrdinalIgnoreCase))
+    {
+        return "hibernate";
+    }
+
+    if (combined.Contains("standby", StringComparison.OrdinalIgnoreCase) ||
+        combined.Contains("suspend", StringComparison.OrdinalIgnoreCase))
+    {
+        return "standby";
+    }
+
+    return "unknown";
+}
 
 static AuthenticatedCaller GetCaller(HttpContext context) =>
     (AuthenticatedCaller)context.Items[CallerItemKey]!;

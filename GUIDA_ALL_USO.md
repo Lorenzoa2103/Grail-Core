@@ -95,6 +95,54 @@ l'app è ancora viva in tray: chiudila da lì o con
     distinguono lo standby intenzionale da un crash. Al risveglio (o al riavvio dopo
     sospensione/ibernazione) Grail segnala automaticamente *"PC tornato online"* e
     aggiorna i pallini di stato.
+- **Risveglio remoto (Wake-on-LAN)**: quando il PC dorme (**ibernazione** = `suspend`),
+  Grail non è in esecuzione e non può ascoltare comandi; il segnale di risveglio
+  (Magic Packet) deve partire dall'esterno, dentro la tua rete locale.
+  (Nota: nella terminologia di Lorenzo, **ibernazione** = `suspend`, il PC dorme;
+  **standby/sospensione** = `lock`, schermata di blocco; l'**ibernazione Windows vera**
+  = `hibernate` resta sempre con conferma locale e mai da remoto.)
+  - **Dati locali in Grail**: apri **Impostazioni → 6. Risveglio remoto** per vedere
+    scheda di rete attiva, tipo di connessione (Ethernet vs Wi-Fi), indirizzo MAC (con
+    pulsante **Copia MAC**), IP locale, stato Wake-on-LAN letto in Windows e stato
+    dell'avvio rapido. **Privacy**: MAC e IP locale restano solo su questo PC; Grail
+    non li invia al backend, non li salva nei log e non li scrive nel repo.
+  - **Setup passo passo sul PC**:
+    1. **BIOS/UEFI**: riavvia il PC ed entra nel BIOS/UEFI (`Canc`, `F2` o `F12`). In
+       *Power Management / APM / Advanced* abilita *Wake on LAN* / *Power On By PCI-E*
+       (o *Resume by PCI-E Device*). Se presente, disattiva *ErP Ready* / *Deep Sleep*.
+       Salva ed esci.
+    2. **Windows (Gestione dispositivi)**: tasto destro su Start → *Gestione dispositivi*
+       → *Schede di rete* → doppio clic sulla scheda attiva → scheda *Risparmio energia*:
+       attiva **Consenti al computer di spegnere il dispositivo**, **Consenti al
+       dispositivo di riattivare il computer** e **Consenti solo a un magic packet di
+       riattivare il computer**. In *Avanzate* verifica anche *Wake on Magic Packet* =
+       Attivato.
+    3. **Avvio rapido**: se il risveglio non funziona, apri *Pannello di controllo* →
+       *Opzioni risparmio energia* → *Specifica comportamento pulsanti di alimentazione*
+       → *Modifica le impostazioni attualmente non disponibili* → disattiva **Attiva
+       avvio rapido** e salva.
+    4. **Cavo Ethernet vs Wi-Fi**: il **cavo Ethernet** è affidabile perché resta
+       alimentato quando il PC dorme. Il **Wi-Fi** (Wake-on-WLAN) è incerto: dipende da
+       scheda, driver e router e spesso non funziona.
+  - **Limite onesto del cloud (Render Free) e opzioni reali**: il backend su Render è su
+    internet e **non può** inviare un Magic Packet dentro la tua LAN di casa (dietro
+    NAT). Quando Muse chiama `POST /agentlink/wake`, il backend **non finge** di aver
+    inviato il pacchetto: restituisce `magic_packet_sent: false` e registra la richiesta
+    per tracciarne l'esito e verificare quando Grail torna online. Le tre opzioni reali:
+    1. **Router di casa con Wake-on-LAN (consigliata, sicura)**: avvia il PC dall'app o
+       pannello del router usando il MAC mostrato in Grail. Nessuna porta aperta.
+    2. **Dispositivo sempre acceso in LAN (relay)**: un Raspberry Pi, NAS o mini-PC nella
+       stessa rete legge la coda (`GET /agentlink/wake?pendingOnly=true`), invia il Magic
+       Packet in LAN e registra l'esito (`POST /agentlink/wake/{id}/outcome`).
+    3. **Port forwarding UDP porta 9 (sconsigliata)**: richiede IP pubblico/DDNS e ARP
+       statico sul router; espone una porta a internet (rischio risvegli non autorizzati)
+       e molti router consumer scartano i pacchetti o svuotano l'ARP dopo pochi minuti.
+  - **Verifica automatica del risveglio**: appena il PC si sveglia, Grail invia la
+    notifica `power_state` (*"PC tornato online"* via AgentLink, riusata dal Task 27).
+    Il backend aggiorna lo stato del dispositivo a `online`, marca automaticamente
+    l'ultima richiesta di risveglio aperta come `verified_online` e la dashboard (vista
+    **Stato**) mostra ultimo stato noto (`Online`, `In standby`, `In ibernazione`),
+    ultimo contatto e stato del risveglio.
 - **Navigazione file in sola lettura (solo cartelle autorizzate)**: in **Impostazioni →
   5. Cartelle autorizzate** scegli le cartelle che Grail Chat può esplorare (es.
   *Documenti*, *Desktop*, *Download*, oppure qualsiasi cartella locale dal selettore).
@@ -180,8 +228,11 @@ servizio su Render, mai nel repo:
 
 Endpoint principali: `GET /health` (pubblico), `POST/GET /api/reports`,
 `GET /api/reports/latest`, `GET /api/reports/{id}` (solo envelope cifrato),
-`GET /api/audit`, endpoint `/agentlink/*` per report redatti, messaggi, inbox e
-risposte con scadenza e ack.
+`GET /api/device-status` (ultimo stato noto del PC per la dashboard),
+`GET /api/audit`, endpoint `/agentlink/*` per report redatti, messaggi, inbox,
+risposte con scadenza e ack, stato dispositivo (`GET /agentlink/device-status`) e
+richieste di risveglio (`POST/GET /agentlink/wake`, `POST /agentlink/wake/{id}/outcome`,
+tutte protette da chiave AgentLink e con audit solo metadati).
 
 Deploy gratuito previsto: Render Free Web Service con Dockerfile incluso e chiavi
 da variabili d'ambiente del provider. Attenzione: su Render Free il disco è

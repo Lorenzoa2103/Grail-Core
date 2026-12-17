@@ -488,6 +488,124 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- 6) Risveglio remoto (Wake-on-LAN) -->
+            <TabItem x:Name="WolTab" Header="6. Risveglio remoto"
+                     ToolTip="Dati di rete locali (MAC e IP), stato Wake-on-LAN in Windows e guida per risvegliare il PC da remoto.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 6 — Risveglio remoto (Wake-on-LAN)" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Quando il PC dorme (ibernazione/sospensione), Grail non è in esecuzione: il segnale di risveglio (Magic Packet) deve partire dall'esterno, dentro la tua rete di casa."
+                                   FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <ui:Button DockPanel.Dock="Right" Content="Aggiorna rilevamento" Appearance="Secondary"
+                                               Icon="{ui:SymbolIcon ArrowClockwise20}" Padding="10,5"
+                                               ToolTip="Rilegge la scheda di rete attiva e le impostazioni Wake-on-LAN di Windows."
+                                               Click="RefreshWolInfo_Click" />
+                                    <TextBlock Text="Scheda di rete rilevata (solo in locale)" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="180" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Scheda attiva:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="WolAdapterBox" IsReadOnly="True" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Connessione:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="WolConnectionTypeBox" IsReadOnly="True" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Indirizzo MAC:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="WolMacBox" IsReadOnly="True" Height="32" Padding="8,4" FontFamily="Consolas"
+                                                 ToolTip="Indirizzo fisico della scheda di rete attiva. Resta solo su questo PC." />
+                                    </StackPanel>
+                                    <ui:Button x:Name="CopyWolMacButton" Grid.Column="2" Content="Copia MAC" Appearance="Primary"
+                                               VerticalAlignment="Bottom" Height="32" Padding="12,0"
+                                               ToolTip="Copia l'indirizzo MAC negli appunti per inserirlo nel router."
+                                               Click="CopyWolMac_Click" />
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="IP locale:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="WolLocalIpBox" IsReadOnly="True" Height="32" Padding="8,4" FontFamily="Consolas"
+                                                 ToolTip="Indirizzo IP nella tua rete locale. Resta solo su questo PC." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Background="#1A64748B" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock x:Name="WolStatusBadgeText" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        <TextBlock x:Name="WolStatusDetailText" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,6" />
+                                        <TextBlock x:Name="WolFastStartupText" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="Privacy: indirizzo MAC e IP locale sono mostrati solo qui sul tuo PC. Grail non li invia al server, non li salva nei log e non li inserisce nel repository."
+                                           FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                <TextBlock x:Name="WolFeedbackText" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Guida passo passo per preparare il PC" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+
+                                <TextBlock Text="1. Abilita Wake-on-LAN nel BIOS/UEFI" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,8"
+                                           Text="Riavvia il PC ed entra nel BIOS/UEFI (di solito tasto Canc, F2 o F12 all'avvio). Cerca nella sezione Power Management / APM / Advanced voci come 'Wake on LAN', 'Power On By PCI-E' o 'Resume by PCI-E Device' e impostale su Enabled. Se presente, disattiva 'ErP Ready' / 'Deep Sleep', altrimenti la scheda di rete viene spenta del tutto. Salva ed esci." />
+
+                                <TextBlock Text="2. Abilita il risveglio in Windows" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,8"
+                                           Text="Apri Gestione dispositivi (tasto destro su Start) &gt; Schede di rete &gt; doppio clic sulla tua scheda attiva &gt; scheda Risparmio energia: spunta 'Consenti al computer di spegnere il dispositivo', 'Consenti al dispositivo di riattivare il computer' e 'Consenti solo a un magic packet di riattivare il computer'. Nella scheda Avanzate attiva anche 'Wake on Magic Packet' se presente." />
+
+                                <TextBlock Text="3. Disattiva l'avvio rapido (se il risveglio non parte)" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,8"
+                                           Text="Apri Pannello di controllo &gt; Opzioni risparmio energia &gt; Specifica comportamento pulsanti di alimentazione &gt; Modifica le impostazioni attualmente non disponibili &gt; togli la spunta da 'Attiva avvio rapido' e salva. Nota: nella tua terminologia, 'ibernazione' corrisponde al PC che dorme (sospensione) e 'standby/sospensione' al blocco schermo; l'ibernazione Windows vera richiede sempre conferma locale." />
+
+                                <TextBlock Text="4. Cavo Ethernet vs Wi-Fi" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0"
+                                           Text="Il cavo Ethernet è fortemente consigliato perché rimane alimentato e affidabile. Il Wi-Fi (Wake-on-WLAN) dipende dal modello di scheda, driver e router e spesso non funziona quando il PC dorme." />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#26F59E0B" BorderBrush="#66F59E0B" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="Come funziona davvero da remoto (limite cloud)" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="Il server su Render si trova su internet e non può inviare direttamente un Magic Packet dentro la tua rete di casa (dietro NAT). Quando chiedi a Muse di svegliare il PC, il server registra la richiesta e ti avvisa non appena Grail torna online. Per inviare davvero il segnale hai tre opzioni:&#x0a;• Router di casa con Wake-on-LAN (consigliata, sicura): apri l'app o il pannello del router e avvia il PC usando il MAC copiato sopra. Nessuna porta aperta.&#x0a;• Dispositivo sempre acceso in LAN: un Raspberry Pi, NAS o mini-PC nella stessa rete di casa che invia il Magic Packet leggendo la coda dal server.&#x0a;• Port forwarding UDP porta 9 (sconsigliata): richiede IP pubblico/DDNS e ARP statico sul router; espone una porta a internet e molti router la bloccano o dimenticano l'ARP dopo pochi minuti." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

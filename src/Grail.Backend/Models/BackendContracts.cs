@@ -88,6 +88,38 @@ public sealed record AgentLinkReplyDto(
 public sealed record AgentLinkReplyAckRequest(
     [property: JsonPropertyName("outcome")] string? Outcome);
 
+public sealed record AgentLinkWakeRequest(
+    [property: JsonPropertyName("device_id")] string? DeviceId,
+    [property: JsonPropertyName("channel")] string? Channel,
+    [property: JsonPropertyName("reason")] string? Reason);
+
+public sealed record AgentLinkWakeOutcomeRequest(
+    [property: JsonPropertyName("outcome")] string? Outcome,
+    [property: JsonPropertyName("note")] string? Note);
+
+public sealed record AgentLinkWakeRecordDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("channel")] string Channel,
+    [property: JsonPropertyName("delivery_mode")] string DeliveryMode,
+    [property: JsonPropertyName("magic_packet_sent")] bool MagicPacketSent,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("reason")] string? Reason,
+    [property: JsonPropertyName("outcome_note")] string? OutcomeNote,
+    [property: JsonPropertyName("requested_utc")] DateTimeOffset RequestedUtc,
+    [property: JsonPropertyName("updated_utc")] DateTimeOffset UpdatedUtc,
+    [property: JsonPropertyName("verified_online_utc")] DateTimeOffset? VerifiedOnlineUtc);
+
+public sealed record DevicePowerStatusDto(
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("last_contact_utc")] DateTimeOffset LastContactUtc,
+    [property: JsonPropertyName("last_power_event_utc")] DateTimeOffset? LastPowerEventUtc,
+    [property: JsonPropertyName("last_power_event_title")] string? LastPowerEventTitle,
+    [property: JsonPropertyName("last_power_event_source")] string? LastPowerEventSource,
+    [property: JsonPropertyName("last_wake_request")] AgentLinkWakeRecordDto? LastWakeRequest);
+
 public sealed record RevokeApiKeyRequest(
     [property: JsonPropertyName("key_id")] string? KeyId,
     [property: JsonPropertyName("reason")] string? Reason);

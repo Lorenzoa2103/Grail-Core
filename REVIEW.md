@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 28 — Wake-on-LAN (2026-12-17)
+- Va bene: rilevamento locale sola lettura senza admin/shell (scheda attiva, MAC con copia, IP locale, stato WoL e avvio rapido, degrado pulito a Unknown), MAC/IP mai fuori dal PC e bloccati nei riepiloghi, guida BIOS/Windows/Ethernet vs Wi-Fi con terminologia di Lorenzo, backend onesto (202 con magic_packet_sent false, niente finta consegna dal cloud, campi extra rifiutati, audit soli metadati), device_status con auto-verifica verified_online al "PC tornato online", card Stato del PC in dashboard, 150/150 .NET e 18/18 Angular riportati.
+- Da correggere: niente di bloccante. Al merge conservare la riga Task 28B aggiunta su master dopo la creazione del branch. Verifica live a Lorenzo: impostazioni 6. Risveglio remoto, copia MAC, wake dal router.
+- Prossimo task consigliato: Task 28B chat leggera e cascata AI (prima del design JARVIS Task 30).
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 27 — suspend_pc (2026-12-17)
 - Va bene: lista chiusa suspend/lock/hibernate senza shell, eccezione conferma SOLO per suspend (lock/ibernazione/invalidi richiedono conferma, scelta motivata), kill switch controllato prima e dopo preparazione, comando remoto AgentLink accettato solo in forma esatta suspend_pc:suspend o JSON esatto senza campi extra, ACK executed prima della sospensione anti-loop, stato power_state pre-standby e notifica tornato online deduplicata, disableWakeEvent false pronto per Wake-on-LAN Task 28, audit soli metadati, 145/145 test riportati.
 - Da correggere: niente di bloccante. Verifica live a Lorenzo: standby reale da chat e da remoto con AutoPollEnabled attivo, notifica risveglio. Backend ASP.NET non modificato: corretto, il canale AgentLink esistente basta.

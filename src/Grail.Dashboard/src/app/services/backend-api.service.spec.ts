@@ -114,5 +114,28 @@ describe('BackendApiService', () => {
       retryAfterSeconds: 45,
     });
   });
+
+  it('fetches device power status with X-Api-Key header and deviceId param', async () => {
+    const promise = api.getDeviceStatus();
+    const req = httpMock.expectOne(
+      'https://api.example.test/api/device-status?deviceId=workstation-1',
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+
+    req.flush({
+      device_id: 'workstation-1',
+      state: 'online',
+      last_contact_utc: '2026-12-17T09:00:00Z',
+      last_power_event_utc: '2026-12-17T09:00:00Z',
+      last_power_event_title: 'PC tornato online',
+      last_power_event_source: 'agentlink_power_state',
+      last_wake_request: null,
+    });
+
+    const res = await promise;
+    expect(res.state).toBe('online');
+    expect(res.device_id).toBe('workstation-1');
+  });
 });
 
