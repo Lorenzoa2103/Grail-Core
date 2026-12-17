@@ -139,7 +139,28 @@ public sealed class GroqClient(HttpClient httpClient, Uri? endpoint = null)
         using (response)
         {
             int statusCode = (int)response.StatusCode;
-            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            string body;
+            try
+            {
+                body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return new GeminiChatResult(
+                    IsSuccess: false,
+                    Model: targetModel,
+                    Message: "Timeout durante la lettura della risposta da Groq.",
+                    ErrorKind: GeminiConnectionErrorKind.NetworkOrTimeout);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException)
+            {
+                string safeError = SecretRedactor.Redact(ex.Message, cleanKey);
+                return new GeminiChatResult(
+                    IsSuccess: false,
+                    Model: targetModel,
+                    Message: $"Errore di rete durante la lettura da Groq: {safeError}",
+                    ErrorKind: GeminiConnectionErrorKind.NetworkOrTimeout);
+            }
 
             if (response.IsSuccessStatusCode)
             {
@@ -156,19 +177,39 @@ public sealed class GroqClient(HttpClient httpClient, Uri? endpoint = null)
                     HttpStatusCode: statusCode);
             }
 
-            if (statusCode == 429)
+            if (statusCode == 429 || statusCode == 413 || (statusCode is 400 or 422 && IsQuotaOrTooLargeBody(body)))
             {
                 string retryHint = FormatRetryAfter(response);
                 return new GeminiChatResult(
                     IsSuccess: false,
                     Model: targetModel,
-                    Message: $"Quota Groq temporaneamente esaurita (HTTP 429{retryHint}).",
+                    Message: $"Quota Groq temporaneamente esaurita o richiesta oltre il limite (HTTP {statusCode}{retryHint}).",
                     ErrorKind: GeminiConnectionErrorKind.RateLimited,
                     HttpStatusCode: statusCode);
             }
 
             string detail = ExtractErrorMessage(body, cleanKey);
             string suffix = string.IsNullOrWhiteSpace(detail) ? string.Empty : $" Dettaglio: {detail}";
+            if (statusCode is 400 or 422)
+            {
+                return new GeminiChatResult(
+                    IsSuccess: false,
+                    Model: targetModel,
+                    Message: $"Richiesta non valida per Groq (HTTP {statusCode}).{suffix}",
+                    ErrorKind: GeminiConnectionErrorKind.InvalidRequest,
+                    HttpStatusCode: statusCode);
+            }
+
+            if (statusCode is >= 500 and <= 599)
+            {
+                return new GeminiChatResult(
+                    IsSuccess: false,
+                    Model: targetModel,
+                    Message: $"Errore temporaneo del server Groq (HTTP {statusCode}).{suffix}",
+                    ErrorKind: GeminiConnectionErrorKind.ServerError,
+                    HttpStatusCode: statusCode);
+            }
+
             return new GeminiChatResult(
                 IsSuccess: false,
                 Model: targetModel,
@@ -251,7 +292,7 @@ public sealed class GroqClient(HttpClient httpClient, Uri? endpoint = null)
                     IsSuccess: false,
                     Model: resolvedModel,
                     Message: "Groq ha restituito una risposta vuota.",
-                    ErrorKind: GeminiConnectionErrorKind.ApiError,
+                    ErrorKind: GeminiConnectionErrorKind.EmptyOrMalformedResponse,
                     HttpStatusCode: statusCode);
             }
 
@@ -270,10 +311,18 @@ public sealed class GroqClient(HttpClient httpClient, Uri? endpoint = null)
                 IsSuccess: false,
                 Model: targetModel,
                 Message: "Risposta Groq non valida o non interpretabile.",
-                ErrorKind: GeminiConnectionErrorKind.ApiError,
+                ErrorKind: GeminiConnectionErrorKind.EmptyOrMalformedResponse,
                 HttpStatusCode: statusCode);
         }
     }
+
+    private static bool IsQuotaOrTooLargeBody(string body) =>
+        body.Contains("rate_limit", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("tokens per minute", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("too many tokens", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("request too large", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("quota", StringComparison.OrdinalIgnoreCase);
 
     private static JsonElement ParseToolArguments(JsonElement functionObj)
     {

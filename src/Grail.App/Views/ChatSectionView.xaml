@@ -201,6 +201,16 @@
                                                            FontSize="10.5"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                             </Border>
+                                            <TextBlock Text="{Binding FallbackReasonText}"
+                                                       Visibility="{Binding FallbackReasonVisibility}"
+                                                       FontSize="10.5"
+                                                       FontStyle="Italic"
+                                                       Margin="8,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       MaxWidth="380"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="Motivo del passaggio automatico a questo modello." />
                                         </StackPanel>
                                     </DockPanel>
                                     <controls:MarkdownMessageView Markdown="{Binding Content}"

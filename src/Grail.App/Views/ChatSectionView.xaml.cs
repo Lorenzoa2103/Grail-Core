@@ -622,18 +622,25 @@ public partial class ChatSectionView : UserControl
         string Content,
         string ModelBadgeText,
         Visibility ModelBadgeVisibility,
+        string FallbackReasonText,
+        Visibility FallbackReasonVisibility,
         bool RenderMarkdown)
     {
         public static ChatMessageViewItem From(ChatMessage message)
         {
             bool isUser = string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase);
             string badge = isUser ? string.Empty : FormatModelBadge(message.Model);
+            string fallback = isUser || string.IsNullOrWhiteSpace(message.FallbackReason)
+                ? string.Empty
+                : $"({message.FallbackReason.Trim()})";
             return new ChatMessageViewItem(
                 RoleLabel: isUser ? "Tu" : "Grail",
                 TimestampText: message.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"),
                 Content: message.Content,
                 ModelBadgeText: badge,
                 ModelBadgeVisibility: string.IsNullOrWhiteSpace(badge) ? Visibility.Collapsed : Visibility.Visible,
+                FallbackReasonText: fallback,
+                FallbackReasonVisibility: string.IsNullOrWhiteSpace(fallback) ? Visibility.Collapsed : Visibility.Visible,
                 RenderMarkdown: !isUser);
         }
 

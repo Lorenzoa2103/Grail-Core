@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 28B — Chat leggera e cascata AI (2026-12-17)
+- Va bene: intento deterministico zero-LLM (domanda normale = solo stringa + system minimo, riferimento = ultimi 6 messaggi con tetto 1200 token, azione PC = soli tool pertinenti compattati), via leggera preferita nel dubbio con un solo retry completo se il modello chiede tool, budget token con taglio preventivo (3200 Groq / 12000 Gemini), cascata su 429/413/5xx/timeout/vuota/malformata/chiave assente e stop su 400 invalido, bug Gemini 200 vuoto corretto, tool mai rieseguiti in fallback, audit solo metadati e motivo fallback discreto in UI, 181/181 test riportati. Corretto anche il ripristino della riga 28 done persa nel merge.
+- Da correggere: niente di bloccante. Prova live a Lorenzo con chiavi reali: domanda normale, azione PC, badge e motivo su passaggio automatico.
+- Prossimo task consigliato: Task 30 sessione design JARVIS con Lorenzo (grill me), poi icona tray.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 28 — Wake-on-LAN (2026-12-17)
 - Va bene: rilevamento locale sola lettura senza admin/shell (scheda attiva, MAC con copia, IP locale, stato WoL e avvio rapido, degrado pulito a Unknown), MAC/IP mai fuori dal PC e bloccati nei riepiloghi, guida BIOS/Windows/Ethernet vs Wi-Fi con terminologia di Lorenzo, backend onesto (202 con magic_packet_sent false, niente finta consegna dal cloud, campi extra rifiutati, audit soli metadati), device_status con auto-verifica verified_online al "PC tornato online", card Stato del PC in dashboard, 150/150 .NET e 18/18 Angular riportati.
 - Da correggere: niente di bloccante. Al merge conservare la riga Task 28B aggiunta su master dopo la creazione del branch. Verifica live a Lorenzo: impostazioni 6. Risveglio remoto, copia MAC, wake dal router.
