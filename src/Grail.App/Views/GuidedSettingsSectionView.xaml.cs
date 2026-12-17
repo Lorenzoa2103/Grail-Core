@@ -133,6 +133,9 @@ public partial class GuidedSettingsSectionView : UserControl
 
             AgyExePathBox.Text = exePath;
             AgyTimeoutBox.Text = agy.DefaultTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+            AgyChatWorkspaceBox.Text = !string.IsNullOrWhiteSpace(agy.ChatDefaultWorkspace)
+                ? agy.ChatDefaultWorkspace
+                : (prefillDetectedValues ? AntigravityCliConfigStore.GetDefaultChatWorkspacePath() : string.Empty);
             AgyWorkspacesBox.Text = string.Join(Environment.NewLine, agy.EffectiveAllowedWorkspaces);
         }
 
@@ -430,6 +433,29 @@ public partial class GuidedSettingsSectionView : UserControl
         }
     }
 
+    private void CreateDefaultChatWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string created = AntigravityCliService.EnsureDefaultChatWorkspace();
+            AgyChatWorkspaceBox.Text = created;
+            List<string> lines = AgyWorkspacesBox.Text
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+            if (!lines.Any(l => string.Equals(l, created, StringComparison.OrdinalIgnoreCase)))
+            {
+                lines.Add(created);
+                AgyWorkspacesBox.Text = string.Join(Environment.NewLine, lines);
+            }
+
+            ClearAgyError($"Cartella chat dedicata pronta: {created}. Clicca 'Salva configurazione AGY' per confermare.");
+        }
+        catch (Exception ex)
+        {
+            SetAgyError($"Impossibile creare la cartella chat dedicata: {ex.Message}");
+        }
+    }
+
     private void SaveAgyConfig_Click(object sender, RoutedEventArgs e)
     {
         if (_agyService is null)
@@ -446,11 +472,19 @@ public partial class GuidedSettingsSectionView : UserControl
             string[] workspaces = AgyWorkspacesBox.Text
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+            string chatWorkspace = AgyChatWorkspaceBox.Text.Trim();
+            if (!string.IsNullOrEmpty(chatWorkspace) &&
+                string.Equals(chatWorkspace, AntigravityCliConfigStore.GetDefaultChatWorkspacePath(), StringComparison.OrdinalIgnoreCase))
+            {
+                chatWorkspace = AntigravityCliService.EnsureDefaultChatWorkspace(chatWorkspace);
+            }
+
             _agyService.SaveSettings(new AntigravityCliSettings(
                 Enabled: AgyEnabledCheckBox.IsChecked == true,
                 ExecutablePath: AgyExePathBox.Text.Trim(),
                 AllowedWorkspaces: workspaces,
-                DefaultTimeoutSeconds: timeout));
+                DefaultTimeoutSeconds: timeout,
+                ChatDefaultWorkspace: string.IsNullOrEmpty(chatWorkspace) ? null : chatWorkspace));
 
             ClearAgyError("Configurazione AGY salvata correttamente.");
             SettingsChanged?.Invoke(this, EventArgs.Empty);

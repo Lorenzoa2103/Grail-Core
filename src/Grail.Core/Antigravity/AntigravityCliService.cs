@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Grail.Core.Policy;
@@ -30,6 +31,21 @@ public sealed partial class AntigravityCliService
     private readonly SqliteChatStore _store;
     private readonly SharedKillSwitchState? _sharedKillSwitch;
     private readonly Func<string?>? _activeApiKeyProvider;
+    private readonly object _activeRunLock = new();
+    private CancellationTokenSource? _activeRunCts;
+
+    public event EventHandler<AntigravityProgressUpdate>? ProgressChanged;
+
+    public bool HasActiveRun
+    {
+        get
+        {
+            lock (_activeRunLock)
+            {
+                return _activeRunCts is not null;
+            }
+        }
+    }
 
     public AntigravityCliService(
         AntigravityCliConfigStore configStore,
@@ -56,14 +72,73 @@ public sealed partial class AntigravityCliService
     public IReadOnlyList<AntigravityCliAuditEntry> GetRecentAuditEntries(int limit = 20) =>
         _store.GetRecentAntigravityCliAuditEntries(limit);
 
+    public bool CancelActiveRun()
+    {
+        CancellationTokenSource? cts;
+        lock (_activeRunLock)
+        {
+            cts = _activeRunCts;
+        }
+
+        if (cts is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            cts.Cancel();
+            return true;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    public static string ResolveChatWorkspace(AntigravityCliSettings settings, string? requestedWorkspace = null)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        string requested = (requestedWorkspace ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(requested))
+        {
+            return requested;
+        }
+
+        string chatDefault = (settings.ChatDefaultWorkspace ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(chatDefault))
+        {
+            return chatDefault;
+        }
+
+        return settings.EffectiveAllowedWorkspaces.FirstOrDefault() ?? string.Empty;
+    }
+
+    public static string EnsureDefaultChatWorkspace(string? customPath = null)
+    {
+        string target = string.IsNullOrWhiteSpace(customPath)
+            ? AntigravityCliConfigStore.GetDefaultChatWorkspacePath()
+            : customPath.Trim();
+
+        if (!Path.IsPathFullyQualified(target) || target.Any(char.IsControl))
+        {
+            throw new ArgumentException("Il percorso della cartella chat AGY deve essere assoluto e valido.", nameof(customPath));
+        }
+
+        string fullPath = Path.GetFullPath(target);
+        Directory.CreateDirectory(fullPath);
+        return fullPath;
+    }
+
     /// <summary>
     /// Full entry point (used by UI and direct callers): enforces KillSwitch, allowlists,
     /// AND mandatory local confirmation via PolicyEngine before every launch.
     /// </summary>
     public Task<AntigravityCliResult> RunTaskAsync(
         AntigravityCliRequest request,
-        CancellationToken cancellationToken = default) =>
-        ExecuteInternalAsync(request, requireLocalConfirmation: true, cancellationToken);
+        CancellationToken cancellationToken = default,
+        IProgress<AntigravityProgressUpdate>? progress = null) =>
+        ExecuteInternalAsync(request, requireLocalConfirmation: true, cancellationToken, progress);
 
     /// <summary>
     /// Entry point for RunAntigravityCliTool when already approved by PolicyEngine (DestructiveOrAdmin).
@@ -71,13 +146,15 @@ public sealed partial class AntigravityCliService
     /// </summary>
     public Task<AntigravityCliResult> RunAfterPolicyApprovalAsync(
         AntigravityCliRequest request,
-        CancellationToken cancellationToken = default) =>
-        ExecuteInternalAsync(request, requireLocalConfirmation: false, cancellationToken);
+        CancellationToken cancellationToken = default,
+        IProgress<AntigravityProgressUpdate>? progress = null) =>
+        ExecuteInternalAsync(request, requireLocalConfirmation: false, cancellationToken, progress);
 
     private async Task<AntigravityCliResult> ExecuteInternalAsync(
         AntigravityCliRequest request,
         bool requireLocalConfirmation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<AntigravityProgressUpdate>? progress)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -130,8 +207,18 @@ public sealed partial class AntigravityCliService
             ? Math.Clamp(requestedTimeout, AntigravityCliDefaults.MinTimeoutSeconds, settings.DefaultTimeoutSeconds)
             : settings.DefaultTimeoutSeconds;
 
+        string cliModeLabel = request.Mode == AntigravityTaskMode.Ask ? "plan" : "accept-edits";
+
         if (requireLocalConfirmation)
         {
+            EmitProgress(progress, new AntigravityProgressUpdate(
+                Phase: "awaiting_confirmation",
+                Message: "In attesa della tua conferma prima di avviare AGY...",
+                WorkspaceName: safeWorkspaceName,
+                Mode: cliModeLabel,
+                TimeoutSeconds: effectiveTimeoutSeconds,
+                IsRunning: false));
+
             string confirmationPayloadJson = JsonSerializer.Serialize(new
             {
                 executable = safeExecutableName,
@@ -184,15 +271,100 @@ public sealed partial class AntigravityCliService
                 "Esecuzione Antigravity CLI bloccata dal kill switch globale prima dell'avvio.");
         }
 
+        var elapsed = Stopwatch.StartNew();
+        long lastOutputTick = 0;
+
+        void HandleOutputChunk(AntigravityProcessOutputChunk chunk)
+        {
+            if (string.IsNullOrEmpty(chunk.Text))
+            {
+                return;
+            }
+
+            string scrubbed = PemPrivateKeyRegex().Replace(chunk.Text, SecretRedactor.Placeholder);
+            string safeChunk = ToolOutputSanitizer.Sanitize(scrubbed, activeApiKey, maxChars: 1200).Text;
+            if (string.IsNullOrEmpty(safeChunk))
+            {
+                return;
+            }
+
+            Volatile.Write(ref lastOutputTick, elapsed.ElapsedMilliseconds);
+            int secs = (int)elapsed.Elapsed.TotalSeconds;
+            EmitProgress(progress, new AntigravityProgressUpdate(
+                Phase: "output",
+                Message: $"AGY sta rispondendo ({secs}s / {effectiveTimeoutSeconds}s) — modalità {cliModeLabel} · {safeWorkspaceName}",
+                OutputChunk: safeChunk,
+                IsErrorChunk: chunk.IsError,
+                WorkspaceName: safeWorkspaceName,
+                Mode: cliModeLabel,
+                ElapsedSeconds: secs,
+                TimeoutSeconds: effectiveTimeoutSeconds,
+                IsRunning: true));
+        }
+
         var spec = new AntigravityProcessSpec(
             ExecutablePath: validation.CanonicalExecutablePath!,
             WorkingDirectory: validation.CanonicalWorkingDirectory!,
             Arguments: validation.Arguments,
             Timeout: TimeSpan.FromSeconds(effectiveTimeoutSeconds),
-            MaxCaptureBytes: AntigravityCliDefaults.MaxCaptureBytes);
+            MaxCaptureBytes: AntigravityCliDefaults.MaxCaptureBytes,
+            OnOutput: HandleOutputChunk);
 
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _policyEngine.KillSwitch.Token);
-        AntigravityProcessRunResult runResult = await _runner.RunAsync(spec, linkedCts.Token).ConfigureAwait(false);
+        using var runCancelCts = new CancellationTokenSource();
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            runCancelCts.Token,
+            _policyEngine.KillSwitch.Token);
+        using var heartbeatCts = new CancellationTokenSource();
+
+        lock (_activeRunLock)
+        {
+            _activeRunCts = runCancelCts;
+        }
+
+        EmitProgress(progress, new AntigravityProgressUpdate(
+            Phase: "starting",
+            Message: $"AGY avviato ({cliModeLabel}) in {safeWorkspaceName} (limite {effectiveTimeoutSeconds}s)...",
+            WorkspaceName: safeWorkspaceName,
+            Mode: cliModeLabel,
+            ElapsedSeconds: 0,
+            TimeoutSeconds: effectiveTimeoutSeconds,
+            IsRunning: true));
+
+        Task heartbeatTask = RunHeartbeatAsync(
+            elapsed,
+            () => Volatile.Read(ref lastOutputTick),
+            safeWorkspaceName,
+            cliModeLabel,
+            effectiveTimeoutSeconds,
+            progress,
+            heartbeatCts.Token);
+
+        AntigravityProcessRunResult runResult;
+        try
+        {
+            runResult = await _runner.RunAsync(spec, linkedCts.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            heartbeatCts.Cancel();
+            lock (_activeRunLock)
+            {
+                if (ReferenceEquals(_activeRunCts, runCancelCts))
+                {
+                    _activeRunCts = null;
+                }
+            }
+
+            try
+            {
+                await heartbeatTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when process finishes.
+            }
+        }
 
         string combinedRaw = CombineStreams(runResult.StandardOutput, runResult.StandardError);
         string pemScrubbed = PemPrivateKeyRegex().Replace(combinedRaw, SecretRedactor.Placeholder);
@@ -213,6 +385,13 @@ public sealed partial class AntigravityCliService
                 sanitized.OriginalLength,
                 "StartFailed");
 
+            EmitProgress(progress, new AntigravityProgressUpdate(
+                Phase: "failed",
+                Message: safeErr,
+                WorkspaceName: safeWorkspaceName,
+                Mode: cliModeLabel,
+                IsRunning: false));
+
             return new AntigravityCliResult(
                 IsSuccess: false,
                 Outcome: AntigravityCliOutcome.FailedStart,
@@ -227,28 +406,44 @@ public sealed partial class AntigravityCliService
 
         if (runResult.Cancelled || IsKillSwitchEngaged())
         {
+            bool byKillSwitch = IsKillSwitchEngaged();
+            AntigravityCliOutcome cancelOutcome = byKillSwitch
+                ? AntigravityCliOutcome.CancelledByKillSwitch
+                : AntigravityCliOutcome.CancelledByUser;
+            string auditSummary = byKillSwitch ? "KilledByKillSwitch" : "CancelledByUser";
+            string cancelMessage = byKillSwitch
+                ? "Processo Antigravity CLI (e relativo albero processi) interrotto dal kill switch globale."
+                : "Esecuzione AGY annullata dall'utente: processo terminato in modo pulito.";
+
             _store.AppendAntigravityCliAuditEntry(
                 trigger,
                 modeLabel,
                 safeWorkspaceName,
                 safeExecutableName,
-                nameof(AntigravityCliOutcome.CancelledByKillSwitch),
+                cancelOutcome.ToString(),
                 exitCode: null,
                 runResult.DurationMs,
                 sanitized.WasTruncated,
                 sanitized.OriginalLength,
-                "KilledByKillSwitch");
+                auditSummary);
+
+            EmitProgress(progress, new AntigravityProgressUpdate(
+                Phase: "cancelled",
+                Message: cancelMessage,
+                WorkspaceName: safeWorkspaceName,
+                Mode: cliModeLabel,
+                IsRunning: false));
 
             return new AntigravityCliResult(
                 IsSuccess: false,
-                Outcome: AntigravityCliOutcome.CancelledByKillSwitch,
+                Outcome: cancelOutcome,
                 ExitCode: null,
                 Output: sanitized.Text,
                 WasTruncated: sanitized.WasTruncated,
                 OriginalOutputLength: sanitized.OriginalLength,
                 DurationMs: runResult.DurationMs,
                 WorkspaceName: safeWorkspaceName,
-                ErrorMessage: "Processo Antigravity CLI (e relativo albero processi) interrotto dal kill switch globale.");
+                ErrorMessage: cancelMessage);
         }
 
         if (runResult.TimedOut)
@@ -265,6 +460,14 @@ public sealed partial class AntigravityCliService
                 sanitized.OriginalLength,
                 "TimedOutTreeKilled");
 
+            string timeoutMsg = $"Timeout ({effectiveTimeoutSeconds}s) superato: albero processi Antigravity CLI terminato.";
+            EmitProgress(progress, new AntigravityProgressUpdate(
+                Phase: "timed_out",
+                Message: timeoutMsg,
+                WorkspaceName: safeWorkspaceName,
+                Mode: cliModeLabel,
+                IsRunning: false));
+
             return new AntigravityCliResult(
                 IsSuccess: false,
                 Outcome: AntigravityCliOutcome.TimedOut,
@@ -274,7 +477,7 @@ public sealed partial class AntigravityCliService
                 OriginalOutputLength: sanitized.OriginalLength,
                 DurationMs: runResult.DurationMs,
                 WorkspaceName: safeWorkspaceName,
-                ErrorMessage: $"Timeout ({effectiveTimeoutSeconds}s) superato: albero processi Antigravity CLI terminato.");
+                ErrorMessage: timeoutMsg);
         }
 
         bool succeeded = runResult.ExitCode == 0;
@@ -293,6 +496,15 @@ public sealed partial class AntigravityCliService
             sanitized.WasTruncated,
             sanitized.OriginalLength,
             succeeded ? "OK" : $"ExitCode={runResult.ExitCode}");
+
+        EmitProgress(progress, new AntigravityProgressUpdate(
+            Phase: succeeded ? "completed" : "failed",
+            Message: succeeded
+                ? $"AGY completato in {runResult.DurationMs} ms."
+                : $"AGY terminato con errore (codice {runResult.ExitCode}).",
+            WorkspaceName: safeWorkspaceName,
+            Mode: cliModeLabel,
+            IsRunning: false));
 
         return new AntigravityCliResult(
             IsSuccess: succeeded,
@@ -336,6 +548,57 @@ public sealed partial class AntigravityCliService
             DurationMs: 0,
             WorkspaceName: workspaceName,
             ErrorMessage: errorMessage);
+    }
+
+    private void EmitProgress(IProgress<AntigravityProgressUpdate>? scoped, AntigravityProgressUpdate update)
+    {
+        try
+        {
+            scoped?.Report(update);
+        }
+        catch
+        {
+            // Ignore listener errors.
+        }
+
+        try
+        {
+            ProgressChanged?.Invoke(this, update);
+        }
+        catch
+        {
+            // Ignore listener errors.
+        }
+    }
+
+    private async Task RunHeartbeatAsync(
+        Stopwatch elapsed,
+        Func<long> getLastOutputMs,
+        string workspaceName,
+        string cliModeLabel,
+        int timeoutSeconds,
+        IProgress<AntigravityProgressUpdate>? progress,
+        CancellationToken stopToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        while (await timer.WaitForNextTickAsync(stopToken).ConfigureAwait(false))
+        {
+            long nowMs = elapsed.ElapsedMilliseconds;
+            if (nowMs - getLastOutputMs() < 1800)
+            {
+                continue;
+            }
+
+            int secs = (int)elapsed.Elapsed.TotalSeconds;
+            EmitProgress(progress, new AntigravityProgressUpdate(
+                Phase: "working",
+                Message: $"AGY sta lavorando ({secs}s / {timeoutSeconds}s) — modalità {cliModeLabel} · {workspaceName}",
+                WorkspaceName: workspaceName,
+                Mode: cliModeLabel,
+                ElapsedSeconds: secs,
+                TimeoutSeconds: timeoutSeconds,
+                IsRunning: true));
+        }
     }
 
     private bool IsKillSwitchEngaged() =>

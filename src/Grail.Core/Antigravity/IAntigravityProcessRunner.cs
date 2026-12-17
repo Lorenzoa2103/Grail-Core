@@ -1,11 +1,14 @@
 namespace Grail.Core.Antigravity;
 
+public sealed record AntigravityProcessOutputChunk(bool IsError, string Text);
+
 public sealed record AntigravityProcessSpec(
     string ExecutablePath,
     string WorkingDirectory,
     IReadOnlyList<string> Arguments,
     TimeSpan Timeout,
-    int MaxCaptureBytes = AntigravityCliDefaults.MaxCaptureBytes);
+    int MaxCaptureBytes = AntigravityCliDefaults.MaxCaptureBytes,
+    Action<AntigravityProcessOutputChunk>? OnOutput = null);
 
 public sealed record AntigravityProcessRunResult(
     int? ExitCode,

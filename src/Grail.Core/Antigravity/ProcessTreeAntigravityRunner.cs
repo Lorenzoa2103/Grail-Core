@@ -86,8 +86,8 @@ public sealed class ProcessTreeAntigravityRunner(SharedKillSwitchState? sharedKi
         }
 
         int maxCaptureBytes = Math.Max(1024, spec.MaxCaptureBytes);
-        Task<string> stdoutTask = ReadBoundedAsync(process.StandardOutput, maxCaptureBytes);
-        Task<string> stderrTask = ReadBoundedAsync(process.StandardError, maxCaptureBytes);
+        Task<string> stdoutTask = ReadBoundedAsync(process.StandardOutput, maxCaptureBytes, isError: false, spec.OnOutput);
+        Task<string> stderrTask = ReadBoundedAsync(process.StandardError, maxCaptureBytes, isError: true, spec.OnOutput);
 
         using var timeoutCts = new CancellationTokenSource(spec.Timeout);
         using var sharedKillCts = new CancellationTokenSource();
@@ -208,7 +208,11 @@ public sealed class ProcessTreeAntigravityRunner(SharedKillSwitchState? sharedKi
         }
     }
 
-    private static async Task<string> ReadBoundedAsync(StreamReader reader, int maxChars)
+    private static async Task<string> ReadBoundedAsync(
+        StreamReader reader,
+        int maxChars,
+        bool isError,
+        Action<AntigravityProcessOutputChunk>? onOutput)
     {
         var sb = new StringBuilder();
         char[] buffer = new char[2048];
@@ -226,6 +230,18 @@ public sealed class ProcessTreeAntigravityRunner(SharedKillSwitchState? sharedKi
                 {
                     int toAppend = Math.Min(read, maxChars - sb.Length);
                     sb.Append(buffer, 0, toAppend);
+
+                    if (onOutput is not null && toAppend > 0)
+                    {
+                        try
+                        {
+                            onOutput(new AntigravityProcessOutputChunk(isError, new string(buffer, 0, toAppend)));
+                        }
+                        catch
+                        {
+                            // Never let a listener error break stdout/stderr draining.
+                        }
+                    }
                 }
                 // Continue draining even after reaching maxChars so the child process never deadlocks on a full pipe.
             }

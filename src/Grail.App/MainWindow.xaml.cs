@@ -214,7 +214,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
         TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
 
-        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService);
+        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
 

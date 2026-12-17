@@ -18,6 +18,7 @@ public enum AntigravityCliOutcome
     BlockedNoConfirmationHandler,
     TimedOut,
     CancelledByKillSwitch,
+    CancelledByUser,
     FailedProcessError,
     FailedStart
 }
@@ -31,7 +32,8 @@ public sealed record AntigravityCliSettings(
     string ExecutablePath = "",
     IReadOnlyList<string>? AllowedWorkspaces = null,
     int DefaultTimeoutSeconds = AntigravityCliDefaults.DefaultTimeoutSeconds,
-    int MaxOutputChars = AntigravityCliDefaults.DefaultMaxOutputChars)
+    int MaxOutputChars = AntigravityCliDefaults.DefaultMaxOutputChars,
+    string? ChatDefaultWorkspace = null)
 {
     public IReadOnlyList<string> EffectiveAllowedWorkspaces => AllowedWorkspaces ?? [];
 }
@@ -83,3 +85,14 @@ public sealed record AntigravityCliAuditEntry(
     bool WasTruncated,
     int OutputLength,
     string Summary);
+
+public sealed record AntigravityProgressUpdate(
+    string Phase,
+    string Message,
+    string? OutputChunk = null,
+    bool IsErrorChunk = false,
+    string WorkspaceName = "",
+    string Mode = "",
+    int? ElapsedSeconds = null,
+    int? TimeoutSeconds = null,
+    bool IsRunning = false);

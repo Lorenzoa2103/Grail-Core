@@ -51,6 +51,7 @@ public partial class AgySectionView : UserControl
 
         AgyExecutableTextBox.Text = exePath;
         AgyTimeoutTextBox.Text = settings.DefaultTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+        AgyChatWorkspaceTextBox.Text = settings.ChatDefaultWorkspace ?? string.Empty;
         AgyWorkspacesTextBox.Text = string.Join(Environment.NewLine, settings.EffectiveAllowedWorkspaces);
 
         FeatureStatusReport report = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
@@ -75,11 +76,26 @@ public partial class AgySectionView : UserControl
         string[] workspaces = AgyWorkspacesTextBox.Text
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+        string chatWorkspace = AgyChatWorkspaceTextBox.Text.Trim();
+        if (!string.IsNullOrEmpty(chatWorkspace) &&
+            string.Equals(chatWorkspace, AntigravityCliConfigStore.GetDefaultChatWorkspacePath(), StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                chatWorkspace = AntigravityCliService.EnsureDefaultChatWorkspace(chatWorkspace);
+            }
+            catch
+            {
+                // Keep path as-is; guard will report if invalid.
+            }
+        }
+
         AntigravityCliSettings saved = _antigravityCliService.SaveSettings(new AntigravityCliSettings(
             Enabled: AgyEnabledCheckBox.IsChecked == true,
             ExecutablePath: AgyExecutableTextBox.Text.Trim(),
             AllowedWorkspaces: workspaces,
-            DefaultTimeoutSeconds: timeout));
+            DefaultTimeoutSeconds: timeout,
+            ChatDefaultWorkspace: string.IsNullOrEmpty(chatWorkspace) ? null : chatWorkspace));
 
         RefreshUiState();
         AgyStatusText.Text = saved.Enabled
@@ -103,16 +119,46 @@ public partial class AgySectionView : UserControl
         }
 
         AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
-        string workspace = settings.EffectiveAllowedWorkspaces.FirstOrDefault() ?? string.Empty;
-        string modeTag = (AgyModeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "code";
-        AntigravityTaskMode mode = string.Equals(modeTag, "ask", StringComparison.OrdinalIgnoreCase)
-            ? AntigravityTaskMode.Ask
-            : AntigravityTaskMode.Code;
+        string workspace = settings.EffectiveAllowedWorkspaces.FirstOrDefault()
+            ?? settings.ChatDefaultWorkspace
+            ?? string.Empty;
+        string modeTag = (AgyModeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ask";
+        AntigravityTaskMode mode = string.Equals(modeTag, "code", StringComparison.OrdinalIgnoreCase)
+            ? AntigravityTaskMode.Code
+            : AntigravityTaskMode.Ask;
 
         RunAgyTaskButton.IsEnabled = false;
-        AgyResponseSkeleton.Caption = "AGY sta lavorando sulla tua richiesta...";
+        CancelAgyTaskButton.Content = "Annulla";
+        CancelAgyTaskButton.IsEnabled = true;
+        CancelAgyTaskButton.Visibility = Visibility.Visible;
+        AgyResponseSkeleton.Caption = "In attesa della tua conferma prima di avviare AGY...";
         AgyResponseSkeleton.Visibility = Visibility.Visible;
         AgyOutputTextBox.Text = "In attesa della tua conferma prima di avviare AGY...";
+        bool streamedAnyOutput = false;
+
+        var progress = new Progress<AntigravityProgressUpdate>(update =>
+        {
+            AgyResponseSkeleton.Caption = update.Message;
+            AgyStatusText.Text = update.Message;
+
+            if (string.Equals(update.Phase, "starting", StringComparison.Ordinal))
+            {
+                streamedAnyOutput = false;
+                AgyOutputTextBox.Text = update.Message + Environment.NewLine;
+            }
+            else if (!string.IsNullOrEmpty(update.OutputChunk))
+            {
+                if (!streamedAnyOutput)
+                {
+                    AgyOutputTextBox.Clear();
+                    streamedAnyOutput = true;
+                }
+
+                AgyOutputTextBox.AppendText(update.OutputChunk);
+                AgyOutputTextBox.ScrollToEnd();
+            }
+        });
+
         try
         {
             AntigravityCliResult result = await _antigravityCliService.RunTaskAsync(
@@ -120,7 +166,8 @@ public partial class AgySectionView : UserControl
                     Prompt: prompt,
                     WorkspacePath: workspace,
                     Mode: mode,
-                    TriggerSource: "ui"));
+                    TriggerSource: "ui"),
+                progress: progress);
 
             if (result.IsSuccess)
             {
@@ -129,6 +176,13 @@ public partial class AgySectionView : UserControl
                 string preview = string.IsNullOrWhiteSpace(result.Output) ? "(nessuna risposta testuale)" : result.Output;
                 AgyOutputTextBox.Text = $"Completato ({result.WorkspaceName}, {result.DurationMs} ms{(result.WasTruncated ? ", testo abbreviato" : string.Empty)}):\n{preview}";
                 AgyStatusText.Text = $"Ultima esecuzione riuscita in {result.DurationMs} ms.";
+            }
+            else if (result.Outcome == AntigravityCliOutcome.CancelledByUser)
+            {
+                _lastError = null;
+                SendErrorToChatButton.Visibility = Visibility.Collapsed;
+                AgyOutputTextBox.Text = result.ErrorMessage ?? "Esecuzione AGY annullata dall'utente.";
+                AgyStatusText.Text = "Esecuzione annullata.";
             }
             else
             {
@@ -140,8 +194,46 @@ public partial class AgySectionView : UserControl
         }
         finally
         {
+            CancelAgyTaskButton.Visibility = Visibility.Collapsed;
             AgyResponseSkeleton.Visibility = Visibility.Collapsed;
             RunAgyTaskButton.IsEnabled = _killSwitch is null || !_killSwitch.IsEngaged;
+        }
+    }
+
+    private void CancelAgyTask_Click(object sender, RoutedEventArgs e)
+    {
+        if (_antigravityCliService is null)
+        {
+            return;
+        }
+
+        CancelAgyTaskButton.IsEnabled = false;
+        CancelAgyTaskButton.Content = "Annullamento...";
+        AgyResponseSkeleton.Caption = "Annullamento di AGY in corso...";
+        AgyStatusText.Text = "Annullamento di AGY in corso...";
+        _antigravityCliService.CancelActiveRun();
+    }
+
+    private void UseDefaultChatWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string created = AntigravityCliService.EnsureDefaultChatWorkspace();
+            AgyChatWorkspaceTextBox.Text = created;
+            List<string> lines = AgyWorkspacesTextBox.Text
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+            if (!lines.Any(l => string.Equals(l, created, StringComparison.OrdinalIgnoreCase)))
+            {
+                lines.Add(created);
+                AgyWorkspacesTextBox.Text = string.Join(Environment.NewLine, lines);
+            }
+
+            AgyStatusText.Text = $"Cartella chat dedicata pronta: {created}. Premi 'Salva configurazione AGY' per confermare.";
+        }
+        catch (Exception ex)
+        {
+            AgyStatusText.Text = $"Impossibile creare la cartella chat dedicata: {ex.Message}";
         }
     }
 

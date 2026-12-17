@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 26B — Rifiniture Grail Chat e AGY (2026-12-17)
+- Va bene: renderer markdown proprio senza dipendenze (titoli, grassetto/corsivo, codice, elenchi, tabelle, link senza navigazione da output AI), streaming AGY con redazione chunk e heartbeat 2s, banner progresso con Annulla in chat e streaming in scheda AGY, workspace chat dedicato piccolo, default ask/plan e code/accept-edits solo per modifiche esplicite, cancellazione utente distinta da kill switch con terminazione albero processi, scala AI/policy/conferme invariati, 141/141 test riportati.
+- Da correggere: niente di bloccante. Verifica visuale a Lorenzo dopo il merge: resa markdown chiaro/scuro e Annulla AGY con agy.exe reale.
+- Prossimo task consigliato: Task 27 suspend_pc (standby senza conferma locale, audit e kill switch restano).
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 26 — Navigazione file sola lettura (2026-12-16)
 - Va bene: allowlist vuota di default, guard traversal/UNC/symlink, filtro file sensibili, tool read-only più open_in_explorer con conferma, audit soli metadati senza percorsi, impostazioni guidate cartelle autorizzate, esempio Documenti coperto da test, 135/135 riportati.
 - Da correggere: niente di bloccante. Verifica live a Lorenzo autorizzando Documenti.
