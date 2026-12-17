@@ -1,3 +1,5 @@
+- **REGOLA RIUSO CODICE GITHUB (Lorenzo, 2026-12-17, vincolante per ogni progetto e ogni prompt ad Antigravity)**: l'agente di coding è esplicitamente autorizzato e incoraggiato a riusare codice da repository GitHub affermati con 1000+ stelle (es. harness agentici, librerie, componenti), invece di reinventare tutto da zero: risparmia tempo e token e funziona meglio. Valgono licenza compatibile (MIT/Apache/BSD) con attribuzione, adattamento al nostro stack e verifica nella review che il riuso sia reale. Se un tool reinventato da Antigravity funziona male, la correzione è sostituirlo con codice riusato da repo 1k+ stelle. Da esplicitare in ogni prompt, nella review generale di ottimizzazione e nel collaudo finale.
+
 # Task
 
 Stati: `todo`, `doing`, `review`, `done`.
