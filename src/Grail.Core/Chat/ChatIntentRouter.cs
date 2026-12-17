@@ -436,14 +436,15 @@ public static partial class ChatIntentRouter
         return new ToolDefinition(tool.Name, shortDesc, tool.RiskLevel, compactSchema);
     }
 
+    public static ChatToolCategory GetToolCategory(string toolName) =>
+        KnownToolCategories.TryGetValue(toolName, out ChatToolCategory category)
+            ? category
+            : ChatToolCategory.None;
+
     private static bool MatchesCategory(string toolName, ChatToolCategory requestedCategories)
     {
-        if (KnownToolCategories.TryGetValue(toolName, out ChatToolCategory category))
-        {
-            return (requestedCategories & category) != 0;
-        }
-
-        return false;
+        ChatToolCategory category = GetToolCategory(toolName);
+        return category != ChatToolCategory.None && (requestedCategories & category) != 0;
     }
 
     private static ChatToolCategory DetectToolCategories(string text)

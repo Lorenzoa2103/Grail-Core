@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Grail.Core.Agent;
 using Grail.Core.Brain;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
@@ -7,6 +10,7 @@ using Grail.Core.Groq;
 using Grail.Core.Memory;
 using Grail.Core.Policy;
 using Grail.Core.Security;
+using Grail.Core.Settings;
 using Grail.Core.Storage;
 using Grail.Core.Tools;
 
@@ -16,7 +20,8 @@ public sealed record ChatTurnResult(
     ChatMessage UserMessage,
     ChatMessage? AssistantMessage,
     GeminiChatResult ApiResult,
-    string? MemoryNotice = null);
+    string? MemoryNotice = null,
+    AgentRunSnapshot? AgentRun = null);
 
 /// <summary>
 /// Coordinates Grail Chat across the AI brain cascade (Gemini primary -> Groq fast reserve -> OpenRouter free -> optional custom OpenAI-compatible),
@@ -29,7 +34,7 @@ public sealed class ChatService(
     GeminiClient geminiClient,
     SqliteChatStore store,
     ToolRegistry? toolRegistry = null,
-    int maxToolRounds = 4,
+    int maxToolRounds = AgentDefaults.DefaultMaxSteps,
     PolicyEngine? policyEngine = null,
     GroqApiKeyStore? groqKeyStore = null,
     GroqClient? groqClient = null,
@@ -37,7 +42,10 @@ public sealed class ChatService(
     TimeSpan? perAttemptTimeout = null,
     BrainConfigStore? brainConfigStore = null,
     OpenAiCompatibleClient? openAiClient = null,
-    MemoryService? memoryService = null)
+    MemoryService? memoryService = null,
+    AgentConfigStore? agentConfigStore = null,
+    AgentUndoService? undoService = null,
+    SharedKillSwitchState? sharedKillSwitch = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -56,6 +64,9 @@ public sealed class ChatService(
     private readonly BrainConfigStore? _brainConfigStore = brainConfigStore;
     private readonly OpenAiCompatibleClient? _openAiClient = openAiClient;
     private readonly MemoryService? _memoryService = memoryService;
+    private readonly AgentConfigStore? _agentConfigStore = agentConfigStore;
+    private readonly AgentUndoService? _undoService = undoService;
+    private readonly SharedKillSwitchState? _sharedKillSwitch = sharedKillSwitch;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -64,9 +75,225 @@ public sealed class ChatService(
         ? maxToolRounds
         : throw new ArgumentOutOfRangeException(nameof(maxToolRounds), "maxToolRounds deve essere positivo.");
 
+    private readonly Lock _runLock = new();
+    private readonly ConcurrentDictionary<string, AgentPendingPlan> _pendingPlans = new(StringComparer.Ordinal);
+    private CancellationTokenSource? _activeUserCancelCts;
+    private AgentSettings? _inMemoryAgentSettings;
+    private AgentRunSnapshot? _latestAgentRunSnapshot;
+
     public KillSwitch KillSwitch => _policyEngine.KillSwitch;
     public MemoryService? MemoryService => _memoryService;
+    public AgentUndoService? UndoService => _undoService;
+    public bool IsManualPlanMode { get; set; }
+    public bool HasActiveRun { get { lock (_runLock) { return _activeUserCancelCts is not null; } } }
+    public AgentRunSnapshot? LatestAgentRunSnapshot { get { lock (_runLock) { return _latestAgentRunSnapshot; } } }
+
     public event EventHandler<BrainSettings>? BrainSelectionChanged;
+    public event EventHandler<AgentRunSnapshot>? AgentProgressChanged;
+
+    public AgentSettings GetAgentSettings()
+    {
+        if (_agentConfigStore is not null)
+        {
+            return _agentConfigStore.Load();
+        }
+
+        if (_inMemoryAgentSettings is not null)
+        {
+            return _inMemoryAgentSettings;
+        }
+
+        return AgentSettings.Default with
+        {
+            MaxSteps = _maxToolRounds,
+            AutoPlanForComplex = false
+        };
+    }
+
+    public AgentSettings SetAgentSettings(AgentSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        AgentSettings normalized = settings.Normalize();
+        if (_agentConfigStore is not null)
+        {
+            normalized = _agentConfigStore.Save(normalized);
+        }
+        else
+        {
+            _inMemoryAgentSettings = normalized;
+        }
+
+        _store.RecordAgentAudit("config", "save_settings", "OK", normalized.MaxSteps, 0,
+            $"timeout={normalized.TotalTimeoutSeconds}s,autoPlan={normalized.AutoPlanForComplex},progDisc={normalized.ProgressiveToolDiscoveryEnabled}");
+        return normalized;
+    }
+
+    public AgentPendingPlan? GetPendingPlan(string conversationId) =>
+        !string.IsNullOrWhiteSpace(conversationId) && _pendingPlans.TryGetValue(conversationId, out AgentPendingPlan? plan)
+            ? plan
+            : null;
+
+    public bool CancelActiveRun()
+    {
+        lock (_runLock)
+        {
+            if (_activeUserCancelCts is null || _activeUserCancelCts.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            _activeUserCancelCts.Cancel();
+            return true;
+        }
+    }
+
+    public bool CancelPendingPlan(string conversationId, string? planId = null)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId) || !_pendingPlans.TryGetValue(conversationId, out AgentPendingPlan? plan))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(planId) && !string.Equals(plan.PlanId, planId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!_pendingPlans.TryRemove(conversationId, out _))
+        {
+            return false;
+        }
+
+        var cancelledSnapshot = new AgentRunSnapshot(
+            RunId: plan.PlanId,
+            ConversationId: conversationId,
+            Mode: AgentRunMode.PlanModeReadOnly,
+            Status: AgentRunStatus.CancelledByUser,
+            StepCount: 0,
+            MaxSteps: GetAgentSettings().MaxSteps,
+            ElapsedMs: 0,
+            Steps: [],
+            Summary: new AgentRunSummary([], ["Piano annullato prima di qualsiasi modifica."], "Piano annullato."),
+            StatusMessage: "Piano annullato dall'utente. Nessuna modifica eseguita.");
+        PublishAgentSnapshot(cancelledSnapshot);
+        _store.RecordAgentAudit(plan.PlanId, "plan_decision", "CancelledByUser", 0, 0, "UserCancelledPlan");
+        return true;
+    }
+
+    public Task<ChatTurnResult> ApprovePendingPlanAsync(
+        string conversationId,
+        string? planId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId) || !_pendingPlans.TryGetValue(conversationId, out AgentPendingPlan? plan))
+        {
+            throw new InvalidOperationException("Nessun piano in attesa di approvazione per questa conversazione.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(planId) && !string.Equals(plan.PlanId, planId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Il piano indicato non è più attivo.");
+        }
+
+        _pendingPlans.TryRemove(conversationId, out _);
+        _store.RecordAgentAudit(plan.PlanId, "plan_decision", "Approved", 0, 0, "UserApprovedPlan");
+
+        string approvedPrompt =
+            $"Piano approvato dall'utente. Esegui la richiesta seguente passo dopo passo, " +
+            $"verificando l'esito finale e rispettando tutte le conferme di sicurezza:\n\n" +
+            $"Richiesta originale: {plan.OriginalUserMessage}\n\n" +
+            $"Piano approvato:\n{plan.PlanText}";
+
+        return SendMessageCoreAsync(
+            conversationId,
+            approvedPrompt,
+            new ChatSendOptions(PlanModeOverride: false, SkipAutoPlan: true),
+            forcedMode: AgentRunMode.PlanApprovedExecution,
+            displayUserMessage: "Approvo il piano. Procedi.",
+            cancellationToken);
+    }
+
+    public Task<ChatTurnResult> ModifyPendingPlanAsync(
+        string conversationId,
+        string feedback,
+        string? planId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(feedback))
+        {
+            throw new ArgumentException("Inserisci come vuoi modificare il piano.", nameof(feedback));
+        }
+
+        if (string.IsNullOrWhiteSpace(conversationId) || !_pendingPlans.TryGetValue(conversationId, out AgentPendingPlan? plan))
+        {
+            throw new InvalidOperationException("Nessun piano in attesa di approvazione per questa conversazione.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(planId) && !string.Equals(plan.PlanId, planId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Il piano indicato non è più attivo.");
+        }
+
+        _pendingPlans.TryRemove(conversationId, out _);
+        _store.RecordAgentAudit(plan.PlanId, "plan_decision", "ModifyRequested", 0, 0, "UserRequestedPlanEdit");
+
+        string revisedPrompt =
+            $"L'utente ha chiesto di modificare il piano precedente. Resta in sola lettura e proponi un piano aggiornato.\n\n" +
+            $"Richiesta originale: {plan.OriginalUserMessage}\n\n" +
+            $"Piano precedente:\n{plan.PlanText}\n\n" +
+            $"Modifiche richieste dall'utente: {feedback.Trim()}";
+
+        return SendMessageCoreAsync(
+            conversationId,
+            revisedPrompt,
+            new ChatSendOptions(PlanModeOverride: true, SkipAutoPlan: true),
+            forcedMode: AgentRunMode.PlanModeReadOnly,
+            displayUserMessage: $"Modifica piano: {feedback.Trim()}",
+            cancellationToken,
+            originalUserMessageForPlan: plan.OriginalUserMessage);
+    }
+
+    public async Task<AgentUndoResult> UndoLatestAgentActionAsync(string? runId = null, CancellationToken cancellationToken = default)
+    {
+        if (_undoService is null)
+        {
+            return new AgentUndoResult(false, string.Empty, 0, 0, 0, "Servizio ripristino non inizializzato.");
+        }
+
+        if (IsAnyKillSwitchEngaged())
+        {
+            return new AgentUndoResult(false, runId ?? string.Empty, 0, 0, 0, "Ripristino bloccato dallo Stop emergenza.");
+        }
+
+        AgentUndoResult result = string.IsNullOrWhiteSpace(runId)
+            ? await _undoService.UndoLatestRunAsync(cancellationToken).ConfigureAwait(false)
+            : await _undoService.UndoRunAsync(runId, cancellationToken).ConfigureAwait(false);
+
+        AgentRunSnapshot? latest = LatestAgentRunSnapshot;
+        if (latest is not null && string.Equals(latest.RunId, result.RunId, StringComparison.Ordinal))
+        {
+            PublishAgentSnapshot(latest with
+            {
+                CanUndo = _undoService.GetLatestUndoableRunId() is not null,
+                StatusMessage = result.Message
+            });
+        }
+
+        return result;
+    }
+
+    private bool IsAnyKillSwitchEngaged() =>
+        _policyEngine.KillSwitch.IsEngaged || (_sharedKillSwitch?.IsEngaged() ?? false);
+
+    private void PublishAgentSnapshot(AgentRunSnapshot snapshot)
+    {
+        lock (_runLock)
+        {
+            _latestAgentRunSnapshot = snapshot;
+        }
+
+        AgentProgressChanged?.Invoke(this, snapshot);
+    }
 
     public BrainSettings GetBrainSettings() =>
         _brainConfigStore?.LoadSettings() ?? BrainSettings.Default;
@@ -325,10 +552,27 @@ public sealed class ChatService(
         }
     }
 
-    public async Task<ChatTurnResult> SendMessageAsync(
+    public Task<ChatTurnResult> SendMessageAsync(
         string conversationId,
         string userMessage,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        SendMessageCoreAsync(conversationId, userMessage, options: null, forcedMode: null, displayUserMessage: null, cancellationToken);
+
+    public Task<ChatTurnResult> SendMessageAsync(
+        string conversationId,
+        string userMessage,
+        ChatSendOptions? options,
+        CancellationToken cancellationToken = default) =>
+        SendMessageCoreAsync(conversationId, userMessage, options, forcedMode: null, displayUserMessage: null, cancellationToken);
+
+    private async Task<ChatTurnResult> SendMessageCoreAsync(
+        string conversationId,
+        string userMessage,
+        ChatSendOptions? options,
+        AgentRunMode? forcedMode,
+        string? displayUserMessage,
+        CancellationToken cancellationToken,
+        string? originalUserMessageForPlan = null)
     {
         if (string.IsNullOrWhiteSpace(conversationId))
         {
@@ -343,8 +587,9 @@ public sealed class ChatService(
         ChatConversation conversation = _store.GetConversation(conversationId)
             ?? throw new InvalidOperationException("Conversazione non trovata nello storico locale.");
 
+        string storedText = string.IsNullOrWhiteSpace(displayUserMessage) ? userMessage : displayUserMessage;
         IReadOnlyList<ChatMessage> priorMessages = _store.GetMessages(conversation.Id);
-        ChatMessage savedUserMessage = _store.AddMessage(conversation.Id, "user", userMessage);
+        ChatMessage savedUserMessage = _store.AddMessage(conversation.Id, "user", storedText);
         if (string.Equals(conversation.Title, "Nuova chat", StringComparison.OrdinalIgnoreCase))
         {
             string autoTitle = BuildConversationTitle(savedUserMessage.Content);
@@ -356,7 +601,7 @@ public sealed class ChatService(
 
         string defaultModelLabel = _keyStore.ResolveModel();
 
-        if (_policyEngine.KillSwitch.IsEngaged)
+        if (IsAnyKillSwitchEngaged())
         {
             _store.AppendPolicyAuditEntry(
                 conversation.Id,
@@ -372,10 +617,12 @@ public sealed class ChatService(
             return new ChatTurnResult(savedUserMessage, null, blocked);
         }
 
-        ChatIntentClassification classification = ChatIntentRouter.Classify(savedUserMessage.Content);
+        ChatIntentClassification classification = ChatIntentRouter.Classify(userMessage);
 
         // Layer 2 memory: handle explicit "ricordati..." requests before calling any AI provider.
-        MemoryRememberResult? rememberResult = _memoryService?.TryHandleRememberInChat(savedUserMessage.Content);
+        MemoryRememberResult? rememberResult = forcedMode is null
+            ? _memoryService?.TryHandleRememberInChat(savedUserMessage.Content)
+            : null;
         if (rememberResult is { RefusedForSecret: true })
         {
             string refusalText = rememberResult.UserNotice
@@ -385,25 +632,91 @@ public sealed class ChatService(
             return new ChatTurnResult(savedUserMessage, refusalMsg, refusalApi, rememberResult.UserNotice);
         }
 
+        // Clear any stale pending plan when starting a brand-new user turn (unless approving/modifying).
+        if (forcedMode is null)
+        {
+            _pendingPlans.TryRemove(conversation.Id, out _);
+        }
+
         BrainSettings brainSettings = GetBrainSettings();
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _policyEngine.KillSwitch.Token);
+        AgentSettings agentSettings = GetAgentSettings();
+        int maxSteps = Math.Clamp(options?.MaxStepsOverride ?? agentSettings.MaxSteps, AgentDefaults.MinMaxSteps, AgentDefaults.MaxMaxSteps);
+        TimeSpan totalTimeout = options?.TotalTimeoutOverride is { TotalMilliseconds: > 0 } customTimeout
+            ? customTimeout
+            : agentSettings.TotalTimeout;
+
+        bool manualPlan = options?.PlanModeOverride ?? IsManualPlanMode;
+        bool autoPlanEnabled = !(options?.SkipAutoPlan ?? false) && agentSettings.AutoPlanForComplex && options?.PlanModeOverride != false;
+        AgentRunMode runMode;
+        string planReason = string.Empty;
+        if (forcedMode.HasValue)
+        {
+            runMode = forcedMode.Value;
+        }
+        else if (AgentPlanDetector.RequiresPlanMode(userMessage, classification, manualPlan, autoPlanEnabled, out planReason))
+        {
+            runMode = AgentRunMode.PlanModeReadOnly;
+        }
+        else
+        {
+            runMode = AgentRunMode.Normal;
+        }
+
+        var runState = new AgentRunState(
+            RunId: Guid.NewGuid().ToString("N")[..12],
+            ConversationId: conversation.Id,
+            Mode: runMode,
+            MaxSteps: maxSteps,
+            TotalTimeout: totalTimeout,
+            AgentSettings: agentSettings,
+            PlanReason: planReason);
+
+        using var userCancelCts = new CancellationTokenSource();
+        using var timeoutCts = new CancellationTokenSource(totalTimeout);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _policyEngine.KillSwitch.Token,
+            userCancelCts.Token,
+            timeoutCts.Token);
+
+        lock (_runLock)
+        {
+            _activeUserCancelCts = userCancelCts;
+        }
+
+        ChatMessage effectivePromptMessage = string.Equals(storedText, userMessage, StringComparison.Ordinal)
+            ? savedUserMessage
+            : savedUserMessage with { Content = userMessage };
+
         IReadOnlyList<ToolDefinition>? availableTools = _toolRegistry?.Definitions;
         bool useBrainCascade = _groqClient is not null || _openAiClient is not null || _brainConfigStore is not null;
 
+        if (runMode != AgentRunMode.Normal)
+        {
+            PublishAgentSnapshot(runState.BuildSnapshot(
+                AgentRunStatus.Running,
+                statusMessage: runMode == AgentRunMode.PlanModeReadOnly
+                    ? (string.IsNullOrWhiteSpace(planReason) ? "Modalità piano attiva (sola lettura)..." : planReason)
+                    : "Esecuzione del piano approvato..."));
+        }
+
         TurnExecutionOutcome outcome;
+        AgentRunStatus? forcedStatus = null;
+        string? forcedStatusMessage = null;
         try
         {
             outcome = await ExecuteWithOptionalEscalationAsync(
                 conversation,
-                savedUserMessage,
+                effectivePromptMessage,
                 priorMessages,
                 classification,
                 availableTools,
                 brainSettings,
                 useBrainCascade,
+                runState,
                 linkedCts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (_policyEngine.KillSwitch.IsEngaged && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (IsAnyKillSwitchEngaged() && !cancellationToken.IsCancellationRequested)
         {
             _store.AppendPolicyAuditEntry(
                 conversation.Id,
@@ -411,15 +724,50 @@ public sealed class ChatService(
                 ToolRiskLevel.ReadOnly,
                 nameof(PolicyDecision.DeniedKillSwitch),
                 "KillSwitchCancelledInFlight");
-            var cancelled = new GeminiChatResult(
-                false,
-                defaultModelLabel,
-                "Operazione interrotta immediatamente dal kill switch globale.",
-                GeminiConnectionErrorKind.ApiError);
-            return new ChatTurnResult(savedUserMessage, null, cancelled);
+            runState.MarkRunningStep(AgentStepStatus.BlockedKillSwitch, "Interrotto dallo Stop emergenza");
+            forcedStatus = AgentRunStatus.BlockedKillSwitch;
+            forcedStatusMessage = "Operazione interrotta immediatamente dal kill switch globale.";
+            outcome = new TurnExecutionOutcome(
+                new GeminiChatResult(false, defaultModelLabel, forcedStatusMessage, GeminiConnectionErrorKind.ApiError),
+                runState.StepCount, 0, 0, 0, false, false, "KillSwitchCancelled");
+        }
+        catch (OperationCanceledException) when (userCancelCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            runState.MarkRunningStep(AgentStepStatus.Cancelled, "Annullato dall'utente");
+            forcedStatus = AgentRunStatus.CancelledByUser;
+            forcedStatusMessage = "Lavoro annullato dall'utente.";
+            outcome = new TurnExecutionOutcome(
+                new GeminiChatResult(false, defaultModelLabel, forcedStatusMessage, GeminiConnectionErrorKind.ApiError),
+                runState.StepCount, 0, 0, 0, false, false, "CancelledByUser");
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            runState.MarkRunningStep(AgentStepStatus.Cancelled, "Tempo massimo superato");
+            forcedStatus = AgentRunStatus.TimedOut;
+            int totalSec = Math.Max(1, (int)Math.Ceiling(totalTimeout.TotalSeconds));
+            forcedStatusMessage = $"Tempo massimo del lavoro superato ({totalSec}s).";
+            outcome = new TurnExecutionOutcome(
+                new GeminiChatResult(false, defaultModelLabel, forcedStatusMessage, GeminiConnectionErrorKind.NetworkOrTimeout),
+                runState.StepCount, 0, 0, 0, false, false, "AgentTotalTimeout");
+        }
+        finally
+        {
+            lock (_runLock)
+            {
+                if (ReferenceEquals(_activeUserCancelCts, userCancelCts))
+                {
+                    _activeUserCancelCts = null;
+                }
+            }
         }
 
         GeminiChatResult apiResult = outcome.Result;
+
+        if (forcedStatus is not null)
+        {
+            AgentRunSnapshot abortedSnapshot = FinalizeAgentRun(conversation.Id, runState, forcedStatus.Value, forcedStatusMessage, pendingPlan: null);
+            return new ChatTurnResult(savedUserMessage, null, apiResult, AgentRun: abortedSnapshot);
+        }
 
         // Metadata-only routing audit: never stores user message text, reply text, or tool payloads.
         _store.AppendChatRoutingAuditEntry(
@@ -459,7 +807,111 @@ public sealed class ChatService(
                 outcome.ExecutedToolNames);
         }
 
-        return new ChatTurnResult(savedUserMessage, savedAssistantMessage, apiResult, rememberResult?.UserNotice);
+        AgentRunStatus finalStatus;
+        AgentPendingPlan? pendingPlan = null;
+        string? finalMsg = null;
+
+        if (runState.HitMaxSteps)
+        {
+            finalStatus = AgentRunStatus.MaxStepsReached;
+            finalMsg = apiResult.Message;
+        }
+        else if (runState.Mode == AgentRunMode.PlanModeReadOnly && apiResult.IsSuccess && !string.IsNullOrWhiteSpace(apiResult.ReplyText))
+        {
+            finalStatus = AgentRunStatus.AwaitingPlanApproval;
+            pendingPlan = new AgentPendingPlan(
+                PlanId: runState.RunId,
+                ConversationId: conversation.Id,
+                OriginalUserMessage: originalUserMessageForPlan ?? savedUserMessage.Content,
+                PlanText: apiResult.ReplyText,
+                CreatedUtc: DateTimeOffset.UtcNow,
+                ReasonSummary: string.IsNullOrWhiteSpace(planReason) ? "Modalità piano (sola lettura)." : planReason);
+            _pendingPlans[conversation.Id] = pendingPlan;
+            finalMsg = "Piano pronto: scegli Approva, Modifica o Annulla.";
+        }
+        else if (apiResult.IsSuccess)
+        {
+            finalStatus = AgentRunStatus.Completed;
+        }
+        else
+        {
+            finalStatus = AgentRunStatus.Failed;
+            finalMsg = apiResult.Message;
+        }
+
+        AgentRunSnapshot? finalSnapshot = (runState.Steps.Count > 0 || runState.Mode != AgentRunMode.Normal || finalStatus != AgentRunStatus.Completed)
+            ? FinalizeAgentRun(conversation.Id, runState, finalStatus, finalMsg, pendingPlan)
+            : null;
+
+        return new ChatTurnResult(savedUserMessage, savedAssistantMessage, apiResult, rememberResult?.UserNotice, finalSnapshot);
+    }
+
+    private AgentRunSnapshot FinalizeAgentRun(
+        string conversationId,
+        AgentRunState runState,
+        AgentRunStatus status,
+        string? statusMessage,
+        AgentPendingPlan? pendingPlan)
+    {
+        bool canUndo = runState.UndoCount > 0 || (_undoService?.GetLatestUndoableRunId() is not null);
+        AgentRunSummary summary = runState.BuildSummary(status);
+        AgentRunSnapshot snapshot = runState.BuildSnapshot(
+            status,
+            summary: summary,
+            pendingPlan: pendingPlan,
+            undoGroupId: runState.UndoCount > 0 ? runState.RunId : _undoService?.GetLatestUndoableRunId(),
+            canUndo: canUndo,
+            statusMessage: statusMessage);
+
+        PublishAgentSnapshot(snapshot);
+
+        _store.RecordAgentAudit(
+            runState.RunId,
+            "run_finished",
+            status.ToString(),
+            runState.StepCount,
+            snapshot.ElapsedMs,
+            $"mode={runState.Mode},undoable={runState.UndoCount},progDisc={runState.UsedProgressiveDiscovery}");
+
+        if (runState.Steps.Count > 0 || status != AgentRunStatus.Completed)
+        {
+            var succeeded = runState.Steps
+                .Where(s => s.Status == AgentStepStatus.Succeeded)
+                .Select(s => s.ToolName)
+                .ToList();
+            var failed = runState.Steps
+                .Where(s => s.Status is AgentStepStatus.Failed or AgentStepStatus.Denied or AgentStepStatus.BlockedPlanMode)
+                .Select(s => s.ToolName)
+                .ToList();
+
+            string? lesson = null;
+            if (status == AgentRunStatus.Completed && failed.Count > 0)
+            {
+                lesson = "Recuperato errore intermedio e completato il lavoro.";
+            }
+            else if (status == AgentRunStatus.MaxStepsReached)
+            {
+                lesson = $"Raggiunto il limite massimo di {runState.MaxSteps} passi.";
+            }
+            else if (status == AgentRunStatus.TimedOut)
+            {
+                lesson = "Superato il tempo massimo configurato per il lavoro.";
+            }
+            else if (status == AgentRunStatus.CancelledByUser)
+            {
+                lesson = "Interrotto manualmente dall'utente.";
+            }
+
+            _memoryService?.RecordAgentRunEpisode(
+                conversationId,
+                status.ToString(),
+                runState.StepCount,
+                succeeded,
+                failed,
+                lesson);
+        }
+
+        return snapshot;
     }
 
     private async Task<TurnExecutionOutcome> ExecuteWithOptionalEscalationAsync(
@@ -470,11 +922,12 @@ public sealed class ChatService(
         IReadOnlyList<ToolDefinition>? availableTools,
         BrainSettings brainSettings,
         bool useBrainCascade,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         TurnExecutionOutcome first = useBrainCascade
-            ? await ExecuteBrainTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: false, cancellationToken).ConfigureAwait(false)
-            : await ExecuteSingleGeminiTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: false, cancellationToken).ConfigureAwait(false);
+            ? await ExecuteBrainTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: false, runState, cancellationToken).ConfigureAwait(false)
+            : await ExecuteSingleGeminiTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: false, runState, cancellationToken).ConfigureAwait(false);
 
         bool canEscalate = first.UsedEmergencyQuotaMode
             && classification.Intent != ChatIntent.PcAction
@@ -490,8 +943,8 @@ public sealed class ChatService(
 
         // Retry strictly once with all tools when emergency-quota mode replied that tools are needed.
         TurnExecutionOutcome escalated = useBrainCascade
-            ? await ExecuteBrainTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: true, cancellationToken).ConfigureAwait(false)
-            : await ExecuteSingleGeminiTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: true, cancellationToken).ConfigureAwait(false);
+            ? await ExecuteBrainTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: true, runState, cancellationToken).ConfigureAwait(false)
+            : await ExecuteSingleGeminiTurnAsync(conversation, savedUserMessage, priorMessages, classification, availableTools, brainSettings, isEscalated: true, runState, cancellationToken).ConfigureAwait(false);
 
         string summary = escalated.HadFallback ? "EscalatedFallbackSuccess" : (escalated.Result.IsSuccess ? "EscalatedOK" : "EscalatedFailed");
         return escalated with { WasEscalated = true, AuditSummary = summary };
@@ -506,11 +959,33 @@ public sealed class ChatService(
         IReadOnlyList<ToolDefinition>? availableTools,
         int baseBudget,
         bool isEscalated,
-        bool emergencyQuotaMode)
+        bool emergencyQuotaMode,
+        AgentRunState runState)
     {
         int effectiveBudget = emergencyQuotaMode
             ? Math.Min(baseBudget, _routingOptions.EmergencyInputTokenBudget)
             : baseBudget;
+
+        bool readOnlyOnly = runState.Mode == AgentRunMode.PlanModeReadOnly;
+        IReadOnlyList<ToolDefinition>? candidateTools = availableTools;
+        if (readOnlyOnly && candidateTools is not null)
+        {
+            candidateTools = candidateTools.Where(t => t.RiskLevel == ToolRiskLevel.ReadOnly).ToList();
+        }
+
+        IReadOnlyList<ToolDefinition>? toolsForPayload = candidateTools;
+        bool useProgressive = AgentToolDiscovery.ShouldUseProgressiveDiscovery(candidateTools, runState.AgentSettings, emergencyQuotaMode);
+        if (useProgressive && candidateTools is not null)
+        {
+            var discoverTool = new DiscoverToolsTool(candidateTools, readOnlyOnly, discovered => runState.AddDiscoveredTools(discovered));
+            List<ToolDefinition> initialTools = AgentToolDiscovery.SelectInitialTools(candidateTools, classification, readOnlyOnly, discoverTool.Definition);
+            runState.ConfigureTools(initialTools, discoverTool, usedProgressiveDiscovery: true);
+            toolsForPayload = initialTools;
+        }
+        else if (candidateTools is not null)
+        {
+            runState.ConfigureTools(candidateTools, discoverTool: null, usedProgressiveDiscovery: false);
+        }
 
         string? memoryContext = _memoryService?.BuildPromptContextIfAllowed(providerKey, currentUserMessage, compactOnly: emergencyQuotaMode);
         string? existingSummary = _memoryService?.GetEpisodicSummary(conversationId)?.SummaryText;
@@ -519,7 +994,7 @@ public sealed class ChatService(
             classification,
             currentUserMessage,
             priorMessages,
-            availableTools,
+            toolsForPayload,
             effectiveBudget,
             isEscalated,
             _routingOptions,
@@ -541,7 +1016,7 @@ public sealed class ChatService(
                         classification,
                         currentUserMessage,
                         priorMessages,
-                        availableTools,
+                        toolsForPayload,
                         effectiveBudget,
                         isEscalated,
                         _routingOptions,
@@ -550,6 +1025,30 @@ public sealed class ChatService(
                         updated.SummaryText);
                 }
             }
+        }
+
+        var guidanceParts = new List<string>();
+        if (!emergencyQuotaMode && payload.Tools.Count > 0)
+        {
+            guidanceParts.Add(AgentDefaults.AgentLoopSystemGuidance);
+        }
+
+        if (readOnlyOnly)
+        {
+            guidanceParts.Add(AgentDefaults.PlanModeSystemGuidance);
+        }
+
+        if (useProgressive)
+        {
+            guidanceParts.Add(AgentDefaults.ProgressiveDiscoveryGuidance);
+        }
+
+        if (guidanceParts.Count > 0)
+        {
+            payload = payload with
+            {
+                SystemPrompt = payload.SystemPrompt + "\n\n" + string.Join("\n\n", guidanceParts)
+            };
         }
 
         return payload;
@@ -563,6 +1062,7 @@ public sealed class ChatService(
         IReadOnlyList<ToolDefinition>? availableTools,
         BrainSettings brainSettings,
         bool isEscalated,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         string model = !string.IsNullOrWhiteSpace(brainSettings.SelectedModelOverride)
@@ -579,7 +1079,8 @@ public sealed class ChatService(
             availableTools,
             _routingOptions.GeminiInputTokenBudget,
             isEscalated,
-            emergencyMode);
+            emergencyMode,
+            runState);
 
         ApiKeyResolution resolution;
         try
@@ -594,7 +1095,7 @@ public sealed class ChatService(
         }
 
         // Reuse server-side interaction ID only when there is no local memory/summary override and no emergency starvation.
-        string? previousInteractionId = (_memoryService is null && !emergencyMode)
+        string? previousInteractionId = (_memoryService is null && !emergencyMode && runState.Mode == AgentRunMode.Normal)
             ? conversation.LastInteractionId
             : null;
 
@@ -606,6 +1107,7 @@ public sealed class ChatService(
             model,
             previousInteractionId,
             executedTools,
+            runState,
             cancellationToken).ConfigureAwait(false);
 
         return new TurnExecutionOutcome(
@@ -629,6 +1131,7 @@ public sealed class ChatService(
         IReadOnlyList<ToolDefinition>? availableTools,
         BrainSettings brainSettings,
         bool isEscalated,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         var failures = new List<ModelAttemptFailure>();
@@ -648,7 +1151,7 @@ public sealed class ChatService(
                 bool emergencyMode = sawQuotaEmergency;
                 PreparedChatPayload geminiPayload = PreparePayloadForProvider(
                     conversation.Id, "gemini", classification, savedUserMessage.Content, priorMessages,
-                    availableTools, _routingOptions.GeminiInputTokenBudget, isEscalated, emergencyMode);
+                    availableTools, _routingOptions.GeminiInputTokenBudget, isEscalated, emergencyMode, runState);
                 lastPayload = geminiPayload;
 
                 ApiKeyResolution? geminiResolution = null;
@@ -686,14 +1189,14 @@ public sealed class ChatService(
                     // When jumping down to flash-lite after a quota error, keep full context unless quota emergency was triggered.
                     PreparedChatPayload stepPayload = (i > 0 && sawQuotaEmergency && !geminiPayload.UsedEmergencyQuotaMode)
                         ? PreparePayloadForProvider(conversation.Id, "gemini", classification, savedUserMessage.Content, priorMessages,
-                            availableTools, _routingOptions.GeminiInputTokenBudget, isEscalated, emergencyQuotaMode: true)
+                            availableTools, _routingOptions.GeminiInputTokenBudget, isEscalated, emergencyQuotaMode: true, runState)
                         : geminiPayload;
                     lastPayload = stepPayload;
 
                     var executedTools = new List<string>();
                     var (geminiResult, executedToolRounds) = await RunGeminiModelLoopAsync(
                         conversation.Id, stepPayload, geminiResolution.ApiKey, targetModel,
-                        previousInteractionId: null, executedTools, cancellationToken).ConfigureAwait(false);
+                        previousInteractionId: null, executedTools, runState, cancellationToken).ConfigureAwait(false);
 
                     if (geminiResult.IsSuccess)
                     {
@@ -747,13 +1250,13 @@ public sealed class ChatService(
                 bool emergencyMode = sawQuotaEmergency;
                 PreparedChatPayload groqPayload = PreparePayloadForProvider(
                     conversation.Id, "groq", classification, savedUserMessage.Content, priorMessages,
-                    availableTools, _routingOptions.FreeTierInputTokenBudget, isEscalated, emergencyMode);
+                    availableTools, _routingOptions.FreeTierInputTokenBudget, isEscalated, emergencyMode, runState);
                 lastPayload = groqPayload;
                 providerAttempts++;
 
                 var executedTools = new List<string>();
                 var (groqResult, executedToolRounds) = await RunGroqModelLoopAsync(
-                    conversation.Id, groqPayload, groqResolution.ApiKey!, groqModel, executedTools, cancellationToken).ConfigureAwait(false);
+                    conversation.Id, groqPayload, groqResolution.ApiKey!, groqModel, executedTools, runState, cancellationToken).ConfigureAwait(false);
 
                 if (groqResult.IsSuccess)
                 {
@@ -802,7 +1305,7 @@ public sealed class ChatService(
                 bool emergencyMode = sawQuotaEmergency;
                 PreparedChatPayload orPayload = PreparePayloadForProvider(
                     conversation.Id, "openrouter", classification, savedUserMessage.Content, priorMessages,
-                    availableTools, _routingOptions.OpenRouterInputTokenBudget, isEscalated, emergencyMode);
+                    availableTools, _routingOptions.OpenRouterInputTokenBudget, isEscalated, emergencyMode, runState);
                 lastPayload = orPayload;
                 providerAttempts++;
 
@@ -810,7 +1313,7 @@ public sealed class ChatService(
                 var executedTools = new List<string>();
                 var (orResult, executedToolRounds) = await RunOpenAiCompatibleLoopAsync(
                     conversation.Id, orPayload, endpoint, "OpenRouter", "openrouter",
-                    orResolution.ApiKey, orModel, requireApiKey: true, OpenRouterHeaders, executedTools, cancellationToken).ConfigureAwait(false);
+                    orResolution.ApiKey, orModel, requireApiKey: true, OpenRouterHeaders, executedTools, runState, cancellationToken).ConfigureAwait(false);
 
                 if (orResult.IsSuccess)
                 {
@@ -873,14 +1376,14 @@ public sealed class ChatService(
                 bool emergencyMode = sawQuotaEmergency;
                 PreparedChatPayload customPayload = PreparePayloadForProvider(
                     conversation.Id, "custom", classification, savedUserMessage.Content, priorMessages,
-                    availableTools, _routingOptions.CustomInputTokenBudget, isEscalated, emergencyMode);
+                    availableTools, _routingOptions.CustomInputTokenBudget, isEscalated, emergencyMode, runState);
                 lastPayload = customPayload;
                 providerAttempts++;
 
                 var executedTools = new List<string>();
                 var (customResult, executedToolRounds) = await RunOpenAiCompatibleLoopAsync(
                     conversation.Id, customPayload, endpoint!, custom.Name, "custom",
-                    customKey?.ApiKey, customModel, requireApiKey: !isLoopback, extraHeaders: null, executedTools, cancellationToken).ConfigureAwait(false);
+                    customKey?.ApiKey, customModel, requireApiKey: !isLoopback, extraHeaders: null, executedTools, runState, cancellationToken).ConfigureAwait(false);
 
                 if (customResult.IsSuccess)
                 {
@@ -961,6 +1464,7 @@ public sealed class ChatService(
         bool requireApiKey,
         IReadOnlyDictionary<string, string>? extraHeaders,
         List<string> executedTools,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         List<object> messages = BuildGroqMessages(payload);
@@ -976,12 +1480,13 @@ public sealed class ChatService(
         int rounds = 0;
         while (apiResult.IsSuccess && apiResult.FunctionCalls is { Count: > 0 })
         {
-            if (rounds >= _maxToolRounds)
+            if (rounds >= runState.MaxSteps)
             {
+                runState.HitMaxSteps = true;
                 apiResult = new GeminiChatResult(
                     IsSuccess: false,
                     Model: apiResult.Model,
-                    Message: $"Limite massimo di chiamate agli strumenti ({_maxToolRounds}) raggiunto per questo turno.",
+                    Message: $"Limite massimo di chiamate agli strumenti ({runState.MaxSteps}) raggiunto per questo turno.",
                     ErrorKind: GeminiConnectionErrorKind.ApiError,
                     HttpStatusCode: apiResult.HttpStatusCode);
                 break;
@@ -1004,8 +1509,9 @@ public sealed class ChatService(
             });
 
             List<GeminiFunctionResult> toolResults = await ExecuteToolCallsAsync(
-                conversationId, apiResult.FunctionCalls, apiKey, executedTools, cancellationToken).ConfigureAwait(false);
+                conversationId, apiResult.FunctionCalls, apiKey, executedTools, runState, cancellationToken).ConfigureAwait(false);
             rounds++;
+            tools = runState.GetCurrentTools(tools);
 
             foreach (GeminiFunctionResult tr in toolResults)
             {
@@ -1029,6 +1535,7 @@ public sealed class ChatService(
         string groqApiKey,
         string groqModel,
         List<string> executedTools,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         List<object> messages = BuildGroqMessages(payload);
@@ -1044,12 +1551,13 @@ public sealed class ChatService(
         int rounds = 0;
         while (apiResult.IsSuccess && apiResult.FunctionCalls is { Count: > 0 })
         {
-            if (rounds >= _maxToolRounds)
+            if (rounds >= runState.MaxSteps)
             {
+                runState.HitMaxSteps = true;
                 apiResult = new GeminiChatResult(
                     IsSuccess: false,
                     Model: apiResult.Model,
-                    Message: $"Limite massimo di chiamate agli strumenti ({_maxToolRounds}) raggiunto per questo turno.",
+                    Message: $"Limite massimo di chiamate agli strumenti ({runState.MaxSteps}) raggiunto per questo turno.",
                     ErrorKind: GeminiConnectionErrorKind.ApiError,
                     HttpStatusCode: apiResult.HttpStatusCode);
                 break;
@@ -1076,8 +1584,10 @@ public sealed class ChatService(
                 apiResult.FunctionCalls,
                 groqApiKey,
                 executedTools,
+                runState,
                 cancellationToken).ConfigureAwait(false);
             rounds++;
+            tools = runState.GetCurrentTools(tools);
 
             foreach (GeminiFunctionResult tr in toolResults)
             {
@@ -1108,6 +1618,7 @@ public sealed class ChatService(
         string model,
         string? previousInteractionId,
         List<string> executedTools,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<ToolDefinition>? tools = payload.Tools.Count > 0 ? payload.Tools : null;
@@ -1131,12 +1642,13 @@ public sealed class ChatService(
         int rounds = 0;
         while (apiResult.IsSuccess && apiResult.FunctionCalls is { Count: > 0 })
         {
-            if (rounds >= _maxToolRounds)
+            if (rounds >= runState.MaxSteps)
             {
+                runState.HitMaxSteps = true;
                 apiResult = new GeminiChatResult(
                     IsSuccess: false,
                     Model: apiResult.Model,
-                    Message: $"Limite massimo di chiamate agli strumenti ({_maxToolRounds}) raggiunto per questo turno.",
+                    Message: $"Limite massimo di chiamate agli strumenti ({runState.MaxSteps}) raggiunto per questo turno.",
                     ErrorKind: GeminiConnectionErrorKind.ApiError,
                     HttpStatusCode: apiResult.HttpStatusCode);
                 break;
@@ -1158,8 +1670,10 @@ public sealed class ChatService(
                 apiResult.FunctionCalls,
                 geminiApiKey,
                 executedTools,
+                runState,
                 cancellationToken).ConfigureAwait(false);
             rounds++;
+            tools = runState.GetCurrentTools(tools);
 
             string interactionId = apiResult.InteractionId;
             apiResult = await InvokeWithAttemptTimeoutAsync(
@@ -1317,13 +1831,57 @@ public sealed class ChatService(
         IReadOnlyList<GeminiFunctionCall> calls,
         string? activeApiKey,
         List<string> executedTools,
+        AgentRunState runState,
         CancellationToken cancellationToken)
     {
         var results = new List<GeminiFunctionResult>(calls.Count);
         foreach (GeminiFunctionCall call in calls)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (IsAnyKillSwitchEngaged())
+            {
+                _store.AppendPolicyAuditEntry(conversationId, call.Name, ToolRiskLevel.DestructiveOrAdmin, nameof(PolicyDecision.DeniedKillSwitch), "KillSwitchActive");
+                runState.RecordStep(call.Name, AgentPlanDetector.RedactToolTarget(call.Name, call.Arguments, activeApiKey), AgentStepStatus.BlockedKillSwitch, 0, "Stop emergenza attivo");
+                PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running, statusMessage: "Bloccato dallo Stop emergenza."));
+                results.Add(new GeminiFunctionResult(call.CallId, call.Name, JsonSerializer.Serialize(new { error = "Azione bloccata dal kill switch globale." })));
+                continue;
+            }
+
             IAgentTool? tool = null;
-            _toolRegistry?.TryGetTool(call.Name, out tool);
+            if (string.Equals(call.Name, AgentDefaults.DiscoverToolsName, StringComparison.Ordinal) && runState.DiscoverTool is not null)
+            {
+                tool = runState.DiscoverTool;
+            }
+            else
+            {
+                _toolRegistry?.TryGetTool(call.Name, out tool);
+            }
+
+            string redactedTarget = AgentPlanDetector.RedactToolTarget(call.Name, call.Arguments, activeApiKey);
+
+            // Fail-closed Plan mode enforcement: never execute or prompt for non-ReadOnly tools while planning.
+            if (runState.Mode == AgentRunMode.PlanModeReadOnly && (tool is null || tool.Definition.RiskLevel != ToolRiskLevel.ReadOnly))
+            {
+                const string planBlockMsg = "Modalità piano attiva (sola lettura): includi questa azione nel piano da far approvare all'utente.";
+                _store.AppendPolicyAuditEntry(
+                    conversationId,
+                    call.Name,
+                    tool?.Definition.RiskLevel ?? ToolRiskLevel.DestructiveOrAdmin,
+                    "BlockedPlanMode",
+                    "PlanModeReadOnly");
+                runState.RecordStep(call.Name, redactedTarget, AgentStepStatus.BlockedPlanMode, 0, "Bloccato (solo lettura in modalità piano)");
+                PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running, statusMessage: "Azione di scrittura rimandata al piano."));
+                results.Add(new GeminiFunctionResult(call.CallId, call.Name, JsonSerializer.Serialize(new { error = planBlockMsg })));
+                continue;
+            }
+
+            int stepIdx = runState.StartStep(call.Name, redactedTarget);
+            PublishAgentSnapshot(runState.BuildSnapshot(
+                AgentRunStatus.Running,
+                statusMessage: $"Passo {stepIdx}: {AgentPlanDetector.FormatReadableToolName(call.Name)} ({redactedTarget})..."));
+
+            var stepSw = Stopwatch.StartNew();
 
             PolicyEvaluation evaluation = await _policyEngine
                 .EvaluateAsync(call.Name, tool, call.Arguments, activeApiKey, cancellationToken)
@@ -1338,6 +1896,7 @@ public sealed class ChatService(
 
             if (!evaluation.IsPermitted || tool is null)
             {
+                stepSw.Stop();
                 if (evaluation.Decision == PolicyDecision.DeniedToolNotAllowed)
                 {
                     _store.AppendToolAuditEntry(
@@ -1350,9 +1909,27 @@ public sealed class ChatService(
                         summary: "ToolNotAllowed");
                 }
 
+                AgentStepStatus denyStatus = evaluation.Decision == PolicyDecision.DeniedKillSwitch
+                    ? AgentStepStatus.BlockedKillSwitch
+                    : AgentStepStatus.Denied;
+                runState.CompleteStep(stepIdx, denyStatus, stepSw.ElapsedMilliseconds, evaluation.ReasonCode);
+                PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running));
+
                 string refusalJson = JsonSerializer.Serialize(new { error = evaluation.UserFacingMessage });
                 results.Add(new GeminiFunctionResult(call.CallId, call.Name, refusalJson));
                 continue;
+            }
+
+            // Capture pre-write file snapshot for typed file-modifying tools (scoped to this run).
+            string? fileUndoEntryId = null;
+            string? fileUndoTargetPath = null;
+            if (tool is IFileModifyingTool fileModTool && _undoService is not null)
+            {
+                fileUndoTargetPath = fileModTool.GetTargetFilePath(call.Arguments);
+                if (!string.IsNullOrWhiteSpace(fileUndoTargetPath))
+                {
+                    fileUndoEntryId = _undoService.CaptureFileBeforeWrite(runState.RunId, tool.Definition.Name, fileUndoTargetPath);
+                }
             }
 
             ToolExecutionResult execResult;
@@ -1362,11 +1939,32 @@ public sealed class ChatService(
             }
             catch (OperationCanceledException)
             {
+                stepSw.Stop();
                 throw;
             }
             catch (Exception ex)
             {
                 execResult = new ToolExecutionResult(false, string.Empty, ex.Message);
+            }
+
+            stepSw.Stop();
+
+            bool isUndoable = false;
+            if (execResult.IsSuccess && _undoService is not null)
+            {
+                if (fileUndoEntryId is not null && fileUndoTargetPath is not null)
+                {
+                    _undoService.RecordFileAfterWrite(runState.RunId, fileUndoEntryId, fileUndoTargetPath);
+                    runState.UndoCount++;
+                    isUndoable = true;
+                }
+                else if (string.Equals(tool.Definition.Name, ReversibleSettingsService.SetToolName, StringComparison.Ordinal) &&
+                         TryExtractAppliedSettingChange(execResult.Output, out string settingId, out string changeId))
+                {
+                    _undoService.RecordSettingChange(runState.RunId, tool.Definition.Name, settingId, changeId);
+                    runState.UndoCount++;
+                    isUndoable = true;
+                }
             }
 
             string rawPayload = execResult.IsSuccess
@@ -1392,10 +1990,52 @@ public sealed class ChatService(
                 executedTools.Add(tool.Definition.Name);
             }
 
+            runState.CompleteStep(
+                stepIdx,
+                execResult.IsSuccess ? AgentStepStatus.Succeeded : AgentStepStatus.Failed,
+                stepSw.ElapsedMilliseconds,
+                execResult.IsSuccess ? (isUndoable ? "Completato (annullabile)" : "Completato") : "Errore esecuzione",
+                isUndoable);
+            PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running));
+
             results.Add(new GeminiFunctionResult(call.CallId, call.Name, sanitized.Text));
         }
 
         return results;
+    }
+
+    private static bool TryExtractAppliedSettingChange(string jsonOutput, out string settingId, out string changeId)
+    {
+        settingId = string.Empty;
+        changeId = string.Empty;
+        if (string.IsNullOrWhiteSpace(jsonOutput))
+        {
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(jsonOutput);
+            JsonElement root = doc.RootElement;
+            if (root.TryGetProperty("outcome", out JsonElement outEl) &&
+                string.Equals(outEl.GetString(), "Applied", StringComparison.OrdinalIgnoreCase) &&
+                root.TryGetProperty("change_id", out JsonElement idEl) &&
+                idEl.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(idEl.GetString()))
+            {
+                changeId = idEl.GetString()!;
+                settingId = root.TryGetProperty("setting", out JsonElement setEl) && setEl.ValueKind == JsonValueKind.String
+                    ? setEl.GetString() ?? string.Empty
+                    : string.Empty;
+                return true;
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed tool output.
+        }
+
+        return false;
     }
 
     private static string BuildConversationTitle(string message)
@@ -1424,4 +2064,198 @@ public sealed class ChatService(
         string AuditSummary,
         bool UsedEmergencyQuotaMode = false,
         IReadOnlyList<string>? ExecutedToolNames = null);
+
+    private sealed class AgentRunState(
+        string RunId,
+        string ConversationId,
+        AgentRunMode Mode,
+        int MaxSteps,
+        TimeSpan TotalTimeout,
+        AgentSettings AgentSettings,
+        string PlanReason)
+    {
+        private readonly Lock _lock = new();
+        private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
+        private readonly List<AgentStepRecord> _steps = [];
+        private readonly List<ToolDefinition> _activeTools = [];
+        private readonly HashSet<string> _activeToolNames = new(StringComparer.Ordinal);
+        private bool _toolsChanged;
+
+        public string RunId { get; } = RunId;
+        public string ConversationId { get; } = ConversationId;
+        public AgentRunMode Mode { get; } = Mode;
+        public int MaxSteps { get; } = MaxSteps;
+        public TimeSpan TotalTimeout { get; } = TotalTimeout;
+        public AgentSettings AgentSettings { get; } = AgentSettings;
+        public string PlanReason { get; } = PlanReason;
+        public DiscoverToolsTool? DiscoverTool { get; private set; }
+        public bool UsedProgressiveDiscovery { get; private set; }
+        public bool HitMaxSteps { get; set; }
+        public int UndoCount { get; set; }
+
+        public int StepCount { get { lock (_lock) { return _steps.Count; } } }
+        public IReadOnlyList<AgentStepRecord> Steps { get { lock (_lock) { return _steps.ToList(); } } }
+
+        public void ConfigureTools(IReadOnlyList<ToolDefinition> initialTools, DiscoverToolsTool? discoverTool, bool usedProgressiveDiscovery)
+        {
+            lock (_lock)
+            {
+                DiscoverTool = discoverTool;
+                UsedProgressiveDiscovery = usedProgressiveDiscovery;
+                _activeTools.Clear();
+                _activeToolNames.Clear();
+                foreach (ToolDefinition t in initialTools)
+                {
+                    if (_activeToolNames.Add(t.Name))
+                    {
+                        _activeTools.Add(ChatIntentRouter.CompactTool(t));
+                    }
+                }
+
+                _toolsChanged = false;
+            }
+        }
+
+        public void AddDiscoveredTools(IReadOnlyList<ToolDefinition> discovered)
+        {
+            lock (_lock)
+            {
+                foreach (ToolDefinition t in discovered)
+                {
+                    if (_activeToolNames.Add(t.Name))
+                    {
+                        _activeTools.Add(ChatIntentRouter.CompactTool(t));
+                        _toolsChanged = true;
+                    }
+                }
+            }
+        }
+
+        public IReadOnlyList<ToolDefinition>? GetCurrentTools(IReadOnlyList<ToolDefinition>? fallback)
+        {
+            lock (_lock)
+            {
+                if (!UsedProgressiveDiscovery || !_toolsChanged)
+                {
+                    return fallback;
+                }
+
+                _toolsChanged = false;
+                return _activeTools.Count > 0 ? _activeTools.ToList() : null;
+            }
+        }
+
+        public int StartStep(string toolName, string redactedTarget)
+        {
+            lock (_lock)
+            {
+                int idx = _steps.Count + 1;
+                _steps.Add(new AgentStepRecord(idx, toolName, redactedTarget, AgentStepStatus.Running, 0, "In corso…"));
+                return idx;
+            }
+        }
+
+        public void RecordStep(string toolName, string redactedTarget, AgentStepStatus status, long durationMs, string summary)
+        {
+            lock (_lock)
+            {
+                int idx = _steps.Count + 1;
+                _steps.Add(new AgentStepRecord(idx, toolName, redactedTarget, status, durationMs, summary));
+            }
+        }
+
+        public void CompleteStep(int stepIndex, AgentStepStatus status, long durationMs, string summary, bool isUndoable = false)
+        {
+            lock (_lock)
+            {
+                int pos = stepIndex - 1;
+                if (pos >= 0 && pos < _steps.Count)
+                {
+                    _steps[pos] = _steps[pos] with
+                    {
+                        Status = status,
+                        DurationMs = Math.Max(0, durationMs),
+                        OutcomeSummary = summary,
+                        IsUndoable = isUndoable
+                    };
+                }
+            }
+        }
+
+        public void MarkRunningStep(AgentStepStatus status, string summary)
+        {
+            lock (_lock)
+            {
+                for (int i = 0; i < _steps.Count; i++)
+                {
+                    if (_steps[i].Status == AgentStepStatus.Running)
+                    {
+                        _steps[i] = _steps[i] with { Status = status, OutcomeSummary = summary };
+                    }
+                }
+            }
+        }
+
+        public AgentRunSummary BuildSummary(AgentRunStatus status)
+        {
+            lock (_lock)
+            {
+                var done = new List<string>();
+                var notDone = new List<string>();
+
+                foreach (AgentStepRecord step in _steps)
+                {
+                    string label = $"{AgentPlanDetector.FormatReadableToolName(step.ToolName)} ({step.RedactedTarget})";
+                    if (step.Status == AgentStepStatus.Succeeded)
+                    {
+                        done.Add(label);
+                    }
+                    else if (step.Status != AgentStepStatus.Running)
+                    {
+                        notDone.Add($"{label}: {step.OutcomeSummary}");
+                    }
+                }
+
+                string headline = status switch
+                {
+                    AgentRunStatus.AwaitingPlanApproval => "Piano pronto in sola lettura",
+                    AgentRunStatus.Completed => done.Count > 0 ? $"Lavoro completato ({done.Count} passi)" : "Completato",
+                    AgentRunStatus.MaxStepsReached => $"Fermato al limite di {MaxSteps} passi",
+                    AgentRunStatus.TimedOut => "Tempo massimo superato",
+                    AgentRunStatus.CancelledByUser => "Annullato dall'utente",
+                    AgentRunStatus.BlockedKillSwitch => "Bloccato dallo Stop emergenza",
+                    _ => "Lavoro interrotto con errori"
+                };
+
+                return new AgentRunSummary(done, notDone, headline);
+            }
+        }
+
+        public AgentRunSnapshot BuildSnapshot(
+            AgentRunStatus status,
+            AgentRunSummary? summary = null,
+            AgentPendingPlan? pendingPlan = null,
+            string? undoGroupId = null,
+            bool canUndo = false,
+            string? statusMessage = null)
+        {
+            lock (_lock)
+            {
+                return new AgentRunSnapshot(
+                    RunId: RunId,
+                    ConversationId: ConversationId,
+                    Mode: Mode,
+                    Status: status,
+                    StepCount: _steps.Count,
+                    MaxSteps: MaxSteps,
+                    ElapsedMs: _stopwatch.ElapsedMilliseconds,
+                    Steps: _steps.ToList(),
+                    Summary: summary,
+                    PendingPlan: pendingPlan,
+                    UndoGroupId: undoGroupId,
+                    CanUndo: canUndo,
+                    StatusMessage: statusMessage);
+            }
+        }
+    }
 }

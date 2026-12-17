@@ -1,0 +1,144 @@
+namespace Grail.Core.Agent;
+
+public static class AgentDefaults
+{
+    public const int DefaultMaxSteps = 12;
+    public const int MinMaxSteps = 1;
+    public const int MaxMaxSteps = 50;
+
+    public const int DefaultTotalTimeoutSeconds = 180;
+    public const int MinTotalTimeoutSeconds = 5;
+    public const int MaxTotalTimeoutSeconds = 900;
+
+    public const int DefaultProgressiveDiscoveryThreshold = 8;
+    public const string DiscoverToolsName = "discover_tools";
+
+    public const string AgentLoopSystemGuidance =
+        "Quando una richiesta richiede più operazioni sul PC, lavora come un agente multi-passo: " +
+        "pianifica brevemente, esegui gli strumenti in sequenza, osserva ogni risultato, " +
+        "se uno strumento restituisce errore o viene rifiutato prova un'alternativa sicura o adattati senza ripetere all'infinito, " +
+        "e verifica l'esito finale prima di rispondere in modo chiaro con cosa è stato fatto e cosa no.";
+
+    public const string PlanModeSystemGuidance =
+        "MODALITÀ PIANO ATTIVA (SOLA LETTURA). " +
+        "Puoi usare SOLO strumenti di sola lettura per raccogliere informazioni. " +
+        "NON eseguire modifiche, scritture, chiusure di processi o cambiamenti di impostazioni. " +
+        "Al termine dell'analisi, presenta all'utente un piano chiaro e numerato con: " +
+        "1) obiettivo, 2) passi proposti in ordine (specificando cosa verrà letto o modificato), 3) eventuali rischi o conferme richieste. " +
+        "L'utente sceglierà se Approvare, Modificare o Annullare il piano.";
+
+    public const string ProgressiveDiscoveryGuidance =
+        "Per mantenere il contesto leggero, al momento sono caricati solo gli strumenti principali. " +
+        "Se ti serve uno strumento di un'altra categoria (es. impostazioni, snapshot, alimentazione, app, codice, interfaccia grafica, processi), " +
+        "chiama prima `discover_tools` con la categoria o una parola chiave: gli strumenti trovati diventeranno subito disponibili nel passo successivo.";
+}
+
+public sealed record AgentSettings(
+    int MaxSteps = AgentDefaults.DefaultMaxSteps,
+    int TotalTimeoutSeconds = AgentDefaults.DefaultTotalTimeoutSeconds,
+    bool AutoPlanForComplex = true,
+    bool ProgressiveToolDiscoveryEnabled = true,
+    int ProgressiveDiscoveryThreshold = AgentDefaults.DefaultProgressiveDiscoveryThreshold)
+{
+    public static readonly AgentSettings Default = new();
+
+    public AgentSettings Normalize() => new(
+        MaxSteps: Math.Clamp(MaxSteps, AgentDefaults.MinMaxSteps, AgentDefaults.MaxMaxSteps),
+        TotalTimeoutSeconds: Math.Clamp(TotalTimeoutSeconds, AgentDefaults.MinTotalTimeoutSeconds, AgentDefaults.MaxTotalTimeoutSeconds),
+        AutoPlanForComplex: AutoPlanForComplex,
+        ProgressiveToolDiscoveryEnabled: ProgressiveToolDiscoveryEnabled,
+        ProgressiveDiscoveryThreshold: Math.Clamp(ProgressiveDiscoveryThreshold, 1, 100));
+
+    public TimeSpan TotalTimeout => TimeSpan.FromSeconds(Math.Clamp(
+        TotalTimeoutSeconds,
+        AgentDefaults.MinTotalTimeoutSeconds,
+        AgentDefaults.MaxTotalTimeoutSeconds));
+}
+
+public enum AgentRunMode
+{
+    Normal,
+    PlanModeReadOnly,
+    PlanApprovedExecution
+}
+
+public enum AgentRunStatus
+{
+    Running,
+    AwaitingPlanApproval,
+    Completed,
+    MaxStepsReached,
+    TimedOut,
+    CancelledByUser,
+    BlockedKillSwitch,
+    Failed
+}
+
+public enum AgentStepStatus
+{
+    Running,
+    Succeeded,
+    Failed,
+    Denied,
+    BlockedPlanMode,
+    Cancelled,
+    BlockedKillSwitch
+}
+
+public sealed record AgentStepRecord(
+    int StepIndex,
+    string ToolName,
+    string RedactedTarget,
+    AgentStepStatus Status,
+    long DurationMs,
+    string OutcomeSummary,
+    bool IsUndoable = false);
+
+public sealed record AgentRunSummary(
+    IReadOnlyList<string> DoneItems,
+    IReadOnlyList<string> NotDoneItems,
+    string Headline);
+
+public sealed record AgentPendingPlan(
+    string PlanId,
+    string ConversationId,
+    string OriginalUserMessage,
+    string PlanText,
+    DateTimeOffset CreatedUtc,
+    string ReasonSummary);
+
+public sealed record AgentRunSnapshot(
+    string RunId,
+    string ConversationId,
+    AgentRunMode Mode,
+    AgentRunStatus Status,
+    int StepCount,
+    int MaxSteps,
+    long ElapsedMs,
+    IReadOnlyList<AgentStepRecord> Steps,
+    AgentRunSummary? Summary = null,
+    AgentPendingPlan? PendingPlan = null,
+    string? UndoGroupId = null,
+    bool CanUndo = false,
+    string? StatusMessage = null);
+
+public sealed record ChatSendOptions(
+    bool? PlanModeOverride = null,
+    int? MaxStepsOverride = null,
+    TimeSpan? TotalTimeoutOverride = null,
+    bool SkipAutoPlan = false);
+
+public sealed record AgentAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string RunId,
+    string EventType,
+    string Status,
+    int StepCount,
+    long DurationMs,
+    string Summary);
+
+public interface IAgentAuditSink
+{
+    void RecordAgentAudit(string runId, string eventType, string status, int stepCount, long durationMs, string summary);
+}

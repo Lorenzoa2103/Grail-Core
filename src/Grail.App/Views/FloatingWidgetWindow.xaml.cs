@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Grail.Core.Agent;
 using Grail.Core.Chat;
 using Grail.Core.Presence;
 using Grail.Core.Storage;
@@ -64,6 +65,105 @@ public partial class FloatingWidgetWindow : Window
         _chatService = chatService;
         _getActiveConversationId = getActiveConversationId;
         MiniMessagesList.ItemsSource = _messages;
+        _chatService.AgentProgressChanged += ChatService_AgentProgressChanged;
+    }
+
+    private void ChatService_AgentProgressChanged(object? sender, AgentRunSnapshot snapshot) =>
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_isExpanded && string.Equals(snapshot.ConversationId, _getActiveConversationId(), StringComparison.Ordinal))
+            {
+                MiniAgentTimeline.UpdateSnapshot(snapshot);
+            }
+        });
+
+    private void MiniAgentTimeline_CancelRunRequested(object? sender, EventArgs e)
+    {
+        if (_chatService.CancelActiveRun())
+        {
+            MiniChatStatusText.Text = "Annullamento...";
+        }
+    }
+
+    private async void MiniAgentTimeline_ApprovePlanRequested(object? sender, string planId)
+    {
+        string convId = _getActiveConversationId();
+        if (_isBusy || string.IsNullOrWhiteSpace(convId)) return;
+        await RunMiniTurnAsync(() => _chatService.ApprovePendingPlanAsync(convId, planId), "Esecuzione piano...");
+    }
+
+    private async void MiniAgentTimeline_ModifyPlanRequested(object? sender, (string PlanId, string Feedback) args)
+    {
+        string convId = _getActiveConversationId();
+        if (_isBusy || string.IsNullOrWhiteSpace(convId)) return;
+        await RunMiniTurnAsync(() => _chatService.ModifyPendingPlanAsync(convId, args.Feedback, args.PlanId), "Aggiornamento piano...");
+    }
+
+    private void MiniAgentTimeline_CancelPlanRequested(object? sender, string planId)
+    {
+        string convId = _getActiveConversationId();
+        if (!string.IsNullOrWhiteSpace(convId) && _chatService.CancelPendingPlan(convId, planId))
+        {
+            MiniChatStatusText.Text = "Piano annullato";
+        }
+    }
+
+    private async void MiniAgentTimeline_UndoLastRequested(object? sender, string? runId)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        UpdateInputEnabled();
+        MiniChatStatusText.Text = "Ripristino...";
+        try
+        {
+            AgentUndoResult res = await _chatService.UndoLatestAgentActionAsync(runId);
+            MiniChatStatusText.Text = res.IsSuccess ? "Ripristinato" : res.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+            UpdateInputEnabled();
+        }
+    }
+
+    private async Task RunMiniTurnAsync(Func<Task<ChatTurnResult>> action, string status)
+    {
+        _isBusy = true;
+        UpdateInputEnabled();
+        MiniChatSkeleton.Visibility = Visibility.Visible;
+        MiniChatStatusText.Text = status;
+        try
+        {
+            ChatTurnResult turn = await action();
+            _messages.Add(ChatSectionView.ChatMessageViewItem.From(turn.UserMessage));
+            if (turn.AssistantMessage is not null)
+            {
+                _messages.Add(ChatSectionView.ChatMessageViewItem.From(turn.AssistantMessage));
+            }
+
+            if (turn.AgentRun is not null)
+            {
+                MiniAgentTimeline.UpdateSnapshot(turn.AgentRun);
+            }
+
+            if (_messages.Count > 0)
+            {
+                MiniMessagesList.ScrollIntoView(_messages[^1]);
+            }
+
+            MiniChatStatusText.Text = turn.ApiResult.IsSuccess ? "Pronta" : turn.ApiResult.Message;
+            TurnCompleted?.Invoke(this, turn);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            MiniChatStatusText.Text = ex.Message;
+        }
+        finally
+        {
+            MiniChatSkeleton.Visibility = Visibility.Collapsed;
+            _isBusy = false;
+            UpdateInputEnabled();
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -88,6 +188,7 @@ public partial class FloatingWidgetWindow : Window
 
     public void ForceClose()
     {
+        _chatService.AgentProgressChanged -= ChatService_AgentProgressChanged;
         _allowClose = true;
         Close();
     }
@@ -228,6 +329,11 @@ public partial class FloatingWidgetWindow : Window
         Top = panelPos.Top - PanelShadowPadding;
 
         ReloadMessages();
+        AgentRunSnapshot? latestRun = _chatService.LatestAgentRunSnapshot;
+        if (latestRun is not null && string.Equals(latestRun.ConversationId, _getActiveConversationId(), StringComparison.Ordinal))
+        {
+            MiniAgentTimeline.UpdateSnapshot(latestRun);
+        }
         UpdateInputEnabled();
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };

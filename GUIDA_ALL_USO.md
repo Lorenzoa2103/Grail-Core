@@ -282,6 +282,34 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **UI Automation e fallback Computer Use**: lettura libera redatta di finestre/controlli,
   click/testo con selettori stabili e conferma; screenshot/click coordinate solo come
   fallback esplicito con conferma e motivazione.
+- **Agente multi-passo, Modalità piano e Annulla ultima azione (Task 33)**:
+  - **Lavori in più passi**: quando chiedi qualcosa che richiede più controlli o azioni, Grail
+    pianifica brevemente, esegue gli strumenti in sequenza, osserva i risultati, si adatta in caso
+    di errore e verifica l'esito finale prima di rispondere. Ogni passo passa sempre dai controlli
+    di sicurezza (`PolicyEngine`) e dalle conferme esistenti, senza scorciatoie né shell libera.
+  - **Limiti e stop**: di default Grail fa al massimo **12 passi** e ha un **tempo massimo di 180 secondi**
+    per lavoro (entrambi configurabili in *Impostazioni → 1. Modelli AI → Agente multi-passo*).
+    Puoi fermare subito un lavoro in corso con **Annulla lavoro** (senza bloccare l'app) oppure
+    usare lo **Stop emergenza** globale (kill switch).
+  - **Modalità piano**: puoi spuntare **Modalità piano** in alto in Grail Chat per far lavorare
+    Grail prima in **sola lettura**; per richieste complesse o rischiose si attiva anche in automatico
+    (disattivabile nelle impostazioni). Grail ti mostra il piano e aspetta che tu scelga
+    **Approva**, **Modifica** (scrivendo cosa cambiare) o **Annulla**. Nessuna modifica parte prima
+    della tua approvazione.
+  - **Scoperta progressiva degli strumenti**: quando sono registrati molti strumenti, Grail carica
+    solo il nucleo principale e cerca gli altri per categoria (`discover_tools`) solo quando servono,
+    mantenendo la chat leggera e veloce. Tutti gli strumenti restano strettamente nel registro tipizzato.
+  - **Timeline in chat e mini-chat**: durante e dopo un lavoro vedi una card per ogni passo con
+    strumento, bersaglio oscurato (senza percorsi completi o segreti), durata, esito e un riepilogo
+    finale con cosa è stato fatto e cosa no. La stessa timeline compare in versione compatta nella
+    mini-chat dell'orbe volante.
+  - **Annulla ultima azione**: prima di ogni modifica file (da strumenti tipizzati) o impostazione
+    Windows fatta dall'agente, Grail salva uno snapshot locale in `%LOCALAPPDATA%\Grail\agent-undo\`
+    (il journal `journal.json` contiene **solo metadati**, mai contenuti file o segreti). Il pulsante
+    **Annulla ultima azione** ripristina solo ciò che è cambiato in quel lavoro e rifiuta di
+    sovrascrivere file modificati esternamente nel frattempo.
+  - **Memoria del lavoro**: esito, passi e brevi lezioni (es. errore recuperato o limite raggiunto)
+    vengono salvati nella memoria episodica locale della conversazione, senza segreti né contenuti file.
 
 ## 3. Backend ASP.NET Core (Online su Render Free)
 

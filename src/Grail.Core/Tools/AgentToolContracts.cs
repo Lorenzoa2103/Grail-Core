@@ -36,6 +36,15 @@ public interface IConditionalConfirmationTool
 }
 
 /// <summary>
+/// Optional hook for typed tools that create, overwrite, or modify a local file.
+/// Allows the agent loop to capture a pre-write snapshot and post-write hash for scoped undo.
+/// </summary>
+public interface IFileModifyingTool
+{
+    string? GetTargetFilePath(JsonElement arguments);
+}
+
+/// <summary>
 /// Closed allowlist of typed tools available to the model.
 /// </summary>
 public sealed class ToolRegistry

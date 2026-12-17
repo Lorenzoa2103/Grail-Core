@@ -337,6 +337,88 @@ public sealed partial class MemoryService(
         return updated;
     }
 
+    /// <summary>
+    /// Records a compact, metadata-only episode of a multi-step agent run (outcome, tools used, and optional lesson)
+    /// into the conversation's episodic summary. Never stores secrets or file contents.
+    /// </summary>
+    public EpisodicSummary? RecordAgentRunEpisode(
+        string conversationId,
+        string runStatus,
+        int stepCount,
+        IReadOnlyList<string> succeededTools,
+        IReadOnlyList<string> failedTools,
+        string? lesson = null,
+        int maxSummaryChars = ContextCompactor.DefaultMaxSummaryChars)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId))
+        {
+            return null;
+        }
+
+        MemorySettings settings = _store.LoadSettings();
+        if (!settings.Enabled)
+        {
+            return null;
+        }
+
+        IEnumerable<string?>? secrets = GetExtraSecrets();
+        var parts = new List<string>
+        {
+            $"Lavoro agente ({MemorySecretGuard.Sanitize(runStatus, secrets, 32)}, {Math.Max(0, stepCount)} passi)"
+        };
+
+        var okTools = succeededTools
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(8)
+            .ToList();
+        if (okTools.Count > 0)
+        {
+            parts.Add($"completati: {string.Join(", ", okTools)}");
+        }
+
+        var koTools = failedTools
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(6)
+            .ToList();
+        if (koTools.Count > 0)
+        {
+            parts.Add($"non riusciti/bloccati: {string.Join(", ", koTools)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(lesson) && !MemorySecretGuard.ContainsSecret(lesson, secrets))
+        {
+            parts.Add($"nota: {MemorySecretGuard.Sanitize(lesson, secrets, 140)}");
+        }
+
+        string episodeLine = "- " + string.Join("; ", parts);
+
+        Dictionary<string, EpisodicSummary> all = _store.LoadSummaries();
+        all.TryGetValue(conversationId, out EpisodicSummary? existing);
+
+        string combined = existing is null || string.IsNullOrWhiteSpace(existing.SummaryText)
+            ? episodeLine
+            : existing.SummaryText.TrimEnd() + "\n" + episodeLine;
+
+        if (combined.Length > maxSummaryChars)
+        {
+            combined = "…" + combined[^(maxSummaryChars - 1)..];
+        }
+
+        var updated = new EpisodicSummary(
+            ConversationId: conversationId,
+            SummaryText: combined,
+            SummarizedMessageCount: (existing?.SummarizedMessageCount ?? 0) + 1,
+            LastSummarizedMessageId: existing?.LastSummarizedMessageId ?? 0,
+            UpdatedUtc: DateTimeOffset.UtcNow);
+
+        all[conversationId] = updated;
+        _store.SaveSummaries(all);
+        _auditSink?.RecordMemoryAudit("record_agent_episode", "episodic", true, updated.SummarizedMessageCount, $"status={runStatus},steps={stepCount}");
+        return updated;
+    }
+
     // --- Context assembly with provider privacy gate ---
 
     /// <summary>

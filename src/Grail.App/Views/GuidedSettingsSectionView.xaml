@@ -265,6 +265,48 @@
                                 <TextBlock x:Name="CustomProviderFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
+
+                        <!-- Agente multi-passo (Task 33) -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Agente multi-passo e sicurezza" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="Controlla quanti passi consecutivi può fare Grail per completare un lavoro, il tempo massimo e la modalità piano automatica."
+                                           FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Passi massimi per lavoro (1–50, default 12):" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="AgentMaxStepsBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Tempo massimo totale in secondi (5–900, default 180):" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="AgentTimeoutSecondsBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox x:Name="AgentAutoPlanCheck"
+                                          Content="Attiva automaticamente la modalità piano per richieste complesse o rischiose"
+                                          FontSize="12" Margin="0,0,0,6" />
+                                <CheckBox x:Name="AgentProgressiveDiscoveryCheck"
+                                          Content="Scoperta progressiva strumenti (carica solo il nucleo e cerca gli altri per categoria)"
+                                          FontSize="12" Margin="0,0,0,10" />
+
+                                <WrapPanel Margin="0,0,0,4">
+                                    <ui:Button Content="Salva impostazioni agente" Appearance="Primary" Padding="14,6" Click="SaveAgentSettings_Click" />
+                                </WrapPanel>
+                                <TextBlock x:Name="AgentSettingsFeedbackText" TextWrapping="Wrap" FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
