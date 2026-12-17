@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 36 — Percezione e proattività (2026-12-17)
+- Va bene: event bus opt-in spento di default, budget notifiche con ore silenziose e deduplicazione, osservatore integrato senza perdere anti-spam, sonda sola lettura metadati, promemoria zero-LLM, briefing AgentLink opt-in, 236/236 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo.
+- Prossimo task consigliato: Task 37 autonomia sicura o Fase 19 co-pilota su scelta Lorenzo.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 35 — Skills e subagenti (2026-12-17)
 - Va bene: skill pack formato aperto con 5 di serie, attivazione solo dopo revisione e hash anti-manomissione, import solo SKILL.md, MCP client stdio spento di default con allowlist vuota, blocco shell, preset Playwright MCP, rischio fail-closed, subagenti paralleli max 3 senza annidamento e undo del padre, card stop singolo, 229/229 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo.
