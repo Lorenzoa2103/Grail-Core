@@ -843,3 +843,29 @@ Il backend aggiornato è **100% compatibile** con il deploy Render già esistent
 3. *(Opzionale)* Se preferisci una chiave dedicata solo alla firma dei comandi, puoi impostare la stessa variabile `GRAIL_AGENTLINK_COMMAND_SIGNING_KEY` sia su Render sia nelle variabili d'ambiente locali di Windows.
 4. Verifica che `https://<tuo-backend>.onrender.com/health` risponda `healthy` e che nella scheda **Muse / AgentLink** dell'app (con **Controlla automaticamente** attivo) il badge passi a **Connesso live**.
 
+---
+
+## 19. Dashboard PC2 remoto (Task 44)
+
+La **Dashboard Web** ora è il tuo **PC2 remoto**: dal telefono o da un altro computer puoi vedere lo schermo del PC, chattare e inviare comandi a Grail, controllare la salute del sistema e fermare tutto all'istante in caso di emergenza, **senza esporre porte del PC su internet** e senza installare nulla di complesso.
+
+### 1. Proiezione schermo cifrata (mai salvata su disco)
+- **Spenta di default sul PC**: per attivarla apri in Grail **Impostazioni → Dashboard Web** e abilita **Consenti proiezione schermo verso Dashboard PC2**.
+- **Parte solo quando la guardi davvero**: anche quando è abilitata sul PC, Grail non invia nulla finché non premi **Avvia proiezione** nella Dashboard PC2 (il permesso si rinnova solo finché tieni aperta la vista e si spegne appena premi **Ferma** o chiudi la scheda).
+- **Cifrata end-to-end e solo in memoria (RAM)**: ogni fotogramma viene cifrato con **AES-256-GCM** usando la tua chiave della dashboard prima di partire dal PC e decifrato solo nel tuo browser. Né il PC né il server su Render salvano mai screenshot su disco; i fotogrammi identici non vengono reinviati per risparmiare banda e batteria.
+- **Pausa privacy automatica (Task 39)**: appena sul PC apri un campo password, una carta di pagamento, un codice OTP/2FA, un gestore password o una pagina di login/banca, Grail oscura subito la proiezione, invia zero pixel, svuota il fotogramma sul server e mostra il badge verde **Pausa privacy attiva**. Quando esci dal campo sensibile la vista riprende da sola.
+
+### 2. Grail Chat, comandi remoti e conferme
+- **Chat con Grail da remoto**: scrivi direttamente nella casella **Parla con Grail** nella Dashboard PC2; il messaggio passa cifrato sul canale AgentLink fino al tuo PC ed esegue il vero Grail con i suoi strumenti, le sue regole di sicurezza e la risposta visualizzata in dashboard.
+- **Comandi rapidi sicuri**: pulsanti pronti per stato PC, media in riproduzione, prossima canzone, pausa/riprendi musica e sospensione/blocco schermo (senza pop-up inutili).
+- **Conferme chiare**: le azioni rischiose reversibili compaiono nella timeline con un pulsante diretto **Conferma e ripeti**; le azioni **irreversibili** (eliminare file, svuotare quarantena, operazioni da amministratore, AGY CLI) restano sempre **solo locali sul PC** e non possono mai essere confermate da remoto.
+
+### 3. Stato del PC, rete privata Tailscale e report
+- **Vista unica PC2**: in una sola pagina responsive (telefono e desktop) trovi salute del PC, stato del canale remoto, stato dell'Osservatore PC, Percezione/Occhi co-pilota, stato della rete privata e link diretti agli **ultimi report cifrati** e al **confronto (Diff)** già esistenti.
+- **Rete privata Tailscale (strumento esterno gratuito)**: Tailscale collega PC e telefono in una rete privata cifrata gratuita per uso personale senza aprire porte. Nella sezione **Dashboard Web** dell'app puoi cliccare **Verifica Tailscale** per vedere lo stato reale (*Non installato*, *Installato ma non connesso* oppure *Connesso* con il tuo indirizzo privato `100.x.y.z`) e **Installa Tailscale (automatico)** per installarlo tramite `winget` o aprire la pagina ufficiale. Se Tailscale non è installato, Grail lo dice onestamente e la dashboard resta comunque protetta dalla tua chiave su HTTPS.
+
+### 4. Sicurezza immediata: Stop emergenza e Disconnetti ora
+- **STOP EMERGENZA (pulsante rosso sempre visibile)**: attiva lo Stop emergenza sul PC da remoto, interrompe subito proiezione schermo, canale comandi e azioni in corso e cancella l'ultimo fotogramma dalla memoria del server. Per sicurezza, lo Stop emergenza **non può essere disattivato da remoto**: si riattiva solo fisicamente dal PC.
+- **Disconnetti ora (nella barra in alto)**: chiude subito la sessione della dashboard sul telefono o PC secondario, ferma la proiezione schermo e cancella la chiave dalla memoria del browser con un solo clic.
+
+

@@ -37,6 +37,7 @@ using Grail.Core.Perception;
 using Grail.Core.Policy;
 using Grail.Core.Power;
 using Grail.Core.Presence;
+using Grail.Core.Remote;
 using Grail.Core.Settings;
 using Grail.Core.Skills;
 using Grail.Core.Snapshot;
@@ -101,6 +102,8 @@ public partial class MainWindow : FluentWindow
     private readonly FileNavigationService _fileNavigationService;
     private readonly SystemPowerService _powerService;
     private readonly AgentLinkBridgeService _agentLinkService;
+    private readonly TailscaleService _tailscaleService = new();
+    private readonly Pc2ScreenProjectionService _pc2ScreenService;
     private readonly OnlineEndpointsConfigStore _onlineEndpointsStore;
     private readonly OnlineBackendHealthChecker _onlineBackendHealthChecker;
     private readonly DispatcherTimer _onlineHealthTimer;
@@ -320,7 +323,8 @@ public partial class MainWindow : FluentWindow
             policyEngine,
             chatStore,
             autonomyHook: _safeAutonomyService,
-            activeSecretsProvider: CollectActiveLocalSecrets);
+            activeSecretsProvider: CollectActiveLocalSecrets,
+            remoteChatHandler: HandlePc2RemoteChatAsync);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -351,7 +355,26 @@ public partial class MainWindow : FluentWindow
                 UpdateAgentLinkTopBarStatus();
             });
         _agentLinkService.RemoteCommandExecuted += (_, evt) =>
-            Dispatcher.BeginInvoke(() => AgentLinkView.AddRemoteCommandEvent(evt));
+            Dispatcher.BeginInvoke(() =>
+            {
+                AgentLinkView.AddRemoteCommandEvent(evt);
+                if (string.Equals(evt.ToolName, RemoteCommandExecutor.Pc2KillSwitchCommandName, StringComparison.OrdinalIgnoreCase))
+                {
+                    UpdateKillSwitchVisuals();
+                }
+            });
+
+        _pc2ScreenService = new Pc2ScreenProjectionService(
+            uiBackend,
+            sensitivityChecker: () => _copilotEyesCoordinator.CheckCurrentSensitivity(),
+            activeWindowTitleProvider: () => _copilotEyesCoordinator.CurrentSnapshot.RedactedWindowTitle,
+            frameUploader: (payload, ct) => _agentLinkService.UploadPc2ScreenFrameAsync(payload, ct),
+            credentialsProvider: () => (_agentLinkService.GetSettings().DeviceId, _agentLinkService.ResolveApiKey().ApiKey),
+            killSwitch: killSwitch,
+            auditStore: chatStore);
+        _agentLinkService.ScreenLeaseActiveChanged += (_, active) => _pc2ScreenService.SetViewerLeaseActive(active);
+        _pc2ScreenService.StatusChanged += (_, status) =>
+            Dispatcher.BeginInvoke(() => FrontendView.UpdateScreenProjectionStatus(status));
 
         _skillService = new SkillService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
         _skillService.EnsureBuiltInSkills();
@@ -488,7 +511,11 @@ public partial class MainWindow : FluentWindow
         {
             Interval = TimeSpan.FromSeconds(60)
         };
-        _onlineHealthTimer.Tick += (_, _) => _ = CheckOnlineBackendHealthAsync();
+        _onlineHealthTimer.Tick += (_, _) =>
+        {
+            _ = CheckOnlineBackendHealthAsync();
+            _ = PushPc2TelemetryAsync();
+        };
 
         _startupManager = new WindowsStartupManager(
             onAudit: (decision, reason) =>
@@ -548,12 +575,16 @@ public partial class MainWindow : FluentWindow
         FrontendView.Initialize(
             _onlineEndpointsStore,
             _agentLinkService,
-            CheckOnlineBackendHealthAsync);
+            CheckOnlineBackendHealthAsync,
+            _pc2ScreenService,
+            _tailscaleService);
         FrontendView.OnlineEndpointsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);
             _ = CheckOnlineBackendHealthAsync();
+            _ = PushPc2TelemetryAsync();
         };
+        FrontendView.Pc2StateChanged += (_, _) => _ = PushPc2TelemetryAsync();
         FrontendView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         _safeAutonomyService.AttachHandlers(
@@ -677,6 +708,7 @@ public partial class MainWindow : FluentWindow
         ApplyCopilotEyesSnapshot(_copilotEyesCoordinator.InitializeIfEnabled());
         ApplyBrowserCopilotSnapshot(_browserCopilotService.GetStatusSnapshot());
         _ = CheckOnlineBackendHealthAsync();
+        _ = InitializePc2StatusAsync();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -724,6 +756,7 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_voiceReadyCoordinator, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_pc2ScreenService, TimeSpan.FromSeconds(2));
         _browserCopilotService.Dispose();
         DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
 
@@ -1673,6 +1706,116 @@ public partial class MainWindow : FluentWindow
     {
         TopStatusBar.SetBrowserCopilotState(snapshot);
         GuidedSettingsView.UpdateBrowserCopilotSnapshot(snapshot);
+    }
+
+    private async Task<Pc2RemoteChatReply> HandlePc2RemoteChatAsync(string message, CancellationToken cancellationToken)
+    {
+        string conversationId = await Dispatcher.InvokeAsync(() => ChatView.ActiveConversationId);
+        ChatTurnResult turn = await _chatService
+            .SendMessageAsync(conversationId, message, cancellationToken)
+            .ConfigureAwait(false);
+
+        await Dispatcher.InvokeAsync(() =>
+        {
+            ChatView.AppendExternalTurn(turn);
+            RefreshAllStatusesAndViews();
+        });
+
+        string replyText = turn.AssistantMessage?.Content
+            ?? turn.ApiResult.ReplyText
+            ?? turn.ApiResult.Message
+            ?? "Nessuna risposta ricevuta.";
+        int toolsCount = turn.AgentRun?.Steps.Count(s => !string.IsNullOrWhiteSpace(s.ToolName)) ?? 0;
+
+        return new Pc2RemoteChatReply(
+            IsSuccess: turn.ApiResult.IsSuccess,
+            ReplyText: replyText,
+            ModelUsed: turn.ApiResult.Model,
+            ErrorCode: turn.ApiResult.IsSuccess ? null : turn.ApiResult.ErrorKind.ToString(),
+            ToolsExecutedCount: toolsCount);
+    }
+
+    private async Task InitializePc2StatusAsync()
+    {
+        try
+        {
+            TailscaleStatusSnapshot ts = await _tailscaleService.CheckStatusAsync().ConfigureAwait(false);
+            await Dispatcher.InvokeAsync(() => FrontendView.UpdateTailscaleStatus(ts));
+        }
+        catch
+        {
+            // Non-blocking startup check.
+        }
+
+        await PushPc2TelemetryAsync().ConfigureAwait(false);
+    }
+
+    private async Task PushPc2TelemetryAsync()
+    {
+        try
+        {
+            AgentLinkSettings linkSettings = _agentLinkService.GetSettings();
+            if (!linkSettings.Enabled || !linkSettings.HasValidBaseUrl)
+            {
+                return;
+            }
+
+            ObserverSettings obsSettings = _observerService.GetSettings();
+            ObserverRunResult? obsLast = _observerService.LastResult;
+            PerceptionSettings percSettings = _perceptionService.GetSettings();
+            int pendingReminders = _perceptionService.GetReminders(includeCompleted: false).Count;
+            CopilotEyesSnapshot eyes = _copilotEyesCoordinator.CurrentSnapshot;
+            Pc2ScreenProjectionStatus screen = _pc2ScreenService.Status;
+            TailscaleStatusSnapshot? ts = _tailscaleService.LastKnownStatus;
+
+            string eyesState = eyes.State switch
+            {
+                CopilotEyesState.Watching => "watching",
+                CopilotEyesState.PausedPrivacy => "paused_privacy",
+                CopilotEyesState.BlockedByKillSwitch => "blocked_killswitch",
+                _ => "off"
+            };
+
+            string obsSummary = !obsSettings.Enabled
+                ? "Osservatore spento."
+                : (obsLast is null
+                    ? "Osservatore attivo, primo controllo in attesa."
+                    : (obsLast.FindingsCount == 0
+                        ? "Tutto regolare nell'ultimo controllo."
+                        : $"{obsLast.FindingsCount} segnalazioni nell'ultimo controllo."));
+
+            string percSummary = !percSettings.Enabled
+                ? "Percezione e proattività spente."
+                : (pendingReminders == 0
+                    ? "Attiva, nessun promemoria in sospeso."
+                    : $"Attiva con {pendingReminders} promemoria in sospeso.");
+
+            var payload = new Pc2TelemetryPayload(
+                DeviceId: linkSettings.DeviceId,
+                ObserverEnabled: obsSettings.Enabled,
+                ObserverLastCheckUtc: obsLast?.CompletedUtc,
+                ObserverAlertsCount: obsLast?.FindingsCount ?? 0,
+                ObserverSummary: obsSummary,
+                PerceptionEnabled: percSettings.Enabled,
+                PerceptionRemindersCount: pendingReminders,
+                PerceptionSummary: percSummary,
+                EyesState: eyesState,
+                EyesPrivacyReason: eyes.State == CopilotEyesState.PausedPrivacy ? eyes.StatusMessage : null,
+                ScreenProjectionEnabled: screen.Enabled,
+                ScreenProjectionActive: screen.State == Pc2ScreenProjectionState.Streaming,
+                KillSwitchEngaged: _chatService.KillSwitch.IsEngaged,
+                TailscaleInstalled: ts?.IsInstalled ?? false,
+                TailscaleConnected: ts?.IsConnected ?? false,
+                TailscaleState: ts?.BackendState ?? "Unknown",
+                TailscaleSummary: ts?.Summary ?? "Stato Tailscale non ancora verificato.",
+                UpdatedUtc: DateTimeOffset.UtcNow);
+
+            await _agentLinkService.SendPc2TelemetryAsync(payload).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Non-blocking background telemetry push.
+        }
     }
 
     private sealed class TrayObserverNotifier(

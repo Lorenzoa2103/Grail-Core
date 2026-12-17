@@ -179,5 +179,62 @@ describe('BackendApiService', () => {
     expect(res.recent_commands.length).toBe(1);
     expect(res.recent_commands[0].tool_name).toBe('get_system_status');
   });
+
+  it('calls PC2 chat, screen lease, and killswitch endpoints with X-Api-Key header', async () => {
+    const chatP = api.sendPc2Chat('Stato disco?', 15);
+    const chatReq = httpMock.expectOne('https://api.example.test/api/pc2/chat');
+    expect(chatReq.request.method).toBe('POST');
+    expect(chatReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    expect(chatReq.request.body).toMatchObject({
+      device_id: 'workstation-1',
+      message: 'Stato disco?',
+      wait_seconds: 15,
+    });
+    chatReq.flush({
+      id: 'chat-1',
+      device_id: 'workstation-1',
+      tool_name: 'pc2_chat',
+      status: 'completed',
+      whatsapp_confirmed: false,
+      confirmation_tier: 'SafeNoConfirmation',
+      policy_decision: 'Allowed',
+      whatsapp_summary: 'OK',
+      dashboard_detail: 'Disco C libero 120 GB',
+      error_code: null,
+      duration_ms: 150,
+      created_utc: '2026-12-17T17:55:00Z',
+      expires_utc: '2026-12-17T17:58:00Z',
+      dispatched_utc: '2026-12-17T17:55:00Z',
+      completed_utc: '2026-12-17T17:55:01Z',
+    });
+    const chatRes = await chatP;
+    expect(chatRes.dashboard_detail).toContain('120 GB');
+
+    const leaseP = api.setPc2ScreenLease(true, 45);
+    const leaseReq = httpMock.expectOne('https://api.example.test/api/pc2/screen/lease');
+    expect(leaseReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    leaseReq.flush({
+      device_id: 'workstation-1',
+      lease_active: true,
+      frame_available: false,
+      privacy_paused: false,
+      privacy_reason: null,
+      last_frame_seq: null,
+      last_frame_utc: null,
+    });
+    expect((await leaseP).lease_active).toBe(true);
+
+    const ksP = api.engagePc2KillSwitch('Test');
+    const ksReq = httpMock.expectOne('https://api.example.test/api/pc2/killswitch');
+    expect(ksReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    ksReq.flush({
+      device_id: 'workstation-1',
+      kill_switch_requested: true,
+      screen_cleared: true,
+      command: null,
+      message: 'Stop emergenza attivato.',
+    });
+    expect((await ksP).kill_switch_requested).toBe(true);
+  });
 });
 

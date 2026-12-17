@@ -65,6 +65,90 @@ export interface RemoteChannelStatusDto {
   recent_commands: RemoteCommandRecordDto[];
 }
 
+export interface Pc2ScreenStatusDto {
+  device_id: string;
+  lease_active: boolean;
+  frame_available: boolean;
+  privacy_paused: boolean;
+  privacy_reason: string | null;
+  last_frame_seq: number | null;
+  last_frame_utc: string | null;
+}
+
+export interface Pc2ScreenFrameDto {
+  device_id: string;
+  frame_seq: number;
+  captured_utc: string;
+  privacy_paused: boolean;
+  privacy_reason: string | null;
+  active_window_title: string | null;
+  content_type: string;
+  width: number;
+  height: number;
+  frame_sha256_prefix: string | null;
+  algorithm: string;
+  nonce_base64: string | null;
+  ciphertext_base64: string | null;
+  tag_base64: string | null;
+}
+
+export interface Pc2ScreenFrameResponseDto {
+  device_id: string;
+  lease_active: boolean;
+  frame_available: boolean;
+  privacy_paused: boolean;
+  privacy_reason: string | null;
+  kill_switch_engaged: boolean;
+  frame: Pc2ScreenFrameDto | null;
+}
+
+export interface Pc2TelemetryDto {
+  device_id: string;
+  observer_enabled: boolean;
+  observer_last_check_utc: string | null;
+  observer_alerts_count: number;
+  observer_summary: string;
+  perception_enabled: boolean;
+  perception_reminders_count: number;
+  perception_summary: string;
+  eyes_state: 'watching' | 'paused_privacy' | 'blocked_killswitch' | 'off' | string;
+  eyes_privacy_reason: string | null;
+  screen_projection_enabled: boolean;
+  screen_projection_active: boolean;
+  kill_switch_engaged: boolean;
+  tailscale_installed: boolean;
+  tailscale_connected: boolean;
+  tailscale_state: string;
+  tailscale_summary: string;
+  updated_utc: string;
+}
+
+export interface Pc2OverviewDto {
+  device_id: string;
+  server_utc: string;
+  device_status: DevicePowerStatusDto | null;
+  remote_status: RemoteChannelStatusDto;
+  telemetry: Pc2TelemetryDto | null;
+  screen_status: Pc2ScreenStatusDto;
+  latest_report: EncryptedReportMetadataDto | null;
+}
+
+export interface Pc2KillSwitchResponseDto {
+  device_id: string;
+  kill_switch_requested: boolean;
+  screen_cleared: boolean;
+  command: RemoteCommandRecordDto | null;
+  message: string;
+}
+
+export interface Pc2ChatMessageItem {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  text: string;
+  status?: string;
+  timestampUtc: string;
+}
+
 export interface ApiErrorResponse {
   error: string;
   message: string;

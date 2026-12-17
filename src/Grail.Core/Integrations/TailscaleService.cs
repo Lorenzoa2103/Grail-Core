@@ -1,0 +1,439 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace Grail.Core.Integrations;
+
+public enum TailscaleConnectionState
+{
+    NotInstalled,
+    Stopped,
+    NeedsLogin,
+    Connected,
+    Error
+}
+
+public sealed record TailscaleStatusSnapshot(
+    bool IsInstalled,
+    bool IsConnected,
+    TailscaleConnectionState State,
+    string BackendState,
+    string? ExecutablePath,
+    string? DeviceDnsName,
+    string Summary,
+    DateTimeOffset CheckedUtc);
+
+public sealed record TailscaleInstallResult(
+    bool IsSuccess,
+    bool LaunchedExternalBrowser,
+    string Method,
+    string Message);
+
+public sealed record TailscaleCommandOutput(
+    bool Started,
+    int ExitCode,
+    string StdOut,
+    string StdErr);
+
+public interface ITailscaleProcessRunner
+{
+    string? FindTailscaleExecutable();
+    string? FindWingetExecutable();
+    Task<TailscaleCommandOutput> RunAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken);
+    bool OpenDownloadPage(string url);
+}
+
+public sealed class SystemTailscaleProcessRunner : ITailscaleProcessRunner
+{
+    public string? FindTailscaleExecutable()
+    {
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string[] candidates =
+        [
+            Path.Combine(programFiles, "Tailscale", "tailscale.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Tailscale", "tailscale.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tailscale", "tailscale.exe")
+        ];
+
+        foreach (string path in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                return path;
+            }
+        }
+
+        return FindOnPath("tailscale.exe");
+    }
+
+    public string? FindWingetExecutable() => FindOnPath("winget.exe");
+
+    public async Task<TailscaleCommandOutput> RunAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = fileName,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        foreach (string arg in arguments)
+        {
+            psi.ArgumentList.Add(arg);
+        }
+
+        try
+        {
+            using var process = Process.Start(psi);
+            if (process is null)
+            {
+                return new TailscaleCommandOutput(false, -1, string.Empty, "Impossibile avviare il processo.");
+            }
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(timeout);
+
+            Task<string> stdOutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            Task<string> stdErrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+
+            try
+            {
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                }
+                catch
+                {
+                    // Best-effort process cleanup.
+                }
+
+                return new TailscaleCommandOutput(true, -1, string.Empty, "Comando scaduto (timeout).");
+            }
+
+            string stdOut = await stdOutTask.ConfigureAwait(false);
+            string stdErr = await stdErrTask.ConfigureAwait(false);
+            return new TailscaleCommandOutput(true, process.ExitCode, stdOut, stdErr);
+        }
+        catch (Exception ex)
+        {
+            return new TailscaleCommandOutput(false, -1, string.Empty, ex.Message);
+        }
+    }
+
+    public bool OpenDownloadPage(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
+            !string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = uri.AbsoluteUri,
+                UseShellExecute = true
+            });
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? FindOnPath(string exeName)
+    {
+        string? pathEnv = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(pathEnv))
+        {
+            return null;
+        }
+
+        foreach (string dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            try
+            {
+                string candidate = Path.Combine(dir, exeName);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch
+            {
+                // Ignore invalid PATH entries.
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
+/// Genuine integration with Tailscale CLI (free personal tier) for private PC-to-phone dashboard access
+/// without exposing ports to the public internet. Reports honest status when Tailscale is absent and
+/// provides opt-in guided/automatic installation via winget or official download page.
+/// Never invokes a free shell and never leaks raw Tailscale IPv4 addresses to remote summaries.
+/// </summary>
+public sealed class TailscaleService
+{
+    public const string OfficialDownloadUrl = "https://tailscale.com/download/windows";
+    public const string WingetPackageId = "Tailscale.Tailscale";
+
+    private readonly ITailscaleProcessRunner _runner;
+    private readonly TimeProvider _timeProvider;
+    private readonly Lock _gate = new();
+    private TailscaleStatusSnapshot? _lastStatus;
+
+    public TailscaleService(
+        ITailscaleProcessRunner? runner = null,
+        TimeProvider? timeProvider = null)
+    {
+        _runner = runner ?? new SystemTailscaleProcessRunner();
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public TailscaleStatusSnapshot? LastKnownStatus
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _lastStatus;
+            }
+        }
+    }
+
+    public async Task<TailscaleStatusSnapshot> CheckStatusAsync(CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset nowUtc = _timeProvider.GetUtcNow();
+        string? exe = _runner.FindTailscaleExecutable();
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            return SaveStatus(new TailscaleStatusSnapshot(
+                IsInstalled: false,
+                IsConnected: false,
+                State: TailscaleConnectionState.NotInstalled,
+                BackendState: "NotInstalled",
+                ExecutablePath: null,
+                DeviceDnsName: null,
+                Summary: "Tailscale non è installato su questo PC. Puoi installarlo per accedere alla dashboard in rete privata senza esporre porte su internet.",
+                CheckedUtc: nowUtc));
+        }
+
+        TailscaleCommandOutput output = await _runner
+            .RunAsync(exe, ["status", "--json"], TimeSpan.FromSeconds(5), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!output.Started)
+        {
+            return SaveStatus(new TailscaleStatusSnapshot(
+                IsInstalled: true,
+                IsConnected: false,
+                State: TailscaleConnectionState.Error,
+                BackendState: "Unavailable",
+                ExecutablePath: exe,
+                DeviceDnsName: null,
+                Summary: "Tailscale è installato ma non risponde al controllo di stato.",
+                CheckedUtc: nowUtc));
+        }
+
+        if (TryParseStatusJson(output.StdOut, out string backendState, out bool selfOnline, out string? dnsName))
+        {
+            bool connected = string.Equals(backendState, "Running", StringComparison.OrdinalIgnoreCase) && selfOnline;
+            TailscaleConnectionState state = backendState.ToLowerInvariant() switch
+            {
+                "running" when selfOnline => TailscaleConnectionState.Connected,
+                "running" => TailscaleConnectionState.Stopped,
+                "needslogin" or "needsmachineauth" => TailscaleConnectionState.NeedsLogin,
+                "stopped" or "nostate" => TailscaleConnectionState.Stopped,
+                _ => TailscaleConnectionState.Stopped
+            };
+
+            string summary = state switch
+            {
+                TailscaleConnectionState.Connected =>
+                    "Rete privata Tailscale connessa e pronta per accesso privato PC/telefono.",
+                TailscaleConnectionState.NeedsLogin =>
+                    "Tailscale installato ma richiede accesso al tuo account (apri Tailscale nella barra di sistema).",
+                TailscaleConnectionState.Stopped =>
+                    "Tailscale installato ma al momento spento o scollegato.",
+                _ =>
+                    $"Tailscale installato (stato: {backendState})."
+            };
+
+            return SaveStatus(new TailscaleStatusSnapshot(
+                IsInstalled: true,
+                IsConnected: connected,
+                State: state,
+                BackendState: backendState,
+                ExecutablePath: exe,
+                DeviceDnsName: dnsName,
+                Summary: summary,
+                CheckedUtc: nowUtc));
+        }
+
+        string combined = $"{output.StdOut} {output.StdErr}".ToLowerInvariant();
+        if (combined.Contains("logged out", StringComparison.Ordinal) ||
+            combined.Contains("needs login", StringComparison.Ordinal))
+        {
+            return SaveStatus(new TailscaleStatusSnapshot(
+                IsInstalled: true,
+                IsConnected: false,
+                State: TailscaleConnectionState.NeedsLogin,
+                BackendState: "NeedsLogin",
+                ExecutablePath: exe,
+                DeviceDnsName: null,
+                Summary: "Tailscale è installato ma devi accedere al tuo account Tailscale.",
+                CheckedUtc: nowUtc));
+        }
+
+        return SaveStatus(new TailscaleStatusSnapshot(
+            IsInstalled: true,
+            IsConnected: false,
+            State: TailscaleConnectionState.Stopped,
+            BackendState: "Stopped",
+            ExecutablePath: exe,
+            DeviceDnsName: null,
+            Summary: "Tailscale è installato ma il servizio non è attivo al momento.",
+            CheckedUtc: nowUtc));
+    }
+
+    /// <summary>
+    /// Opt-in guided/automatic installation of Tailscale via Windows official winget package manager,
+    /// falling back to opening the official Tailscale download page if winget is unavailable.
+    /// </summary>
+    public async Task<TailscaleInstallResult> InstallGuidedAsync(CancellationToken cancellationToken = default)
+    {
+        string? existing = _runner.FindTailscaleExecutable();
+        if (!string.IsNullOrWhiteSpace(existing))
+        {
+            await CheckStatusAsync(cancellationToken).ConfigureAwait(false);
+            return new TailscaleInstallResult(
+                IsSuccess: true,
+                LaunchedExternalBrowser: false,
+                Method: "already_installed",
+                Message: "Tailscale è già installato su questo PC. Aprilo dalla barra di sistema per collegarti.");
+        }
+
+        string? winget = _runner.FindWingetExecutable();
+        if (!string.IsNullOrWhiteSpace(winget))
+        {
+            TailscaleCommandOutput installOut = await _runner.RunAsync(
+                winget,
+                [
+                    "install",
+                    "--id", WingetPackageId,
+                    "--exact",
+                    "--accept-package-agreements",
+                    "--accept-source-agreements"
+                ],
+                TimeSpan.FromMinutes(3),
+                cancellationToken).ConfigureAwait(false);
+
+            if (installOut.Started && installOut.ExitCode == 0)
+            {
+                await CheckStatusAsync(cancellationToken).ConfigureAwait(false);
+                return new TailscaleInstallResult(
+                    IsSuccess: true,
+                    LaunchedExternalBrowser: false,
+                    Method: "winget",
+                    Message: "Tailscale installato con successo tramite Windows Package Manager (winget). Accedi con il tuo account su PC e telefono.");
+            }
+        }
+
+        bool opened = _runner.OpenDownloadPage(OfficialDownloadUrl);
+        return new TailscaleInstallResult(
+            IsSuccess: opened,
+            LaunchedExternalBrowser: opened,
+            Method: opened ? "official_download_page" : "manual_required",
+            Message: opened
+                ? $"Installazione automatica non completata: ho aperto la pagina ufficiale {OfficialDownloadUrl} per scaricare Tailscale."
+                : $"Impossibile avviare l'installazione automatica. Scarica Tailscale manualmente da {OfficialDownloadUrl}.");
+    }
+
+    public static bool TryParseStatusJson(
+        string? json,
+        out string backendState,
+        out bool selfOnline,
+        out string? dnsName)
+    {
+        backendState = "Unknown";
+        selfOnline = false;
+        dnsName = null;
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            if (doc.RootElement.TryGetProperty("BackendState", out JsonElement stateEl) &&
+                stateEl.ValueKind == JsonValueKind.String)
+            {
+                backendState = stateEl.GetString()?.Trim() ?? "Unknown";
+            }
+
+            if (doc.RootElement.TryGetProperty("Self", out JsonElement selfEl) &&
+                selfEl.ValueKind == JsonValueKind.Object)
+            {
+                if (selfEl.TryGetProperty("Online", out JsonElement onlineEl) &&
+                    onlineEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    selfOnline = onlineEl.GetBoolean();
+                }
+
+                if (selfEl.TryGetProperty("DNSName", out JsonElement dnsEl) &&
+                    dnsEl.ValueKind == JsonValueKind.String)
+                {
+                    string? rawDns = dnsEl.GetString()?.Trim().TrimEnd('.');
+                    if (!string.IsNullOrWhiteSpace(rawDns))
+                    {
+                        dnsName = rawDns;
+                    }
+                }
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private TailscaleStatusSnapshot SaveStatus(TailscaleStatusSnapshot status)
+    {
+        lock (_gate)
+        {
+            _lastStatus = status;
+        }
+
+        return status;
+    }
+}

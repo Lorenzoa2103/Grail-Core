@@ -33,7 +33,7 @@ describe('App & SessionConfigService', () => {
     const links = Array.from(compiled.querySelectorAll('.nav-tabs a')).map((a) =>
       a.textContent?.trim(),
     );
-    expect(links).toEqual(['Stato PC', 'Report', 'Diff', 'Audit']);
+    expect(links).toEqual(['PC2 Remoto', 'Stato PC', 'Report', 'Diff', 'Audit']);
 
     const session = TestBed.inject(SessionConfigService);
     expect(session.apiKey()).toBe('');

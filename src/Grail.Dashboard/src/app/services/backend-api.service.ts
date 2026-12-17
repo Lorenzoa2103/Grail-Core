@@ -9,7 +9,12 @@ import {
   EncryptedReportRecordDto,
   HealthResponseDto,
   NormalizedApiError,
+  Pc2KillSwitchResponseDto,
+  Pc2OverviewDto,
+  Pc2ScreenFrameResponseDto,
+  Pc2ScreenStatusDto,
   RemoteChannelStatusDto,
+  RemoteCommandRecordDto,
 } from '../models/backend.models';
 import { SessionConfigService } from './session-config.service';
 
@@ -128,6 +133,131 @@ export class BackendApiService {
           headers,
           params,
         }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getPc2Overview(limit = 20): Promise<Pc2OverviewDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    let params = new HttpParams().set('limit', String(limit));
+    const deviceId = this.session.deviceId().trim();
+    if (deviceId) {
+      params = params.set('deviceId', deviceId);
+    }
+
+    try {
+      return await firstValueFrom(
+        this.http.get<Pc2OverviewDto>(`${baseUrl}/api/pc2/overview`, {
+          headers,
+          params,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async setPc2ScreenLease(active: boolean, leaseSeconds = 45): Promise<Pc2ScreenStatusDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    const deviceId = this.session.deviceId().trim() || null;
+
+    try {
+      return await firstValueFrom(
+        this.http.post<Pc2ScreenStatusDto>(
+          `${baseUrl}/api/pc2/screen/lease`,
+          { device_id: deviceId, active, lease_seconds: leaseSeconds },
+          { headers },
+        ),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getPc2ScreenFrame(): Promise<Pc2ScreenFrameResponseDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    let params = new HttpParams();
+    const deviceId = this.session.deviceId().trim();
+    if (deviceId) {
+      params = params.set('deviceId', deviceId);
+    }
+
+    try {
+      return await firstValueFrom(
+        this.http.get<Pc2ScreenFrameResponseDto>(`${baseUrl}/api/pc2/screen/frame`, {
+          headers,
+          params,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async sendPc2Chat(message: string, waitSeconds = 20): Promise<RemoteCommandRecordDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    const deviceId = this.session.deviceId().trim() || null;
+
+    try {
+      return await firstValueFrom(
+        this.http.post<RemoteCommandRecordDto>(
+          `${baseUrl}/api/pc2/chat`,
+          { device_id: deviceId, message, wait_seconds: waitSeconds },
+          { headers },
+        ),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async sendPc2Command(
+    toolName: string,
+    args: Record<string, unknown> = {},
+    dashboardConfirmed = false,
+    waitSeconds = 15,
+  ): Promise<RemoteCommandRecordDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    const deviceId = this.session.deviceId().trim() || null;
+
+    try {
+      return await firstValueFrom(
+        this.http.post<RemoteCommandRecordDto>(
+          `${baseUrl}/api/pc2/commands`,
+          {
+            device_id: deviceId,
+            tool_name: toolName,
+            arguments: args,
+            dashboard_confirmed: dashboardConfirmed,
+            wait_seconds: waitSeconds,
+          },
+          { headers },
+        ),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async engagePc2KillSwitch(reason = 'Stop emergenza dalla Dashboard PC2'): Promise<Pc2KillSwitchResponseDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    const deviceId = this.session.deviceId().trim() || null;
+
+    try {
+      return await firstValueFrom(
+        this.http.post<Pc2KillSwitchResponseDto>(
+          `${baseUrl}/api/pc2/killswitch`,
+          { device_id: deviceId, reason },
+          { headers },
+        ),
       );
     } catch (err) {
       throw this.normalizeError(err);
