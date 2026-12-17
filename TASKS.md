@@ -68,7 +68,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 14 — Agente
 - [x] 33. `done` — Loop agente multi-passo con verifica, plan mode sola lettura, scoperta progressiva dei tool, timeline/cockpit in UI, undo con snapshot per modifiche file.
 ## Fase 15 — Mani
-- [ ] 34. `todo` — Tool tipizzati estesi: lettura/scrittura file autorizzati, browser/ricerca web e crawl leggero, email/calendario opzionali, GUI screenshot+click guidato, manutenzione disco/clean con quarantena/health.
+- [x] 34. `done` — Tool tipizzati estesi: lettura/scrittura file autorizzati, browser/ricerca web e crawl leggero, email/calendario opzionali, GUI screenshot+click guidato, manutenzione disco/clean con quarantena/health.
 ## Fase 16 — Skills e subagenti
 - [ ] 35. `todo` — Skill pack locali, MCP client oltre che server, subagenti paralleli con card di stato.
 ## Fase 17 — Percezione e proattività

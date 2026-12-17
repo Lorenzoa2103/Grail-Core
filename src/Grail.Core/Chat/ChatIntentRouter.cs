@@ -25,7 +25,9 @@ public enum ChatToolCategory
     CodeAndAgy = 1 << 5,
     Snapshot = 1 << 6,
     Settings = 1 << 7,
-    UiAutomation = 1 << 8
+    UiAutomation = 1 << 8,
+    Web = 1 << 9,
+    Maintenance = 1 << 10
 }
 
 public sealed record ChatIntentClassification(
@@ -131,6 +133,15 @@ public static partial class ChatIntentRouter
         ["search_files"] = ChatToolCategory.Files,
         ["get_file_info"] = ChatToolCategory.Files,
         ["open_in_explorer"] = ChatToolCategory.Files,
+        ["read_file"] = ChatToolCategory.Files,
+        ["write_file"] = ChatToolCategory.Files,
+        ["rename_file"] = ChatToolCategory.Files,
+        ["move_file"] = ChatToolCategory.Files,
+        ["copy_file"] = ChatToolCategory.Files,
+        ["delete_file"] = ChatToolCategory.Files,
+        ["list_quarantine"] = ChatToolCategory.Files,
+        ["restore_quarantined_file"] = ChatToolCategory.Files,
+        ["purge_quarantined_file"] = ChatToolCategory.Files,
 
         ["suspend_pc"] = ChatToolCategory.Power,
 
@@ -149,7 +160,17 @@ public static partial class ChatIntentRouter
         ["ui_click_control"] = ChatToolCategory.UiAutomation,
         ["ui_set_control_text"] = ChatToolCategory.UiAutomation,
         ["ui_capture_screenshot_fallback"] = ChatToolCategory.UiAutomation,
-        ["ui_computer_use_fallback"] = ChatToolCategory.UiAutomation
+        ["ui_computer_use_fallback"] = ChatToolCategory.UiAutomation,
+        ["capture_screen"] = ChatToolCategory.UiAutomation,
+
+        ["web_search"] = ChatToolCategory.Web,
+        ["web_fetch"] = ChatToolCategory.Web,
+        ["open_url"] = ChatToolCategory.Web,
+
+        ["analyze_disk_usage"] = ChatToolCategory.Maintenance,
+        ["pc_health_check"] = ChatToolCategory.Maintenance,
+        ["scan_cleanable_files"] = ChatToolCategory.Maintenance,
+        ["clean_files_to_quarantine"] = ChatToolCategory.Maintenance
     };
 
     public static ChatIntentClassification Classify(string userMessage)
@@ -496,6 +517,16 @@ public static partial class ChatIntentRouter
             categories |= ChatToolCategory.UiAutomation;
         }
 
+        if (WebRegex().IsMatch(text))
+        {
+            categories |= ChatToolCategory.Web;
+        }
+
+        if (MaintenanceRegex().IsMatch(text))
+        {
+            categories |= ChatToolCategory.Maintenance;
+        }
+
         return categories;
     }
 
@@ -603,7 +634,7 @@ public static partial class ChatIntentRouter
     private static partial Regex PowerRegex();
 
     [GeneratedRegex(
-        @"\b(cartell[ae]|directory|documenti|desktop|download|immagini|esplora\s+file|explorer|cerca\s+file|lista\s+file|elenca\s+(i\s+)?file|cosa\s+contiene|file\s+nel|file\s+in|aprimmi|list_directory|search_files|get_file_info|open_in_explorer)\b|[a-zA-Z]:\\[^\s]+|\b[\w\-]+\.(txt|pdf|docx?|xlsx?|csv|json|xml|md|log|cs|py|ts|js|zip|png|jpe?g|exe)\b",
+        @"\b(cartell[ae]|directory|documenti|desktop|download|immagini|esplora\s+file|explorer|cerca\s+file|lista\s+file|elenca\s+(i\s+)?file|leggi\s+(il\s+)?file|scrivi\s+(nel\s+|un\s+|il\s+)?file|crea\s+(un\s+)?file|rinomina|sposta\s+(il\s+)?file|copia\s+(il\s+)?file|elimina\s+(il\s+)?file|quarantena|cosa\s+contiene|file\s+nel|file\s+in|aprimmi|list_directory|search_files|get_file_info|open_in_explorer|read_file|write_file|rename_file|move_file|copy_file|delete_file|list_quarantine|restore_quarantined_file|purge_quarantined_file)\b|[a-zA-Z]:\\[^\s]+|\b[\w\-]+\.(txt|pdf|docx?|xlsx?|csv|json|xml|md|log|cs|py|ts|js|zip|png|jpe?g|exe)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FilesRegex();
 
@@ -638,9 +669,19 @@ public static partial class ChatIntentRouter
     private static partial Regex SettingsRegex();
 
     [GeneratedRegex(
-        @"\b(finestr[ae]\s+apert[ae]|clicca\s+(su|il|la|sul|sulla)|premi\s+(il\s+)?(pulsante|bottone|tasto)|screenshot|cattura\s+(lo\s+)?schermo|schermata|scrivi\s+nel\s+campo|controlli\s+(della\s+)?finestra|ui_list_windows|ui_click_control|ui_capture_screenshot_fallback)\b",
+        @"\b(finestr[ae]\s+apert[ae]|clicca\s+(su|il|la|sul|sulla)|premi\s+(il\s+)?(pulsante|bottone|tasto)|screenshot|cattura\s+(lo\s+)?schermo|guarda\s+(lo\s+)?schermo|schermata|scrivi\s+nel\s+campo|controlli\s+(della\s+)?finestra|ui_list_windows|ui_click_control|ui_capture_screenshot_fallback|capture_screen)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UiAutomationRegex();
+
+    [GeneratedRegex(
+        @"\b(cerca\s+su\s+(internet|web|google)|ricerca\s+web|online|sito\s+web|apri\s+(il\s+)?(link|sito|url|browser)|leggi\s+(la\s+)?pagina|web_search|web_fetch|open_url)\b|https?://[^\s]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WebRegex();
+
+    [GeneratedRegex(
+        @"(^|\s)/(disk|health|clean)\b|\b(manutenzione|spazio\s+occupato|cosa\s+occupa\s+spazio|pulizia\s+(pc|disco|temp|temporanei)|file\s+temporanei|salute\s+(del\s+)?pc|antivirus|defender|firewall|temperatura|analyze_disk_usage|pc_health_check|scan_cleanable_files|clean_files_to_quarantine)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MaintenanceRegex();
 
     [GeneratedRegex(
         @"\b(non\s+ho\s+(accesso|strumenti|tool)|mi\s+serve\s+uno\s+strumento|non\s+posso\s+(accedere|vedere|controllare|eseguire|aprire|leggere|modificare)\s+(al\s+tuo\s+pc|i\s+tuoi\s+file|il\s+tuo\s+(pc|sistema|computer)|direttamente)|i\s+don['’]t\s+have\s+access\s+to\s+(your\s+)?(pc|files|tools|system))\b",

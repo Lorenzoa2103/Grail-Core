@@ -21,8 +21,10 @@ using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
+using Grail.Core.Files;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
+using Grail.Core.Maintenance;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
 using Grail.Core.Policy;
@@ -34,15 +36,19 @@ using Grail.Core.Storage;
 using Grail.Core.Sync;
 using Grail.Core.Tools;
 using Grail.Core.UiAutomation;
+using Grail.Core.Vision;
 using Grail.Core.Voice;
+using Grail.Core.Web;
 using Grail.Tools;
 using Grail.Tools.Actions;
 using Grail.Tools.Audio;
+using Grail.Tools.Maintenance;
 using Grail.Tools.Observer;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Security;
 using Grail.Tools.Settings;
+using Grail.Tools.Web;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
 using Grail.Tools.UiAutomation;
@@ -151,20 +157,61 @@ public partial class MainWindow : FluentWindow
             chatStore,
             _sharedKillSwitch);
 
+        var uiBackend = new WindowsUiAutomationBackend();
         _uiAutomationService = new UiAutomationService(
-            new WindowsUiAutomationBackend(),
+            uiBackend,
             policyEngine,
             chatStore,
             sharedKillSwitch: _sharedKillSwitch,
             activeApiKeyProvider: () => _keyStore.ResolveApiKey().ApiKey);
 
+        var fileNavConfigStore = new FileNavigationConfigStore();
         _fileNavigationService = new FileNavigationService(
-            new FileNavigationConfigStore(),
+            fileNavConfigStore,
             killSwitch,
             new WindowsExplorerLauncher(),
             chatStore,
             _sharedKillSwitch,
             activeSecretProvider: () => _keyStore.ResolveApiKey().ApiKey);
+
+        var quarantineStore = new FileQuarantineStore(killSwitch, sharedKillSwitch: _sharedKillSwitch);
+        var fileOperationsService = new FileOperationsService(
+            fileNavConfigStore,
+            quarantineStore,
+            killSwitch,
+            chatStore,
+            _sharedKillSwitch,
+            activeSecretProvider: () => _keyStore.ResolveApiKey().ApiKey);
+
+        var webService = new WebService(
+            SharedHttpClient,
+            killSwitch,
+            new WindowsBrowserLauncher(),
+            chatStore,
+            _sharedKillSwitch);
+
+        var screenVisionService = new ScreenVisionService(
+            uiBackend,
+            killSwitch,
+            brainSettingsProvider: () => _brainConfigStore.LoadSettings(),
+            visionAnalyzer: async (pngBytes, prompt, ct) =>
+            {
+                string? apiKey = _keyStore.ResolveApiKey().ApiKey;
+                GeminiChatResult res = await geminiClient.AnalyzeImageAsync(apiKey, pngBytes, "image/png", prompt, cancellationToken: ct).ConfigureAwait(false);
+                return res.IsSuccess ? res.ReplyText : null;
+            },
+            auditSink: chatStore,
+            sharedKillSwitch: _sharedKillSwitch);
+        screenVisionService.LookingStateChanged += (_, isLooking) =>
+            Dispatcher.BeginInvoke(() => TopStatusBar.SetVisionLookingState(isLooking));
+
+        var maintenanceService = new MaintenanceService(
+            new WindowsMaintenanceProbe(),
+            fileNavConfigStore,
+            quarantineStore,
+            killSwitch,
+            chatStore,
+            _sharedKillSwitch);
 
         _powerService = new SystemPowerService(
             new WindowsSystemPowerBackend(),
@@ -181,7 +228,11 @@ public partial class MainWindow : FluentWindow
             _elevatedHelperService,
             _uiAutomationService,
             _fileNavigationService,
-            _powerService);
+            _powerService,
+            fileOperationsService,
+            webService,
+            screenVisionService,
+            maintenanceService);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -221,7 +272,8 @@ public partial class MainWindow : FluentWindow
             memoryService: _memoryService,
             agentConfigStore: agentConfigStore,
             undoService: agentUndoService,
-            sharedKillSwitch: _sharedKillSwitch);
+            sharedKillSwitch: _sharedKillSwitch,
+            maintenanceService: maintenanceService);
 
         _presenceStore = new PresenceConfigStore();
 

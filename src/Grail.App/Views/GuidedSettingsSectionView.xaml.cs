@@ -12,6 +12,7 @@ using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
+using Grail.Core.Integrations;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
 using Grail.Core.Power;
@@ -36,6 +37,8 @@ public partial class GuidedSettingsSectionView : UserControl
     private PresenceConfigStore? _presenceStore;
     private BrainConfigStore? _brainConfigStore;
     private MemoryService? _memoryService;
+    private readonly EmailCalendarConfigStore _integrationsStore = new();
+    private bool _loadingIntegrations;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -50,6 +53,7 @@ public partial class GuidedSettingsSectionView : UserControl
     public GuidedSettingsSectionView()
     {
         InitializeComponent();
+        LoadIntegrationsUi();
     }
 
     public void Initialize(
@@ -1548,6 +1552,33 @@ public partial class GuidedSettingsSectionView : UserControl
         _memoryService.ResetHabitProfile();
         RefreshHabitsSummary();
         MemoryFeedbackText.Text = "Profilo abitudini azzerato.";
+    }
+
+    private void LoadIntegrationsUi()
+    {
+        _loadingIntegrations = true;
+        try
+        {
+            EmailCalendarSettings cfg = _integrationsStore.Load();
+            EmailIntegrationToggle.IsChecked = cfg.EmailEnabled;
+            CalendarIntegrationToggle.IsChecked = cfg.CalendarEnabled;
+        }
+        finally
+        {
+            _loadingIntegrations = false;
+        }
+    }
+
+    private void IntegrationsToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingIntegrations) return;
+        EmailCalendarSettings updated = _integrationsStore.Load() with
+        {
+            EmailEnabled = EmailIntegrationToggle.IsChecked == true,
+            CalendarEnabled = CalendarIntegrationToggle.IsChecked == true
+        };
+        _integrationsStore.Save(updated);
+        IntegrationsFeedbackText.Text = "Preferenze salvate (solo predisposizione: nessuna credenziale raccolta).";
     }
 
     private sealed record MemoryFactViewItem(string Id, string Category, string Content, string HeaderLabel);

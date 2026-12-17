@@ -33,6 +33,11 @@ public partial class TopStatusBarControl : UserControl
     internal void SetAgentLinkStatus(StatusDotTone tone, string tooltip) =>
         ApplyPill(AgentLinkPill, AgentLinkDot, AgentLinkLabel, tone, tooltip);
 
+    public void SetVisionLookingState(bool isLooking)
+    {
+        VisionBadge.Visibility = isLooking ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public void SetKillSwitchState(bool isEngaged)
     {
         KillSwitchButton.Content = isEngaged ? "Ripristina Grail" : "Stop emergenza";
