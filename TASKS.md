@@ -129,3 +129,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 - Sezioni sidebar semplificate, niente doppie conferme: un toggle attivato vale subito, mai toggle + "Salva configurazione".
 - Impostazioni restano esplicative come ora.
 - Da applicare in Task 47 potatura/semplificazione e verificare in collaudo Task 48.
+
+## Bug segnalato da Lorenzo 2026-12-17 — Occhi attivi ma chat nega lo schermo
+- Screenshot 16:13: occhi co-pilota attivi, in chat Grail (Gemini 3.5 Flash-Lite) risponde di non vedere lo schermo e nega accesso continuo per privacy.
+- Correzione obbligatoria: con occhi attivi il contesto schermo deve essere iniettato e usato; se manca, risposta onesta senza negare la funzione. Verificare nel collaudo Task 48 e correggere prima della build finale.

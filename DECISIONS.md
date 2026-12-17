@@ -75,3 +75,7 @@ Task 47 potatura/semplificazione nella fase ottimizzazione; Fase 25 Task 48 coll
 
 ## 2026-12-17 — Dipendenze automatiche exe finale
 Lorenzo: tutti gli strumenti e dipendenze installati automaticamente nella fase finale, es. openWakeWord, eccezioni solo API key e scelte personali. Adolf deve verificarlo nella review generale di ottimizzazione.
+
+## Bug segnalato da Lorenzo 2026-12-17 — Occhi attivi ma chat nega lo schermo
+- Screenshot 16:13: occhi co-pilota attivi, in chat Grail (Gemini 3.5 Flash-Lite) risponde di non vedere lo schermo e nega accesso continuo per privacy.
+- Correzione obbligatoria: con occhi attivi il contesto schermo deve essere iniettato e usato; se manca, risposta onesta senza negare la funzione. Verificare nel collaudo Task 48 e correggere prima della build finale.
