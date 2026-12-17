@@ -106,7 +106,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 - Utente target: persona normale con qualche base, non esperto informatico e non la nonna di Lorenzo.
 
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
-- [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md.
+- [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md. Verifica obbligatoria review generale Adolf: ogni dipendenza/strumento esterno installato e configurato automaticamente nell'exe finale (openWakeWord, Playwright MCP+estensione, Ollama, n8n, Tailscale, Sentry), eccezioni solo API key e scelte personali utente.
 - [ ] 47. `todo` — Potatura e semplificazione (valutazione Adolf 2026-12-17): rimuovere ridondanze e concetti superati, ridurre interruttori visibili all'utente normale, dichiarare onestamente limiti servizi gratuiti, primo avvio guidato impeccabile, streaming e velocità percepita, README open source con GIF/architettura/video demo.
 
 ## Fase 25 — Collaudo completo pre build finale

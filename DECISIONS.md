@@ -72,3 +72,6 @@ Task 47 potatura/semplificazione nella fase ottimizzazione; Fase 25 Task 48 coll
 - Sezioni sidebar semplificate, niente doppie conferme: un toggle attivato vale subito, mai toggle + "Salva configurazione".
 - Impostazioni restano esplicative come ora.
 - Da applicare in Task 47 potatura/semplificazione e verificare in collaudo Task 48.
+
+## 2026-12-17 — Dipendenze automatiche exe finale
+Lorenzo: tutti gli strumenti e dipendenze installati automaticamente nella fase finale, es. openWakeWord, eccezioni solo API key e scelte personali. Adolf deve verificarlo nella review generale di ottimizzazione.
