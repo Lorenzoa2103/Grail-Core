@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 33 — Loop agente (2026-12-17)
+- Va bene: loop multi-passo su tutti i provider con tetti 12 passi/180s configurabili, stop utente distinto da kill switch, plan mode sola lettura fail-closed con Approva/Modifica/Annulla, scoperta progressiva tool, timeline chat e mini-chat, undo snapshot con journal soli metadati e isolamento per run, memoria episodica sanitizzata, audit metadati, 216/216 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo.
+- Prossimo task consigliato: Task 34 Mani.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 31-32 — Cervello e Memoria (2026-12-17)
 - Va bene: cascata Gemini principale contesto pieno, Groq riserva, OpenRouter free, provider custom OpenAI-compatibile con preset Ollama/Qwen/DeepSeek e validazione URL HTTPS/loopback, chiavi DPAPI e redazione estesa, via fame di contesto (emergenza quota solo su 429/413 o scelta utente), cambio provider a caldo, memoria 4 strati con secret guard, profilo solo aggregati, persona card, compattazione episodica, privacy gate per provider ed export spento di default, 206/206 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo con chiavi reali e scheda 9. Memoria.
