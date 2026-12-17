@@ -29,3 +29,11 @@ Decisioni prese da Lorenzo il 15 dicembre 2026:
 
 ## 2026-12-16 — Scala AI Grail Chat
 - Chat rinominata Grail Chat. Cascata: Groq free tier (gpt-oss-120b) -> Gemini 3.8 Flash -> Gemini 3.5 Flash-Lite, tutta gratuita; Grok xAI escluso perché senza free tier. Scala automatica su errore/quota, modello usato sempre mostrato, tool su tutti i modelli (Task 25C).
+
+## 2026-12-17 — Fase JARVIS: decisioni di Lorenzo (sessione grill me, Task 30)
+- Autonomia in background: Grail osserva e avvisa, Lorenzo agisce. Nessuna azione autonoma oltre l'osservazione.
+- Osserva tutto (salute PC: disco/RAM/errori/aggiornamenti; sicurezza: accessi strani, programmi nuovi), ma avvisi rari e solo importanti.
+- Avvisi: notifica Windows sul PC + riepilogo via AgentLink ad Adolf Muser, che lo gira a Lorenzo su WhatsApp.
+- Presenza: icona tray propria a sinistra della freccia ^ (icona ufficiale orbe JARVIS con G azzurra scelta il 2026-12-16) + widget volante.
+- Widget: orbe piccolo trascinabile, clic espande mini-chat; freccia nella mini-chat apre la finestra completa di Grail.
+- Cadenza osservazione: controllo a ogni accensione del PC + ogni ora.
