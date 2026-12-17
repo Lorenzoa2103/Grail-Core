@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 35 — Skills e subagenti (2026-12-17)
+- Va bene: skill pack formato aperto con 5 di serie, attivazione solo dopo revisione e hash anti-manomissione, import solo SKILL.md, MCP client stdio spento di default con allowlist vuota, blocco shell, preset Playwright MCP, rischio fail-closed, subagenti paralleli max 3 senza annidamento e undo del padre, card stop singolo, 229/229 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo.
+- Prossimo task consigliato: Task 36 percezione o Fase 19 co-pilota su scelta Lorenzo.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 34 — Mani (2026-12-17)
 - Va bene: 17 nuovi tool tipizzati, file veri con quarantena ripristinabile e purge solo con conferma forte, guard symlink, undo su tutti i file toccati, web search/fetch con SSRF guard e anti-bot onesto, occhi solo in memoria con badge e gating visione, manutenzione 7 aree senza zero finti, email/calendario predisposti spenti, 223/223 test riportati. Automazione browser completa rimandata onestamente alla Fase 19 co-pilota.
 - Da correggere: niente di bloccante. Prova live a Lorenzo.

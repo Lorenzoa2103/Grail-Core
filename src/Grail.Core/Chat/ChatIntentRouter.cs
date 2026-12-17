@@ -27,7 +27,8 @@ public enum ChatToolCategory
     Settings = 1 << 7,
     UiAutomation = 1 << 8,
     Web = 1 << 9,
-    Maintenance = 1 << 10
+    Maintenance = 1 << 10,
+    Mcp = 1 << 11
 }
 
 public sealed record ChatIntentClassification(
@@ -457,10 +458,20 @@ public static partial class ChatIntentRouter
         return new ToolDefinition(tool.Name, shortDesc, tool.RiskLevel, compactSchema);
     }
 
-    public static ChatToolCategory GetToolCategory(string toolName) =>
-        KnownToolCategories.TryGetValue(toolName, out ChatToolCategory category)
-            ? category
-            : ChatToolCategory.None;
+    public static ChatToolCategory GetToolCategory(string toolName)
+    {
+        if (KnownToolCategories.TryGetValue(toolName, out ChatToolCategory category))
+        {
+            return category;
+        }
+
+        if (!string.IsNullOrWhiteSpace(toolName) && toolName.StartsWith("mcp__", StringComparison.OrdinalIgnoreCase))
+        {
+            return ChatToolCategory.Mcp;
+        }
+
+        return ChatToolCategory.None;
+    }
 
     private static bool MatchesCategory(string toolName, ChatToolCategory requestedCategories)
     {

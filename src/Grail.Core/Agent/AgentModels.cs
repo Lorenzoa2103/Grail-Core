@@ -12,6 +12,20 @@ public static class AgentDefaults
 
     public const int DefaultProgressiveDiscoveryThreshold = 8;
     public const string DiscoverToolsName = "discover_tools";
+    public const string RunSubagentsToolName = "run_subagents";
+
+    public const int DefaultMaxParallelSubagents = 3;
+    public const int MinMaxParallelSubagents = 1;
+    public const int MaxMaxParallelSubagents = 8;
+
+    public const int DefaultSubagentMaxSteps = 6;
+    public const int MinSubagentMaxSteps = 1;
+    public const int MaxSubagentMaxSteps = 20;
+
+    public const int DefaultSubagentTimeoutSeconds = 60;
+    public const int MinSubagentTimeoutSeconds = 5;
+    public const int MaxSubagentTimeoutSeconds = 300;
+    public const int MaxSubagentsPerBatch = 12;
 
     public const string AgentLoopSystemGuidance =
         "Quando una richiesta richiede più operazioni sul PC, lavora come un agente multi-passo: " +
@@ -29,8 +43,18 @@ public static class AgentDefaults
 
     public const string ProgressiveDiscoveryGuidance =
         "Per mantenere il contesto leggero, al momento sono caricati solo gli strumenti principali. " +
-        "Se ti serve uno strumento di un'altra categoria (es. impostazioni, snapshot, alimentazione, app, codice, interfaccia grafica, processi), " +
+        "Se ti serve uno strumento di un'altra categoria (es. impostazioni, snapshot, alimentazione, app, codice, interfaccia grafica, processi, mcp), " +
         "chiama prima `discover_tools` con la categoria o una parola chiave: gli strumenti trovati diventeranno subito disponibili nel passo successivo.";
+
+    public const string SubagentSystemGuidance =
+        "Per sotto-compiti davvero indipendenti (es. controllare due aree diverse in parallelo), puoi usare `run_subagents` " +
+        "con un elenco di task chiari e autoconclusivi. Ogni subagente ha contesto proprio e tetti propri e non può creare altri subagenti. " +
+        "Quando rientrano i risultati, verificali sempre e sintetizzali tu per l'utente.";
+
+    public const string SubagentWorkerGuidance =
+        "Sei un subagente temporaneo di Grail incaricato di un singolo sotto-compito specifico. " +
+        "Resta focalizzato sull'obiettivo assegnato, rispetta policy e conferme, non puoi creare altri subagenti, " +
+        "e restituisci un riepilogo conciso, verificato e fattuale all'agente principale.";
 }
 
 public sealed record AgentSettings(
@@ -38,7 +62,11 @@ public sealed record AgentSettings(
     int TotalTimeoutSeconds = AgentDefaults.DefaultTotalTimeoutSeconds,
     bool AutoPlanForComplex = true,
     bool ProgressiveToolDiscoveryEnabled = true,
-    int ProgressiveDiscoveryThreshold = AgentDefaults.DefaultProgressiveDiscoveryThreshold)
+    int ProgressiveDiscoveryThreshold = AgentDefaults.DefaultProgressiveDiscoveryThreshold,
+    bool SubagentsEnabled = true,
+    int MaxParallelSubagents = AgentDefaults.DefaultMaxParallelSubagents,
+    int SubagentMaxSteps = AgentDefaults.DefaultSubagentMaxSteps,
+    int SubagentTimeoutSeconds = AgentDefaults.DefaultSubagentTimeoutSeconds)
 {
     public static readonly AgentSettings Default = new();
 
@@ -47,7 +75,11 @@ public sealed record AgentSettings(
         TotalTimeoutSeconds: Math.Clamp(TotalTimeoutSeconds, AgentDefaults.MinTotalTimeoutSeconds, AgentDefaults.MaxTotalTimeoutSeconds),
         AutoPlanForComplex: AutoPlanForComplex,
         ProgressiveToolDiscoveryEnabled: ProgressiveToolDiscoveryEnabled,
-        ProgressiveDiscoveryThreshold: Math.Clamp(ProgressiveDiscoveryThreshold, 1, 100));
+        ProgressiveDiscoveryThreshold: Math.Clamp(ProgressiveDiscoveryThreshold, 1, 100),
+        SubagentsEnabled: SubagentsEnabled,
+        MaxParallelSubagents: Math.Clamp(MaxParallelSubagents, AgentDefaults.MinMaxParallelSubagents, AgentDefaults.MaxMaxParallelSubagents),
+        SubagentMaxSteps: Math.Clamp(SubagentMaxSteps, AgentDefaults.MinSubagentMaxSteps, AgentDefaults.MaxSubagentMaxSteps),
+        SubagentTimeoutSeconds: Math.Clamp(SubagentTimeoutSeconds, AgentDefaults.MinSubagentTimeoutSeconds, AgentDefaults.MaxSubagentTimeoutSeconds));
 
     public TimeSpan TotalTimeout => TimeSpan.FromSeconds(Math.Clamp(
         TotalTimeoutSeconds,
@@ -107,6 +139,28 @@ public sealed record AgentPendingPlan(
     DateTimeOffset CreatedUtc,
     string ReasonSummary);
 
+public enum SubagentStatus
+{
+    Queued,
+    Running,
+    Completed,
+    MaxStepsReached,
+    TimedOut,
+    Cancelled,
+    BlockedKillSwitch,
+    Failed
+}
+
+public sealed record SubagentCardRecord(
+    string SubagentId,
+    string Title,
+    SubagentStatus Status,
+    int StepCount,
+    int MaxSteps,
+    long ElapsedMs,
+    string Summary,
+    string? LastToolName = null);
+
 public sealed record AgentRunSnapshot(
     string RunId,
     string ConversationId,
@@ -120,7 +174,8 @@ public sealed record AgentRunSnapshot(
     AgentPendingPlan? PendingPlan = null,
     string? UndoGroupId = null,
     bool CanUndo = false,
-    string? StatusMessage = null);
+    string? StatusMessage = null,
+    IReadOnlyList<SubagentCardRecord>? Subagents = null);
 
 public sealed record ChatSendOptions(
     bool? PlanModeOverride = null,

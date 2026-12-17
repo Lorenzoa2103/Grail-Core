@@ -251,6 +251,7 @@
                                                IsCompact="False"
                                                Margin="0,0,0,8"
                                                CancelRunRequested="AgentTimeline_CancelRunRequested"
+                                               CancelSubagentRequested="AgentTimeline_CancelSubagentRequested"
                                                ApprovePlanRequested="AgentTimeline_ApprovePlanRequested"
                                                ModifyPlanRequested="AgentTimeline_ModifyPlanRequested"
                                                CancelPlanRequested="AgentTimeline_CancelPlanRequested"

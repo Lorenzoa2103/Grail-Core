@@ -1,0 +1,235 @@
+<UserControl x:Class="Grail.App.Views.SkillsAndMcpControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Grail.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,8,4,8">
+        <StackPanel MaxWidth="820">
+            <!-- 1. SKILL LOCALI -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <ui:Button Content="Aggiorna" Padding="8,4" FontSize="11.5" Margin="0,0,6,0" Click="RefreshSkills_Click" />
+                            <ui:Button Content="Apri cartella" Padding="8,4" FontSize="11.5" Margin="0,0,6,0" Click="OpenSkillsFolder_Click" />
+                            <ui:Button Content="Nuova da modello" Padding="8,4" FontSize="11.5" Margin="0,0,6,0" Click="ToggleNewSkillPanel_Click" />
+                            <ui:Button Content="Importa da cartella…" Appearance="Secondary" Padding="8,4" FontSize="11.5" Click="BrowseImportSkill_Click" />
+                        </WrapPanel>
+                        <TextBlock Text="Skill locali (Agent Skills)" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Le skill sono guide in formato SKILL.md salvate nella tua cartella locale. Partono tutte disattivate: leggi sempre l'anteprima prima di attivarle. Se un file viene modificato da fuori, Grail lo disattiva automaticamente per sicurezza."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <!-- Pannello crea nuova skill -->
+                    <Border x:Name="NewSkillPanel" Visibility="Collapsed" CornerRadius="8" Padding="10" Margin="0,0,0,10"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="Crea nuova skill da modello" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <TextBox x:Name="NewSkillNameBox" Margin="0,0,0,6" Padding="7,5" ToolTip="Nome della skill (es. Riepilogo settimanale)" />
+                            <TextBlock Text="Nome (sopra) · Descrizione breve (sotto)" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="2,0,0,4" />
+                            <TextBox x:Name="NewSkillDescBox" Margin="0,0,0,6" Padding="7,5" />
+                            <TextBlock Text="Quando usarla" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="2,0,0,4" />
+                            <TextBox x:Name="NewSkillWhenBox" Margin="0,0,0,6" Padding="7,5" />
+                            <TextBlock Text="Istruzioni (Markdown, senza password o chiavi API)" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="2,0,0,4" />
+                            <TextBox x:Name="NewSkillInstructionsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="180"
+                                     VerticalScrollBarVisibility="Auto" Padding="7,5" FontFamily="Consolas" FontSize="11.5" Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Button Content="Salva skill" Appearance="Primary" Padding="10,4" Margin="0,0,6,0" Click="CreateSkill_Click" />
+                                <ui:Button Content="Annulla" Appearance="Secondary" Padding="10,4" Click="CancelNewSkill_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Pannello anteprima importazione -->
+                    <Border x:Name="ImportSkillPanel" Visibility="Collapsed" CornerRadius="8" Padding="10" Margin="0,0,0,10"
+                            Background="{DynamicResource GrailAccentSoftBrush}"
+                            BorderBrush="{DynamicResource GrailCardHighlightBorderBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock x:Name="ImportSkillHeaderText" Text="Anteprima importazione" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock x:Name="ImportSkillStatusText" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6" />
+                            <TextBox x:Name="ImportSkillPreviewBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                     MinHeight="100" MaxHeight="200" VerticalScrollBarVisibility="Auto"
+                                     FontFamily="Consolas" FontSize="11.5" Padding="7,5" Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Button x:Name="ConfirmImportSkillButton" Content="Conferma importazione (copia solo SKILL.md)" Appearance="Primary" Padding="10,4" Margin="0,0,6,0" Click="ConfirmImportSkill_Click" />
+                                <ui:Button Content="Annulla" Appearance="Secondary" Padding="10,4" Click="CancelImportSkill_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="290" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ListBox x:Name="SkillsListBox" Grid.Column="0" MaxHeight="270"
+                                 SelectionChanged="SkillsListBox_SelectionChanged"
+                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="2,3">
+                                        <Border DockPanel.Dock="Right" CornerRadius="6" Padding="6,1" Background="{Binding BadgeBg}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
+                                        </Border>
+                                        <StackPanel Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding OriginLabel}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border Grid.Column="2" CornerRadius="8" Padding="10"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel x:Name="SkillDetailPanel">
+                                <TextBlock x:Name="SelectedSkillTitleText" Text="Seleziona una skill per leggere il contenuto" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBlock x:Name="SelectedSkillMetaText" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
+                                <TextBox x:Name="SelectedSkillPreviewBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                         Height="155" VerticalScrollBarVisibility="Auto"
+                                         FontFamily="Consolas" FontSize="11" Padding="6" Margin="0,0,0,8" />
+                                <WrapPanel>
+                                    <ui:Button x:Name="EnableSkillButton" Content="Ho letto il contenuto — Attiva" Appearance="Primary"
+                                               Padding="9,4" FontSize="11.5" Margin="0,0,6,4" IsEnabled="False" Click="EnableSkill_Click" />
+                                    <ui:Button x:Name="DisableSkillButton" Content="Disattiva" Appearance="Secondary"
+                                               Padding="9,4" FontSize="11.5" Margin="0,0,6,4" IsEnabled="False" Click="DisableSkill_Click" />
+                                    <ui:Button x:Name="OpenSelectedSkillFolderButton" Content="Apri cartella skill"
+                                               Padding="9,4" FontSize="11.5" Margin="0,0,0,4" IsEnabled="False" Click="OpenSelectedSkillFolder_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock x:Name="SkillsFeedbackText" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource GrailAccentBrush}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2. CLIENT MCP LOCALE -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <controls:SquashToggleSwitch x:Name="McpClientEnabledToggle" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                     Checked="McpClientEnabledToggle_Changed" Unchecked="McpClientEnabledToggle_Changed" />
+                        <TextBlock Text="Client MCP locale (stdio)" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Collega Grail a server MCP locali eseguiti sul tuo PC (solo stdio, nessuna shell libera). Spento di default e con allowlist comandi vuota. Gli strumenti scoperti entrano nel registro con categoria MCP e chiedono conferma per scritture."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Comandi eseguibili consentiti (allowlist, uno per riga — vuota di default)" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <DockPanel Margin="0,0,0,10">
+                        <ui:Button DockPanel.Dock="Right" Content="Salva allowlist" Padding="9,4" Margin="8,0,0,0" VerticalAlignment="Top" Click="SaveMcpAllowlist_Click" />
+                        <TextBox x:Name="McpAllowlistBox" AcceptsReturn="True" MinHeight="48" MaxHeight="90"
+                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11.5" Padding="6"
+                                 ToolTip="Esempio: npx oppure C:\Program Files\nodejs\node.exe. Shell come cmd.exe e powershell.exe restano sempre bloccate." />
+                    </DockPanel>
+
+                    <TextBlock Text="Preset guidati gratuiti (aggiungono la voce spenta e da approvare, nessuna installazione automatica)" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <WrapPanel Margin="0,0,0,10">
+                        <ui:Button Content="+ Playwright MCP (Fase 19)" Tag="playwright" Padding="8,4" FontSize="11.5" Margin="0,0,6,6" Click="AddMcpPreset_Click" />
+                        <ui:Button Content="+ Filesystem MCP" Tag="filesystem" Padding="8,4" FontSize="11.5" Margin="0,0,6,6" Click="AddMcpPreset_Click" />
+                        <ui:Button Content="+ Memory MCP" Tag="memory" Padding="8,4" FontSize="11.5" Margin="0,0,6,6" Click="AddMcpPreset_Click" />
+                        <ui:Button Content="+ Time MCP" Tag="time" Padding="8,4" FontSize="11.5" Margin="0,0,6,6" Click="AddMcpPreset_Click" />
+                    </WrapPanel>
+
+                    <ItemsControl x:Name="McpServersItemsControl" Margin="0,0,0,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="8" Padding="9,7" Margin="0,0,0,6"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <DockPanel>
+                                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Border CornerRadius="6" Padding="6,1" Background="{Binding BadgeBg}" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
+                                            </Border>
+                                            <ui:Button Content="{Binding ToggleApprovalLabel}" Tag="{Binding ServerId}" Padding="7,3" FontSize="11" Margin="0,0,4,0" Click="ToggleMcpServerApproval_Click" />
+                                            <ui:Button Content="Connetti" Tag="{Binding ServerId}" Appearance="Primary" Padding="7,3" FontSize="11" Margin="0,0,4,0" Visibility="{Binding ConnectVisibility}" Click="ConnectMcpServer_Click" />
+                                            <ui:Button Content="Disconnetti" Tag="{Binding ServerId}" Appearance="Secondary" Padding="7,3" FontSize="11" Margin="0,0,4,0" Visibility="{Binding DisconnectVisibility}" Click="DisconnectMcpServer_Click" />
+                                            <ui:Button Content="Rimuovi" Tag="{Binding ServerId}" Appearance="Danger" Padding="7,3" FontSize="11" Click="RemoveMcpServer_Click" />
+                                        </WrapPanel>
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding CommandLineSummary}" FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding StatusMessage}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Aggiungi server MCP personalizzato" FontSize="11.5" FontWeight="SemiBold" Margin="0,4,0,4" />
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="140" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewMcpIdBox" Grid.Column="0" Padding="6,4" ToolTip="ID (es. mio-server)" />
+                        <TextBox x:Name="NewMcpCommandBox" Grid.Column="2" Padding="6,4" ToolTip="Comando o percorso eseguibile (es. node)" />
+                        <ComboBox x:Name="NewMcpRiskCombo" Grid.Column="4" SelectedIndex="1" ToolTip="Policy predefinita per i tool di questo server">
+                            <ComboBoxItem Content="Solo lettura (hint)" Tag="ReadOnly" />
+                            <ComboBoxItem Content="Conferma scritture" Tag="ReversibleWrite" />
+                            <ComboBoxItem Content="Conferma forte" Tag="DestructiveOrAdmin" />
+                        </ComboBox>
+                    </Grid>
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="Aggiungi server" Appearance="Secondary" Padding="9,4" Margin="8,0,0,0" Click="AddCustomMcpServer_Click" />
+                        <TextBox x:Name="NewMcpArgsBox" Padding="6,4" FontFamily="Consolas" FontSize="11"
+                                 ToolTip="Argomenti tipizzati separati da ';' (es. -y; @playwright/mcp@latest)" />
+                    </DockPanel>
+
+                    <TextBlock x:Name="McpFeedbackText" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource GrailAccentBrush}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 3. SUBAGENTI PARALLELI -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,8">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <controls:SquashToggleSwitch x:Name="SubagentsEnabledToggle" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                        <TextBlock Text="Subagenti paralleli" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Quando un compito ha parti indipendenti, Grail può delegarle a subagenti con contesto proprio e tetti propri, con card di stato e stop singolo nella timeline. I subagenti non possono creare altri subagenti e le loro modifiche ai file rientrano in Annulla."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="Max paralleli (1–8)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="SubagentsMaxParallelBox" Padding="6,4" Text="3" />
+                        </StackPanel>
+                        <StackPanel Margin="4,0,4,0">
+                            <TextBlock Text="Max passi ciascuno (1–20)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="SubagentsMaxStepsBox" Padding="6,4" Text="6" />
+                        </StackPanel>
+                        <StackPanel Margin="8,0,0,0">
+                            <TextBlock Text="Timeout secondi (5–300)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="SubagentsTimeoutBox" Padding="6,4" Text="60" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Button Content="Salva impostazioni subagenti" Appearance="Primary" Padding="10,4" Click="SaveSubagents_Click" />
+                        <TextBlock x:Name="SubagentsFeedbackText" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   Foreground="{DynamicResource GrailAccentBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

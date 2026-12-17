@@ -70,7 +70,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 15 — Mani
 - [x] 34. `done` — Tool tipizzati estesi: lettura/scrittura file autorizzati, browser/ricerca web e crawl leggero, email/calendario opzionali, GUI screenshot+click guidato, manutenzione disco/clean con quarantena/health.
 ## Fase 16 — Skills e subagenti
-- [ ] 35. `todo` — Skill pack locali, MCP client oltre che server, subagenti paralleli con card di stato.
+- [x] 35. `done` — Skill pack locali, MCP client oltre che server, subagenti paralleli con card di stato.
 ## Fase 17 — Percezione e proattività
 - [ ] 36. `todo` — Event bus opt-in (finestra attiva, repo, mail importante, calendario, risorse), budget notifiche, briefing/promemoria/scadenze collegati ad AgentLink.
 ## Fase 18 — Autonomia sicura

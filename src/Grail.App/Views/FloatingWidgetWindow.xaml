@@ -190,6 +190,7 @@
                                                    IsCompact="True"
                                                    Margin="0,0,0,6"
                                                    CancelRunRequested="MiniAgentTimeline_CancelRunRequested"
+                                                   CancelSubagentRequested="MiniAgentTimeline_CancelSubagentRequested"
                                                    ApprovePlanRequested="MiniAgentTimeline_ApprovePlanRequested"
                                                    ModifyPlanRequested="MiniAgentTimeline_ModifyPlanRequested"
                                                    CancelPlanRequested="MiniAgentTimeline_CancelPlanRequested"

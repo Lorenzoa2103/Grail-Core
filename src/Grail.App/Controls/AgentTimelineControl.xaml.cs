@@ -14,6 +14,7 @@ public partial class AgentTimelineControl : UserControl
             new PropertyMetadata(false, OnIsCompactChanged));
 
     private readonly ObservableCollection<AgentStepViewItem> _steps = [];
+    private readonly ObservableCollection<SubagentViewItem> _subagents = [];
     private AgentRunSnapshot? _current;
 
     public bool IsCompact
@@ -23,6 +24,7 @@ public partial class AgentTimelineControl : UserControl
     }
 
     public event EventHandler? CancelRunRequested;
+    public event EventHandler<string>? CancelSubagentRequested;
     public event EventHandler<string>? ApprovePlanRequested;
     public event EventHandler<(string PlanId, string Feedback)>? ModifyPlanRequested;
     public event EventHandler<string>? CancelPlanRequested;
@@ -32,6 +34,7 @@ public partial class AgentTimelineControl : UserControl
     {
         InitializeComponent();
         StepsItemsControl.ItemsSource = _steps;
+        SubagentsItemsControl.ItemsSource = _subagents;
         ApplyCompactLayout();
     }
 
@@ -70,6 +73,8 @@ public partial class AgentTimelineControl : UserControl
         {
             Visibility = Visibility.Collapsed;
             _steps.Clear();
+            _subagents.Clear();
+            SubagentsPanel.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -129,6 +134,18 @@ public partial class AgentTimelineControl : UserControl
             StepsScrollViewer.ScrollToEnd();
         }
 
+        _subagents.Clear();
+        if (snapshot.Subagents is { Count: > 0 })
+        {
+            int maxSubs = IsCompact ? Math.Min(snapshot.Subagents.Count, 3) : snapshot.Subagents.Count;
+            for (int i = 0; i < maxSubs; i++)
+            {
+                _subagents.Add(SubagentViewItem.From(snapshot.Subagents[i]));
+            }
+        }
+
+        SubagentsPanel.Visibility = _subagents.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         if (!isRunning && snapshot.Summary is not null && (snapshot.Summary.DoneItems.Count > 0 || snapshot.Summary.NotDoneItems.Count > 0))
         {
             SummaryPanel.Visibility = Visibility.Visible;
@@ -175,6 +192,14 @@ public partial class AgentTimelineControl : UserControl
 
     private void CancelRun_Click(object sender, RoutedEventArgs e) =>
         CancelRunRequested?.Invoke(this, EventArgs.Empty);
+
+    private void CancelSubagent_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string subId } && !string.IsNullOrWhiteSpace(subId))
+        {
+            CancelSubagentRequested?.Invoke(this, subId);
+        }
+    }
 
     private void Dismiss_Click(object sender, RoutedEventArgs e) =>
         Hide();
@@ -264,6 +289,48 @@ public partial class AgentTimelineControl : UserControl
                 StatusLabel: label,
                 BadgeBackground: bg,
                 BadgeForeground: fg);
+        }
+    }
+
+    public sealed record SubagentViewItem(
+        string SubagentId,
+        string Title,
+        string Summary,
+        string MetaText,
+        string StatusLabel,
+        Brush BadgeBackground,
+        Brush BadgeForeground,
+        Visibility StopButtonVisibility)
+    {
+        public static SubagentViewItem From(SubagentCardRecord record)
+        {
+            bool canStop = record.Status is SubagentStatus.Queued or SubagentStatus.Running;
+            string elapsed = canStop
+                ? (record.ElapsedMs >= 1000 ? $"{record.ElapsedMs / 1000.0:0.0}s" : "…")
+                : (record.ElapsedMs >= 1000 ? $"{record.ElapsedMs / 1000.0:0.0}s" : $"{record.ElapsedMs}ms");
+            string meta = $"{record.StepCount}/{record.MaxSteps} · {elapsed}";
+
+            (string label, Brush bg, Brush fg) = record.Status switch
+            {
+                SubagentStatus.Queued => ("In coda", UiStatusPalette.GrayBg, UiStatusPalette.GrayText),
+                SubagentStatus.Running => ("In corso", UiStatusPalette.AmberBg, UiStatusPalette.AmberText),
+                SubagentStatus.Completed => ("Fatto", UiStatusPalette.GreenBg, UiStatusPalette.GreenText),
+                SubagentStatus.Cancelled => ("Fermato", UiStatusPalette.GrayBg, UiStatusPalette.GrayText),
+                SubagentStatus.TimedOut => ("Timeout", UiStatusPalette.AmberBg, UiStatusPalette.AmberText),
+                SubagentStatus.MaxStepsReached => ("Limite passi", UiStatusPalette.AmberBg, UiStatusPalette.AmberText),
+                SubagentStatus.BlockedKillSwitch => ("Stop", UiStatusPalette.RedBg, UiStatusPalette.RedText),
+                _ => ("Errore", UiStatusPalette.RedBg, UiStatusPalette.RedText)
+            };
+
+            return new SubagentViewItem(
+                record.SubagentId,
+                record.Title,
+                record.Summary,
+                meta,
+                label,
+                bg,
+                fg,
+                canStop ? Visibility.Visible : Visibility.Collapsed);
         }
     }
 }
