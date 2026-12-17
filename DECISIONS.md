@@ -43,3 +43,6 @@ Lorenzo ha approvato il piano in FUSION_JARVIS.md: prendere idee e architettura 
 
 ## 2026-12-17 — Co-pilota sistema operativo (grill me)
 Decisioni Lorenzo: co-pilota su tutto il PC (app, file, browser, media); fa da solo, conferma solo invia/paga/elimina; wake word "Hey Grail" sempre in ascolto; icona microfono da ripristinare in chat e mini-chat widget; guarda sempre lo schermo ma si oscura/ferma su campi sensibili; lavora nel browser vero già loggato; voicechat on = voce+testo, off = solo testo, notifiche solo background/finestra chiusa; strumenti esterni solo gratuiti, scelta ad Adolf (Playwright MCP benvenuto). Fase 19 Task 38-41 dopo Task 34, prima dell'exe finale.
+
+## 2026-12-17 — Fase ottimizzazione prima della build finale
+Lorenzo ha chiesto una fase di ottimizzazione generale prima dell'exe finale, da fare a cura di Adolf Muser: risorse, memoria, CPU, chiamate REST, AI/token, tool. Fase 20 Task 42 in TASKS.md.

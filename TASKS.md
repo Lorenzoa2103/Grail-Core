@@ -82,6 +82,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [ ] 40. `todo` — Browser co-pilota: controllo del browser vero dell'utente già loggato via strumenti gratuiti valutati da Adolf (Playwright MCP/CDP), compilazione moduli con anteprima, conferma obbligatoria prima di invia/paga/elimina, niente CAPTCHA aggirati né password inserite.
 - [ ] 41. `todo` — App, file e media: comandi sistema operativo tipizzati (prossima canzone, volume, apri app/file e modificalo, finestre), UI Automation + API media Windows, fa da solo con conferma solo invia/paga/elimina, undo Task 33.
 
+## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
+- [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md.
+
 ## Fase 11 — Prodotto finale (dopo le fasi 12-18)
 - [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni.
 
