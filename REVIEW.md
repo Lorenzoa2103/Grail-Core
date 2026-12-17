@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 44 — Dashboard PC2 remoto (2026-12-17)
+- Va bene: proiezione schermo cifrata RAM-only con pausa privacy, Grail Chat e comandi in dashboard, vista PC2 responsive, STOP emergenza e disconnessione immediata, Tailscale reale con stato onesto, 285/285 .NET e 23/23 Angular riportati.
+- Da correggere: niente di bloccante. Dopo merge redeploy backend Render e dashboard Cloudflare, prova live da telefono a Lorenzo.
+- Prossimo task consigliato: Task 45 styling dashboard.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 43 — Muse comanda Grail da remoto (2026-12-17)
 - Va bene: long polling istantaneo in uscita, comandi firmati HMAC con scadenza e anti-replay persistente, 3 livelli conferma come deciso da Lorenzo, compatibilità suspend/lock, backend e dashboard aggiornati, 280/280 .NET e 19/19 Angular riportati.
 - Da correggere: niente di bloccante. Dopo merge serve redeploy backend Render e dashboard Cloudflare per prova live WhatsApp.
