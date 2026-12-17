@@ -174,6 +174,27 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Kill Switch**: pulsante in UI e hotkey globale `Ctrl+Alt+K`. Blocca subito ogni
   strumento, anche MCP e Antigravity CLI (stato condiviso tra processi). Ripristino
   solo esplicito.
+- **Osservatore PC in background (modalità JARVIS)**: controlla il PC in **sola lettura**
+  a ogni avvio di Grail e poi ogni ora (cadenza configurabile). **Osserva e avvisa, non
+  esegue mai azioni da solo**:
+  - **Salute PC**: spazio libero sui dischi (% e GB), uso della RAM, errori recenti nel
+    Registro Eventi (Application e System), aggiornamenti Windows in attesa o riavvio
+    richiesto, nuovi programmi all'avvio di Windows.
+  - **Sicurezza**: nuovi programmi installati, nuovi servizi Windows e tentativi di
+    accesso falliti ripetuti (solo se leggibili senza privilegi di amministratore).
+  - **Avvisi rari e anti-spam**: al primo avvio salva uno stato iniziale (solo impronte
+    anonime SHA-256, mai nomi file o percorsi) senza generare falsi allarmi. Lo stesso
+    problema non viene ripetuto a ogni ora: Grail ti avvisa di nuovo solo se peggiora in
+    modo significativo oppure dopo 24 ore.
+  - **Doppio canale**: notifica Windows nativa sul PC e, se il collegamento Muse/AgentLink
+    è attivo, riepilogo essenziale ad Adolf Muser (`kind: observer_alert`) con **soli valori
+    aggregati e conteggi** (mai nomi di file personali, messaggi grezzi del registro o
+    segreti).
+  - **Impostazioni**: apri **Impostazioni → 7. Osservatore PC** (o dal menu rapido della
+    rotella) per attivare/disattivare l'osservatore, scegliere i canali di avviso,
+    modificare cadenza e soglie principali, premere **Controlla ora** e leggere data ed
+    esito dell'ultimo controllo. Rispetta sempre lo Stop emergenza e registra solo
+    metadati nell'audit locale (`observer_audit_log`).
 - **Tray e hotkey**: `Ctrl+Alt+G` mostra/nasconde la finestra; menu tray con
   Apri/Nascondi, stato del Backend online, Stop emergenza/Ripristina, Esci.
   Avvio con Windows opt-in da *Impostazioni Windows* (chiave Run utente `HKCU`,

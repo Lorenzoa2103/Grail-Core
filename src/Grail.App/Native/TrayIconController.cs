@@ -103,6 +103,32 @@ public sealed class TrayIconController : IDisposable
         RefreshTooltip();
     }
 
+    /// <summary>
+    /// Shows a native Windows tray notification (rendered as a Windows toast in Action Center on Windows 10/11).
+    /// </summary>
+    public void ShowBalloonNotification(string title, string message, bool isError = false, int timeoutMs = 6000)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        string safeTitle = string.IsNullOrWhiteSpace(title) ? "Grail" : title.Trim();
+        if (safeTitle.Length > 63)
+        {
+            safeTitle = safeTitle[..63];
+        }
+
+        string safeMessage = message.Trim();
+        if (safeMessage.Length > 255)
+        {
+            safeMessage = safeMessage[..252] + "...";
+        }
+
+        WinForms.ToolTipIcon icon = isError ? WinForms.ToolTipIcon.Error : WinForms.ToolTipIcon.Warning;
+        _notifyIcon.ShowBalloonTip(Math.Clamp(timeoutMs, 1000, 15000), safeTitle, safeMessage, icon);
+    }
+
     private void RefreshTooltip()
     {
         string text = _isKillSwitchEngaged

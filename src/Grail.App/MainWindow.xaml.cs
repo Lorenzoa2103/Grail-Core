@@ -21,6 +21,7 @@ using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
+using Grail.Core.Observer;
 using Grail.Core.Policy;
 using Grail.Core.Power;
 using Grail.Core.Settings;
@@ -33,6 +34,7 @@ using Grail.Core.Voice;
 using Grail.Tools;
 using Grail.Tools.Actions;
 using Grail.Tools.Audio;
+using Grail.Tools.Observer;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Security;
@@ -58,6 +60,7 @@ public partial class MainWindow : FluentWindow
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
     private readonly PeriodicReportBackupScheduler _backupScheduler;
+    private readonly BackgroundObserverService _observerService;
     private readonly AntigravityCliService _antigravityCliService;
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
@@ -205,6 +208,25 @@ public partial class MainWindow : FluentWindow
             onToggleKillSwitch: () => Dispatcher.Invoke(ToggleKillSwitch),
             onExit: () => Dispatcher.Invoke(ExitApplication));
 
+        _observerService = new BackgroundObserverService(
+            new ObserverStore(),
+            new WindowsObserverProbe(),
+            killSwitch,
+            sharedKillSwitch: _sharedKillSwitch,
+            windowsNotifier: new TrayObserverNotifier(this, _trayIcon),
+            agentLinkSender: async (title, summary, severity, triggerSource, ct) =>
+            {
+                AgentLinkOperationResult res = await _agentLinkService.SendRedactedReportSummaryAsync(
+                    title: title,
+                    summary: summary,
+                    kind: ObserverDefaults.AgentLinkReportKind,
+                    severity: severity,
+                    triggerSource: triggerSource,
+                    cancellationToken: ct).ConfigureAwait(false);
+                return res.IsSuccess;
+            },
+            auditSink: chatStore);
+
         _voiceService = new VoiceSessionService(
             _keyStore,
             chatStore,
@@ -294,7 +316,8 @@ public partial class MainWindow : FluentWindow
             _agentLinkService,
             _onlineEndpointsStore,
             _fileNavigationService,
-            new WindowsWakeOnLanInspector());
+            new WindowsWakeOnLanInspector(),
+            _observerService);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);
@@ -313,6 +336,7 @@ public partial class MainWindow : FluentWindow
         // Avvio servizi automatici opzionali (solo-online: nessun processo locale)
         _agentLinkService.StartAutoPolling();
         _backupScheduler.RefreshSchedule();
+        _observerService.Start(runInitialCheck: true, initialDelay: TimeSpan.FromSeconds(5));
         _onlineHealthTimer.Start();
         _ = _powerService.NotifyResumedIfWasSleepingAsync();
 
@@ -357,6 +381,7 @@ public partial class MainWindow : FluentWindow
         _hotkeyManager.Dispose();
         _trayIcon.Dispose();
 
+        DisposeAsyncBestEffort(_observerService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
@@ -843,6 +868,8 @@ public partial class MainWindow : FluentWindow
         MenuAgyDot.Fill = MapHealthDot(agy.State);
         MenuAgentLinkDot.Fill = MapHealthDot(agentLink.State);
         MenuFilesDot.Fill = MapHealthDot(files.State);
+        ObserverSettings obs = _observerService.GetSettings();
+        MenuObserverDot.Fill = MapHealthDot(obs.Enabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
     }
 
     private static void ApplySidebarItemStatus(System.Windows.Controls.Button button, Ellipse dot, System.Windows.Controls.TextBlock subLabel, FeatureStatusReport report)
@@ -1075,5 +1102,11 @@ public partial class MainWindow : FluentWindow
                 return choice == System.Windows.MessageBoxResult.Yes;
             });
         }
+    }
+
+    private sealed class TrayObserverNotifier(Window owner, TrayIconController trayIcon) : IObserverNotifier
+    {
+        public void ShowNotification(string title, string message, bool isError) =>
+            owner.Dispatcher.Invoke(() => trayIcon.ShowBalloonNotification(title, message, isError));
     }
 }

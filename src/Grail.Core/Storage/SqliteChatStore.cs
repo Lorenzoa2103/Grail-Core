@@ -3,6 +3,7 @@ using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
+using Grail.Core.Observer;
 using Grail.Core.Power;
 using Grail.Core.Gemini;
 using Grail.Core.Security;
@@ -144,7 +145,7 @@ public sealed record McpAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink
 {
     private readonly string _connectionString;
 
@@ -1586,6 +1587,73 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
         return entries;
     }
 
+    public void RecordObserverAudit(
+        string triggerSource,
+        ObserverRunOutcome outcome,
+        int findingsCount,
+        int notifiedCount,
+        int suppressedCount,
+        bool windowsNotified,
+        bool agentLinkNotified,
+        string summary)
+    {
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 160).Text;
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO observer_audit_log (
+                timestamp_utc, trigger_source, outcome, findings_count, notified_count, suppressed_count,
+                windows_notified, agentlink_notified, summary)
+            VALUES ($ts, $trigger, $outcome, $findings, $notified, $suppressed, $win, $al, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$trigger", triggerSource);
+        cmd.Parameters.AddWithValue("$outcome", outcome.ToString());
+        cmd.Parameters.AddWithValue("$findings", findingsCount);
+        cmd.Parameters.AddWithValue("$notified", notifiedCount);
+        cmd.Parameters.AddWithValue("$suppressed", suppressedCount);
+        cmd.Parameters.AddWithValue("$win", windowsNotified ? 1 : 0);
+        cmd.Parameters.AddWithValue("$al", agentLinkNotified ? 1 : 0);
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ObserverAuditEntry> GetRecentObserverAuditEntries(int limit = 20)
+    {
+        var entries = new List<ObserverAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, trigger_source, outcome, findings_count, notified_count, suppressed_count,
+                   windows_notified, agentlink_notified, summary
+            FROM observer_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            ObserverRunOutcome parsedOutcome = Enum.TryParse<ObserverRunOutcome>(reader.GetString(3), out var o)
+                ? o
+                : ObserverRunOutcome.Failed;
+            entries.Add(new ObserverAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                TriggerSource: reader.GetString(2),
+                Outcome: parsedOutcome,
+                FindingsCount: reader.GetInt32(4),
+                NotifiedCount: reader.GetInt32(5),
+                SuppressedCount: reader.GetInt32(6),
+                WindowsNotified: reader.GetInt64(7) == 1,
+                AgentLinkNotified: reader.GetInt64(8) == 1,
+                Summary: reader.GetString(9)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1885,6 +1953,22 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
 
             CREATE INDEX IF NOT EXISTS idx_chat_routing_audit_log_ts
                 ON chat_routing_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS observer_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                findings_count INTEGER NOT NULL,
+                notified_count INTEGER NOT NULL,
+                suppressed_count INTEGER NOT NULL,
+                windows_notified INTEGER NOT NULL,
+                agentlink_notified INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_observer_audit_log_ts
+                ON observer_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
 
