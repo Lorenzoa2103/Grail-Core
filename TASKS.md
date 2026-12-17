@@ -74,7 +74,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 17 — Percezione e proattività
 - [x] 36. `done` — Event bus opt-in (finestra attiva, repo, mail importante, calendario, risorse), budget notifiche, briefing/promemoria/scadenze collegati ad AgentLink.
 ## Fase 18 — Autonomia sicura
-- [ ] 37. `review` — Authorization leases, regole path-scoped, coda away, configurazione parlando, autodiagnosi capacità e repair guidato.
+- [x] 37. `done` — Authorization leases, regole path-scoped, coda away, configurazione parlando, autodiagnosi capacità e repair guidato.
 
 ## Fase 19 — Co-pilota sistema operativo (grill me con Lorenzo 2026-12-17, dopo Task 34)
 - [ ] 38. `todo` — Voce sempre pronta: wake word locale gratuita "Hey Grail" sempre in ascolto (opt-in, badge microfono visibile, kill switch), ripristino icona microfono in Grail Chat e mini-chat widget, modalità voicechat on = voce+testo / off = solo testo, notifiche solo per attività background o finestra chiusa.
