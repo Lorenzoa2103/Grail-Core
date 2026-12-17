@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Grail.Core.Remote;
 using Grail.Core.Security;
 using Grail.Core.Sync;
 
@@ -152,7 +153,8 @@ public sealed class HttpAgentLinkTransport(HttpClient httpClient) : IAgentLinkTr
                 Message: "Canale istantaneo connesso.",
                 Commands: dto?.Commands ?? [],
                 Replies: dto?.Replies ?? [],
-                HttpStatusCode: statusCode);
+                HttpStatusCode: statusCode,
+                ScreenLeaseActive: dto?.ScreenLeaseActive ?? false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -179,6 +181,24 @@ public sealed class HttpAgentLinkTransport(HttpClient httpClient) : IAgentLinkTr
     {
         string path = $"/agentlink/commands/{Uri.EscapeDataString(commandId.Trim())}/result";
         return PostJsonForResourceAsync(baseUrl, path, apiKey, payload, cancellationToken);
+    }
+
+    public Task<AgentLinkOperationResult> UploadPc2ScreenFrameAsync(
+        string baseUrl,
+        string apiKey,
+        Pc2ScreenFrameUploadPayload payload,
+        CancellationToken cancellationToken = default)
+    {
+        return PostJsonForResourceAsync(baseUrl, "/api/pc2/screen/frame", apiKey, payload, cancellationToken);
+    }
+
+    public Task<AgentLinkOperationResult> SendPc2TelemetryAsync(
+        string baseUrl,
+        string apiKey,
+        Pc2TelemetryPayload payload,
+        CancellationToken cancellationToken = default)
+    {
+        return PostJsonForResourceAsync(baseUrl, "/api/pc2/telemetry", apiKey, payload, cancellationToken);
     }
 
     private async Task<AgentLinkOperationResult> PostJsonForResourceAsync<TPayload>(

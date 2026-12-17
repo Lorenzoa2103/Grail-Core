@@ -9,12 +9,17 @@
       ></span>
       <div>
         <h1 class="m-0 text-lg font-bold tracking-tight text-[var(--fg-primary)]">Grail</h1>
-        <span class="block text-xs text-[var(--fg-secondary)]">Dashboard personale · Dati protetti</span>
+        <span class="block text-xs text-[var(--fg-secondary)]">PC2 Remoto · Dati protetti</span>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <nav class="nav-tabs flex flex-wrap items-center gap-1" aria-label="Sezioni dashboard">
+        <a
+          routerLink="/pc2"
+          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
+          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
+        >PC2 Remoto</a>
         <a
           routerLink="/status"
           routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
@@ -165,11 +170,14 @@
         <button class="grail-btn grail-btn-primary" type="submit" [disabled]="checking()">
           {{ checking() ? 'Collegamento...' : 'Connetti' }}
         </button>
-        <app-hold-to-confirm-button
-          label="Disconnetti"
-          hint="Tieni premuto per 1 secondo per scollegarti e rimuovere chiave e frase segreta."
-          (confirmed)="disconnect()"
-        />
+        <button
+          class="grail-btn"
+          type="button"
+          title="Scollega subito la dashboard e rimuove chiave e frase segreta dal browser."
+          (click)="disconnect()"
+        >
+          Disconnetti ora
+        </button>
       </div>
     </form>
 

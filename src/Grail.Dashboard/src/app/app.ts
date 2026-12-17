@@ -5,7 +5,6 @@ import { BrnSeparatorImports } from '@spartan-ng/brain/separator';
 import { BackendApiService } from './services/backend-api.service';
 import { SessionConfigService } from './services/session-config.service';
 import { ThemeService } from './services/theme.service';
-import { HoldToConfirmButtonComponent } from './ui/hold-to-confirm-button.component';
 import { SquashToggleComponent } from './ui/squash-toggle.component';
 
 @Component({
@@ -18,7 +17,6 @@ import { SquashToggleComponent } from './ui/squash-toggle.component';
     RouterOutlet,
     BrnSeparatorImports,
     SquashToggleComponent,
-    HoldToConfirmButtonComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -104,6 +102,9 @@ export class App {
   }
 
   disconnect(): void {
+    if (this.session.isConfigured()) {
+      void this.api.setPc2ScreenLease(false, 10).catch(() => {});
+    }
     this.session.clearAll();
     this.urlInput.set(this.session.backendUrl());
     this.apiKeyInput.set('');
@@ -111,7 +112,7 @@ export class App {
     this.persistSessionInput.set(this.session.persistInSessionStorage());
     this.connectionBanner.set({
       kind: 'ok',
-      text: 'Disconnesso: chiave di accesso e frase segreta rimosse dal browser.',
+      text: 'Disconnesso subito: chiave di accesso, frase segreta e proiezione schermo rimosse.',
     });
   }
 }

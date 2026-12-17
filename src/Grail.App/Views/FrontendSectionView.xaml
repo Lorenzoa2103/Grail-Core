@@ -89,6 +89,67 @@
                     </DockPanel>
                 </StackPanel>
             </Border>
+
+            <!-- Dashboard PC2: Proiezione schermo cifrata (attivabile manualmente, pausa privacy Task 39) -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <Border x:Name="ScreenProjectionBadge" DockPanel.Dock="Right"
+                                CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
+                                Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                            <TextBlock x:Name="ScreenProjectionBadgeText" Text="Spenta" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <TextBlock Text="Proiezione schermo verso Dashboard PC2" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <TextBlock Text="Consenti alla tua Dashboard PC2 di vedere lo schermo del PC cifrato in RAM. Si oscura automaticamente su password, carte e codici e non salva mai screenshot su disco."
+                               FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                    <ui:ToggleSwitch x:Name="EnableScreenProjectionToggle"
+                                     Content="Consenti proiezione schermo verso Dashboard PC2 (si attiva solo quando la apri da remoto)"
+                                     Checked="EnableScreenProjectionToggle_Changed"
+                                     Unchecked="EnableScreenProjectionToggle_Changed" />
+
+                    <TextBlock x:Name="ScreenProjectionStatusText" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,8,0,0"
+                               Text="Proiezione schermo spenta (nessuno screenshot salvato su disco)." />
+                </StackPanel>
+            </Border>
+
+            <!-- Rete privata Tailscale (strumento esterno gratuito) -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <Border x:Name="TailscaleBadge" DockPanel.Dock="Right"
+                                CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
+                                Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                            <TextBlock x:Name="TailscaleBadgeText" Text="Da verificare" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <TextBlock Text="Rete privata Tailscale (accesso PC e telefono)" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <TextBlock Text="Tailscale è gratuito per uso personale e collega PC e telefono in una rete privata cifrata senza aprire porte su internet. Se non è installato, la dashboard resta comunque protetta dalla tua chiave su HTTPS."
+                               FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="CheckTailscaleButton" Content="Verifica Tailscale"
+                                   Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
+                                   Click="CheckTailscale_Click" />
+                        <ui:Button x:Name="InstallTailscaleButton" Content="Installa Tailscale (automatico)"
+                                   Appearance="Primary" Padding="12,6" Margin="0,0,8,4"
+                                   ToolTip="Avvia l'installazione ufficiale tramite winget oppure apre la pagina di download di Tailscale."
+                                   Click="InstallTailscale_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="TailscaleStatusText" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
+                               Text="Clicca 'Verifica Tailscale' per controllare lo stato reale su questo PC." />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

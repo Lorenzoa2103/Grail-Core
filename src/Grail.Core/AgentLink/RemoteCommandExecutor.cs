@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Grail.Core.Autonomy;
 using Grail.Core.Policy;
+using Grail.Core.Remote;
 using Grail.Core.Security;
 using Grail.Core.Storage;
 using Grail.Core.Tools;
@@ -26,6 +27,8 @@ public sealed class RemoteCommandExecutor
 {
     public const int MaxWhatsAppSummaryChars = 420;
     public const int MaxDashboardDetailChars = 3500;
+    public const string Pc2ChatCommandName = "pc2_chat";
+    public const string Pc2KillSwitchCommandName = "pc2_kill_switch";
     private static readonly TimeSpan MaxFutureClockSkew = TimeSpan.FromMinutes(2);
 
     private readonly ToolRegistry _toolRegistry;
@@ -34,6 +37,7 @@ public sealed class RemoteCommandExecutor
     private readonly ISafeAutonomyPolicyHook? _autonomyHook;
     private readonly Func<IEnumerable<string?>>? _activeSecretsProvider;
     private readonly TimeProvider _timeProvider;
+    private readonly Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? _remoteChatHandler;
     private readonly Lock _nonceLock = new();
     private readonly Dictionary<string, DateTimeOffset> _memoryNonces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _memoryCommandIds = new(StringComparer.Ordinal);
@@ -44,7 +48,8 @@ public sealed class RemoteCommandExecutor
         SqliteChatStore? auditStore = null,
         ISafeAutonomyPolicyHook? autonomyHook = null,
         Func<IEnumerable<string?>>? activeSecretsProvider = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? remoteChatHandler = null)
     {
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _policyEngine = policyEngine ?? throw new ArgumentNullException(nameof(policyEngine));
@@ -52,6 +57,7 @@ public sealed class RemoteCommandExecutor
         _autonomyHook = autonomyHook;
         _activeSecretsProvider = activeSecretsProvider;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _remoteChatHandler = remoteChatHandler;
     }
 
     public static RemoteConfirmationTier ClassifyConfirmationTier(IAgentTool? resolvedTool, JsonElement arguments)
@@ -234,6 +240,18 @@ public sealed class RemoteCommandExecutor
                     "Payload argomenti non di tipo oggetto JSON.",
                     stopwatch.ElapsedMilliseconds,
                     nowUtc);
+            }
+
+            // 6b. Built-in Dashboard PC2 control commands (after full KillSwitch/HMAC/device/expiry/anti-replay/secret verification).
+            if (string.Equals(safeToolName, Pc2KillSwitchCommandName, StringComparison.OrdinalIgnoreCase))
+            {
+                return ExecutePc2KillSwitch(command.Id, argsDoc.RootElement, stopwatch.ElapsedMilliseconds, nowUtc);
+            }
+
+            if (string.Equals(safeToolName, Pc2ChatCommandName, StringComparison.OrdinalIgnoreCase))
+            {
+                return await ExecutePc2ChatAsync(command.Id, argsDoc.RootElement, stopwatch, nowUtc, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             // 7. Resolve tool in fail-closed ToolRegistry.
@@ -568,6 +586,161 @@ public sealed class RemoteCommandExecutor
             TimestampUtc: nowUtc);
 
         return (payload, evt);
+    }
+
+    private (RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event) ExecutePc2KillSwitch(
+        string commandId,
+        JsonElement arguments,
+        long durationMs,
+        DateTimeOffset nowUtc)
+    {
+        bool engage = true;
+        if (arguments.TryGetProperty("engage", out JsonElement engageEl) &&
+            engageEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            engage = engageEl.GetBoolean();
+        }
+
+        if (!engage)
+        {
+            return BuildDenied(
+                commandId,
+                Pc2KillSwitchCommandName,
+                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                PolicyDecision.DeniedByPolicy,
+                "RemoteDisengageForbidden",
+                "Lo Stop emergenza può essere disattivato solo localmente sul PC.",
+                "Per sicurezza il Kill Switch può essere attivato da remoto, ma può essere disattivato solo fisicamente sul computer.",
+                durationMs,
+                nowUtc);
+        }
+
+        string reason = "Stop emergenza attivato dalla Dashboard PC2.";
+        if (arguments.TryGetProperty("reason", out JsonElement reasonEl) &&
+            reasonEl.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(reasonEl.GetString()))
+        {
+            reason = Truncate(reasonEl.GetString()!.Trim(), 120);
+        }
+
+        _policyEngine.KillSwitch.Engage();
+        return BuildOutcome(
+            commandId,
+            Pc2KillSwitchCommandName,
+            status: "completed",
+            RemoteConfirmationTier.SafeNoConfirmation,
+            PolicyDecision.Allowed,
+            "Pc2KillSwitchEngaged",
+            "Stop emergenza attivato sul PC: tutte le azioni e proiezioni sono state fermate.",
+            $"Kill Switch attivato con successo dalla Dashboard PC2 ({reason}). Per riattivare Grail, sblocca lo Stop emergenza localmente sul PC.",
+            errorCode: null,
+            durationMs,
+            nowUtc);
+    }
+
+    private async Task<(RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event)> ExecutePc2ChatAsync(
+        string commandId,
+        JsonElement arguments,
+        Stopwatch stopwatch,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        if (!arguments.TryGetProperty("message", out JsonElement msgEl) ||
+            msgEl.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(msgEl.GetString()))
+        {
+            return BuildDenied(
+                commandId,
+                Pc2ChatCommandName,
+                RemoteConfirmationTier.SafeNoConfirmation,
+                PolicyDecision.DeniedByPolicy,
+                "MissingChatMessage",
+                "Messaggio chat vuoto.",
+                "Inserisci un messaggio da inviare a Grail.",
+                stopwatch.ElapsedMilliseconds,
+                nowUtc);
+        }
+
+        string message = msgEl.GetString()!.Trim();
+        if (message.Length > 2000)
+        {
+            return BuildDenied(
+                commandId,
+                Pc2ChatCommandName,
+                RemoteConfirmationTier.SafeNoConfirmation,
+                PolicyDecision.DeniedByPolicy,
+                "ChatMessageTooLong",
+                "Messaggio troppo lungo (massimo 2000 caratteri).",
+                "Il messaggio per Grail Chat supera il limite di 2000 caratteri.",
+                stopwatch.ElapsedMilliseconds,
+                nowUtc);
+        }
+
+        if (_remoteChatHandler is null)
+        {
+            return BuildOutcome(
+                commandId,
+                Pc2ChatCommandName,
+                status: "failed",
+                RemoteConfirmationTier.SafeNoConfirmation,
+                PolicyDecision.Allowed,
+                "ChatHandlerUnavailable",
+                "Grail Chat remota non è collegata in questa sessione.",
+                "Il gestore di Grail Chat non è attivo sul PC in questo momento.",
+                errorCode: "ChatHandlerUnavailable",
+                stopwatch.ElapsedMilliseconds,
+                nowUtc);
+        }
+
+        try
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _policyEngine.KillSwitch.Token);
+            Pc2RemoteChatReply reply = await _remoteChatHandler(message, linkedCts.Token).ConfigureAwait(false);
+            string modelSuffix = string.IsNullOrWhiteSpace(reply.ModelUsed) ? string.Empty : $" [{reply.ModelUsed.Trim()}]";
+            string toolsNote = reply.ToolsExecutedCount > 0 ? $" · {reply.ToolsExecutedCount} strumenti eseguiti" : string.Empty;
+            string detail = $"{reply.ReplyText.Trim()}{(string.IsNullOrEmpty(modelSuffix) && string.IsNullOrEmpty(toolsNote) ? string.Empty : $"\n— Grail{modelSuffix}{toolsNote}")}";
+
+            return BuildOutcome(
+                commandId,
+                Pc2ChatCommandName,
+                status: reply.IsSuccess ? "completed" : "failed",
+                RemoteConfirmationTier.SafeNoConfirmation,
+                PolicyDecision.Allowed,
+                reply.IsSuccess ? "Pc2ChatCompleted" : (reply.ErrorCode ?? "Pc2ChatFailed"),
+                BuildWhatsAppSummary("Grail Chat", reply.IsSuccess, reply.ReplyText),
+                detail,
+                errorCode: reply.IsSuccess ? null : (reply.ErrorCode ?? "Pc2ChatFailed"),
+                stopwatch.ElapsedMilliseconds,
+                nowUtc);
+        }
+        catch (OperationCanceledException) when (_policyEngine.KillSwitch.IsEngaged)
+        {
+            return BuildDenied(
+                commandId,
+                Pc2ChatCommandName,
+                RemoteConfirmationTier.SafeNoConfirmation,
+                PolicyDecision.DeniedKillSwitch,
+                "KillSwitchActive",
+                "Chat remota interrotta dallo Stop emergenza.",
+                "Esecuzione Grail Chat interrotta dal Kill Switch globale.",
+                stopwatch.ElapsedMilliseconds,
+                nowUtc);
+        }
+        catch (Exception ex)
+        {
+            return BuildOutcome(
+                commandId,
+                Pc2ChatCommandName,
+                status: "failed",
+                RemoteConfirmationTier.SafeNoConfirmation,
+                PolicyDecision.Allowed,
+                "Pc2ChatException",
+                "Errore durante la risposta di Grail Chat.",
+                $"Errore Grail Chat: {ex.Message}",
+                errorCode: "Pc2ChatException",
+                stopwatch.ElapsedMilliseconds,
+                nowUtc);
+        }
     }
 
     private string RedactAllSecrets(string? text)

@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.AgentLink;
 using Grail.Core.Config;
+using Grail.Core.Integrations;
+using Grail.Core.Remote;
 
 namespace Grail.App.Views;
 
@@ -11,9 +13,13 @@ public partial class FrontendSectionView : UserControl
     private OnlineEndpointsConfigStore? _endpointsStore;
     private AgentLinkBridgeService? _agentLinkService;
     private Func<Task<OnlineBackendHealthResult>>? _checkBackendHealthAsync;
+    private Pc2ScreenProjectionService? _pc2ScreenService;
+    private TailscaleService? _tailscaleService;
+    private bool _suppressScreenToggle;
     private string? _lastError;
 
     public event EventHandler? OnlineEndpointsChanged;
+    public event EventHandler? Pc2StateChanged;
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public FrontendSectionView()
@@ -24,13 +30,21 @@ public partial class FrontendSectionView : UserControl
     public void Initialize(
         OnlineEndpointsConfigStore endpointsStore,
         AgentLinkBridgeService agentLinkService,
-        Func<Task<OnlineBackendHealthResult>> checkBackendHealthAsync)
+        Func<Task<OnlineBackendHealthResult>> checkBackendHealthAsync,
+        Pc2ScreenProjectionService? pc2ScreenService = null,
+        TailscaleService? tailscaleService = null)
     {
         _endpointsStore = endpointsStore;
         _agentLinkService = agentLinkService;
         _checkBackendHealthAsync = checkBackendHealthAsync;
+        _pc2ScreenService = pc2ScreenService;
+        _tailscaleService = tailscaleService;
 
         RefreshUiState();
+        if (_pc2ScreenService is not null)
+        {
+            UpdateScreenProjectionStatus(_pc2ScreenService.Status);
+        }
     }
 
     public void RefreshUiState()
@@ -58,6 +72,103 @@ public partial class FrontendSectionView : UserControl
         else
         {
             OnlineEndpointsStatusText.Text = result.Summary;
+        }
+    }
+
+    public void UpdateScreenProjectionStatus(Pc2ScreenProjectionStatus status)
+    {
+        _suppressScreenToggle = true;
+        try
+        {
+            EnableScreenProjectionToggle.IsChecked = status.Enabled;
+        }
+        finally
+        {
+            _suppressScreenToggle = false;
+        }
+
+        ScreenProjectionBadgeText.Text = status.State switch
+        {
+            Pc2ScreenProjectionState.Streaming => "In diretta (cifrata)",
+            Pc2ScreenProjectionState.PausedPrivacy => "Oscurata per privacy",
+            Pc2ScreenProjectionState.BlockedKillSwitch => "Stop emergenza",
+            Pc2ScreenProjectionState.StandbyWaitingViewer => "Pronta",
+            Pc2ScreenProjectionState.Error => "Errore",
+            _ => "Spenta"
+        };
+        ScreenProjectionStatusText.Text = status.Message;
+    }
+
+    public void UpdateTailscaleStatus(TailscaleStatusSnapshot status)
+    {
+        TailscaleBadgeText.Text = status.State switch
+        {
+            TailscaleConnectionState.Connected => "Connessa",
+            TailscaleConnectionState.NeedsLogin => "Accesso richiesto",
+            TailscaleConnectionState.Stopped => "Spenta",
+            TailscaleConnectionState.NotInstalled => "Non installato",
+            _ => "Non disponibile"
+        };
+        TailscaleStatusText.Text = status.Summary;
+        InstallTailscaleButton.IsEnabled = !status.IsInstalled;
+    }
+
+    private void EnableScreenProjectionToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressScreenToggle || _pc2ScreenService is null)
+        {
+            return;
+        }
+
+        bool enabled = EnableScreenProjectionToggle.IsChecked == true;
+        Pc2ScreenProjectionStatus status = _pc2ScreenService.SetEnabled(enabled);
+        UpdateScreenProjectionStatus(status);
+        Pc2StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void CheckTailscale_Click(object sender, RoutedEventArgs e)
+    {
+        if (_tailscaleService is null)
+        {
+            return;
+        }
+
+        CheckTailscaleButton.IsEnabled = false;
+        TailscaleStatusText.Text = "Controllo stato Tailscale su questo PC...";
+        try
+        {
+            TailscaleStatusSnapshot status = await _tailscaleService.CheckStatusAsync();
+            UpdateTailscaleStatus(status);
+            Pc2StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            CheckTailscaleButton.IsEnabled = true;
+        }
+    }
+
+    private async void InstallTailscale_Click(object sender, RoutedEventArgs e)
+    {
+        if (_tailscaleService is null)
+        {
+            return;
+        }
+
+        InstallTailscaleButton.IsEnabled = false;
+        CheckTailscaleButton.IsEnabled = false;
+        TailscaleStatusText.Text = "Installazione guidata Tailscale in corso...";
+        try
+        {
+            TailscaleInstallResult result = await _tailscaleService.InstallGuidedAsync();
+            TailscaleStatusText.Text = result.Message;
+            TailscaleStatusSnapshot status = await _tailscaleService.CheckStatusAsync();
+            UpdateTailscaleStatus(status);
+            Pc2StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            CheckTailscaleButton.IsEnabled = true;
+            InstallTailscaleButton.IsEnabled = _tailscaleService.LastKnownStatus?.IsInstalled != true;
         }
     }
 

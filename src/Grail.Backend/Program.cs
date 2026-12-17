@@ -56,6 +56,7 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddSingleton<ApiKeyAuthenticator>();
 builder.Services.AddSingleton<RemoteCommandSignalHub>();
+builder.Services.AddSingleton<Pc2RemoteHub>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -1185,6 +1186,7 @@ app.MapGet("/agentlink/commands/poll", async (
     HttpContext context,
     BackendSqliteStore store,
     RemoteCommandSignalHub signalHub,
+    Pc2RemoteHub pc2Hub,
     string? deviceId,
     int? waitSeconds,
     int? limit,
@@ -1250,7 +1252,9 @@ app.MapGet("/agentlink/commands/poll", async (
             cancellationToken);
     }
 
-    return Results.Ok(new RemoteLongPollResponseDto(commands, replies, DateTimeOffset.UtcNow, hasMore));
+    DateTimeOffset pollEndUtc = DateTimeOffset.UtcNow;
+    bool screenLeaseActive = pc2Hub.IsScreenLeaseActive(resolvedDeviceId, pollEndUtc);
+    return Results.Ok(new RemoteLongPollResponseDto(commands, replies, pollEndUtc, hasMore, screenLeaseActive));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.MapPost("/agentlink/commands/{id}/result", async (
@@ -1450,6 +1454,575 @@ app.MapGet("/agentlink/remote/status", async (
         presence.LastCommandUtc,
         pendingCount,
         recent));
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+// --- Dashboard PC2 Remoto API (Task 44 — Client role, zero cleartext screen storage, RAM-only relay) ---
+
+app.MapGet("/api/pc2/overview", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    Pc2RemoteHub pc2Hub,
+    string? deviceId,
+    int? limit,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required for PC2 overview.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(deviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    var deviceStatus = await store.GetDeviceStatusAsync(resolvedDeviceId, cancellationToken);
+    var presence = signalHub.GetPresence(resolvedDeviceId, nowUtc);
+    var pendingCount = await store.CountPendingRemoteCommandsAsync(resolvedDeviceId, cancellationToken);
+    var recent = await store.ListRecentRemoteCommandsAsync(resolvedDeviceId, Math.Clamp(limit ?? 20, 1, 50), cancellationToken);
+    var reports = await store.ListEncryptedReportsAsync(resolvedDeviceId, 1, cancellationToken);
+    var telemetry = pc2Hub.GetTelemetry(resolvedDeviceId);
+    var screenStatus = pc2Hub.GetScreenStatus(resolvedDeviceId, nowUtc);
+
+    var remoteStatus = new RemoteChannelStatusDto(
+        resolvedDeviceId,
+        presence.IsConnected,
+        presence.ActivePollers,
+        presence.LastPollUtc,
+        presence.LastCommandUtc,
+        pendingCount,
+        recent);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/overview",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "pc2_overview_read",
+        $"PC2 overview device={resolvedDeviceId} connected={presence.IsConnected} screen_lease={screenStatus.LeaseActive}.",
+        cancellationToken);
+
+    return Results.Ok(new Pc2OverviewDto(
+        resolvedDeviceId,
+        nowUtc,
+        deviceStatus,
+        remoteStatus,
+        telemetry,
+        screenStatus,
+        reports.FirstOrDefault()));
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/api/pc2/telemetry", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    Pc2RemoteHub pc2Hub,
+    Pc2TelemetryDto? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to update PC2 telemetry.", cancellationToken);
+    }
+
+    if (request is null)
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_request", "Telemetry payload is required.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(
+        request.ObserverSummary,
+        request.PerceptionSummary,
+        request.EyesState,
+        request.EyesPrivacyReason,
+        request.TailscaleState,
+        request.TailscaleSummary);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var netCheck = PayloadSecurityGuard.ValidateNoNetworkIdentifiers(
+        request.ObserverSummary,
+        request.PerceptionSummary,
+        request.TailscaleSummary);
+    if (!netCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, netCheck.ErrorCode!, netCheck.ErrorMessage!, cancellationToken);
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    var stored = pc2Hub.StoreTelemetry(resolvedDeviceId, request, nowUtc);
+    await store.TouchDeviceContactAsync(resolvedDeviceId, nowUtc, cancellationToken);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/telemetry",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "pc2_telemetry_updated",
+        $"Telemetry device={resolvedDeviceId} eyes={stored.EyesState} tailscale={stored.TailscaleState} ks={stored.KillSwitchEngaged}.",
+        cancellationToken);
+
+    return Results.Ok(stored);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/api/pc2/screen/lease", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    Pc2RemoteHub pc2Hub,
+    Pc2ScreenLeaseRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to manage PC2 screen lease.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request?.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    bool active = request?.Active ?? false;
+    int leaseSeconds = Math.Clamp(request?.LeaseSeconds ?? 45, 10, Pc2RemoteHub.MaxLeaseSeconds);
+
+    Pc2ScreenStatusDto status = pc2Hub.SetScreenLease(resolvedDeviceId, active, leaseSeconds, nowUtc);
+    // Wake the PC long-poll loop immediately so screen projection starts or stops right away.
+    signalHub.NotifyDevice(resolvedDeviceId, nowUtc);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/screen/lease",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        active ? "pc2_screen_lease_started" : "pc2_screen_lease_stopped",
+        $"Screen lease device={resolvedDeviceId} active={active}.",
+        cancellationToken);
+
+    return Results.Ok(status);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/api/pc2/screen/frame", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    Pc2RemoteHub pc2Hub,
+    Pc2ScreenFrameDto? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to upload encrypted screen frame.", cancellationToken);
+    }
+
+    if (request is null)
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_request", "Screen frame payload is required.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(
+        request.ActiveWindowTitle,
+        request.PrivacyReason);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    if (!request.PrivacyPaused)
+    {
+        if (!string.Equals(request.Algorithm, Grail.Core.Remote.Pc2ScreenCrypto.CipherAlgorithm, StringComparison.Ordinal))
+        {
+            return await BadRequestAsync(context, store, caller, "invalid_cipher", "Only AES-256-GCM encrypted screen frames are accepted.", cancellationToken);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NonceBase64) ||
+            string.IsNullOrWhiteSpace(request.CiphertextBase64) ||
+            string.IsNullOrWhiteSpace(request.TagBase64))
+        {
+            return await BadRequestAsync(context, store, caller, "missing_cipher_fields", "Encrypted screen frame requires nonce_base64, ciphertext_base64, and tag_base64.", cancellationToken);
+        }
+
+        try
+        {
+            byte[] nonce = Convert.FromBase64String(request.NonceBase64);
+            byte[] tag = Convert.FromBase64String(request.TagBase64);
+            byte[] cipher = Convert.FromBase64String(request.CiphertextBase64);
+            if (nonce.Length != Grail.Core.Remote.Pc2ScreenCrypto.NonceSizeBytes ||
+                tag.Length != Grail.Core.Remote.Pc2ScreenCrypto.TagSizeBytes ||
+                cipher.Length == 0 ||
+                cipher.Length > PayloadSecurityGuard.MaxCiphertextBytes)
+            {
+                return await BadRequestAsync(context, store, caller, "invalid_cipher_sizes", "Invalid encrypted screen frame sizes.", cancellationToken);
+            }
+        }
+        catch (FormatException)
+        {
+            return await BadRequestAsync(context, store, caller, "invalid_base64", "Invalid Base64 in encrypted screen frame.", cancellationToken);
+        }
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    Pc2ScreenStatusDto status = pc2Hub.StoreEncryptedFrame(resolvedDeviceId, request with { DeviceId = resolvedDeviceId }, nowUtc);
+
+    return Results.Ok(status);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/api/pc2/screen/frame", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    Pc2RemoteHub pc2Hub,
+    string? deviceId,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to view encrypted screen frame.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(deviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    Pc2ScreenFrameResponseDto response = pc2Hub.GetLatestFrame(resolvedDeviceId, DateTimeOffset.UtcNow);
+    return Results.Ok(response);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/api/pc2/commands", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    ApiKeyAuthenticator authenticator,
+    RemoteCommandSignalHub signalHub,
+    Pc2CommandRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to enqueue PC2 commands.", cancellationToken);
+    }
+
+    if (authenticator.CommandSigningKey is null)
+    {
+        return await BadRequestAsync(context, store, caller, "signing_key_unavailable", "Backend signing key is not configured.", cancellationToken);
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.ToolName))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_request", "tool_name is required.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var toolName = request.ToolName.Trim().ToLowerInvariant();
+    if (!Regex.IsMatch(toolName, @"^[a-z][a-z0-9_]{1,63}$", RegexOptions.CultureInvariant))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_tool_name", "tool_name must be a valid snake_case identifier.", cancellationToken);
+    }
+
+    string argumentsJson = "{}";
+    if (request.Arguments.HasValue && request.Arguments.Value.ValueKind != JsonValueKind.Null && request.Arguments.Value.ValueKind != JsonValueKind.Undefined)
+    {
+        if (request.Arguments.Value.ValueKind != JsonValueKind.Object)
+        {
+            return await BadRequestAsync(context, store, caller, "invalid_arguments", "arguments must be a JSON object.", cancellationToken);
+        }
+
+        argumentsJson = request.Arguments.Value.GetRawText();
+        if (Encoding.UTF8.GetByteCount(argumentsJson) > 8192)
+        {
+            return await BadRequestAsync(context, store, caller, "arguments_too_large", "arguments JSON exceeds 8 KB limit.", cancellationToken);
+        }
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(toolName, argumentsJson, request.Reason);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    DateTimeOffset expiresUtc = nowUtc.AddSeconds(120);
+    string commandId = Guid.NewGuid().ToString("N");
+    string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+    string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
+    bool confirmed = request.DashboardConfirmed ?? false;
+    string? confirmRef = confirmed ? $"dashboard:{nowUtc:yyyyMMddHHmmss}" : null;
+
+    string signature = RemoteCommandSigner.ComputeSignature(
+        authenticator.CommandSigningKey,
+        commandId,
+        resolvedDeviceId,
+        toolName,
+        argsSha256,
+        nonce,
+        nowUtc,
+        expiresUtc,
+        confirmed);
+
+    RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
+        commandId,
+        resolvedDeviceId,
+        toolName,
+        argumentsJson,
+        argsSha256,
+        nonce,
+        signature,
+        confirmed,
+        confirmRef,
+        caller.KeyId,
+        nowUtc,
+        expiresUtc,
+        cancellationToken);
+
+    signalHub.NotifyDevice(resolvedDeviceId, nowUtc);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/commands",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status201Created,
+        "pc2_command_enqueued",
+        $"PC2 command id={created.Id} tool={created.ToolName} device={created.DeviceId} confirmed={confirmed}.",
+        cancellationToken);
+
+    int clampedWait = Math.Clamp(request.WaitSeconds ?? 0, 0, 25);
+    if (clampedWait > 0)
+    {
+        await signalHub.WaitForCommandCompletedAsync(created.Id, TimeSpan.FromSeconds(clampedWait), cancellationToken);
+        created = await store.GetRemoteCommandByIdAsync(created.Id, cancellationToken) ?? created;
+    }
+
+    return Results.Created($"/agentlink/commands/{created.Id}", created);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/api/pc2/chat", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    ApiKeyAuthenticator authenticator,
+    RemoteCommandSignalHub signalHub,
+    Pc2ChatRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required for PC2 chat.", cancellationToken);
+    }
+
+    if (authenticator.CommandSigningKey is null)
+    {
+        return await BadRequestAsync(context, store, caller, "signing_key_unavailable", "Backend signing key is not configured.", cancellationToken);
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.Message))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_request", "message is required.", cancellationToken);
+    }
+
+    string trimmedMessage = request.Message.Trim();
+    if (trimmedMessage.Length > 2000)
+    {
+        return await BadRequestAsync(context, store, caller, "message_too_long", "message must be <= 2000 characters.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(trimmedMessage);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    string argumentsJson = JsonSerializer.Serialize(new { message = trimmedMessage });
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    DateTimeOffset expiresUtc = nowUtc.AddSeconds(180);
+    string commandId = Guid.NewGuid().ToString("N");
+    string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+    string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
+
+    string signature = RemoteCommandSigner.ComputeSignature(
+        authenticator.CommandSigningKey,
+        commandId,
+        resolvedDeviceId,
+        RemoteCommandExecutor.Pc2ChatCommandName,
+        argsSha256,
+        nonce,
+        nowUtc,
+        expiresUtc,
+        whatsAppConfirmed: false);
+
+    RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
+        commandId,
+        resolvedDeviceId,
+        RemoteCommandExecutor.Pc2ChatCommandName,
+        argumentsJson,
+        argsSha256,
+        nonce,
+        signature,
+        false,
+        null,
+        caller.KeyId,
+        nowUtc,
+        expiresUtc,
+        cancellationToken);
+
+    signalHub.NotifyDevice(resolvedDeviceId, nowUtc);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/chat",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status201Created,
+        "pc2_chat_enqueued",
+        $"PC2 chat id={created.Id} device={resolvedDeviceId} chars={trimmedMessage.Length}.",
+        cancellationToken);
+
+    int clampedWait = Math.Clamp(request.WaitSeconds ?? 20, 0, 25);
+    if (clampedWait > 0)
+    {
+        await signalHub.WaitForCommandCompletedAsync(created.Id, TimeSpan.FromSeconds(clampedWait), cancellationToken);
+        created = await store.GetRemoteCommandByIdAsync(created.Id, cancellationToken) ?? created;
+    }
+
+    return Results.Created($"/agentlink/commands/{created.Id}", created);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/api/pc2/killswitch", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    ApiKeyAuthenticator authenticator,
+    RemoteCommandSignalHub signalHub,
+    Pc2RemoteHub pc2Hub,
+    Pc2KillSwitchRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to engage Kill Switch.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request?.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    string reason = string.IsNullOrWhiteSpace(request?.Reason)
+        ? "Stop emergenza richiesto dalla Dashboard PC2"
+        : request.Reason.Trim();
+    if (reason.Length > 120)
+    {
+        reason = reason[..120];
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(reason);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    pc2Hub.EngageKillSwitch(resolvedDeviceId, nowUtc);
+
+    RemoteCommandRecordDto? created = null;
+    if (authenticator.CommandSigningKey is not null)
+    {
+        string argumentsJson = JsonSerializer.Serialize(new { engage = true, reason });
+        DateTimeOffset expiresUtc = nowUtc.AddSeconds(120);
+        string commandId = Guid.NewGuid().ToString("N");
+        string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
+        string signature = RemoteCommandSigner.ComputeSignature(
+            authenticator.CommandSigningKey,
+            commandId,
+            resolvedDeviceId,
+            RemoteCommandExecutor.Pc2KillSwitchCommandName,
+            argsSha256,
+            nonce,
+            nowUtc,
+            expiresUtc,
+            whatsAppConfirmed: false);
+
+        created = await store.CreateRemoteCommandAsync(
+            commandId,
+            resolvedDeviceId,
+            RemoteCommandExecutor.Pc2KillSwitchCommandName,
+            argumentsJson,
+            argsSha256,
+            nonce,
+            signature,
+            false,
+            null,
+            caller.KeyId,
+            nowUtc,
+            expiresUtc,
+            cancellationToken);
+    }
+
+    signalHub.NotifyDevice(resolvedDeviceId, nowUtc);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/killswitch",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "pc2_killswitch_engaged",
+        $"PC2 Kill Switch engaged for device={resolvedDeviceId}.",
+        cancellationToken);
+
+    return Results.Ok(new Pc2KillSwitchResponseDto(
+        resolvedDeviceId,
+        KillSwitchRequested: true,
+        ScreenCleared: true,
+        Command: created,
+        Message: "Stop emergenza inviato al PC e proiezione schermo azzerata."));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.Run();
