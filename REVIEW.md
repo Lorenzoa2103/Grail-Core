@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 38 — Voce sempre pronta (2026-12-17)
+- Va bene: wake word locale opt-in, badge microfono sempre visibile, icona ripristinata in chat e mini-chat, voicechat voce+testo o solo testo, notifiche senza doppioni, CPU misurata bassissima, degrado onesto a Windows SAPI senza openWakeWord installato, 252/252 test riportati.
+- Da correggere: niente di bloccante. Installazione openWakeWord automatica da pulsante nella build finale open source. Prova live a Lorenzo.
+- Prossimo task consigliato: Task 39 occhi co-pilota.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 37 — Autonomia sicura (2026-12-17)
 - Va bene: permessi a tempo max 24h mai permanenti, regole cartella restrittive, coda assenza con blocco invii/pagamenti/eliminazioni, configurazione parlando con anteprima e conferma, autodiagnosi 7 capacità, 242/242 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo.
