@@ -63,7 +63,8 @@ l'app è ancora viva in tray: chiudila da lì o con
   in SQLite locale. Prova automaticamente i modelli gratuiti in cascata:
   **Groq (`openai/gpt-oss-120b`) → `gemini-3.8-flash` → `gemini-3.5-flash-lite`**.
   In caso di errore o quota esaurita (HTTP 429) scende automaticamente al modello
-  successivo. Ogni risposta mostra un'etichetta discreta con il modello esatto che ha
+  successivo. Ogni risposta è formattata automaticamente (titoli, grassetto, elenchi,
+  blocchi codice e tabelle) e mostra un'etichetta discreta con il modello esatto che ha
   risposto. Tutti i modelli della scala usano lo stesso registro chiuso di strumenti PC,
   la stessa policy, le conferme locali con default "No" e lo Stop emergenza.
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
@@ -112,9 +113,14 @@ l'app è ancora viva in tray: chiudila da lì o con
   sola passphrase e controlla integrità e hash chain. Senza snapshot locale la sync
   resta vuota: genera prima lo snapshot.
 - **Ponte AgentLink (opt-in)**: vedi sezione 4.
-- **Antigravity CLI `agy` (opt-in)**: expander dedicato, allowlist vuote di default:
-  devi indicare eseguibile e workspace consentiti. Ogni avvio richiede conferma
-  locale, timeout con kill dell'albero processi, output redatto.
+- **Antigravity CLI `agy` (opt-in)**: scheda dedicata e invocabile da Grail Chat,
+  allowlist vuote di default: indichi eseguibile, cartelle progetto consentite e
+  (consigliato) una **cartella dedicata per la chat** piccola e veloce
+  (`%LOCALAPPDATA%\Grail\agy-chat-workspace`). Di default le domande usano la modalità
+  `plan` (solo lettura), mentre `accept-edits` è usato solo per modifiche codice. Ogni
+  avvio richiede conferma locale, mostra output/stato in tempo reale con pulsante
+  **Annulla** (chiusura pulita dell'albero processi), timeout configurabile (5-600s) e
+  output redatto.
 - **Impostazioni Windows reversibili**: lista chiusa di
   impostazioni HKCU (tema app/sistema, trasparenza, estensioni file, file nascosti,
   allineamento taskbar, notifiche toast), valore precedente salvato prima della

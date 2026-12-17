@@ -272,6 +272,21 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Text="Cartella dedicata per le richieste da Grail Chat (piccola e veloce, consigliata):" FontSize="11.5"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="AgyChatWorkspaceBox" Grid.Column="0" Height="32" Padding="8,4"
+                                     ToolTip="Cartella leggera usata di default quando invochi AGY da Grail Chat senza specificare un progetto." />
+                            <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
+                                       ToolTip="Crea e seleziona una cartella dedicata alle richieste AGY da chat."
+                                       Click="CreateDefaultChatWorkspace_Click" />
+                        </Grid>
+
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

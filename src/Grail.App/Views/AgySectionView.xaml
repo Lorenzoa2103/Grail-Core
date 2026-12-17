@@ -42,18 +42,26 @@
                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
                         <TextBlock Text="Tipo di richiesta:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <ComboBox x:Name="AgyModeComboBox" Width="210" Height="32" SelectedIndex="0" Margin="0,0,10,0"
-                                  ToolTip="Scegli se chiedere una modifica di codice oppure una semplice domanda.">
-                            <ComboBoxItem Content="Codice (scrivi o modifica)" Tag="code" />
-                            <ComboBoxItem Content="Domanda (solo risposta)" Tag="ask" />
+                        <ComboBox x:Name="AgyModeComboBox" Width="255" Height="32" SelectedIndex="0" Margin="0,0,10,0"
+                                  ToolTip="Usa Domanda (plan) per analisi senza modifiche ai file, oppure Codice (accept-edits) per scrivere o modificare codice.">
+                            <ComboBoxItem Content="Domanda / analisi (solo lettura, plan)" Tag="ask" />
+                            <ComboBoxItem Content="Codice (scrivi o modifica, accept-edits)" Tag="code" />
                         </ComboBox>
                         <ui:Button x:Name="RunAgyTaskButton"
                                    Content="Avvia AGY (chiede conferma)"
                                    Appearance="Primary"
                                    Icon="{ui:SymbolIcon Play20}"
                                    Padding="14,6"
+                                   Margin="0,0,8,0"
                                    ToolTip="Chiede la tua conferma esplicita e poi avvia AGY nella cartella autorizzata."
                                    Click="RunAgyTask_Click" />
+                        <ui:Button x:Name="CancelAgyTaskButton"
+                                   Content="Annulla"
+                                   Appearance="Danger"
+                                   Visibility="Collapsed"
+                                   Padding="14,6"
+                                   ToolTip="Interrompe subito l'esecuzione di AGY in corso e chiude il processo."
+                                   Click="CancelAgyTask_Click" />
                     </WrapPanel>
 
                     <!-- Skeleton animato durante l'attesa di risposta AGY -->
@@ -103,6 +111,21 @@
                             <TextBox x:Name="AgyTimeoutTextBox" Height="32" Padding="8,4" Text="120"
                                      ToolTip="Dopo quanti secondi interrompere automaticamente il lavoro se non termina." />
                         </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Cartella dedicata per le richieste da Grail Chat (piccola e veloce, usata se non indichi un progetto):" FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="AgyChatWorkspaceTextBox" Grid.Column="0" Height="32" Padding="8,4"
+                                 ToolTip="Cartella leggera e isolata usata di default quando chiedi qualcosa ad AGY da Grail Chat." />
+                        <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
+                                   ToolTip="Crea e seleziona una cartella piccola dedicata alle richieste AGY da chat."
+                                   Click="UseDefaultChatWorkspace_Click" />
                     </Grid>
 
                     <TextBlock Text="Cartelle di progetto autorizzate (una cartella completa per riga):" FontSize="11.5"

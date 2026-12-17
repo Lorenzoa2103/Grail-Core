@@ -107,17 +107,30 @@ public sealed class AntigravityCliConfigStore
             AntigravityCliDefaults.MinOutputChars,
             AntigravityCliDefaults.MaxOutputChars);
 
+        string chatDefault = (settings.ChatDefaultWorkspace ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(chatDefault) && seen.Add(chatDefault))
+        {
+            workspaces.Add(chatDefault);
+        }
+
         return new AntigravityCliSettings(
             Enabled: settings.Enabled,
             ExecutablePath: executable,
             AllowedWorkspaces: workspaces,
             DefaultTimeoutSeconds: timeout,
-            MaxOutputChars: maxChars);
+            MaxOutputChars: maxChars,
+            ChatDefaultWorkspace: string.IsNullOrEmpty(chatDefault) ? null : chatDefault);
     }
 
     public static string GetDefaultConfigPath()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(localAppData, "Grail", "antigravity_cli_config.json");
+    }
+
+    public static string GetDefaultChatWorkspacePath()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(localAppData, "Grail", "agy-chat-workspace");
     }
 }

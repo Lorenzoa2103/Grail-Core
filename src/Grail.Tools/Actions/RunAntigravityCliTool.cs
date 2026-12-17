@@ -25,7 +25,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
 
         Definition = new ToolDefinition(
             Name: AntigravityCliService.ToolName,
-            Description: "Invoca Antigravity CLI (agy) quando l'utente in chat chiede di scrivere, creare, modificare, correggere o analizzare codice in un progetto. Se 'workspace' non è indicato, usa automaticamente la prima cartella workspace autorizzata configurata. Richiede sempre conferma locale tramite policy engine.",
+            Description: "Invoca Antigravity CLI (agy) quando l'utente in chat chiede di scrivere, creare, modificare, correggere o analizzare codice. Se 'workspace' è omesso, usa automaticamente il workspace dedicato alla chat (o il primo workspace autorizzato). Usa mode='ask' (modalità plan, solo lettura) per domande/analisi (default) e mode='code' (modalità accept-edits) solo per modifiche esplicite al codice. Richiede sempre conferma locale tramite policy engine.",
             RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
             ParametersSchema: ToolArgumentParser.ParseSchema("""
                 {
@@ -37,7 +37,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
                     },
                     "workspace": {
                       "type": "string",
-                      "description": "Percorso assoluto opzionale della cartella di progetto configurata in allowlist. Se omesso, usa automaticamente il primo workspace autorizzato."
+                      "description": "Percorso assoluto opzionale della cartella di progetto configurata in allowlist. Se omesso, usa automaticamente il workspace dedicato alla chat."
                     },
                     "subdirectory": {
                       "type": "string",
@@ -46,7 +46,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
                     "mode": {
                       "type": "string",
                       "enum": ["ask", "code"],
-                      "description": "Modalità di esecuzione tipizzata: 'ask' (analisi/domanda) o 'code' (compito di codice, default)."
+                      "description": "Modalità tipizzata: 'ask' (plan, solo domande/analisi senza modifiche, default) o 'code' (accept-edits, solo per modifiche codice)."
                     },
                     "timeout_seconds": {
                       "type": "integer",
@@ -80,7 +80,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
 
         if (string.IsNullOrWhiteSpace(workspace))
         {
-            workspace = _service.LoadSettings().EffectiveAllowedWorkspaces.FirstOrDefault() ?? string.Empty;
+            workspace = AntigravityCliService.ResolveChatWorkspace(_service.LoadSettings());
         }
 
         if (string.IsNullOrWhiteSpace(workspace))
@@ -109,7 +109,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
         if (!ToolArgumentParser.TryGetAllowedString(
                 arguments,
                 "mode",
-                "code",
+                "ask",
                 AllowedModes,
                 out string modeRaw,
                 out string? modeErr))
@@ -160,6 +160,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
             exit_code = result.ExitCode,
             workspace = result.WorkspaceName,
             mode = modeRaw,
+            cli_mode = mode == AntigravityTaskMode.Ask ? "plan" : "accept-edits",
             duration_ms = result.DurationMs,
             was_truncated = result.WasTruncated,
             output_length = result.OriginalOutputLength,

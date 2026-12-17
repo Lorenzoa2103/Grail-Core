@@ -203,8 +203,8 @@
                                             </Border>
                                         </StackPanel>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <controls:MarkdownMessageView Markdown="{Binding Content}"
+                                                                  RenderMarkdown="{Binding RenderMarkdown}" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -212,12 +212,55 @@
                 </ListBox>
             </Border>
 
-            <!-- Skeleton animato di attesa risposta (inline, mai bloccante a tutto schermo) -->
-            <controls:SkeletonPlaceholder x:Name="ChatResponseSkeleton"
-                                          Grid.Row="3"
-                                          Margin="0,8,0,0"
-                                          Caption="Grail sta preparando la risposta..."
-                                          Visibility="Collapsed" />
+            <!-- Progresso live AGY (con pulsante annulla) + skeleton animato di attesa risposta -->
+            <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                <Border x:Name="AgyProgressBanner"
+                        Visibility="Collapsed"
+                        CornerRadius="9"
+                        Padding="12,9"
+                        Margin="0,0,0,8"
+                        Background="{DynamicResource GrailAccentSoftBrush}"
+                        BorderBrush="{DynamicResource GrailCardHighlightBorderBrush}"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:Button x:Name="CancelAgyButton"
+                                       DockPanel.Dock="Right"
+                                       Content="Annulla AGY"
+                                       Appearance="Danger"
+                                       Padding="10,4"
+                                       FontSize="12"
+                                       Margin="10,0,0,0"
+                                       ToolTip="Interrompe subito l'esecuzione di AGY in corso e chiude il processo."
+                                       Click="CancelAgy_Click" />
+                            <TextBlock x:Name="AgyProgressStatusText"
+                                       Text="AGY sta lavorando..."
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox x:Name="AgyProgressOutputBox"
+                                 Visibility="Collapsed"
+                                 IsReadOnly="True"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 FontFamily="Consolas, Cascadia Mono, Courier New"
+                                 FontSize="11.5"
+                                 MaxHeight="110"
+                                 Margin="0,6,0,0"
+                                 Padding="2"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <controls:SkeletonPlaceholder x:Name="ChatResponseSkeleton"
+                                              Caption="Grail sta preparando la risposta..."
+                                              Visibility="Collapsed" />
+            </StackPanel>
 
             <!-- Barra invio messaggio -->
             <Grid Grid.Row="4" Margin="0,10,0,6">
