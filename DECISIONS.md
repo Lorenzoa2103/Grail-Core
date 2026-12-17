@@ -46,3 +46,6 @@ Decisioni Lorenzo: co-pilota su tutto il PC (app, file, browser, media); fa da s
 
 ## 2026-12-17 — Fase ottimizzazione prima della build finale
 Lorenzo ha chiesto una fase di ottimizzazione generale prima dell'exe finale, da fare a cura di Adolf Muser: risorse, memoria, CPU, chiamate REST, AI/token, tool. Fase 20 Task 42 in TASKS.md.
+
+## 2026-12-17 — Muse comanda Grail da remoto + dashboard PC2 (grill me)
+Decisioni Lorenzo: Adolf/Muse comanda da remoto tutti i tool Grail via long polling istantaneo AgentLink; sicure senza conferma, rischiose conferma WhatsApp, irreversibili SO/file solo conferma locale PC; dashboard trasformata in PC2 remoto (proiezione schermo, Grail, status, report), esito breve WhatsApp e dettaglio dashboard; poi fase styling dashboard dedicata. Regola fissa: ottimizzazione sempre penultima, build finale e deployment ultimi.

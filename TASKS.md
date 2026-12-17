@@ -82,6 +82,13 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [ ] 40. `todo` — Browser co-pilota: controllo del browser vero dell'utente già loggato via strumenti gratuiti valutati da Adolf (Playwright MCP/CDP), compilazione moduli con anteprima, conferma obbligatoria prima di invia/paga/elimina, niente CAPTCHA aggirati né password inserite.
 - [ ] 41. `todo` — App, file e media: comandi sistema operativo tipizzati (prossima canzone, volume, apri app/file e modificalo, finestre), UI Automation + API media Windows, fa da solo con conferma solo invia/paga/elimina, undo Task 33.
 
+## Fase 21 — Muse comanda Grail da remoto (grill me 2026-12-17)
+- [ ] 43. `todo` — Canale AgentLink istantaneo via long polling (connessione in uscita dal PC, nessuna porta aperta, comandi firmati/cifrati, scadenza e anti-replay): Adolf/Muse comanda da remoto TUTTI i tool Grail; azioni sicure senza conferma, rischiose con conferma Lorenzo su WhatsApp, irreversibili su SO/file system solo con conferma locale sul PC; policy locale fail-closed, kill switch, audit metadati, esito breve WhatsApp e dettaglio dashboard.
+## Fase 22 — Dashboard PC2 remoto
+- [ ] 44. `todo` — Dashboard diventa PC remoto: proiezione schermo, chat/comandi Grail, status PC, report, timeline azioni remote e conferme, tutto cifrato e protetto da chiave, campi sensibili oscurati.
+## Fase 23 — Styling dashboard
+- [ ] 45. `todo` — Fase styling dedicata dashboard con librerie esterne gratuite o design curato equivalente: bella, fluida, coerente con identità Grail/JARVIS, tema chiaro/scuro, responsive telefono e desktop.
+
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
 - [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md.
 
