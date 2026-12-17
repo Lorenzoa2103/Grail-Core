@@ -10,6 +10,7 @@ using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
+using Grail.Core.Observer;
 using Grail.Core.Power;
 using Grail.Core.Sync;
 
@@ -27,6 +28,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private OnlineEndpointsConfigStore? _onlineEndpointsStore;
     private FileNavigationService? _fileNavigationService;
     private IWakeOnLanInspector? _wolInspector;
+    private BackgroundObserverService? _observerService;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -53,7 +55,8 @@ public partial class GuidedSettingsSectionView : UserControl
         AgentLinkBridgeService agentLinkService,
         OnlineEndpointsConfigStore onlineEndpointsStore,
         FileNavigationService fileNavigationService,
-        IWakeOnLanInspector? wolInspector = null)
+        IWakeOnLanInspector? wolInspector = null,
+        BackgroundObserverService? observerService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -65,6 +68,12 @@ public partial class GuidedSettingsSectionView : UserControl
         _onlineEndpointsStore = onlineEndpointsStore;
         _fileNavigationService = fileNavigationService;
         _wolInspector = wolInspector;
+        _observerService = observerService;
+        if (_observerService is not null)
+        {
+            _observerService.CheckCompleted += (_, result) =>
+                Dispatcher.Invoke(() => UpdateObserverLastCheckDisplay(result));
+        }
 
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         RefreshAllFields(prefillDetectedValues: true);
@@ -80,6 +89,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "agentlink" => AgentLinkTab,
             "files" => FilesTab,
             "wol" => WolTab,
+            "observer" => ObserverTab,
             _ => GeminiTab
         };
     }
@@ -168,6 +178,7 @@ public partial class GuidedSettingsSectionView : UserControl
         }
 
         RefreshWolInfo();
+        RefreshObserverInfo();
     }
 
     // --- 1A) Groq API ---
@@ -912,6 +923,135 @@ public partial class GuidedSettingsSectionView : UserControl
         catch (Exception ex)
         {
             WolFeedbackText.Text = $"Impossibile copiare negli appunti: {ex.Message}";
+        }
+    }
+
+    private void RefreshObserverInfo()
+    {
+        if (_observerService is null)
+        {
+            return;
+        }
+
+        ObserverSettings s = _observerService.GetSettings();
+        ObserverEnabledToggle.IsChecked = s.Enabled;
+        ObserverNotifyWindowsToggle.IsChecked = s.NotifyWindows;
+        ObserverNotifyAgentLinkToggle.IsChecked = s.NotifyAgentLink;
+        ObserverIntervalMinutesBox.Text = s.IntervalMinutes.ToString(CultureInfo.InvariantCulture);
+        ObserverDiskPercentBox.Text = s.DiskFreePercentThreshold.ToString(CultureInfo.InvariantCulture);
+        ObserverDiskGbBox.Text = s.DiskFreeGbThreshold.ToString(CultureInfo.InvariantCulture);
+        ObserverRamPercentBox.Text = s.RamUsedPercentThreshold.ToString(CultureInfo.InvariantCulture);
+        ObserverEventErrorsBox.Text = s.EventLogErrorsThreshold.ToString(CultureInfo.InvariantCulture);
+        ObserverFailedLoginsBox.Text = s.FailedLoginsThreshold.ToString(CultureInfo.InvariantCulture);
+
+        if (_observerService.LastResult is not null)
+        {
+            UpdateObserverLastCheckDisplay(_observerService.LastResult);
+            return;
+        }
+
+        ObserverState state = _observerService.GetState();
+        if (state.LastCheckUtc.HasValue)
+        {
+            string localTime = state.LastCheckUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+            ObserverLastCheckText.Text = $"{localTime} — {FormatObserverOutcome(state.LastOutcome)}";
+            ObserverLastSummaryText.Text = state.LastSummary ?? string.Empty;
+        }
+        else
+        {
+            ObserverLastCheckText.Text = "Nessun controllo ancora eseguito.";
+            ObserverLastSummaryText.Text = string.Empty;
+        }
+    }
+
+    private void UpdateObserverLastCheckDisplay(ObserverRunResult result)
+    {
+        string localTime = result.CompletedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        ObserverLastCheckText.Text = $"{localTime} — {FormatObserverOutcome(result.Outcome.ToString())}";
+        ObserverLastSummaryText.Text = result.Message;
+    }
+
+    private static string FormatObserverOutcome(string? outcome) => outcome switch
+    {
+        nameof(ObserverRunOutcome.Ok) => "Tutto regolare",
+        nameof(ObserverRunOutcome.BaselineInitialized) => "Stato iniziale salvato",
+        nameof(ObserverRunOutcome.AlertsRaised) => "Avviso inviato",
+        nameof(ObserverRunOutcome.AlertsSuppressed) => "Già segnalato (nessun nuovo avviso)",
+        nameof(ObserverRunOutcome.SkippedDisabled) => "Saltato (disattivato)",
+        nameof(ObserverRunOutcome.BlockedByKillSwitch) => "Bloccato (stop emergenza attivo)",
+        nameof(ObserverRunOutcome.Failed) => "Errore durante il controllo",
+        _ => "Completato"
+    };
+
+    private void SaveObserverSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_observerService is null)
+        {
+            return;
+        }
+
+        if (!int.TryParse(ObserverIntervalMinutesBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int intervalMin) ||
+            !int.TryParse(ObserverDiskPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskPct) ||
+            !int.TryParse(ObserverDiskGbBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskGb) ||
+            !int.TryParse(ObserverRamPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int ramPct) ||
+            !int.TryParse(ObserverEventErrorsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int eventErr) ||
+            !int.TryParse(ObserverFailedLoginsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int failedLogins))
+        {
+            ObserverFeedbackText.Text = "Inserisci solo numeri interi validi per cadenza e soglie.";
+            return;
+        }
+
+        ObserverSettings current = _observerService.GetSettings();
+        ObserverSettings updated = current with
+        {
+            Enabled = ObserverEnabledToggle.IsChecked == true,
+            NotifyWindows = ObserverNotifyWindowsToggle.IsChecked == true,
+            NotifyAgentLink = ObserverNotifyAgentLinkToggle.IsChecked == true,
+            IntervalMinutes = intervalMin,
+            DiskFreePercentThreshold = diskPct,
+            DiskFreeGbThreshold = diskGb,
+            RamUsedPercentThreshold = ramPct,
+            EventLogErrorsThreshold = eventErr,
+            FailedLoginsThreshold = failedLogins
+        };
+
+        try
+        {
+            ObserverSettings saved = _observerService.UpdateSettings(updated, "ui");
+            RefreshObserverInfo();
+            ObserverFeedbackText.Text = saved.Enabled
+                ? $"Impostazioni salvate. Osservatore attivo ogni {saved.IntervalMinutes} minuti."
+                : "Impostazioni salvate. Osservatore automatico disattivato.";
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            ObserverFeedbackText.Text = $"Errore durante il salvataggio: {ex.Message}";
+        }
+    }
+
+    private async void RunObserverNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_observerService is null)
+        {
+            return;
+        }
+
+        RunObserverNowButton.IsEnabled = false;
+        ObserverFeedbackText.Text = "Controllo in corso...";
+        try
+        {
+            ObserverRunResult result = await _observerService.RunCheckOnceAsync("manual", forceIfDisabled: true);
+            UpdateObserverLastCheckDisplay(result);
+            ObserverFeedbackText.Text = $"Controllo completato: {FormatObserverOutcome(result.Outcome.ToString())}.";
+        }
+        catch (Exception ex)
+        {
+            ObserverFeedbackText.Text = $"Errore durante il controllo: {ex.Message}";
+        }
+        finally
+        {
+            RunObserverNowButton.IsEnabled = true;
         }
     }
 
