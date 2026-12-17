@@ -52,3 +52,6 @@ Decisioni Lorenzo: Adolf/Muse comanda da remoto tutti i tool Grail via long poll
 
 ## 2026-12-17 — Strumenti esterni gratuiti
 Lorenzo ha scelto Tailscale, openWakeWord, Playwright MCP e Sentry. Ollama locale predisposto ma non installato: nessuna API key per endpoint locale loopback.
+
+## 2026-12-17 — n8n e principio exe finale open source
+Lorenzo: fase n8n come operaio delegato di Grail. Exe finale open source per altri utenti/PC, strumenti auto-configurati, eccezioni API key e scelte personali; AI locali con pulsante "Scarica e aggiungi" automatico; target persona normale con qualche base.

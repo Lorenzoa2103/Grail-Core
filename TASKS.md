@@ -96,6 +96,15 @@ Stati: `todo`, `doing`, `review`, `done`.
 - Sentry gratuito: crash report exe finale, opt-in e senza dati personali.
 - Ollama locale: predisposto ma non installato; in impostazioni NON deve chiedere API key per endpoint loopback locale, guida installazione e rilevamento automatico modelli.
 
+## Fase 24 — n8n operaio delegato (decisione Lorenzo 2026-12-17)
+- [ ] 46. `todo` — Integrazione n8n self-hosted gratuito come operaio delegato di Grail: Grail decide e delega catene ripetitive tra servizi, n8n esegue e riporta esito; installazione e configurazione guidate/automatiche, webhook locali protetti, policy e conferme Grail, audit metadati, disattivabile.
+
+## Principio exe finale open source (2026-12-17)
+- Tutti gli strumenti decisi auto-configurati nell'exe finale, anche per altri utenti e altri PC: il progetto diventerà open source.
+- Eccezioni essenziali: API key e scelte personali restano all'utente, con guida passo passo.
+- AI locali: pulsante "Scarica e aggiungi" che installa e configura tutto in automatico (es. Ollama + modello consigliato per l'hardware).
+- Utente target: persona normale con qualche base, non esperto informatico e non la nonna di Lorenzo.
+
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
 - [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md.
 
