@@ -32,6 +32,7 @@ using Grail.Core.Maintenance;
 using Grail.Core.Mcp;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
+using Grail.Core.OsCopilot;
 using Grail.Core.Perception;
 using Grail.Core.Policy;
 using Grail.Core.Power;
@@ -52,6 +53,7 @@ using Grail.Tools.Audio;
 using Grail.Tools.BrowserCopilot;
 using Grail.Tools.Maintenance;
 using Grail.Tools.Observer;
+using Grail.Tools.OsCopilot;
 using Grail.Tools.Perception;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
@@ -84,6 +86,7 @@ public partial class MainWindow : FluentWindow
     private readonly VoiceReadyCoordinator _voiceReadyCoordinator;
     private readonly CopilotEyesCoordinator _copilotEyesCoordinator;
     private readonly BrowserCopilotService _browserCopilotService;
+    private readonly OsCopilotService _osCopilotService;
     private readonly SystemSnapshotService _snapshotService;
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
@@ -278,6 +281,24 @@ public partial class MainWindow : FluentWindow
         _browserCopilotService.StatusChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() => ApplyBrowserCopilotSnapshot(snapshot));
 
+        var agentConfigStore = new AgentConfigStore();
+        var agentUndoService = new AgentUndoService(killSwitch, _settingsService, auditSink: chatStore);
+
+        _osCopilotService = new OsCopilotService(
+            new WindowsOsMediaBackend(),
+            new WindowsOsWindowBackend(),
+            new WindowsOsFileOpenerBackend(),
+            _fileNavigationService,
+            fileOperationsService,
+            fileNavConfigStore,
+            policyEngine,
+            killSwitch,
+            undoService: agentUndoService,
+            safeAutonomyService: _safeAutonomyService,
+            sharedKillSwitch: _sharedKillSwitch,
+            auditSink: chatStore,
+            extraSecretsProvider: CollectActiveLocalSecrets);
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
@@ -291,7 +312,8 @@ public partial class MainWindow : FluentWindow
             screenVisionService,
             maintenanceService,
             _copilotEyesCoordinator,
-            _browserCopilotService);
+            _browserCopilotService,
+            _osCopilotService);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -314,9 +336,6 @@ public partial class MainWindow : FluentWindow
             });
         _agentLinkService.RepliesPolled += (_, pollResult) =>
             Dispatcher.BeginInvoke(() => AgentLinkView.UpdateRepliesUi(pollResult));
-
-        var agentConfigStore = new AgentConfigStore();
-        var agentUndoService = new AgentUndoService(killSwitch, _settingsService, auditSink: chatStore);
 
         _skillService = new SkillService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
         _skillService.EnsureBuiltInSkills();
@@ -381,7 +400,8 @@ public partial class MainWindow : FluentWindow
             perceptionService: _perceptionService,
             safeAutonomyService: _safeAutonomyService,
             copilotEyesCoordinator: _copilotEyesCoordinator,
-            browserCopilotService: _browserCopilotService);
+            browserCopilotService: _browserCopilotService,
+            osCopilotService: _osCopilotService);
 
         _observerService = new BackgroundObserverService(
             new ObserverStore(),

@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 41 — App, file e media (2026-12-17)
+- Va bene: ripresa reale dal lavoro a metà senza ricominciare, API Windows ufficiali media/finestre, comandi naturali voce e chat, anteprima e undo file, conferme chiusure rischiose, 273/273 test riportati. Fase 19 co-pilota completa.
+- Da correggere: niente di bloccante. Prova live a Lorenzo con musica e file reali.
+- Prossimo task consigliato: Fase 21 Task 43 Muse comanda Grail da remoto.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 40 — Browser co-pilota (2026-12-17)
 - Va bene: Playwright MCP ufficiale Microsoft @playwright/mcp 0.0.87 con estensione sul browser vero, zero automazione self-made dichiarato e verificabile dal comando MCP, anteprima campo per campo, blocco sensibili e CAPTCHA, conferma invia/paga/elimina, installazione assistita, 266/266 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo installando Playwright MCP ed estensione dai pulsanti.

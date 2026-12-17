@@ -399,7 +399,7 @@ public partial class ChatSectionView : UserControl
         }
 
         ShowVoiceTranscriptPreview(transcript);
-        ChatTurnResult? turn = await SendTextMessageCoreAsync(transcript, emitReplyEvent: false, cancellationToken);
+        ChatTurnResult? turn = await SendTextMessageCoreAsync(transcript, emitReplyEvent: false, triggerSource: "voice", cancellationToken);
         return turn?.AssistantMessage?.Content;
     }
 
@@ -779,9 +779,9 @@ public partial class ChatSectionView : UserControl
     }
 
     private Task SendTextMessageAsync(string text) =>
-        SendTextMessageCoreAsync(text, emitReplyEvent: true, CancellationToken.None);
+        SendTextMessageCoreAsync(text, emitReplyEvent: true, triggerSource: "chat", CancellationToken.None);
 
-    private async Task<ChatTurnResult?> SendTextMessageCoreAsync(string text, bool emitReplyEvent, CancellationToken cancellationToken)
+    private async Task<ChatTurnResult?> SendTextMessageCoreAsync(string text, bool emitReplyEvent, string triggerSource, CancellationToken cancellationToken)
     {
         if (_chatService is null)
         {
@@ -796,7 +796,11 @@ public partial class ChatSectionView : UserControl
 
         try
         {
-            ChatTurnResult turn = await _chatService.SendMessageAsync(_activeConversationId, text, cancellationToken);
+            ChatTurnResult turn = await _chatService.SendMessageAsync(
+                _activeConversationId,
+                text,
+                new ChatSendOptions(TriggerSource: triggerSource),
+                cancellationToken);
             _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
             if (turn.AssistantMessage is not null)
             {

@@ -8,6 +8,7 @@ using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
+using Grail.Core.OsCopilot;
 using Grail.Core.Perception;
 using Grail.Core.Power;
 using Grail.Core.Gemini;
@@ -161,7 +162,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink, IOsCopilotAuditSink
 {
     private readonly string _connectionString;
 
@@ -2036,6 +2037,80 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         return entries;
     }
 
+    public void RecordOsCopilotAudit(
+        string category,
+        string operation,
+        string triggerSource,
+        string riskLevel,
+        string outcome,
+        string? targetHash,
+        bool hadUnsavedWarning,
+        bool usedUndoSnapshot,
+        string officialApi,
+        string summary)
+    {
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 160).Text;
+        string? safeHash = string.IsNullOrWhiteSpace(targetHash)
+            ? null
+            : (targetHash.Trim().Length > 32 ? targetHash.Trim()[..32] : targetHash.Trim());
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO os_copilot_audit_log (
+                timestamp_utc, category, operation, trigger_source, risk_level, outcome,
+                target_hash, had_unsaved_warning, used_undo_snapshot, official_api, summary)
+            VALUES ($ts, $cat, $op, $trigger, $risk, $outcome, $hash, $unsaved, $undo, $api, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$cat", string.IsNullOrWhiteSpace(category) ? "os" : category.Trim());
+        cmd.Parameters.AddWithValue("$op", string.IsNullOrWhiteSpace(operation) ? "action" : operation.Trim());
+        cmd.Parameters.AddWithValue("$trigger", string.IsNullOrWhiteSpace(triggerSource) ? "chat" : triggerSource.Trim());
+        cmd.Parameters.AddWithValue("$risk", string.IsNullOrWhiteSpace(riskLevel) ? "ReversibleWrite" : riskLevel.Trim());
+        cmd.Parameters.AddWithValue("$outcome", string.IsNullOrWhiteSpace(outcome) ? "Unknown" : outcome.Trim());
+        cmd.Parameters.AddWithValue("$hash", (object?)safeHash ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$unsaved", hadUnsavedWarning ? 1 : 0);
+        cmd.Parameters.AddWithValue("$undo", usedUndoSnapshot ? 1 : 0);
+        cmd.Parameters.AddWithValue("$api", string.IsNullOrWhiteSpace(officialApi) ? "none" : officialApi.Trim());
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<OsCopilotAuditEntry> GetRecentOsCopilotAuditEntries(int limit = 20)
+    {
+        var entries = new List<OsCopilotAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, category, operation, trigger_source, risk_level, outcome,
+                   target_hash, had_unsaved_warning, used_undo_snapshot, official_api, summary
+            FROM os_copilot_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new OsCopilotAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Category: reader.GetString(2),
+                Operation: reader.GetString(3),
+                TriggerSource: reader.GetString(4),
+                RiskLevel: reader.GetString(5),
+                Outcome: reader.GetString(6),
+                TargetHash: reader.IsDBNull(7) ? null : reader.GetString(7),
+                HadUnsavedWarning: reader.GetInt32(8) != 0,
+                UsedUndoSnapshot: reader.GetInt32(9) != 0,
+                OfficialApi: reader.GetString(10),
+                Summary: reader.GetString(11)));
+        }
+
+        return entries;
+    }
+
     public void RecordAgentAudit(string runId, string eventType, string status, int stepCount, long durationMs, string summary)
     {
         string safeRunId = string.IsNullOrWhiteSpace(runId) ? "none" : runId.Trim();
@@ -2506,6 +2581,24 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_autonomy_audit_log_ts
                 ON autonomy_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS os_copilot_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                category TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                trigger_source TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                target_hash TEXT NULL,
+                had_unsaved_warning INTEGER NOT NULL,
+                used_undo_snapshot INTEGER NOT NULL,
+                official_api TEXT NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_os_copilot_audit_log_ts
+                ON os_copilot_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
 
