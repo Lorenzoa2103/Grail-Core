@@ -40,3 +40,6 @@ Decisioni prese da Lorenzo il 15 dicembre 2026:
 
 ## 2026-12-17 — Fusione aceFelix/JARVIS in Grail
 Lorenzo ha approvato il piano in FUSION_JARVIS.md: prendere idee e architettura da aceFelix/jarvis (Apache-2.0, reimplementazione C#, niente copia codice Python) nelle fasi 12-18 (cervello, memoria 4 strati, loop agente, mani, skills/subagenti, percezione, autonomia sicura) prima dell'exe finale Task 29. Grail mantiene i suoi punti forti: backend online cifrato, AgentLink/Muse con power remoto, cascata AI gratuita, policy tipizzata senza shell libera.
+
+## 2026-12-17 — Co-pilota sistema operativo (grill me)
+Decisioni Lorenzo: co-pilota su tutto il PC (app, file, browser, media); fa da solo, conferma solo invia/paga/elimina; wake word "Hey Grail" sempre in ascolto; icona microfono da ripristinare in chat e mini-chat widget; guarda sempre lo schermo ma si oscura/ferma su campi sensibili; lavora nel browser vero già loggato; voicechat on = voce+testo, off = solo testo, notifiche solo background/finestra chiusa; strumenti esterni solo gratuiti, scelta ad Adolf (Playwright MCP benvenuto). Fase 19 Task 38-41 dopo Task 34, prima dell'exe finale.
