@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 27 — suspend_pc (2026-12-17)
+- Va bene: lista chiusa suspend/lock/hibernate senza shell, eccezione conferma SOLO per suspend (lock/ibernazione/invalidi richiedono conferma, scelta motivata), kill switch controllato prima e dopo preparazione, comando remoto AgentLink accettato solo in forma esatta suspend_pc:suspend o JSON esatto senza campi extra, ACK executed prima della sospensione anti-loop, stato power_state pre-standby e notifica tornato online deduplicata, disableWakeEvent false pronto per Wake-on-LAN Task 28, audit soli metadati, 145/145 test riportati.
+- Da correggere: niente di bloccante. Verifica live a Lorenzo: standby reale da chat e da remoto con AutoPollEnabled attivo, notifica risveglio. Backend ASP.NET non modificato: corretto, il canale AgentLink esistente basta.
+- Prossimo task consigliato: Task 28 Wake-on-LAN da remoto.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 26B — Rifiniture Grail Chat e AGY (2026-12-17)
 - Va bene: renderer markdown proprio senza dipendenze (titoli, grassetto/corsivo, codice, elenchi, tabelle, link senza navigazione da output AI), streaming AGY con redazione chunk e heartbeat 2s, banner progresso con Annulla in chat e streaming in scheda AGY, workspace chat dedicato piccolo, default ask/plan e code/accept-edits solo per modifiche esplicite, cancellazione utente distinta da kill switch con terminazione albero processi, scala AI/policy/conferme invariati, 141/141 test riportati.
 - Da correggere: niente di bloccante. Verifica visuale a Lorenzo dopo il merge: resa markdown chiaro/scuro e Annulla AGY con agy.exe reale.
