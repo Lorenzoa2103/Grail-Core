@@ -110,6 +110,9 @@ public partial class ChatSectionView : UserControl
             : "Modalità piano manuale disattivata.";
     }
 
+    private void AgentTimeline_CancelSubagentRequested(object? sender, string subagentId) =>
+        _chatService?.CancelSubagent(subagentId);
+
     private void AgentTimeline_CancelRunRequested(object? sender, EventArgs e)
     {
         if (_chatService is not null && _chatService.CancelActiveRun())

@@ -22,7 +22,9 @@ public static class AgentToolDiscovery
         "search_files",
         "get_file_info",
         "run_antigravity_cli",
-        AgentDefaults.DiscoverToolsName
+        AgentDefaults.DiscoverToolsName,
+        AgentDefaults.RunSubagentsToolName,
+        "load_skill"
     };
 
     private static readonly Dictionary<string, ChatToolCategory> CategoryAliases = new(StringComparer.OrdinalIgnoreCase)
@@ -63,7 +65,10 @@ public static class AgentToolDiscovery
         ["disk"] = ChatToolCategory.Maintenance,
         ["disco"] = ChatToolCategory.Maintenance,
         ["health"] = ChatToolCategory.Maintenance,
-        ["salute"] = ChatToolCategory.Maintenance
+        ["salute"] = ChatToolCategory.Maintenance,
+        ["mcp"] = ChatToolCategory.Mcp,
+        ["esterni"] = ChatToolCategory.Mcp,
+        ["playwright"] = ChatToolCategory.Mcp
     };
 
     public static bool ShouldUseProgressiveDiscovery(
@@ -123,6 +128,7 @@ public static class AgentToolDiscovery
             ChatToolCategory.UiAutomation => "ui_automation",
             ChatToolCategory.Web => "web",
             ChatToolCategory.Maintenance => "maintenance",
+            ChatToolCategory.Mcp => "mcp",
             _ => "other"
         };
 
@@ -159,7 +165,8 @@ public static class AgentToolDiscovery
         "settings",
         "ui_automation",
         "web",
-        "maintenance"
+        "maintenance",
+        "mcp"
     ];
 }
 

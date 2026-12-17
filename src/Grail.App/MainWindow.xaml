@@ -431,6 +431,15 @@
                         </DockPanel>
                     </Button>
 
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="skills" Click="OriginMenuStep_Click">
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="PuzzlePiece20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                <TextBlock Text="10. Skill, MCP e subagenti" FontSize="12.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+
                     <Separator Margin="6,8" Opacity="0.35" />
 
                     <TextBlock Text="ASPETTO"

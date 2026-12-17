@@ -594,3 +594,32 @@ In Grail Chat puoi scrivere direttamente:
 
 ### Email e calendario (solo predisposizione)
 - In **Impostazioni → 10. Email e calendario** trovi due interruttori spenti di default per una futura versione. In questa versione **non** viene raccolta né salvata alcuna password o credenziale.
+
+---
+
+## 11. Skill locali, client MCP e subagenti paralleli (Task 35)
+
+Da questa versione Grail può imparare procedure ricorrenti tramite **skill locali**, collegarsi a **server MCP** sul tuo PC e dividere lavori indipendenti tra **subagenti in parallelo**.
+
+Trovi tutta la gestione in **Impostazioni → 11. Skill, MCP e subagenti** (anche dal menu rapido in basso a sinistra).
+
+### Skill locali (Agent Skills)
+- Le skill sono salvate in `%LOCALAPPDATA%\Grail\skills`: ogni skill è una cartella con un file `SKILL.md` (nome, descrizione, quando usarla e istruzioni in Markdown).
+- Al primo avvio Grail crea **5 skill di serie**: *Briefing giornaliero*, *Organizzazione file*, *Dottore sistema*, *Ricerca web con fonti* e *Preparazione riunione*.
+- **Sicurezza e attivazione**: tutte le skill partono **disattivate**. Prima di attivarne una, selezionala, leggi il contenuto nell'anteprima e clicca **Ho letto il contenuto — Attiva**. Se qualcuno modifica `SKILL.md` da fuori, Grail la disattiva automaticamente finché non la rivedi. Non inserire mai password, chiavi API o token nelle skill: Grail le blocca.
+- **Gestione**: puoi attivare/disattivare, aprire la cartella in Esplora file, creare una nuova skill da modello oppure importarne una da una cartella locale (con anteprima e conferma: viene copiato solo `SKILL.md`, mai script o eseguibili).
+- Grail vede solo l'elenco breve delle skill attive e carica le istruzioni solo quando servono davvero alla richiesta.
+
+### Client MCP locale (stdio)
+- Oltre a fare da server MCP per altri programmi, ora Grail può collegarsi come **client** a server MCP locali eseguiti sul tuo PC (solo stdio, nessuna shell libera come `cmd.exe` o `powershell.exe`).
+- Il client parte **spento di default** e con l'**allowlist dei comandi vuota**. Per collegare un server:
+  1. Aggiungi un preset guidato gratuito (es. **Playwright MCP** per la futura Fase 19 co-pilota browser, *Filesystem*, *Memory*, *Time*) oppure un server personalizzato. **Grail non installa nulla in silenzio**: i prerequisiti (es. Node.js o Python/uv) vanno installati da te.
+  2. Aggiungi il comando eseguibile (es. `npx` o il percorso completo di `node.exe`) nell'allowlist e salva.
+  3. Attiva il client MCP globale, clicca **Approva e attiva** sul server e poi **Connetti**.
+- Gli strumenti scoperti entrano nel registro nella categoria **MCP** e passano dalle stesse regole di sicurezza: le scritture chiedono sempre conferma, le azioni distruttive conferma forte, i risultati vengono ripuliti da eventuali segreti e lo **Stop emergenza** disconnette subito tutti i server.
+
+### Subagenti paralleli
+- Quando chiedi un lavoro composto da parti indipendenti, Grail può avviare più **subagenti in parallelo** (default massimo **3** alla volta, configurabile da 1 a 8), ciascuno con contesto proprio e limiti propri di passi (default 6) e tempo (default 60s).
+- Nella **timeline** (sia in Grail Chat che nella mini-chat) compare una card per ogni subagente con stato e pulsante **Ferma** per interromperne solo uno senza bloccare gli altri.
+- I subagenti **non possono creare altri subagenti** e passano dalle stesse conferme di sicurezza. Al termine l'agente principale raccoglie e verifica tutti i risultati prima di risponderti.
+- Le modifiche ai file fatte da un subagente rientrano nello stesso **Annulla ultima azione** del lavoro principale.

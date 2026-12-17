@@ -8,10 +8,12 @@ using Grail.Core.Config;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
 using Grail.Core.Maintenance;
+using Grail.Core.Mcp;
 using Grail.Core.Memory;
 using Grail.Core.Policy;
 using Grail.Core.Security;
 using Grail.Core.Settings;
+using Grail.Core.Skills;
 using Grail.Core.Storage;
 using Grail.Core.Tools;
 
@@ -47,7 +49,9 @@ public sealed class ChatService(
     AgentConfigStore? agentConfigStore = null,
     AgentUndoService? undoService = null,
     SharedKillSwitchState? sharedKillSwitch = null,
-    MaintenanceService? maintenanceService = null)
+    MaintenanceService? maintenanceService = null,
+    SkillService? skillService = null,
+    McpClientService? mcpClientService = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -70,6 +74,8 @@ public sealed class ChatService(
     private readonly AgentUndoService? _undoService = undoService;
     private readonly SharedKillSwitchState? _sharedKillSwitch = sharedKillSwitch;
     private readonly MaintenanceService? _maintenanceService = maintenanceService;
+    private readonly SkillService? _skillService = skillService;
+    private readonly McpClientService? _mcpClientService = mcpClientService;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -80,6 +86,7 @@ public sealed class ChatService(
 
     private readonly Lock _runLock = new();
     private readonly ConcurrentDictionary<string, AgentPendingPlan> _pendingPlans = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeSubagentCts = new(StringComparer.Ordinal);
     private CancellationTokenSource? _activeUserCancelCts;
     private AgentSettings? _inMemoryAgentSettings;
     private AgentRunSnapshot? _latestAgentRunSnapshot;
@@ -87,6 +94,8 @@ public sealed class ChatService(
     public KillSwitch KillSwitch => _policyEngine.KillSwitch;
     public MemoryService? MemoryService => _memoryService;
     public AgentUndoService? UndoService => _undoService;
+    public SkillService? SkillService => _skillService;
+    public McpClientService? McpClientService => _mcpClientService;
     public bool IsManualPlanMode { get; set; }
     public bool HasActiveRun { get { lock (_runLock) { return _activeUserCancelCts is not null; } } }
     public AgentRunSnapshot? LatestAgentRunSnapshot { get { lock (_runLock) { return _latestAgentRunSnapshot; } } }
@@ -148,6 +157,29 @@ public sealed class ChatService(
             _activeUserCancelCts.Cancel();
             return true;
         }
+    }
+
+    public bool CancelSubagent(string subagentId)
+    {
+        if (string.IsNullOrWhiteSpace(subagentId))
+        {
+            return false;
+        }
+
+        if (_activeSubagentCts.TryGetValue(subagentId.Trim(), out CancellationTokenSource? cts) && !cts.IsCancellationRequested)
+        {
+            try
+            {
+                cts.Cancel();
+                return true;
+            }
+            catch (ObjectDisposedException)
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     public bool CancelPendingPlan(string conversationId, string? planId = null)
@@ -733,8 +765,25 @@ public sealed class ChatService(
             ? savedUserMessage
             : savedUserMessage with { Content = userMessage };
 
-        IReadOnlyList<ToolDefinition>? availableTools = _toolRegistry?.Definitions;
         bool useBrainCascade = _groqClient is not null || _openAiClient is not null || _brainConfigStore is not null;
+
+        LoadSkillTool? loadSkillTool = _skillService is not null && _skillService.GetActiveSkills().Count > 0
+            ? new LoadSkillTool(_skillService)
+            : null;
+        runState.LoadSkillTool = loadSkillTool;
+
+        IReadOnlyList<ToolDefinition> mcpTools = _mcpClientService?.GetActiveToolDefinitions() ?? [];
+        bool hasAnyBaseTool = (_toolRegistry?.Definitions.Count ?? 0) > 0 || mcpTools.Count > 0;
+        RunSubagentsTool? runSubagentsTool = agentSettings.SubagentsEnabled && hasAnyBaseTool
+            ? new RunSubagentsTool((specs, ct) => ExecuteSubagentsAsync(runState, conversation, brainSettings, useBrainCascade, specs, ct))
+            : null;
+        runState.RunSubagentsTool = runSubagentsTool;
+
+        IReadOnlyList<ToolDefinition>? availableTools = BuildEffectiveToolDefinitions(
+            includeLoadSkill: loadSkillTool is not null,
+            loadSkillTool: loadSkillTool,
+            runSubagentsTool: runSubagentsTool,
+            mcpTools: mcpTools);
 
         if (runMode != AgentRunMode.Normal)
         {
@@ -884,7 +933,7 @@ public sealed class ChatService(
             finalMsg = apiResult.Message;
         }
 
-        AgentRunSnapshot? finalSnapshot = (runState.Steps.Count > 0 || runState.Mode != AgentRunMode.Normal || finalStatus != AgentRunStatus.Completed)
+        AgentRunSnapshot? finalSnapshot = (runState.Steps.Count > 0 || runState.Subagents.Count > 0 || runState.Mode != AgentRunMode.Normal || finalStatus != AgentRunStatus.Completed)
             ? FinalizeAgentRun(conversation.Id, runState, finalStatus, finalMsg, pendingPlan)
             : null;
 
@@ -1032,8 +1081,12 @@ public sealed class ChatService(
             runState.ConfigureTools(candidateTools, discoverTool: null, usedProgressiveDiscovery: false);
         }
 
-        string? memoryContext = _memoryService?.BuildPromptContextIfAllowed(providerKey, currentUserMessage, compactOnly: emergencyQuotaMode);
-        string? existingSummary = _memoryService?.GetEpisodicSummary(conversationId)?.SummaryText;
+        string? memoryContext = runState.IsSubagent
+            ? null
+            : _memoryService?.BuildPromptContextIfAllowed(providerKey, currentUserMessage, compactOnly: emergencyQuotaMode);
+        string? existingSummary = runState.IsSubagent
+            ? null
+            : _memoryService?.GetEpisodicSummary(conversationId)?.SummaryText;
 
         PreparedChatPayload payload = ChatIntentRouter.PreparePayload(
             classification,
@@ -1073,9 +1126,28 @@ public sealed class ChatService(
         }
 
         var guidanceParts = new List<string>();
-        if (!emergencyQuotaMode && payload.Tools.Count > 0)
+        if (runState.IsSubagent)
+        {
+            guidanceParts.Add(AgentDefaults.SubagentWorkerGuidance);
+        }
+        else if (!emergencyQuotaMode && payload.Tools.Count > 0)
         {
             guidanceParts.Add(AgentDefaults.AgentLoopSystemGuidance);
+        }
+
+        if (!runState.IsSubagent && !emergencyQuotaMode && runState.LoadSkillTool is not null && _skillService is not null)
+        {
+            string? skillsSummary = _skillService.BuildActiveSkillsPromptSummary();
+            if (!string.IsNullOrWhiteSpace(skillsSummary))
+            {
+                guidanceParts.Add(skillsSummary);
+            }
+        }
+
+        if (!runState.IsSubagent && !emergencyQuotaMode && runState.RunSubagentsTool is not null &&
+            payload.Tools.Any(t => string.Equals(t.Name, AgentDefaults.RunSubagentsToolName, StringComparison.Ordinal)))
+        {
+            guidanceParts.Add(AgentDefaults.SubagentSystemGuidance);
         }
 
         if (readOnlyOnly)
@@ -1888,20 +1960,12 @@ public sealed class ChatService(
             {
                 _store.AppendPolicyAuditEntry(conversationId, call.Name, ToolRiskLevel.DestructiveOrAdmin, nameof(PolicyDecision.DeniedKillSwitch), "KillSwitchActive");
                 runState.RecordStep(call.Name, AgentPlanDetector.RedactToolTarget(call.Name, call.Arguments, activeApiKey), AgentStepStatus.BlockedKillSwitch, 0, "Stop emergenza attivo");
-                PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running, statusMessage: "Bloccato dallo Stop emergenza."));
+                PublishRunProgress(runState, "Bloccato dallo Stop emergenza.", call.Name);
                 results.Add(new GeminiFunctionResult(call.CallId, call.Name, JsonSerializer.Serialize(new { error = "Azione bloccata dal kill switch globale." })));
                 continue;
             }
 
-            IAgentTool? tool = null;
-            if (string.Equals(call.Name, AgentDefaults.DiscoverToolsName, StringComparison.Ordinal) && runState.DiscoverTool is not null)
-            {
-                tool = runState.DiscoverTool;
-            }
-            else
-            {
-                _toolRegistry?.TryGetTool(call.Name, out tool);
-            }
+            IAgentTool? tool = ResolveToolForRun(call.Name, runState);
 
             string redactedTarget = AgentPlanDetector.RedactToolTarget(call.Name, call.Arguments, activeApiKey);
 
@@ -1916,15 +1980,16 @@ public sealed class ChatService(
                     "BlockedPlanMode",
                     "PlanModeReadOnly");
                 runState.RecordStep(call.Name, redactedTarget, AgentStepStatus.BlockedPlanMode, 0, "Bloccato (solo lettura in modalità piano)");
-                PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running, statusMessage: "Azione di scrittura rimandata al piano."));
+                PublishRunProgress(runState, "Azione di scrittura rimandata al piano.", call.Name);
                 results.Add(new GeminiFunctionResult(call.CallId, call.Name, JsonSerializer.Serialize(new { error = planBlockMsg })));
                 continue;
             }
 
             int stepIdx = runState.StartStep(call.Name, redactedTarget);
-            PublishAgentSnapshot(runState.BuildSnapshot(
-                AgentRunStatus.Running,
-                statusMessage: $"Passo {stepIdx}: {AgentPlanDetector.FormatReadableToolName(call.Name)} ({redactedTarget})..."));
+            PublishRunProgress(
+                runState,
+                $"Passo {stepIdx}: {AgentPlanDetector.FormatReadableToolName(call.Name)} ({redactedTarget})...",
+                call.Name);
 
             var stepSw = Stopwatch.StartNew();
 
@@ -1958,14 +2023,14 @@ public sealed class ChatService(
                     ? AgentStepStatus.BlockedKillSwitch
                     : AgentStepStatus.Denied;
                 runState.CompleteStep(stepIdx, denyStatus, stepSw.ElapsedMilliseconds, evaluation.ReasonCode);
-                PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running));
+                PublishRunProgress(runState, null, call.Name);
 
                 string refusalJson = JsonSerializer.Serialize(new { error = evaluation.UserFacingMessage });
                 results.Add(new GeminiFunctionResult(call.CallId, call.Name, refusalJson));
                 continue;
             }
 
-            // Capture pre-write file snapshots for typed file-modifying tools (scoped to this run).
+            // Capture pre-write file snapshots for typed file-modifying tools (scoped to parent UndoRunId so subagent edits are undoable too).
             var fileUndoCaptures = new List<(string EntryId, string TargetPath)>();
             if (tool is IFileModifyingTool fileModTool && _undoService is not null)
             {
@@ -1973,7 +2038,7 @@ public sealed class ChatService(
                 {
                     if (!string.IsNullOrWhiteSpace(targetPath) && !Directory.Exists(targetPath))
                     {
-                        string? entryId = _undoService.CaptureFileBeforeWrite(runState.RunId, tool.Definition.Name, targetPath);
+                        string? entryId = _undoService.CaptureFileBeforeWrite(runState.UndoRunId, tool.Definition.Name, targetPath);
                         if (entryId is not null)
                         {
                             fileUndoCaptures.Add((entryId, targetPath));
@@ -2006,17 +2071,17 @@ public sealed class ChatService(
                 {
                     foreach ((string entryId, string targetPath) in fileUndoCaptures)
                     {
-                        _undoService.RecordFileAfterWrite(runState.RunId, entryId, targetPath);
+                        _undoService.RecordFileAfterWrite(runState.UndoRunId, entryId, targetPath);
                     }
 
-                    runState.UndoCount += fileUndoCaptures.Count;
+                    runState.AddUndoCount(fileUndoCaptures.Count);
                     isUndoable = true;
                 }
                 else if (string.Equals(tool.Definition.Name, ReversibleSettingsService.SetToolName, StringComparison.Ordinal) &&
                          TryExtractAppliedSettingChange(execResult.Output, out string settingId, out string changeId))
                 {
-                    _undoService.RecordSettingChange(runState.RunId, tool.Definition.Name, settingId, changeId);
-                    runState.UndoCount++;
+                    _undoService.RecordSettingChange(runState.UndoRunId, tool.Definition.Name, settingId, changeId);
+                    runState.AddUndoCount(1);
                     isUndoable = true;
                 }
             }
@@ -2050,12 +2115,354 @@ public sealed class ChatService(
                 stepSw.ElapsedMilliseconds,
                 execResult.IsSuccess ? (isUndoable ? "Completato (annullabile)" : "Completato") : "Errore esecuzione",
                 isUndoable);
-            PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running));
+            PublishRunProgress(runState, null, call.Name);
 
             results.Add(new GeminiFunctionResult(call.CallId, call.Name, sanitized.Text));
         }
 
         return results;
+    }
+
+    private IReadOnlyList<ToolDefinition>? BuildEffectiveToolDefinitions(
+        bool includeLoadSkill,
+        LoadSkillTool? loadSkillTool,
+        RunSubagentsTool? runSubagentsTool,
+        IReadOnlyList<ToolDefinition> mcpTools)
+    {
+        var list = new List<ToolDefinition>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        if (_toolRegistry is not null)
+        {
+            foreach (ToolDefinition def in _toolRegistry.Definitions)
+            {
+                if (seen.Add(def.Name))
+                {
+                    list.Add(def);
+                }
+            }
+        }
+
+        foreach (ToolDefinition def in mcpTools)
+        {
+            if (seen.Add(def.Name))
+            {
+                list.Add(def);
+            }
+        }
+
+        if (includeLoadSkill && loadSkillTool is not null && seen.Add(loadSkillTool.Definition.Name))
+        {
+            list.Add(loadSkillTool.Definition);
+        }
+
+        if (runSubagentsTool is not null && seen.Add(runSubagentsTool.Definition.Name))
+        {
+            list.Add(runSubagentsTool.Definition);
+        }
+
+        return list.Count > 0 ? list : null;
+    }
+
+    private IAgentTool? ResolveToolForRun(string toolName, AgentRunState runState)
+    {
+        if (string.Equals(toolName, AgentDefaults.DiscoverToolsName, StringComparison.Ordinal) && runState.DiscoverTool is not null)
+        {
+            return runState.DiscoverTool;
+        }
+
+        if (!runState.IsSubagent &&
+            string.Equals(toolName, SkillDefaults.LoadSkillToolName, StringComparison.Ordinal) &&
+            runState.LoadSkillTool is not null)
+        {
+            return runState.LoadSkillTool;
+        }
+
+        // Fail-closed: subagents can never spawn nested subagents.
+        if (!runState.IsSubagent &&
+            string.Equals(toolName, AgentDefaults.RunSubagentsToolName, StringComparison.Ordinal) &&
+            runState.RunSubagentsTool is not null)
+        {
+            return runState.RunSubagentsTool;
+        }
+
+        if (_mcpClientService is not null && _mcpClientService.TryGetTool(toolName, out IAgentTool? mcpTool) && mcpTool is not null)
+        {
+            return mcpTool;
+        }
+
+        IAgentTool? tool = null;
+        _toolRegistry?.TryGetTool(toolName, out tool);
+        return tool;
+    }
+
+    private void PublishRunProgress(AgentRunState runState, string? statusMessage, string? lastToolName)
+    {
+        if (runState.IsSubagent)
+        {
+            runState.NotifySubagentProgress(lastToolName);
+            return;
+        }
+
+        PublishAgentSnapshot(runState.BuildSnapshot(AgentRunStatus.Running, statusMessage: statusMessage));
+    }
+
+    private async Task<ToolExecutionResult> ExecuteSubagentsAsync(
+        AgentRunState parentRun,
+        ChatConversation parentConversation,
+        BrainSettings brainSettings,
+        bool useBrainCascade,
+        IReadOnlyList<SubagentTaskSpec> tasks,
+        CancellationToken parentToken)
+    {
+        if (parentRun.IsSubagent)
+        {
+            return new ToolExecutionResult(false, string.Empty, "I subagenti non possono creare altri subagenti.");
+        }
+
+        if (!parentRun.AgentSettings.SubagentsEnabled)
+        {
+            return new ToolExecutionResult(false, string.Empty, "I subagenti paralleli sono disattivati nelle impostazioni.");
+        }
+
+        if (IsAnyKillSwitchEngaged())
+        {
+            return new ToolExecutionResult(false, string.Empty, "Subagenti bloccati dallo Stop emergenza.");
+        }
+
+        AgentSettings settings = parentRun.AgentSettings.Normalize();
+        int maxParallel = settings.MaxParallelSubagents;
+        int defaultSubMaxSteps = settings.SubagentMaxSteps;
+        TimeSpan subTimeout = TimeSpan.FromSeconds(settings.SubagentTimeoutSeconds);
+
+        // Subagents share base + active MCP tools (never run_subagents, never load_skill).
+        IReadOnlyList<ToolDefinition> mcpTools = _mcpClientService?.GetActiveToolDefinitions() ?? [];
+        IReadOnlyList<ToolDefinition>? subTools = BuildEffectiveToolDefinitions(
+            includeLoadSkill: false,
+            loadSkillTool: null,
+            runSubagentsTool: null,
+            mcpTools: mcpTools);
+
+        var items = new List<(string SubId, SubagentTaskSpec Spec, int MaxSteps)>(tasks.Count);
+        for (int i = 0; i < tasks.Count; i++)
+        {
+            string subId = $"sub-{parentRun.RunId[..Math.Min(6, parentRun.RunId.Length)]}-{i + 1}-{Guid.NewGuid().ToString("N")[..4]}";
+            int subMaxSteps = Math.Clamp(tasks[i].MaxSteps ?? defaultSubMaxSteps, AgentDefaults.MinSubagentMaxSteps, defaultSubMaxSteps);
+            items.Add((subId, tasks[i], subMaxSteps));
+
+            parentRun.UpsertSubagent(new SubagentCardRecord(
+                SubagentId: subId,
+                Title: tasks[i].Title,
+                Status: SubagentStatus.Queued,
+                StepCount: 0,
+                MaxSteps: subMaxSteps,
+                ElapsedMs: 0,
+                Summary: "In coda…"));
+        }
+
+        PublishAgentSnapshot(parentRun.BuildSnapshot(
+            AgentRunStatus.Running,
+            statusMessage: $"Avviati {items.Count} subagenti (max {maxParallel} in parallelo)…"));
+
+        using var semaphore = new SemaphoreSlim(maxParallel, maxParallel);
+        var results = new object[items.Count];
+
+        Task[] workerTasks = new Task[items.Count];
+        for (int idx = 0; idx < items.Count; idx++)
+        {
+            int capturedIdx = idx;
+            (string subId, SubagentTaskSpec spec, int subMaxSteps) = items[capturedIdx];
+
+            workerTasks[capturedIdx] = Task.Run(async () =>
+            {
+                var sw = Stopwatch.StartNew();
+                using var singleStopCts = new CancellationTokenSource();
+                _activeSubagentCts[subId] = singleStopCts;
+                using var timeoutCts = new CancellationTokenSource(subTimeout);
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+                    parentToken,
+                    _policyEngine.KillSwitch.Token,
+                    singleStopCts.Token,
+                    timeoutCts.Token);
+
+                bool acquired = false;
+                SubagentStatus finalStatus = SubagentStatus.Failed;
+                string summary = string.Empty;
+                string? resultText = null;
+                string? errorText = null;
+                int executedSteps = 0;
+
+                try
+                {
+                    await semaphore.WaitAsync(linkedCts.Token).ConfigureAwait(false);
+                    acquired = true;
+
+                    if (IsAnyKillSwitchEngaged())
+                    {
+                        finalStatus = SubagentStatus.BlockedKillSwitch;
+                        summary = "Bloccato dallo Stop emergenza";
+                        errorText = "Kill switch attivo.";
+                    }
+                    else
+                    {
+                        AgentRunState? childRunRef = null;
+                        void UpdateCard(string? lastTool)
+                        {
+                            int steps = childRunRef?.StepCount ?? 0;
+                            parentRun.UpsertSubagent(new SubagentCardRecord(
+                                SubagentId: subId,
+                                Title: spec.Title,
+                                Status: SubagentStatus.Running,
+                                StepCount: steps,
+                                MaxSteps: subMaxSteps,
+                                ElapsedMs: sw.ElapsedMilliseconds,
+                                Summary: string.IsNullOrWhiteSpace(lastTool)
+                                    ? "In esecuzione…"
+                                    : $"Usa: {AgentPlanDetector.FormatReadableToolName(lastTool)}",
+                                LastToolName: lastTool));
+                            PublishAgentSnapshot(parentRun.BuildSnapshot(AgentRunStatus.Running));
+                        }
+
+                        var childRun = new AgentRunState(
+                            RunId: subId,
+                            ConversationId: parentConversation.Id,
+                            Mode: parentRun.Mode == AgentRunMode.PlanModeReadOnly ? AgentRunMode.PlanModeReadOnly : AgentRunMode.Normal,
+                            MaxSteps: subMaxSteps,
+                            TotalTimeout: subTimeout,
+                            AgentSettings: settings,
+                            PlanReason: string.Empty,
+                            isSubagent: true,
+                            undoRunId: parentRun.UndoRunId,
+                            onParentUndoIncrement: parentRun.AddUndoCount,
+                            onSubagentProgress: UpdateCard);
+                        childRunRef = childRun;
+
+                        UpdateCard(null);
+
+                        ChatConversation isolatedConv = parentConversation with { LastInteractionId = null };
+                        var syntheticUserMsg = new ChatMessage(
+                            Id: 0,
+                            ConversationId: parentConversation.Id,
+                            Role: "user",
+                            Content: $"Sotto-compito: {spec.Title}\n\n{spec.Instruction}",
+                            Model: null,
+                            CreatedUtc: DateTimeOffset.UtcNow);
+
+                        ChatIntentClassification subClassification = new(ChatIntent.PcAction, ChatIntentRouter.Classify(spec.Instruction).Categories, false);
+                        TurnExecutionOutcome subOutcome = await ExecuteWithOptionalEscalationAsync(
+                            isolatedConv,
+                            syntheticUserMsg,
+                            priorMessages: [],
+                            subClassification,
+                            subTools,
+                            brainSettings,
+                            useBrainCascade,
+                            childRun,
+                            linkedCts.Token).ConfigureAwait(false);
+
+                        executedSteps = childRun.StepCount;
+                        if (childRun.HitMaxSteps)
+                        {
+                            finalStatus = SubagentStatus.MaxStepsReached;
+                            summary = $"Limite passi ({subMaxSteps}) raggiunto";
+                            errorText = subOutcome.Result.Message;
+                        }
+                        else if (subOutcome.Result.IsSuccess)
+                        {
+                            finalStatus = SubagentStatus.Completed;
+                            summary = executedSteps > 0 ? $"Completato ({executedSteps} passi)" : "Completato";
+                            resultText = ToolOutputSanitizer.Sanitize(subOutcome.Result.ReplyText ?? string.Empty, null, maxChars: 4000).Text;
+                        }
+                        else
+                        {
+                            finalStatus = SubagentStatus.Failed;
+                            summary = "Errore esecuzione";
+                            errorText = ToolOutputSanitizer.Sanitize(subOutcome.Result.Message ?? "Errore subagente.", null, maxChars: 400).Text;
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (IsAnyKillSwitchEngaged())
+                {
+                    finalStatus = SubagentStatus.BlockedKillSwitch;
+                    summary = "Stop emergenza";
+                    errorText = "Interrotto dallo Stop emergenza.";
+                }
+                catch (OperationCanceledException) when (singleStopCts.IsCancellationRequested)
+                {
+                    finalStatus = SubagentStatus.Cancelled;
+                    summary = "Fermato dall'utente";
+                    errorText = "Subagente fermato manualmente dall'utente.";
+                }
+                catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+                {
+                    finalStatus = SubagentStatus.TimedOut;
+                    summary = $"Timeout ({settings.SubagentTimeoutSeconds}s)";
+                    errorText = $"Tempo massimo del subagente superato ({settings.SubagentTimeoutSeconds}s).";
+                }
+                catch (OperationCanceledException)
+                {
+                    finalStatus = SubagentStatus.Cancelled;
+                    summary = "Annullato";
+                    errorText = "Annullato con il lavoro principale.";
+                }
+                catch (Exception ex)
+                {
+                    finalStatus = SubagentStatus.Failed;
+                    summary = "Errore";
+                    errorText = SecretRedactor.Redact(ex.Message, null);
+                }
+                finally
+                {
+                    sw.Stop();
+                    _activeSubagentCts.TryRemove(subId, out _);
+                    if (acquired)
+                    {
+                        semaphore.Release();
+                    }
+
+                    parentRun.UpsertSubagent(new SubagentCardRecord(
+                        SubagentId: subId,
+                        Title: spec.Title,
+                        Status: finalStatus,
+                        StepCount: executedSteps,
+                        MaxSteps: subMaxSteps,
+                        ElapsedMs: sw.ElapsedMilliseconds,
+                        Summary: summary));
+                    PublishAgentSnapshot(parentRun.BuildSnapshot(AgentRunStatus.Running));
+
+                    _store.RecordAgentAudit(
+                        parentRun.RunId,
+                        "subagent_run",
+                        finalStatus.ToString(),
+                        executedSteps,
+                        sw.ElapsedMilliseconds,
+                        $"sub={subId},maxSteps={subMaxSteps}");
+                }
+
+                results[capturedIdx] = new
+                {
+                    id = subId,
+                    title = spec.Title,
+                    status = finalStatus.ToString(),
+                    steps = executedSteps,
+                    duration_ms = sw.ElapsedMilliseconds,
+                    result = resultText,
+                    error = errorText
+                };
+            }, CancellationToken.None);
+        }
+
+        await Task.WhenAll(workerTasks).ConfigureAwait(false);
+
+        string payload = JsonSerializer.Serialize(new
+        {
+            max_parallel = maxParallel,
+            total = items.Count,
+            notice = "Verifica sempre i risultati dei subagenti prima di rispondere all'utente.",
+            subagents = results
+        });
+
+        return new ToolExecutionResult(true, payload);
     }
 
     private static bool TryExtractAppliedSettingChange(string jsonOutput, out string settingId, out string changeId)
@@ -2126,16 +2533,26 @@ public sealed class ChatService(
         int MaxSteps,
         TimeSpan TotalTimeout,
         AgentSettings AgentSettings,
-        string PlanReason)
+        string PlanReason,
+        bool isSubagent = false,
+        string? undoRunId = null,
+        Action<int>? onParentUndoIncrement = null,
+        Action<string?>? onSubagentProgress = null)
     {
         private readonly Lock _lock = new();
         private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
         private readonly List<AgentStepRecord> _steps = [];
+        private readonly List<SubagentCardRecord> _subagents = [];
         private readonly List<ToolDefinition> _activeTools = [];
         private readonly HashSet<string> _activeToolNames = new(StringComparer.Ordinal);
+        private readonly Action<int>? _onParentUndoIncrement = onParentUndoIncrement;
+        private readonly Action<string?>? _onSubagentProgress = onSubagentProgress;
         private bool _toolsChanged;
+        private int _undoCount;
 
         public string RunId { get; } = RunId;
+        public string UndoRunId { get; } = string.IsNullOrWhiteSpace(undoRunId) ? RunId : undoRunId;
+        public bool IsSubagent { get; } = isSubagent;
         public string ConversationId { get; } = ConversationId;
         public AgentRunMode Mode { get; } = Mode;
         public int MaxSteps { get; } = MaxSteps;
@@ -2143,12 +2560,41 @@ public sealed class ChatService(
         public AgentSettings AgentSettings { get; } = AgentSettings;
         public string PlanReason { get; } = PlanReason;
         public DiscoverToolsTool? DiscoverTool { get; private set; }
+        public LoadSkillTool? LoadSkillTool { get; set; }
+        public RunSubagentsTool? RunSubagentsTool { get; set; }
         public bool UsedProgressiveDiscovery { get; private set; }
         public bool HitMaxSteps { get; set; }
-        public int UndoCount { get; set; }
+        public int UndoCount => Volatile.Read(ref _undoCount);
+
+        public void AddUndoCount(int delta)
+        {
+            if (delta <= 0) return;
+            Interlocked.Add(ref _undoCount, delta);
+            _onParentUndoIncrement?.Invoke(delta);
+        }
+
+        public void NotifySubagentProgress(string? lastToolName) =>
+            _onSubagentProgress?.Invoke(lastToolName);
 
         public int StepCount { get { lock (_lock) { return _steps.Count; } } }
         public IReadOnlyList<AgentStepRecord> Steps { get { lock (_lock) { return _steps.ToList(); } } }
+        public IReadOnlyList<SubagentCardRecord> Subagents { get { lock (_lock) { return _subagents.ToList(); } } }
+
+        public void UpsertSubagent(SubagentCardRecord card)
+        {
+            lock (_lock)
+            {
+                int idx = _subagents.FindIndex(s => string.Equals(s.SubagentId, card.SubagentId, StringComparison.Ordinal));
+                if (idx >= 0)
+                {
+                    _subagents[idx] = card;
+                }
+                else
+                {
+                    _subagents.Add(card);
+                }
+            }
+        }
 
         public void ConfigureTools(IReadOnlyList<ToolDefinition> initialTools, DiscoverToolsTool? discoverTool, bool usedProgressiveDiscovery)
         {
@@ -2308,7 +2754,8 @@ public sealed class ChatService(
                     PendingPlan: pendingPlan,
                     UndoGroupId: undoGroupId,
                     CanUndo: canUndo,
-                    StatusMessage: statusMessage);
+                    StatusMessage: statusMessage,
+                    Subagents: _subagents.Count > 0 ? _subagents.ToList() : null);
             }
         }
     }

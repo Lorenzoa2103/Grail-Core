@@ -183,6 +183,9 @@ public static partial class AgentPlanDetector
             "ui_capture_screenshot_fallback" => "Cattura schermo",
             "ui_computer_use_fallback" => "Azione schermo",
             AgentDefaults.DiscoverToolsName => "Cerca strumenti",
+            AgentDefaults.RunSubagentsToolName => "Subagenti paralleli",
+            "load_skill" => "Carica skill",
+            _ when toolName.StartsWith("mcp__", StringComparison.OrdinalIgnoreCase) => "MCP · " + toolName[5..].Replace("__", " / ").Replace('_', ' '),
             _ => toolName.Replace('_', ' ')
         };
 

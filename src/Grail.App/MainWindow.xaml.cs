@@ -25,12 +25,14 @@ using Grail.Core.Files;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
 using Grail.Core.Maintenance;
+using Grail.Core.Mcp;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
 using Grail.Core.Policy;
 using Grail.Core.Power;
 using Grail.Core.Presence;
 using Grail.Core.Settings;
+using Grail.Core.Skills;
 using Grail.Core.Snapshot;
 using Grail.Core.Storage;
 using Grail.Core.Sync;
@@ -66,6 +68,8 @@ public partial class MainWindow : FluentWindow
     private readonly GroqApiKeyStore _groqKeyStore;
     private readonly BrainConfigStore _brainConfigStore;
     private readonly MemoryService _memoryService;
+    private readonly SkillService _skillService;
+    private readonly McpClientService _mcpClientService;
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
     private readonly SystemSnapshotService _snapshotService;
@@ -259,6 +263,10 @@ public partial class MainWindow : FluentWindow
         var agentConfigStore = new AgentConfigStore();
         var agentUndoService = new AgentUndoService(killSwitch, _settingsService, auditSink: chatStore);
 
+        _skillService = new SkillService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
+        _skillService.EnsureBuiltInSkills();
+        _mcpClientService = new McpClientService(new McpClientConfigStore(), killSwitch, _sharedKillSwitch, auditSink: chatStore);
+
         _chatService = new ChatService(
             _keyStore,
             geminiClient,
@@ -273,7 +281,9 @@ public partial class MainWindow : FluentWindow
             agentConfigStore: agentConfigStore,
             undoService: agentUndoService,
             sharedKillSwitch: _sharedKillSwitch,
-            maintenanceService: maintenanceService);
+            maintenanceService: maintenanceService,
+            skillService: _skillService,
+            mcpClientService: _mcpClientService);
 
         _presenceStore = new PresenceConfigStore();
 
@@ -402,7 +412,9 @@ public partial class MainWindow : FluentWindow
             _observerService,
             _presenceStore,
             _brainConfigStore,
-            _memoryService);
+            _memoryService,
+            _skillService,
+            _mcpClientService);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             ApplyPresenceSettings();
@@ -499,6 +511,7 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
 
         base.OnClosed(e);
     }

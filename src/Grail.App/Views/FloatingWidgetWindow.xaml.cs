@@ -77,6 +77,9 @@ public partial class FloatingWidgetWindow : Window
             }
         });
 
+    private void MiniAgentTimeline_CancelSubagentRequested(object? sender, string subagentId) =>
+        _chatService?.CancelSubagent(subagentId);
+
     private void MiniAgentTimeline_CancelRunRequested(object? sender, EventArgs e)
     {
         if (_chatService.CancelActiveRun())
