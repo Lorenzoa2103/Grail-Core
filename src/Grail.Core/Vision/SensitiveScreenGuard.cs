@@ -351,7 +351,7 @@ public static partial class SensitiveScreenGuard
         return true;
     }
 
-    private static bool IsMaskedText(string? value)
+    internal static bool IsMaskedText(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {

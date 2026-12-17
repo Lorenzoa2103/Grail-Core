@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Shapes;
+using Grail.Core.BrowserCopilot;
 using Grail.Core.Vision;
 using Grail.Core.Voice;
 
@@ -14,6 +15,7 @@ public partial class TopStatusBarControl : UserControl
     public event EventHandler<FrameworkElement>? SettingsMenuRequested;
     public event EventHandler? VoiceSettingsRequested;
     public event EventHandler? CopilotEyesSettingsRequested;
+    public event EventHandler? BrowserCopilotSettingsRequested;
 
     private bool _onDemandVisionLooking;
     private CopilotEyesSnapshot? _copilotEyesSnapshot;
@@ -51,6 +53,44 @@ public partial class TopStatusBarControl : UserControl
     {
         _copilotEyesSnapshot = snapshot;
         RefreshVisionBadge();
+    }
+
+    public void SetBrowserCopilotState(BrowserCopilotStatusSnapshot snapshot)
+    {
+        if (!snapshot.ShowTopBarBadge)
+        {
+            BrowserBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        BrowserBadge.Visibility = Visibility.Visible;
+        BrowserBadgeText.Text = snapshot.BadgeText;
+        BrowserBadge.ToolTip = $"{snapshot.StatusMessage} (Clicca per aprire Browser co-pilota · Ctrl+Alt+K stop)";
+
+        if (snapshot.ConnectionState == BrowserCopilotConnectionState.PausedPrivacy)
+        {
+            BrowserBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark20;
+            BrowserBadge.Background = UiStatusPalette.AmberBg;
+            BrowserBadge.BorderBrush = UiStatusPalette.AmberBorder;
+            BrowserBadgeIcon.Foreground = UiStatusPalette.AmberDot;
+            BrowserBadgeText.Foreground = UiStatusPalette.AmberText;
+        }
+        else if (snapshot.ConnectionState == BrowserCopilotConnectionState.Connected)
+        {
+            BrowserBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Globe20;
+            BrowserBadge.Background = UiStatusPalette.GreenBg;
+            BrowserBadge.BorderBrush = UiStatusPalette.GreenBorder;
+            BrowserBadgeIcon.Foreground = UiStatusPalette.GreenDot;
+            BrowserBadgeText.Foreground = UiStatusPalette.GreenText;
+        }
+        else
+        {
+            BrowserBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Globe20;
+            BrowserBadge.Background = UiStatusPalette.GrayBg;
+            BrowserBadge.BorderBrush = UiStatusPalette.GrayBorder;
+            BrowserBadgeIcon.Foreground = UiStatusPalette.GrayDot;
+            BrowserBadgeText.Foreground = UiStatusPalette.GrayText;
+        }
     }
 
     private void RefreshVisionBadge()
@@ -179,4 +219,7 @@ public partial class TopStatusBarControl : UserControl
 
     private void VisionBadge_Click(object sender, MouseButtonEventArgs e) =>
         CopilotEyesSettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void BrowserBadge_Click(object sender, MouseButtonEventArgs e) =>
+        BrowserCopilotSettingsRequested?.Invoke(this, EventArgs.Empty);
 }

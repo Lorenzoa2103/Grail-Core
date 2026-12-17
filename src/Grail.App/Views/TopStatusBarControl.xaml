@@ -111,6 +111,18 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="BrowserBadge" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
+                        Visibility="Collapsed"
+                        Cursor="Hand"
+                        Background="#2622C55E" BorderBrush="#8022C55E" BorderThickness="1"
+                        ToolTip="Browser co-pilota collegato tramite Playwright MCP ufficiale. Clicca per gestirlo o disconnetterlo."
+                        MouseLeftButtonUp="BrowserBadge_Click">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon x:Name="BrowserBadgeIcon" Symbol="Globe20" FontSize="13" Foreground="#16A34A" Margin="0,0,5,0" />
+                        <TextBlock x:Name="BrowserBadgeText" Text="Browser connesso" FontSize="11.5" FontWeight="SemiBold" Foreground="#15803D" />
+                    </StackPanel>
+                </Border>
+
                 <Border x:Name="MicBadge" CornerRadius="12" Padding="9,3.5" Margin="0,2,0,2"
                         Visibility="Collapsed"
                         Cursor="Hand"

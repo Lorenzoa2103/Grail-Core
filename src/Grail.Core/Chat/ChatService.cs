@@ -5,6 +5,7 @@ using System.Text.Json;
 using Grail.Core.Agent;
 using Grail.Core.Autonomy;
 using Grail.Core.Brain;
+using Grail.Core.BrowserCopilot;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
@@ -57,7 +58,8 @@ public sealed class ChatService(
     McpClientService? mcpClientService = null,
     PerceptionService? perceptionService = null,
     SafeAutonomyService? safeAutonomyService = null,
-    CopilotEyesCoordinator? copilotEyesCoordinator = null)
+    CopilotEyesCoordinator? copilotEyesCoordinator = null,
+    BrowserCopilotService? browserCopilotService = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -85,6 +87,7 @@ public sealed class ChatService(
     private readonly PerceptionService? _perceptionService = perceptionService;
     private readonly SafeAutonomyService? _safeAutonomyService = safeAutonomyService;
     private readonly CopilotEyesCoordinator? _copilotEyesCoordinator = copilotEyesCoordinator;
+    private readonly BrowserCopilotService? _browserCopilotService = browserCopilotService;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -106,6 +109,7 @@ public sealed class ChatService(
     public SkillService? SkillService => _skillService;
     public McpClientService? McpClientService => _mcpClientService;
     public CopilotEyesCoordinator? CopilotEyesCoordinator => _copilotEyesCoordinator;
+    public BrowserCopilotService? BrowserCopilotService => _browserCopilotService;
     public bool IsManualPlanMode { get; set; }
     public bool HasActiveRun { get { lock (_runLock) { return _activeUserCancelCts is not null; } } }
     public AgentRunSnapshot? LatestAgentRunSnapshot { get { lock (_runLock) { return _latestAgentRunSnapshot; } } }
@@ -745,6 +749,20 @@ public sealed class ChatService(
             ChatMessage refusalMsg = _store.AddMessage(conversation.Id, "model", refusalText, "Grail · Memoria");
             var refusalApi = new GeminiChatResult(true, "Grail · Memoria", refusalText, GeminiConnectionErrorKind.None, ReplyText: refusalText);
             return new ChatTurnResult(savedUserMessage, refusalMsg, refusalApi, rememberResult.UserNotice);
+        }
+
+        // Browser Co-pilot natural-language commands ("Grail, compila questa pagina", "conferma compilazione", etc.).
+        if (forcedMode is null && _browserCopilotService is not null)
+        {
+            string? browserReply = await _browserCopilotService
+                .TryHandleChatCommandAsync(savedUserMessage.Content, cancellationToken)
+                .ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(browserReply))
+            {
+                ChatMessage browserMsg = _store.AddMessage(conversation.Id, "model", browserReply, "Grail · Browser co-pilota");
+                var browserApi = new GeminiChatResult(true, "Grail · Browser co-pilota", browserReply, GeminiConnectionErrorKind.None, ReplyText: browserReply);
+                return new ChatTurnResult(savedUserMessage, browserMsg, browserApi);
+            }
         }
 
         // Copilot Eyes natural-language screen commands ("cosa sto guardando?", "riassumi questa pagina", "dove clicco per...?").

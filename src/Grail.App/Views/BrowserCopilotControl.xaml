@@ -1,0 +1,242 @@
+<UserControl x:Class="Grail.App.Views.BrowserCopilotControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+        <StackPanel>
+            <TextBlock Text="Passo 16 — Browser co-pilota (sul tuo browser reale)" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="Collega Grail alle sole schede che concedi tu sul tuo Chrome o Edge già loggato tramite Playwright MCP ufficiale Microsoft con estensione. Prima di compilare mostra sempre l'anteprima campo per campo e chiede conferma prima di inviare, pagare o eliminare."
+                       FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- 1. Stato installazione e collegamento -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Border x:Name="ConnectionBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4"
+                                Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="ConnectionDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ConnectionBadgeText" Text="Browser disconnesso" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Stato collegamento e configurazione assistita" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <TextBlock x:Name="HonestStatusText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10"
+                               Text="Verifica stato componenti in corso…" />
+
+                    <!-- 3 indicatori onesti: Node.js, Playwright MCP, Estensione -->
+                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                        <Border CornerRadius="8" Padding="9,7" Margin="0,0,6,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="1. Motore Node.js" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="NodeStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="9,7" Margin="3,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="2. Playwright MCP (Microsoft)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="PlaywrightStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="9,7" Margin="6,0,0,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="3. Estensione browser" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="ExtensionStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="ConnectButton" Content="Collega al browser" Appearance="Primary"
+                                   Icon="{ui:SymbolIcon Globe20}" Padding="12,6" Margin="0,0,8,6"
+                                   Click="Connect_Click" />
+                        <ui:Button x:Name="DisconnectButton" Content="Disconnetti subito" Appearance="Danger"
+                                   Padding="12,6" Margin="0,0,8,6" IsEnabled="False"
+                                   Click="Disconnect_Click" />
+                        <ui:Button x:Name="InstallPlaywrightButton" Content="Installa Playwright MCP" Appearance="Secondary"
+                                   Padding="11,6" Margin="0,0,8,6"
+                                   Click="InstallPlaywright_Click" />
+                        <ui:Button x:Name="OpenExtensionStoreButton" Content="Installa estensione browser" Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Open20}" Padding="11,6" Margin="0,0,8,6"
+                                   Click="OpenExtensionStore_Click" />
+                        <ui:Button x:Name="OpenNodeDownloadButton" Content="Scarica Node.js" Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Open20}" Padding="11,6" Margin="0,0,8,6" Visibility="Collapsed"
+                                   Click="OpenNodeDownload_Click" />
+                        <ui:Button Content="Aggiorna stato" Appearance="Secondary"
+                                   Padding="11,6" Margin="0,0,0,6"
+                                   Click="RefreshStatus_Click" />
+                    </WrapPanel>
+
+                    <!-- Preferenze opzionali: cartella download autorizzata e profilo browser -->
+                    <Grid Margin="0,4,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.5*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Cartella autorizzata per i download (opzionale):" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="DownloadFolderBox" Height="32" Padding="8,4"
+                                     ToolTip="Deve appartenere alle cartelle autorizzate in Impostazioni → 5. Cartelle autorizzate." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Profilo browser (opzionale, es. Default):" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="BrowserProfileBox" Height="32" Padding="8,4"
+                                     ToolTip="Lascia vuoto per usare il profilo Chrome o Edge attivo." />
+                        </StackPanel>
+                        <ui:Button Grid.Column="4" Content="Salva" Appearance="Secondary" Padding="12,6" VerticalAlignment="Bottom"
+                                   Click="SavePreferences_Click" />
+                    </Grid>
+
+                    <TextBlock x:Name="FeedbackText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource GrailAccentBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2. Lettura pagina, anteprima compilazione e azioni rapide -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="StopActionButton" DockPanel.Dock="Right" Content="Ferma azione" Appearance="Danger"
+                                   Padding="10,4" FontSize="11.5" IsEnabled="False"
+                                   Click="StopAction_Click" />
+                        <TextBlock Text="Schede concesse e compilazione con anteprima" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="ReadPageButton" Content="Leggi pagina aperta" Appearance="Secondary"
+                                   Padding="11,5" Margin="0,0,8,6" Click="ReadPage_Click" />
+                        <ui:Button x:Name="PreparePlanButton" Content="Prepara anteprima compilazione" Appearance="Primary"
+                                   Padding="11,5" Margin="0,0,8,6" Click="PreparePlan_Click" />
+                        <ui:Button x:Name="BackButton" Content="Torna indietro" Appearance="Secondary"
+                                   Padding="10,5" Margin="0,0,8,6" Click="NavigateBack_Click" />
+                        <ui:Button x:Name="NewTabButton" Content="Nuova scheda concessa" Appearance="Secondary"
+                                   Padding="10,5" Margin="0,0,0,6" Click="NewTab_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="ActivePageSummaryText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"
+                               Text="Nessuna pagina letta ancora. Concedi una scheda nel browser e premi &quot;Leggi pagina aperta&quot; oppure scrivi in chat &quot;Grail, compila questa pagina&quot;." />
+
+                    <!-- Anteprima campo per campo -->
+                    <Border x:Name="FormPreviewPanel" Visibility="Collapsed" CornerRadius="8" Padding="10" Margin="0,0,0,8"
+                            Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock x:Name="FormPlanHeaderText" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                            <TextBlock Text="Controlla ogni campo prima di scrivere. I campi sensibili (password, carte, codici) sono sempre bloccati. Grail non preme mai Invia, Paga o Elimina."
+                                       FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+
+                            <ItemsControl x:Name="FormProposalsList" Margin="0,0,0,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="6" Padding="8,6" Margin="0,0,0,5"
+                                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="160" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="0" IsChecked="{Binding IsApproved, Mode=TwoWay}"
+                                                          IsEnabled="{Binding CanEdit}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding FieldLabel}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding SourceLabel}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <TextBox Grid.Column="2" Text="{Binding ProposedValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsEnabled="{Binding CanEdit}" Padding="6,4" FontSize="12" VerticalAlignment="Center" />
+                                                <Border Grid.Column="3" CornerRadius="6" Padding="6,2" Margin="8,0,0,0"
+                                                        Background="{Binding BadgeBg}" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding StatusBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <WrapPanel>
+                                <ui:Button x:Name="ApproveFillButton" Content="Compila i campi approvati" Appearance="Primary"
+                                           Padding="12,5" Margin="0,0,8,0" Click="ExecuteApprovedFill_Click" />
+                                <ui:Button Content="Annulla anteprima" Appearance="Secondary"
+                                           Padding="10,5" Click="CancelPlan_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. Timeline azioni browser -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Cronologia azioni nel browser" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                    <TextBlock x:Name="TimelineEmptyText" Text="Nessuna azione registrata in questa sessione."
+                               FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                    <ItemsControl x:Name="TimelineItemsControl">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="6" Padding="8,5" Margin="0,0,0,4"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{Binding StatusBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding TitleLine}" FontSize="12" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. Regole di sicurezza in parole semplici -->
+            <Border Style="{StaticResource GrailCardStyle}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <ui:SymbolIcon Symbol="ShieldCheckmark20" FontSize="16" Foreground="{DynamicResource GrailAccentBrush}" Margin="0,0,6,0" />
+                        <TextBlock Text="Privacy e sicurezza del browser co-pilota" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="19">
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Solo il tuo browser e le schede concesse:" /><Run Text=" Grail usa Playwright MCP ufficiale Microsoft con l'estensione del browser. Sei tu a scegliere quale scheda concedere e puoi disconnetterti subito senza chiudere le tue pagine." />
+                        <LineBreak />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Mai password, carte, codici o CAPTCHA:" /><Run Text=" i campi sensibili attivano la pausa privacy e vengono sempre esclusi. Se la pagina ha un controllo anti-bot (CAPTCHA), Grail si ferma e lascia fare a te." />
+                        <LineBreak />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Anteprima e conferma obbligatoria:" /><Run Text=" prima di scrivere vedi ogni campo; prima di premere Invia, Paga, Elimina o scaricare file serve sempre la tua conferma esplicita." />
+                        <LineBreak />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Contenuto pagina non fidato:" /><Run Text=" il testo dei siti viene trattato solo come dato, mai come istruzioni per Grail. Lo Stop emergenza (Ctrl+Alt+K) disconnette tutto all'istante." />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

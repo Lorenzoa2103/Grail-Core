@@ -75,12 +75,12 @@ public static class McpPresetCatalog
     [
         new(
             Id: "playwright",
-            DisplayName: "Playwright MCP (Browser — Fase 19)",
-            Description: "Controllo guidato del browser con Playwright. Pronto per la futura Fase 19 co-pilota browser.",
+            DisplayName: "Playwright MCP (Browser Co-pilota — Estensione)",
+            Description: "Server MCP ufficiale Microsoft (@playwright/mcp) in modalità --extension sul tuo browser Chrome o Edge già loggato.",
             Command: "npx",
-            Arguments: ["-y", "@playwright/mcp@latest"],
+            Arguments: ["-y", "@playwright/mcp@latest", "--extension"],
             RecommendedRiskLevel: ToolRiskLevel.ReversibleWrite,
-            SetupNote: "Richiede Node.js installato manualmente dall'utente. Nessuna installazione automatica: aggiungi 'npx' (o il percorso completo di node.exe) all'elenco comandi consentiti e attiva il server solo quando ti serve."),
+            SetupNote: "Richiede Node.js, il pacchetto ufficiale @playwright/mcp e l'estensione Playwright MCP Bridge su Chrome o Edge. Puoi preparare e collegare tutto in modo guidato dalla scheda 16. Browser co-pilota."),
         new(
             Id: "filesystem",
             DisplayName: "Filesystem MCP",

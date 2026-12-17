@@ -3,6 +3,7 @@ using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Autonomy;
+using Grail.Core.BrowserCopilot;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Memory;
@@ -160,7 +161,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink
 {
     private readonly string _connectionString;
 
@@ -771,6 +772,76 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
                 SentScreenshotToVision: reader.GetInt32(7) != 0,
                 CpuPercent: reader.GetDouble(8),
                 ReasonCode: reader.GetString(9)));
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// Metadata-only audit for Browser Co-pilot (Playwright MCP --extension).
+    /// Never stores page contents, form values, query strings, cookies, passwords, cards, or secrets.
+    /// </summary>
+    public void RecordBrowserCopilotAudit(
+        string operation,
+        string outcome,
+        int tabCount,
+        int fieldCount,
+        string riskLevel,
+        bool privacyPaused,
+        string reasonCode,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO browser_copilot_audit_log (
+                timestamp_utc, operation, outcome, tab_count, field_count,
+                risk_level, privacy_paused, reason_code, summary)
+            VALUES ($ts, $op, $outcome, $tabs, $fields, $risk, $priv, $reason, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$outcome", outcome);
+        cmd.Parameters.AddWithValue("$tabs", Math.Max(0, tabCount));
+        cmd.Parameters.AddWithValue("$fields", Math.Max(0, fieldCount));
+        cmd.Parameters.AddWithValue("$risk", riskLevel);
+        cmd.Parameters.AddWithValue("$priv", privacyPaused ? 1 : 0);
+        cmd.Parameters.AddWithValue("$reason", reasonCode);
+        cmd.Parameters.AddWithValue("$summary", SecretRedactor.Redact(summary, null));
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<BrowserCopilotAuditEntry> GetRecentBrowserCopilotAuditEntries(int limit = 20)
+    {
+        var entries = new List<BrowserCopilotAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, outcome, tab_count, field_count,
+                   risk_level, privacy_paused, reason_code, summary
+            FROM browser_copilot_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new BrowserCopilotAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                Outcome: reader.GetString(3),
+                TabCount: reader.GetInt32(4),
+                FieldCount: reader.GetInt32(5),
+                RiskLevel: reader.GetString(6),
+                PrivacyPaused: reader.GetInt32(7) != 0,
+                ReasonCode: reader.GetString(8),
+                Summary: reader.GetString(9)));
         }
 
         return entries;
@@ -2135,6 +2206,22 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_copilot_eyes_audit_log_ts
                 ON copilot_eyes_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS browser_copilot_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                tab_count INTEGER NOT NULL,
+                field_count INTEGER NOT NULL,
+                risk_level TEXT NOT NULL,
+                privacy_paused INTEGER NOT NULL,
+                reason_code TEXT NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_browser_copilot_audit_log_ts
+                ON browser_copilot_audit_log(timestamp_utc DESC, id DESC);
 
             CREATE TABLE IF NOT EXISTS snapshot_audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
