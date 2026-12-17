@@ -65,3 +65,10 @@ Task 47 potatura/semplificazione nella fase ottimizzazione; Fase 25 Task 48 coll
 - Se lo strumento scelto non è installato, Grail guida o automatizza l'installazione e lo dichiara onestamente; vietati surrogati silenziosi fatti in casa.
 - In review Adolf verifica che il collegamento allo strumento esterno sia vero nel codice, non un'imitazione.
 - Eccezioni solo motivate per iscritto in PROGRESS.md: sicurezza, licenza, peso, assenza alternative gratuite.
+
+## Principio UX prodotto finale (Lorenzo 2026-12-17)
+- Coda assenza e compiti programmati meccanismo implicito: "Hey Grail, tra un'ora fai questa cosa" deve funzionare dalla chat/voce senza sezioni dedicate da imparare.
+- Chat entry point user friendly principale.
+- Sezioni sidebar semplificate, niente doppie conferme: un toggle attivato vale subito, mai toggle + "Salva configurazione".
+- Impostazioni restano esplicative come ora.
+- Da applicare in Task 47 potatura/semplificazione e verificare in collaudo Task 48.
