@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 31-32 — Cervello e Memoria (2026-12-17)
+- Va bene: cascata Gemini principale contesto pieno, Groq riserva, OpenRouter free, provider custom OpenAI-compatibile con preset Ollama/Qwen/DeepSeek e validazione URL HTTPS/loopback, chiavi DPAPI e redazione estesa, via fame di contesto (emergenza quota solo su 429/413 o scelta utente), cambio provider a caldo, memoria 4 strati con secret guard, profilo solo aggregati, persona card, compattazione episodica, privacy gate per provider ed export spento di default, 206/206 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo con chiavi reali e scheda 9. Memoria.
+- Prossimo task consigliato: Task 33 loop agente multi-passo.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 30C — Presenza JARVIS (2026-12-17)
 - Va bene: icona ufficiale orbe/G azzurra PNG+ICO multi-risoluzione su tray/finestra/exe, tray clic apri/nascondi con menu completo e tooltip stato, nota onesta su Windows 11 (nessuna API per forzare fuori dal menu ^, guida con pulsante impostazioni barra), widget orbe trasparente fuori Alt+Tab, posizione ricordata e clamping multi-monitor, zero animazioni infinite a riposo, mini-chat sullo stesso ChatService con freccia per finestra completa, conferme corrette a finestra nascosta, impostazioni 8. Presenza e widget, 198/198 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo: fissaggio icona, trascinamento orbe, mini-chat, tema chiaro/scuro, CPU a riposo.
