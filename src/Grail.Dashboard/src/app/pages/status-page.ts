@@ -7,6 +7,7 @@ import {
   EncryptedReportRecordDto,
   HealthResponseDto,
   NormalizedApiError,
+  RemoteChannelStatusDto,
   SystemSnapshot,
 } from '../models/backend.models';
 import { BackendApiService } from '../services/backend-api.service';
@@ -157,6 +158,87 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
             }
           </article>
         </div>
+
+        @if (remoteStatus(); as rs) {
+          <article class="grail-card p-5">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Controllo remoto Muse (AgentLink)</h3>
+                <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
+                  Canale istantaneo in uscita dal PC (long polling). Nessuna porta aperta sul computer.
+                </p>
+              </div>
+              <span class="badge" [class.badge-ok]="rs.connected" [class.badge-neutral]="!rs.connected">
+                {{ rs.connected ? 'Connesso in tempo reale' : 'Offline' }}
+              </span>
+            </div>
+
+            <dl class="m-0 mb-4 grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[150px_1fr_150px_1fr]">
+              <dt class="text-[var(--fg-secondary)]">Dispositivo</dt>
+              <dd class="m-0"><code>{{ rs.device_id }}</code></dd>
+              <dt class="text-[var(--fg-secondary)]">Comandi in coda</dt>
+              <dd class="m-0">{{ rs.pending_commands }}</dd>
+              <dt class="text-[var(--fg-secondary)]">Ultimo segnale</dt>
+              <dd class="m-0">
+                @if (rs.last_poll_utc) {
+                  {{ rs.last_poll_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC
+                } @else {
+                  n/d
+                }
+              </dd>
+              <dt class="text-[var(--fg-secondary)]">Ultimo comando</dt>
+              <dd class="m-0">
+                @if (rs.last_command_utc) {
+                  {{ rs.last_command_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC
+                } @else {
+                  Nessuno
+                }
+              </dd>
+            </dl>
+
+            @if (rs.recent_commands.length > 0) {
+              <div class="overflow-x-auto">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Strumento</th>
+                      <th>Conferma</th>
+                      <th>Esito</th>
+                      <th>Dettaglio</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (cmd of rs.recent_commands; track cmd.id) {
+                      <tr>
+                        <td class="whitespace-nowrap">{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }}</td>
+                        <td><code>{{ cmd.tool_name }}</code></td>
+                        <td>{{ formatConfirmationTier(cmd.confirmation_tier) }}</td>
+                        <td>
+                          <span
+                            class="badge"
+                            [class.badge-ok]="cmd.status === 'completed'"
+                            [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched' || cmd.status === 'awaiting_whatsapp_confirmation'"
+                            [class.badge-danger]="cmd.status === 'failed' || cmd.status === 'denied' || cmd.status === 'expired'"
+                          >
+                            {{ formatRemoteStatus(cmd.status) }}
+                          </span>
+                        </td>
+                        <td class="max-w-md whitespace-pre-wrap text-xs">
+                          {{ cmd.dashboard_detail || cmd.whatsapp_summary || 'In elaborazione...' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="m-0 text-sm text-[var(--fg-secondary)]">
+                Nessuna azione remota registrata finora. Quando Muse invierà un comando a Grail, comparirà qui con il dettaglio completo.
+              </p>
+            }
+          </article>
+        }
       }
 
       @if (latestRecord()) {
@@ -351,6 +433,7 @@ export class StatusPage implements OnInit {
   readonly loading = signal(false);
   readonly health = signal<HealthResponseDto | null>(null);
   readonly deviceStatus = signal<DevicePowerStatusDto | null>(null);
+  readonly remoteStatus = signal<RemoteChannelStatusDto | null>(null);
   readonly latestRecord = signal<EncryptedReportRecordDto | null>(null);
   readonly error = signal<NormalizedApiError | null>(null);
 
@@ -382,6 +465,7 @@ export class StatusPage implements OnInit {
 
     if (!this.session.isConfigured()) {
       this.deviceStatus.set(null);
+      this.remoteStatus.set(null);
       this.latestRecord.set(null);
       this.loading.set(false);
       return;
@@ -395,6 +479,13 @@ export class StatusPage implements OnInit {
       if (normalized.kind === 'not_found') {
         this.deviceStatus.set(null);
       }
+    }
+
+    try {
+      const rs = await this.api.getRemoteStatus(15);
+      this.remoteStatus.set(rs);
+    } catch {
+      this.remoteStatus.set(null);
     }
 
     try {
@@ -476,6 +567,40 @@ export class StatusPage implements OnInit {
         return 'Annullato';
       default:
         return status;
+    }
+  }
+
+  formatRemoteStatus(status: string): string {
+    switch (status) {
+      case 'completed':
+        return 'Completato';
+      case 'pending':
+        return 'In coda';
+      case 'dispatched':
+        return 'In esecuzione';
+      case 'awaiting_whatsapp_confirmation':
+        return 'Attesa conferma WhatsApp';
+      case 'denied':
+        return 'Negato';
+      case 'failed':
+        return 'Errore';
+      case 'expired':
+        return 'Scaduto';
+      default:
+        return status;
+    }
+  }
+
+  formatConfirmationTier(tier: string | null): string {
+    switch (tier) {
+      case 'SafeNoConfirmation':
+        return 'Sicuro (automatico)';
+      case 'RiskyWhatsAppConfirmation':
+        return 'Conferma WhatsApp';
+      case 'IrreversibleLocalOnlyConfirmation':
+        return 'Solo conferma locale PC';
+      default:
+        return 'In valutazione';
     }
   }
 }

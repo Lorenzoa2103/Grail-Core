@@ -37,6 +37,34 @@ export interface DevicePowerStatusDto {
   last_wake_request: AgentLinkWakeRecordDto | null;
 }
 
+export interface RemoteCommandRecordDto {
+  id: string;
+  device_id: string;
+  tool_name: string;
+  status: 'pending' | 'dispatched' | 'completed' | 'failed' | 'denied' | 'awaiting_whatsapp_confirmation' | 'expired' | string;
+  whatsapp_confirmed: boolean;
+  confirmation_tier: string | null;
+  policy_decision: string | null;
+  whatsapp_summary: string | null;
+  dashboard_detail: string | null;
+  error_code: string | null;
+  duration_ms: number | null;
+  created_utc: string;
+  expires_utc: string;
+  dispatched_utc: string | null;
+  completed_utc: string | null;
+}
+
+export interface RemoteChannelStatusDto {
+  device_id: string;
+  connected: boolean;
+  active_pollers: number;
+  last_poll_utc: string | null;
+  last_command_utc: string | null;
+  pending_commands: number;
+  recent_commands: RemoteCommandRecordDto[];
+}
+
 export interface ApiErrorResponse {
   error: string;
   message: string;

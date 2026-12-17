@@ -9,6 +9,7 @@ import {
   EncryptedReportRecordDto,
   HealthResponseDto,
   NormalizedApiError,
+  RemoteChannelStatusDto,
 } from '../models/backend.models';
 import { SessionConfigService } from './session-config.service';
 
@@ -103,6 +104,27 @@ export class BackendApiService {
     try {
       return await firstValueFrom(
         this.http.get<DevicePowerStatusDto>(`${baseUrl}/api/device-status`, {
+          headers,
+          params,
+        }),
+      );
+    } catch (err) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getRemoteStatus(limit = 15): Promise<RemoteChannelStatusDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    let params = new HttpParams().set('limit', String(limit));
+    const deviceId = this.session.deviceId().trim();
+    if (deviceId) {
+      params = params.set('deviceId', deviceId);
+    }
+
+    try {
+      return await firstValueFrom(
+        this.http.get<RemoteChannelStatusDto>(`${baseUrl}/api/remote/status`, {
           headers,
           params,
         }),

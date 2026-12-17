@@ -315,6 +315,13 @@ public partial class MainWindow : FluentWindow
             _browserCopilotService,
             _osCopilotService);
 
+        var remoteCommandExecutor = new RemoteCommandExecutor(
+            toolRegistry,
+            policyEngine,
+            chatStore,
+            autonomyHook: _safeAutonomyService,
+            activeSecretsProvider: CollectActiveLocalSecrets);
+
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
             new HttpAgentLinkTransport(SharedHttpClient),
@@ -333,9 +340,18 @@ public partial class MainWindow : FluentWindow
                     .ExecuteAsync(action, triggerSource: "agentlink", ct)
                     .ConfigureAwait(false);
                 return res.IsSuccess;
-            });
+            },
+            remoteCommandExecutor: remoteCommandExecutor);
         _agentLinkService.RepliesPolled += (_, pollResult) =>
             Dispatcher.BeginInvoke(() => AgentLinkView.UpdateRepliesUi(pollResult));
+        _agentLinkService.ChannelStatusChanged += (_, status) =>
+            Dispatcher.BeginInvoke(() =>
+            {
+                AgentLinkView.UpdateChannelStatusUi(status);
+                UpdateAgentLinkTopBarStatus();
+            });
+        _agentLinkService.RemoteCommandExecuted += (_, evt) =>
+            Dispatcher.BeginInvoke(() => AgentLinkView.AddRemoteCommandEvent(evt));
 
         _skillService = new SkillService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
         _skillService.EnsureBuiltInSkills();
@@ -1432,12 +1448,44 @@ public partial class MainWindow : FluentWindow
         bool ready = settings.Enabled && !string.IsNullOrWhiteSpace(settings.BackendBaseUrl) && hasKey;
         if (ready)
         {
-            string mode = settings.AutoPollEnabled
-                ? $"controllo automatico ogni {settings.PollIntervalSeconds}s"
-                : "controllo manuale";
-            TopStatusBar.SetAgentLinkStatus(
-                StatusDotTone.Green,
-                $"AgentLink / Muse: attivo ({mode}).\nServer: {settings.BackendBaseUrl}");
+            RemoteChannelStatus ch = _agentLinkService.ChannelStatus;
+            if (ch.State == RemoteChannelState.Revoked)
+            {
+                TopStatusBar.SetAgentLinkStatus(
+                    StatusDotTone.Red,
+                    $"AgentLink / Muse: chiave revocata.\n{ch.Message}");
+            }
+            else if (ch.State == RemoteChannelState.PausedKillSwitch)
+            {
+                TopStatusBar.SetAgentLinkStatus(
+                    StatusDotTone.Red,
+                    "AgentLink / Muse: in pausa (Kill Switch attivo).");
+            }
+            else if (settings.AutoPollEnabled)
+            {
+                StatusDotTone tone = ch.State switch
+                {
+                    RemoteChannelState.Connected => StatusDotTone.Green,
+                    RemoteChannelState.Connecting or RemoteChannelState.Reconnecting => StatusDotTone.Amber,
+                    _ => StatusDotTone.Green
+                };
+                string liveLabel = ch.State switch
+                {
+                    RemoteChannelState.Connected => "canale istantaneo connesso",
+                    RemoteChannelState.Connecting => "connessione canale istantaneo...",
+                    RemoteChannelState.Reconnecting => $"riconnessione tra {ch.NextRetrySeconds ?? 1}s",
+                    _ => "canale istantaneo pronto"
+                };
+                TopStatusBar.SetAgentLinkStatus(
+                    tone,
+                    $"AgentLink / Muse: {liveLabel}.\nServer: {settings.BackendBaseUrl}");
+            }
+            else
+            {
+                TopStatusBar.SetAgentLinkStatus(
+                    StatusDotTone.Green,
+                    $"AgentLink / Muse: attivo (controllo manuale).\nServer: {settings.BackendBaseUrl}");
+            }
         }
         else if (!settings.Enabled)
         {

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Grail.Backend.Models;
 using Grail.Backend.Storage;
+using Grail.Core.AgentLink;
 
 namespace Grail.Backend.Security;
 
@@ -36,6 +37,7 @@ public sealed class ApiKeyAuthenticator
     private readonly IReadOnlyList<ConfiguredApiKey> _keys;
     private readonly HashSet<string> _envRevokedKeyIds;
     private readonly BackendSqliteStore _store;
+    private readonly byte[]? _commandSigningKey;
 
     public ApiKeyAuthenticator(IConfiguration configuration, BackendSqliteStore store)
     {
@@ -43,11 +45,12 @@ public sealed class ApiKeyAuthenticator
         ArgumentNullException.ThrowIfNull(store);
 
         _store = store;
-        _keys = LoadConfiguredKeys(configuration);
+        (_keys, _commandSigningKey) = LoadConfiguredKeysAndSigningKey(configuration);
         _envRevokedKeyIds = LoadRevokedKeyIds(configuration["GRAIL_BACKEND_REVOKED_KEY_IDS"]);
     }
 
     public int ConfiguredKeyCount => _keys.Count;
+    public byte[]? CommandSigningKey => _commandSigningKey;
 
     public async Task<ApiKeyValidationResult> ValidateAsync(HttpRequest request, CancellationToken cancellationToken)
     {
@@ -104,10 +107,11 @@ public sealed class ApiKeyAuthenticator
     public bool HasKeyId(string keyId) =>
         _keys.Any(k => string.Equals(k.KeyId, keyId, StringComparison.OrdinalIgnoreCase));
 
-    private static IReadOnlyList<ConfiguredApiKey> LoadConfiguredKeys(IConfiguration configuration)
+    private static (IReadOnlyList<ConfiguredApiKey> Keys, byte[]? CommandSigningKey) LoadConfiguredKeysAndSigningKey(IConfiguration configuration)
     {
         var list = new List<ConfiguredApiKey>();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? firstClientSecret = null;
 
         void TryAdd(string keyId, string role, string? secret)
         {
@@ -124,8 +128,15 @@ public sealed class ApiKeyAuthenticator
                 return;
             }
 
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(secret.Trim()));
-            list.Add(new ConfiguredApiKey(normalizedId, role.Trim().ToLowerInvariant(), hash));
+            string normalizedRole = role.Trim().ToLowerInvariant();
+            string trimmedSecret = secret.Trim();
+            if (firstClientSecret is null && string.Equals(normalizedRole, ApiKeyRoles.Client, StringComparison.Ordinal))
+            {
+                firstClientSecret = trimmedSecret;
+            }
+
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(trimmedSecret));
+            list.Add(new ConfiguredApiKey(normalizedId, normalizedRole, hash));
         }
 
         TryAdd("client-default", ApiKeyRoles.Client, configuration["GRAIL_BACKEND_CLIENT_API_KEY"]);
@@ -145,7 +156,12 @@ public sealed class ApiKeyAuthenticator
             }
         }
 
-        return list;
+        string? explicitSigning = configuration[RemoteCommandSigner.SigningKeyEnvVar];
+        byte[]? signingKey = (!string.IsNullOrWhiteSpace(explicitSigning) || !string.IsNullOrWhiteSpace(firstClientSecret))
+            ? RemoteCommandSigner.DeriveSigningKey(firstClientSecret, explicitSigning)
+            : null;
+
+        return (list, signingKey);
     }
 
     private static HashSet<string> LoadRevokedKeyIds(string? raw)

@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 43 — Muse comanda Grail da remoto (2026-12-17)
+- Va bene: long polling istantaneo in uscita, comandi firmati HMAC con scadenza e anti-replay persistente, 3 livelli conferma come deciso da Lorenzo, compatibilità suspend/lock, backend e dashboard aggiornati, 280/280 .NET e 19/19 Angular riportati.
+- Da correggere: niente di bloccante. Dopo merge serve redeploy backend Render e dashboard Cloudflare per prova live WhatsApp.
+- Prossimo task consigliato: Task 44 dashboard PC2 remoto.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 41 — App, file e media (2026-12-17)
 - Va bene: ripresa reale dal lavoro a metà senza ricominciare, API Windows ufficiali media/finestre, comandi naturali voce e chat, anteprima e undo file, conferme chiusure rischiose, 273/273 test riportati. Fase 19 co-pilota completa.
 - Da correggere: niente di bloccante. Prova live a Lorenzo con musica e file reali.

@@ -47,4 +47,32 @@ public interface IAgentLinkTransport
         string? keyId,
         string? reason,
         CancellationToken cancellationToken = default);
+
+    async Task<AgentLinkLongPollResult> LongPollCommandsAsync(
+        string baseUrl,
+        string apiKey,
+        string deviceId,
+        int waitSeconds,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        AgentLinkPollResult legacy = await PollRepliesAsync(baseUrl, apiKey, deviceId, limit, cancellationToken)
+            .ConfigureAwait(false);
+        return new AgentLinkLongPollResult(
+            legacy.IsSuccess,
+            legacy.ErrorKind,
+            legacy.Message,
+            [],
+            legacy.Replies,
+            legacy.HttpStatusCode,
+            legacy.RetryAfterSeconds);
+    }
+
+    Task<AgentLinkOperationResult> PostRemoteCommandResultAsync(
+        string baseUrl,
+        string apiKey,
+        string commandId,
+        RemoteCommandResultPayload payload,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new AgentLinkOperationResult(true, AgentLinkErrorKind.None, "OK"));
 }

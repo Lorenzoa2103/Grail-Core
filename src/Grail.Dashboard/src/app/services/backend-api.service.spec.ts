@@ -137,5 +137,47 @@ describe('BackendApiService', () => {
     expect(res.state).toBe('online');
     expect(res.device_id).toBe('workstation-1');
   });
+
+  it('fetches remote AgentLink status and recent commands with X-Api-Key header', async () => {
+    const promise = api.getRemoteStatus(10);
+    const req = httpMock.expectOne(
+      'https://api.example.test/api/remote/status?limit=10&deviceId=workstation-1',
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+
+    req.flush({
+      device_id: 'workstation-1',
+      connected: true,
+      active_pollers: 1,
+      last_poll_utc: '2026-12-17T16:30:00Z',
+      last_command_utc: '2026-12-17T16:29:50Z',
+      pending_commands: 0,
+      recent_commands: [
+        {
+          id: 'cmd-1',
+          device_id: 'workstation-1',
+          tool_name: 'get_system_status',
+          status: 'completed',
+          whatsapp_confirmed: false,
+          confirmation_tier: 'SafeNoConfirmation',
+          policy_decision: 'Allowed',
+          whatsapp_summary: 'OK (get_system_status): CPU 10%',
+          dashboard_detail: 'CPU 10%, RAM 8 GB liberi',
+          error_code: null,
+          duration_ms: 42,
+          created_utc: '2026-12-17T16:29:50Z',
+          expires_utc: '2026-12-17T16:31:50Z',
+          dispatched_utc: '2026-12-17T16:29:50Z',
+          completed_utc: '2026-12-17T16:29:51Z',
+        },
+      ],
+    });
+
+    const res = await promise;
+    expect(res.connected).toBe(true);
+    expect(res.recent_commands.length).toBe(1);
+    expect(res.recent_commands[0].tool_name).toBe('get_system_status');
+  });
 });
 

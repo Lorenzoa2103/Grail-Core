@@ -811,3 +811,35 @@ Opera **solo dentro le tue Cartelle autorizzate** (Task 26) e rispetta le **Rego
 ### Sicurezza, conferme e privacy
 - **Conferma solo quando serve davvero**: azioni reversibili e sicure (musica, volume, finestre, lettura/apertura file sicuri, modifiche reversibili in cartelle consentite) vanno veloci senza pop-up inutili; invii, pagamenti, eliminazioni, chiusura di finestre con modifiche non salvate e azioni irreversibili chiedono sempre conferma esplicita.
 - **Stop immediato e registro solo metadati**: **Ferma** interrompe il comando in corso, **Stop emergenza (`Ctrl+Alt+K`)** blocca subito tutto; il registro locale (`os_copilot_audit_log`) salva **solo metadati** (categoria, operazione, esito, origine voce/chat, impronta anonima del bersaglio e API usata), mai testi scritti, percorsi grezzi o segreti.
+
+---
+
+## 18. Muse comanda Grail da remoto in tempo reale (Task 43)
+
+Quando sei fuori casa o al telefono su **WhatsApp**, puoi chiedere a **Muse (Adolf Muser)** di eseguire **qualsiasi strumento di Grail** sul tuo PC in tempo reale: controllare lo stato del sistema, passare alla prossima canzone, mettere il PC in standby o bloccare lo schermo, aprire file o app consentite, leggere report e molto altro.
+
+### Come funziona (veloce e senza aprire porte sul PC)
+- **Canale istantaneo in uscita (long polling)**: è sempre Grail dal tuo PC a collegarsi in HTTPS al tuo server personale su **Render**, tenendo aperta una chiamata in attesa fino a 20 secondi. Appena Muse invia un comando, il server sveglia subito Grail e il comando arriva in una frazione di secondo (al posto del vecchio controllo ogni 15 secondi), **senza aprire alcuna porta sul PC né sul router**.
+- **Riconnessione automatica**: se cade la connessione internet o Render si riavvia, Grail si riconnette automaticamente con attese progressive (`1s → 2s → 5s → 10s → 30s`).
+- **Compatibilità totale**: i comandi rapidi di alimentazione già esistenti (`suspend_pc:suspend` = ibernazione/PC dorme e `suspend_pc:lock` = standby/blocco schermo) continuano a funzionare e ora arrivano all'istante.
+- **Stato sempre visibile**: vedi subito se il canale è **Connesso live**, **Riconnessione**, **Kill Switch** o **Chiave revocata** sia nella barra in alto e nella scheda **Muse / AgentLink** dell'app, sia nella card **Controllo remoto Muse (AgentLink)** della Dashboard Web.
+
+### I 3 livelli di conferma (decisi da Lorenzo)
+Ogni comando remoto passa sempre dal registro strumenti e dalle regole locali di Grail (**mai** scorciatoie o bypass):
+1. **Azioni sicure → nessuna conferma**: controlli in sola lettura (stato sistema, processi, servizi, spazio disco, media in riproduzione, lista finestre/file), controlli media (play/pausa/prossima/volume) e blocco schermo / sospensione PC (`suspend` / `lock`). Eseguite subito.
+2. **Azioni rischiose reversibili → conferma su WhatsApp tramite Muse**: modifiche reversibili (aprire app/file, modificare impostazioni reversibili, scrivere/rinominare/spostare file autorizzati, navigare nel browser). La prima richiesta torna a Muse in stato *Attesa conferma WhatsApp*; Muse ti chiede conferma su WhatsApp e, solo dopo il tuo ok, invia il comando confermato.
+3. **Azioni irreversibili su Windows o file system → SOLO conferma locale sul PC**: eliminare file, svuotare quarantena, terminare processi, helper amministratore, eseguire AGY CLI, ibernazione Windows vera o azioni sconosciute. Anche se confermate su WhatsApp, Grail **non le esegue mai da solo**: appare sempre la richiesta diretta sullo schermo del PC.
+
+### Esiti e sicurezza
+- **Esito breve su WhatsApp, dettaglio in Dashboard**: Muse riceve un riepilogo corto e leggibile adatto a WhatsApp; la Dashboard Web mostra il dettaglio completo e la cronologia delle ultime azioni remote.
+- **Comandi firmati con scadenza e anti-replay**: ogni comando è firmato con HMAC-SHA256, ha una scadenza breve (predefinita 2 minuti, massimo 15 minuti) e un codice univoco (`nonce`) salvato anche su SQLite locale così un comando già eseguito non può mai essere riutilizzato nemmeno dopo un riavvio.
+- **Chiavi separate e revoca immediata**: la chiave del PC (`client`) e quella di Muse (`agentlink`) restano separate; se revochi la chiave dall'app (tenendo premuto **Revoca chiave**), il canale remoto si ferma all'istante.
+- **Kill Switch e zero segreti**: attivare lo **Stop emergenza (`Ctrl+Alt+K`)** blocca subito il canale remoto e qualsiasi comando in arrivo; nessuna chiave API, password o token viene mai accettata nei comandi né restituita nei risultati o nei log di audit.
+
+### Come aggiornare il server su Render (redeploy compatibile)
+Il backend aggiornato è **100% compatibile** con il deploy Render già esistente:
+1. Dopo il merge su `master`, apri il tuo servizio **Grail.Backend** su Render e avvia un **Manual Deploy → Deploy latest commit** (oppure lascia partire l'auto-deploy da GitHub).
+2. **Nessuna nuova variabile obbligatoria**: le chiavi esistenti `GRAIL_BACKEND_CLIENT_API_KEY` e `GRAIL_BACKEND_AGENTLINK_API_KEY` bastano già (la chiave di firma comandi viene derivata in automatico in modo sicuro).
+3. *(Opzionale)* Se preferisci una chiave dedicata solo alla firma dei comandi, puoi impostare la stessa variabile `GRAIL_AGENTLINK_COMMAND_SIGNING_KEY` sia su Render sia nelle variabili d'ambiente locali di Windows.
+4. Verifica che `https://<tuo-backend>.onrender.com/health` risponda `healthy` e che nella scheda **Muse / AgentLink** dell'app (con **Controlla automaticamente** attivo) il badge passi a **Connesso live**.
+

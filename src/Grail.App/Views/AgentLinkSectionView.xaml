@@ -7,8 +7,25 @@
         <StackPanel Margin="0,0,4,14">
             <TextBlock Text="Muse / AgentLink" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse (Adolf Muser) e controlla le sue indicazioni. Grail non apre porte sul PC e non esegue mai nulla senza il tuo consenso."
+            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse (Adolf Muser) e ricevi comandi o indicazioni in tempo reale via canale istantaneo in uscita (nessuna porta aperta sul PC). Azioni sicure senza conferma, rischiose con conferma su WhatsApp, irreversibili solo con conferma locale sul PC."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- Stato canale remoto istantaneo -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                <DockPanel>
+                    <Border x:Name="RemoteChannelPill" DockPanel.Dock="Right" CornerRadius="10" Padding="10,4"
+                            VerticalAlignment="Center" Background="#2664748B">
+                        <TextBlock x:Name="RemoteChannelStateBadge" Text="Disconnesso" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Canale istantaneo Muse (long polling in uscita)" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock x:Name="RemoteChannelDetailText" Text="Canale remoto non attivo." FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
             <!-- Banner stato AgentLink con accesso rapido configurazione guidata -->
             <Border x:Name="AgentLinkStatusBanner" Visibility="Collapsed" CornerRadius="10" Padding="12,9" Margin="0,0,0,12"
@@ -41,6 +58,40 @@
                                    ToolTip="Verifica subito se ci sono nuove indicazioni o suggerimenti da Muse."
                                    Click="PollAgentLink_Click" />
                     </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Ultime azioni remote da Muse -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Ultime azioni remote da Muse" FontSize="14.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock Text="Ogni comando remoto viene firmato, controllato contro replay/scadenza e valutato dalle regole locali di Grail."
+                               FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                    <ListBox x:Name="RemoteCommandsList"
+                             MinHeight="64"
+                             MaxHeight="170"
+                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                             BorderThickness="1"
+                             Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,0,5"
+                                        Background="{DynamicResource ControlFillColorDefaultBrush}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SummaryText}" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </StackPanel>
             </Border>
 
