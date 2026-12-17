@@ -1,6 +1,7 @@
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
+using Grail.Core.Power;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
 using Grail.Core.Tools;
@@ -32,7 +33,8 @@ public static class ToolsCatalog
         ReversibleSettingsService? settingsService = null,
         ElevatedHelperClientService? elevatedHelperService = null,
         UiAutomationService? uiAutomationService = null,
-        FileNavigationService? fileNavigationService = null)
+        FileNavigationService? fileNavigationService = null,
+        SystemPowerService? powerService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -86,6 +88,11 @@ public static class ToolsCatalog
             tools.Add(new SearchFilesTool(fileNavigationService));
             tools.Add(new GetFileInfoTool(fileNavigationService));
             tools.Add(new OpenInExplorerTool(fileNavigationService));
+        }
+
+        if (powerService is not null)
+        {
+            tools.Add(new SuspendPcTool(powerService));
         }
 
         return new ToolRegistry(tools);

@@ -81,6 +81,20 @@ public sealed class PolicyEngine(
                 UserFacingMessage: "OK");
         }
 
+        if (resolvedTool is IConditionalConfirmationTool conditionalTool &&
+            !conditionalTool.RequiresConfirmation(arguments, out string bypassReasonCode))
+        {
+            string safeReason = string.IsNullOrWhiteSpace(bypassReasonCode)
+                ? "ConditionalNoConfirmationAllowed"
+                : bypassReasonCode.Trim();
+            return new PolicyEvaluation(
+                IsPermitted: true,
+                Decision: PolicyDecision.Allowed,
+                RiskLevel: riskLevel,
+                ReasonCode: safeReason,
+                UserFacingMessage: "OK");
+        }
+
         if (_confirmationHandler is null)
         {
             return new PolicyEvaluation(

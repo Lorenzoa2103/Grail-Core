@@ -28,6 +28,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     private readonly SqliteChatStore? _auditStore;
     private readonly Func<IEnumerable<string?>>? _activeSecretsProvider;
     private readonly TimeProvider _timeProvider;
+    private readonly Func<AgentLinkReply, CancellationToken, Task<bool>>? _remoteSuspendHandler;
+    private readonly HashSet<string> _dispatchedRemoteSuspendIds = new(StringComparer.Ordinal);
     private readonly Lock _pollLock = new();
 
     private CancellationTokenSource? _pollCts;
@@ -42,7 +44,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         PolicyEngine policyEngine,
         SqliteChatStore? auditStore = null,
         Func<IEnumerable<string?>>? activeSecretsProvider = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        Func<AgentLinkReply, CancellationToken, Task<bool>>? remoteSuspendHandler = null)
     {
         _configStore = configStore ?? throw new ArgumentNullException(nameof(configStore));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -50,6 +53,72 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         _auditStore = auditStore;
         _activeSecretsProvider = activeSecretsProvider;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _remoteSuspendHandler = remoteSuspendHandler;
+    }
+
+    /// <summary>
+    /// Returns true ONLY when an AgentLink reply explicitly carries the approved, non-confirmed
+    /// power command (<c>suspend_pc:suspend</c> = Lorenzo's "ibernazione", PC sleeps; <c>suspend_pc:lock</c> =
+    /// Lorenzo's "standby/sospensione", lock screen; or the exact JSON equivalents).
+    /// Rejects arbitrary prose, hibernate, and any reply requiring local confirmation.
+    /// </summary>
+    public static bool IsApprovedRemoteSuspendCommand(AgentLinkReply? reply)
+    {
+        if (reply is null || reply.RequiresLocalConfirmation || string.IsNullOrWhiteSpace(reply.Instruction))
+        {
+            return false;
+        }
+
+        string trimmed = reply.Instruction.Trim();
+        if ((string.Equals(trimmed, "suspend_pc:suspend", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "suspend_pc:lock", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        if (!trimmed.StartsWith('{') || !trimmed.EndsWith('}') || trimmed.Length > 300)
+        {
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(trimmed);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            string? tool = null;
+            string? action = null;
+            foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, "tool", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    tool = prop.Value.GetString()?.Trim();
+                }
+                else if (string.Equals(prop.Name, "action", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    action = prop.Value.GetString()?.Trim();
+                }
+                else if (string.Equals(prop.Name, "reason", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    // Optional non-sensitive reason field allowed.
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            return string.Equals(tool, "suspend_pc", StringComparison.OrdinalIgnoreCase) &&
+                   (string.Equals(action, "suspend", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(action, "lock", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     public AgentLinkSettings GetSettings() => _configStore.LoadSettings();
@@ -384,6 +453,24 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             validReplies.Add(reply);
         }
 
+        AgentLinkReply? remoteSuspendReply = null;
+        if (_remoteSuspendHandler is not null && !_policyEngine.KillSwitch.IsEngaged)
+        {
+            var remaining = new List<AgentLinkReply>(validReplies.Count);
+            foreach (AgentLinkReply reply in validReplies)
+            {
+                if (remoteSuspendReply is null && IsApprovedRemoteSuspendCommand(reply) && TryMarkRemoteSuspendDispatched(reply.Id))
+                {
+                    remoteSuspendReply = reply;
+                    continue;
+                }
+
+                remaining.Add(reply);
+            }
+
+            validReplies = remaining;
+        }
+
         var filtered = new AgentLinkPollResult(
             IsSuccess: true,
             ErrorKind: AgentLinkErrorKind.None,
@@ -407,6 +494,58 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             summary: expiredCount > 0 ? $"Active={validReplies.Count} ExpiredDropped={expiredCount}" : $"Active={validReplies.Count}");
 
         RepliesPolled?.Invoke(this, filtered);
+
+        if (remoteSuspendReply is not null && !_policyEngine.KillSwitch.IsEngaged)
+        {
+            _auditStore?.AppendPolicyAuditEntry(
+                conversationId: null,
+                toolName: "suspend_pc",
+                riskLevel: ToolRiskLevel.ReversibleWrite,
+                decision: nameof(PolicyDecision.Allowed),
+                reasonCode: "ApprovedExceptionRemoteSuspendNoConfirmation");
+
+            // Acknowledge BEFORE invoking SetSuspendState so the PC cannot loop-suspend after waking up.
+            await AcknowledgeGuidanceAsync(remoteSuspendReply.Id, "executed", trigger, linkedCts.Token).ConfigureAwait(false);
+            _auditStore?.RecordAgentLinkAudit(
+                operation: "remote_suspend",
+                triggerSource: trigger,
+                isSuccess: true,
+                httpStatusCode: null,
+                messageId: remoteSuspendReply.Id,
+                outcome: "dispatched",
+                itemsCount: 1,
+                summary: "RemoteSuspendDispatched");
+
+            try
+            {
+                bool ok = await _remoteSuspendHandler!(remoteSuspendReply, linkedCts.Token).ConfigureAwait(false);
+                if (!ok)
+                {
+                    _auditStore?.RecordAgentLinkAudit(
+                        operation: "remote_suspend",
+                        triggerSource: trigger,
+                        isSuccess: false,
+                        httpStatusCode: null,
+                        messageId: remoteSuspendReply.Id,
+                        outcome: "failed",
+                        itemsCount: 0,
+                        summary: "RemoteSuspendFailed");
+                }
+            }
+            catch
+            {
+                _auditStore?.RecordAgentLinkAudit(
+                    operation: "remote_suspend",
+                    triggerSource: trigger,
+                    isSuccess: false,
+                    httpStatusCode: null,
+                    messageId: remoteSuspendReply.Id,
+                    outcome: "failed",
+                    itemsCount: 0,
+                    summary: "RemoteSuspendException");
+            }
+        }
+
         return filtered;
     }
 
@@ -922,6 +1061,19 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
 
          Valuta questa indicazione per l'utente. Qualsiasi azione sul PC resta soggetta a ToolRegistry, PolicyEngine e conferma locale.
          """;
+
+    private bool TryMarkRemoteSuspendDispatched(string replyId)
+    {
+        if (string.IsNullOrWhiteSpace(replyId))
+        {
+            return false;
+        }
+
+        lock (_pollLock)
+        {
+            return _dispatchedRemoteSuspendIds.Add(replyId.Trim());
+        }
+    }
 
     private static string NormalizeTrigger(string? triggerSource) =>
         string.IsNullOrWhiteSpace(triggerSource) ? "unknown" : triggerSource.Trim();
