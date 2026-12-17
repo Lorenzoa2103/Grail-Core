@@ -24,6 +24,7 @@ using Grail.Core.Groq;
 using Grail.Core.Observer;
 using Grail.Core.Policy;
 using Grail.Core.Power;
+using Grail.Core.Presence;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
 using Grail.Core.Storage;
@@ -75,6 +76,8 @@ public partial class MainWindow : FluentWindow
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly SharedKillSwitchState _sharedKillSwitch = new();
     private readonly TrayIconController _trayIcon;
+    private readonly PresenceConfigStore _presenceStore;
+    private readonly FloatingWidgetWindow _floatingWidget;
 
     private HwndSource? _hwndSource;
     private bool _isExplicitExit;
@@ -203,10 +206,19 @@ public partial class MainWindow : FluentWindow
             groqKeyStore: _groqKeyStore,
             groqClient: groqClient);
 
+        _presenceStore = new PresenceConfigStore();
+
         _trayIcon = new TrayIconController(
             onToggleWindow: () => Dispatcher.Invoke(ToggleWindowVisibility),
             onToggleKillSwitch: () => Dispatcher.Invoke(ToggleKillSwitch),
-            onExit: () => Dispatcher.Invoke(ExitApplication));
+            onExit: () => Dispatcher.Invoke(ExitApplication),
+            onToggleWidget: () => Dispatcher.Invoke(ToggleFloatingWidget),
+            onRunObserverNow: () => _ = _observerService!.RunCheckOnceAsync("tray", forceIfDisabled: true),
+            onOpenObserverSettings: () => Dispatcher.Invoke(() =>
+            {
+                ShowMainWindow();
+                OpenGuidedSettingsStep("observer");
+            }));
 
         _observerService = new BackgroundObserverService(
             new ObserverStore(),
@@ -263,6 +275,7 @@ public partial class MainWindow : FluentWindow
 
         ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
+        ChatView.ConversationChanged += (_, _) => _floatingWidget?.RefreshIfExpanded();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
 
         GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler);
@@ -317,9 +330,11 @@ public partial class MainWindow : FluentWindow
             _onlineEndpointsStore,
             _fileNavigationService,
             new WindowsWakeOnLanInspector(),
-            _observerService);
+            _observerService,
+            _presenceStore);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
+            ApplyPresenceSettings();
             RefreshAllStatusesAndViews(syncSectionViews: true);
             _ = CheckOnlineBackendHealthAsync();
         };
@@ -340,7 +355,34 @@ public partial class MainWindow : FluentWindow
         _onlineHealthTimer.Start();
         _ = _powerService.NotifyResumedIfWasSleepingAsync();
 
+        // Widget volante JARVIS (orbe + mini-chat collegata alla stessa Grail Chat)
+        _floatingWidget = new FloatingWidgetWindow(_chatService, () => ChatView.ActiveConversationId);
+        _floatingWidget.PositionChanged += (_, pos) =>
+        {
+            try
+            {
+                PresenceSettings current = _presenceStore.LoadSettings();
+                _presenceStore.SaveSettings(current with { WidgetLeft = pos.Left, WidgetTop = pos.Top });
+            }
+            catch
+            {
+                // Ignore transient position persistence errors.
+            }
+        };
+        _floatingWidget.OpenFullWindowRequested += (_, _) =>
+        {
+            ShowMainWindow();
+            SelectSection("chat");
+        };
+        _floatingWidget.HideWidgetRequested += (_, _) => SetFloatingWidgetEnabled(false);
+        _floatingWidget.TurnCompleted += (_, turn) =>
+        {
+            ChatView.AppendExternalTurn(turn);
+            RefreshAllStatusesAndViews();
+        };
+
         UpdateKillSwitchVisuals();
+        ApplyPresenceSettings();
         RefreshAllTopBarStatuses();
         _ = CheckOnlineBackendHealthAsync();
     }
@@ -379,6 +421,7 @@ public partial class MainWindow : FluentWindow
         _onlineHealthTimer.Stop();
         _hwndSource?.RemoveHook(WndProcHook);
         _hotkeyManager.Dispose();
+        _floatingWidget.ForceClose();
         _trayIcon.Dispose();
 
         DisposeAsyncBestEffort(_observerService, TimeSpan.FromSeconds(2));
@@ -540,6 +583,12 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
+        ShowMainWindow();
+    }
+
+    private void ShowMainWindow()
+    {
+        _floatingWidget?.CollapseIfExpanded();
         Show();
         if (WindowState == WindowState.Minimized)
         {
@@ -547,6 +596,33 @@ public partial class MainWindow : FluentWindow
         }
 
         Activate();
+    }
+
+    private void ApplyPresenceSettings()
+    {
+        PresenceSettings settings = _presenceStore.LoadSettings();
+        _floatingWidget.ApplySettings(settings);
+        _trayIcon.UpdateWidgetState(settings.WidgetEnabled);
+    }
+
+    private void ToggleFloatingWidget()
+    {
+        PresenceSettings current = _presenceStore.LoadSettings();
+        SetFloatingWidgetEnabled(!current.WidgetEnabled);
+    }
+
+    private void SetFloatingWidgetEnabled(bool enabled)
+    {
+        PresenceSettings current = _presenceStore.LoadSettings();
+        PresenceSettings saved = _presenceStore.SaveSettings(current with { WidgetEnabled = enabled });
+        _floatingWidget.ApplySettings(saved);
+        _trayIcon.UpdateWidgetState(saved.WidgetEnabled);
+        if (GuidedSettingsView.Visibility == Visibility.Visible)
+        {
+            GuidedSettingsView.RefreshAllFields();
+        }
+
+        UpdateSidebarStatuses();
     }
 
     private void ExitApplication()
@@ -817,6 +893,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.SetKillSwitchState(engaged);
         UpdateAppTopBarStatus(engaged);
         _trayIcon.UpdateKillSwitchState(engaged);
+        _floatingWidget?.UpdateKillSwitchState(engaged);
         ChatView.SetInputEnabled(!engaged);
         AgyView.SetExecutionEnabled(!engaged);
         WindowsSettingsView.SetActionsEnabled(!engaged);
@@ -870,6 +947,11 @@ public partial class MainWindow : FluentWindow
         MenuFilesDot.Fill = MapHealthDot(files.State);
         ObserverSettings obs = _observerService.GetSettings();
         MenuObserverDot.Fill = MapHealthDot(obs.Enabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
+        _trayIcon.UpdateObserverState(obs.Enabled);
+
+        PresenceSettings presence = _presenceStore.LoadSettings();
+        MenuPresenceDot.Fill = MapHealthDot(presence.WidgetEnabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
+        _trayIcon.UpdateWidgetState(presence.WidgetEnabled);
     }
 
     private static void ApplySidebarItemStatus(System.Windows.Controls.Button button, Ellipse dot, System.Windows.Controls.TextBlock subLabel, FeatureStatusReport report)
@@ -1091,13 +1173,25 @@ public partial class MainWindow : FluentWindow
                     $"Dettagli: {request.ArgumentsPreview}\n\n" +
                     $"Vuoi autorizzare questa operazione?";
 
-                System.Windows.MessageBoxResult choice = System.Windows.MessageBox.Show(
-                    owner,
-                    prompt,
-                    "Grail — Conferma richiesta",
-                    System.Windows.MessageBoxButton.YesNo,
-                    System.Windows.MessageBoxImage.Warning,
-                    System.Windows.MessageBoxResult.No);
+                Window? activeOwner = owner.IsVisible
+                    ? owner
+                    : Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsVisible && w.IsActive)
+                      ?? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsVisible);
+
+                System.Windows.MessageBoxResult choice = activeOwner is not null
+                    ? System.Windows.MessageBox.Show(
+                        activeOwner,
+                        prompt,
+                        "Grail — Conferma richiesta",
+                        System.Windows.MessageBoxButton.YesNo,
+                        System.Windows.MessageBoxImage.Warning,
+                        System.Windows.MessageBoxResult.No)
+                    : System.Windows.MessageBox.Show(
+                        prompt,
+                        "Grail — Conferma richiesta",
+                        System.Windows.MessageBoxButton.YesNo,
+                        System.Windows.MessageBoxImage.Warning,
+                        System.Windows.MessageBoxResult.No);
 
                 return choice == System.Windows.MessageBoxResult.Yes;
             });

@@ -29,6 +29,7 @@ public partial class ChatSectionView : UserControl
     private bool _suppressSessionSelection;
 
     public event EventHandler? StatusChanged;
+    public event EventHandler? ConversationChanged;
     public event EventHandler<string>? OpenGuidedSettingsRequested;
 
     public string ActiveConversationId => _activeConversationId;
@@ -280,6 +281,7 @@ public partial class ChatSectionView : UserControl
         _activeConversationId = selected.Id;
         ReloadMessages();
         ChatStatusText.Text = $"Sessione aperta: {selected.Title}";
+        ConversationChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void NewChat_Click(object sender, RoutedEventArgs e)
@@ -294,6 +296,7 @@ public partial class ChatSectionView : UserControl
         _messages.Clear();
         RefreshSessionsList(_activeConversationId);
         ChatStatusText.Text = "Nuova conversazione avviata.";
+        ConversationChanged?.Invoke(this, EventArgs.Empty);
         MessageInputBox.Focus();
     }
 
@@ -514,6 +517,7 @@ public partial class ChatSectionView : UserControl
             RefreshSessionsList(_activeConversationId);
             ScrollToLatestMessage();
             ChatStatusText.Text = turn.ApiResult.Message;
+            ConversationChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -616,7 +620,7 @@ public partial class ChatSectionView : UserControl
             UpdatedLabel: conversation.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"));
     }
 
-    private sealed record ChatMessageViewItem(
+    internal sealed record ChatMessageViewItem(
         string RoleLabel,
         string TimestampText,
         string Content,

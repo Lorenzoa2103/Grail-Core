@@ -1,57 +1,139 @@
+using System.Windows;
+using System.Windows.Resources;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
 
 namespace Grail.App.Native;
 
 /// <summary>
-/// Manages the Windows system tray icon and context menu (Open/Hide, Online Backend status, Kill Switch, Exit).
+/// Manages the Windows system tray icon and context menu
+/// (Open/Hide, Floating Widget toggle, Observer submenu, Online Backend status, Kill Switch, Exit).
 /// </summary>
 public sealed class TrayIconController : IDisposable
 {
+    private const string TrayIconPackUri = "pack://application:,,,/Assets/grail.ico";
+
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _menu;
+    private readonly WinForms.ToolStripMenuItem _widgetItem;
+    private readonly WinForms.ToolStripMenuItem _observerItem;
     private readonly WinForms.ToolStripMenuItem _killSwitchItem;
     private readonly WinForms.ToolStripMenuItem _onlineStatusItem;
+    private readonly Drawing.Icon? _ownedIcon;
+
     private bool _isKillSwitchEngaged;
     private bool _isMicrophoneActive;
-    private string _onlineShortStatus = "Online: ...";
+    private bool _isObserverEnabled = true;
+    private string _onlineShortStatus = "Online ...";
     private bool _disposed;
 
     public TrayIconController(
         Action onToggleWindow,
         Action onToggleKillSwitch,
-        Action onExit)
+        Action onExit,
+        Action? onToggleWidget = null,
+        Action? onRunObserverNow = null,
+        Action? onOpenObserverSettings = null)
     {
         _menu = new WinForms.ContextMenuStrip();
 
-        var openItem = new WinForms.ToolStripMenuItem("Apri / Nascondi (Ctrl+Alt+G)");
+        var openItem = new WinForms.ToolStripMenuItem("Apri / Nascondi Grail (Ctrl+Alt+G)");
         openItem.Click += (_, _) => onToggleWindow();
+        _menu.Items.Add(openItem);
+
+        _widgetItem = new WinForms.ToolStripMenuItem("Mostra widget volante")
+        {
+            CheckOnClick = false,
+            Visible = onToggleWidget is not null
+        };
+        if (onToggleWidget is not null)
+        {
+            _widgetItem.Click += (_, _) => onToggleWidget();
+            _menu.Items.Add(_widgetItem);
+        }
+
+        _menu.Items.Add(new WinForms.ToolStripSeparator());
+
+        _observerItem = new WinForms.ToolStripMenuItem("Osservatore PC: attivo");
+        var observerRunItem = new WinForms.ToolStripMenuItem("Controlla PC ora");
+        observerRunItem.Click += (_, _) => onRunObserverNow?.Invoke();
+        observerRunItem.Visible = onRunObserverNow is not null;
+
+        var observerSettingsItem = new WinForms.ToolStripMenuItem("Impostazioni osservatore");
+        observerSettingsItem.Click += (_, _) => onOpenObserverSettings?.Invoke();
+        observerSettingsItem.Visible = onOpenObserverSettings is not null;
+
+        if (onRunObserverNow is not null || onOpenObserverSettings is not null)
+        {
+            if (observerRunItem.Visible)
+            {
+                _observerItem.DropDownItems.Add(observerRunItem);
+            }
+
+            if (observerSettingsItem.Visible)
+            {
+                _observerItem.DropDownItems.Add(observerSettingsItem);
+            }
+
+            _menu.Items.Add(_observerItem);
+        }
 
         _onlineStatusItem = new WinForms.ToolStripMenuItem("Backend online: controllo...")
         {
             Enabled = false
         };
+        _menu.Items.Add(_onlineStatusItem);
 
         _killSwitchItem = new WinForms.ToolStripMenuItem("Stop emergenza (Ctrl+Alt+K)");
         _killSwitchItem.Click += (_, _) => onToggleKillSwitch();
+        _menu.Items.Add(_killSwitchItem);
+
+        _menu.Items.Add(new WinForms.ToolStripSeparator());
 
         var exitItem = new WinForms.ToolStripMenuItem("Esci");
         exitItem.Click += (_, _) => onExit();
-
-        _menu.Items.Add(openItem);
-        _menu.Items.Add(_onlineStatusItem);
-        _menu.Items.Add(_killSwitchItem);
-        _menu.Items.Add(new WinForms.ToolStripSeparator());
         _menu.Items.Add(exitItem);
+
+        _ownedIcon = TryLoadOfficialIcon();
 
         _notifyIcon = new WinForms.NotifyIcon
         {
-            Icon = Drawing.SystemIcons.Application,
+            Icon = _ownedIcon ?? Drawing.SystemIcons.Application,
             Text = "Grail",
             ContextMenuStrip = _menu,
             Visible = true
         };
-        _notifyIcon.DoubleClick += (_, _) => onToggleWindow();
+        _notifyIcon.MouseClick += (_, args) =>
+        {
+            if (args.Button == WinForms.MouseButtons.Left)
+            {
+                onToggleWindow();
+            }
+        };
+
+        RefreshTooltip();
+    }
+
+    public void UpdateWidgetState(bool isWidgetEnabled)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _widgetItem.Text = isWidgetEnabled ? "Nascondi widget volante" : "Mostra widget volante";
+    }
+
+    public void UpdateObserverState(bool isEnabled)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _isObserverEnabled = isEnabled;
+        _observerItem.Text = isEnabled ? "Osservatore PC: attivo" : "Osservatore PC: spento";
+        RefreshTooltip();
     }
 
     public void UpdateKillSwitchState(bool isEngaged)
@@ -96,9 +178,9 @@ public sealed class TrayIconController : IDisposable
         _onlineStatusItem.Text = $"Backend online: {label}";
         _onlineShortStatus = isReachable switch
         {
-            true => "Backend: OK",
-            false => "Backend: offline",
-            _ => "Backend: ..."
+            true => "Online OK",
+            false => "Offline",
+            _ => "Online ..."
         };
         RefreshTooltip();
     }
@@ -131,14 +213,45 @@ public sealed class TrayIconController : IDisposable
 
     private void RefreshTooltip()
     {
-        string text = _isKillSwitchEngaged
-            ? "Grail — BLOCCATO (Stop emergenza)"
-            : _isMicrophoneActive
-                ? "Grail — MICROFONO ATTIVO"
-                : $"Grail ({_onlineShortStatus})";
+        string text;
+        if (_isKillSwitchEngaged)
+        {
+            text = "Grail — BLOCCATO (Stop emergenza)";
+        }
+        else if (_isMicrophoneActive)
+        {
+            text = "Grail — MICROFONO ATTIVO";
+        }
+        else
+        {
+            string obs = _isObserverEnabled ? "Osservatore ON" : "Osservatore OFF";
+            text = $"Grail — {obs} · {_onlineShortStatus}";
+        }
 
         // Windows NotifyIcon.Text allows at most 63 characters.
         _notifyIcon.Text = text.Length <= 63 ? text : text[..63];
+    }
+
+    private static Drawing.Icon? TryLoadOfficialIcon()
+    {
+        try
+        {
+            StreamResourceInfo? resource = Application.GetResourceStream(new Uri(TrayIconPackUri, UriKind.Absolute));
+            if (resource?.Stream is null)
+            {
+                return null;
+            }
+
+            using (resource.Stream)
+            {
+                Drawing.Size traySize = WinForms.SystemInformation.SmallIconSize;
+                return new Drawing.Icon(resource.Stream, traySize);
+            }
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public void Dispose()
@@ -152,5 +265,6 @@ public sealed class TrayIconController : IDisposable
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _menu.Dispose();
+        _ownedIcon?.Dispose();
     }
 }

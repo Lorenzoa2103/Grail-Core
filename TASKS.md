@@ -59,7 +59,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 10 — Grill me: Grail in background tipo JARVIS
 - [x] 30. `done` — Sessione di design con Lorenzo ("grill me") fase JARVIS, decisioni in DECISIONS.md 2026-12-17: osserva e avvisa (agisce Lorenzo), osserva tutto con avvisi rari e importanti, notifica Windows + riepilogo AgentLink ad Adolf, icona tray a sinistra della freccia ^ + widget volante orbe con mini-chat e freccia per finestra completa, controllo a ogni accensione + ogni ora.
 - [x] 30B. `done` — Osservatore background JARVIS: controllo a ogni accensione e ogni ora (salute PC e sicurezza), avvisi rari e importanti con notifica Windows e riepilogo AgentLink ad Adolf, nessuna azione autonoma, soglie anti-spam e audit soli metadati.
-- [ ] 30C. `todo` — Presenza JARVIS: icona tray ufficiale orbe/G azzurra a sinistra della freccia ^ e widget volante orbe trascinabile, clic espande mini-chat, freccia apre finestra completa.
+- [ ] 30C. `review` — Presenza JARVIS: icona tray ufficiale orbe/G azzurra a sinistra della freccia ^ e widget volante orbe trascinabile, clic espande mini-chat, freccia apre finestra completa.
 
 ## Fase 11 — Prodotto finale
 - [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni.
