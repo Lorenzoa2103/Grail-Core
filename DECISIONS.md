@@ -37,3 +37,6 @@ Decisioni prese da Lorenzo il 15 dicembre 2026:
 - Presenza: icona tray propria a sinistra della freccia ^ (icona ufficiale orbe JARVIS con G azzurra scelta il 2026-12-16) + widget volante.
 - Widget: orbe piccolo trascinabile, clic espande mini-chat; freccia nella mini-chat apre la finestra completa di Grail.
 - Cadenza osservazione: controllo a ogni accensione del PC + ogni ora.
+
+## 2026-12-17 — Fusione aceFelix/JARVIS in Grail
+Lorenzo ha approvato il piano in FUSION_JARVIS.md: prendere idee e architettura da aceFelix/jarvis (Apache-2.0, reimplementazione C#, niente copia codice Python) nelle fasi 12-18 (cervello, memoria 4 strati, loop agente, mani, skills/subagenti, percezione, autonomia sicura) prima dell'exe finale Task 29. Grail mantiene i suoi punti forti: backend online cifrato, AgentLink/Muse con power remoto, cascata AI gratuita, policy tipizzata senza shell libera.

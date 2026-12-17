@@ -61,6 +61,21 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 30B. `done` — Osservatore background JARVIS: controllo a ogni accensione e ogni ora (salute PC e sicurezza), avvisi rari e importanti con notifica Windows e riepilogo AgentLink ad Adolf, nessuna azione autonoma, soglie anti-spam e audit soli metadati.
 - [ ] 30C. `todo` — Presenza JARVIS: icona tray ufficiale orbe/G azzurra a sinistra della freccia ^ e widget volante orbe trascinabile, clic espande mini-chat, freccia apre finestra completa.
 
-## Fase 11 — Prodotto finale
+## Fase 12 — Cervello (fusione aceFelix/JARVIS, piano in FUSION_JARVIS.md)
+- [ ] 31. `todo` — Cervello vero: Gemini principale a contesto pieno, Groq riserva veloce, OpenRouter free terza gamba, provider custom OpenAI-compatibile (Qwen/DashScope, DeepSeek, Ollama locale), cambio modello a caldo, via il router che affama la chat (contesto ricco di default, taglio solo in emergenza quota), badge modello sempre.
+## Fase 13 — Memoria
+- [ ] 32. `todo` — Memoria a 4 strati: sessioni persistenti, lungo termine visibile/modificabile, profilo abitudini, persona card residente; compattazione contesto; "ricordati..." in chat.
+## Fase 14 — Agente
+- [ ] 33. `todo` — Loop agente multi-passo con verifica, plan mode sola lettura, scoperta progressiva dei tool, timeline/cockpit in UI, undo con snapshot per modifiche file.
+## Fase 15 — Mani
+- [ ] 34. `todo` — Tool tipizzati estesi: lettura/scrittura file autorizzati, browser/ricerca web e crawl leggero, email/calendario opzionali, GUI screenshot+click guidato, manutenzione disco/clean con quarantena/health.
+## Fase 16 — Skills e subagenti
+- [ ] 35. `todo` — Skill pack locali, MCP client oltre che server, subagenti paralleli con card di stato.
+## Fase 17 — Percezione e proattività
+- [ ] 36. `todo` — Event bus opt-in (finestra attiva, repo, mail importante, calendario, risorse), budget notifiche, briefing/promemoria/scadenze collegati ad AgentLink.
+## Fase 18 — Autonomia sicura
+- [ ] 37. `todo` — Authorization leases, regole path-scoped, coda away, configurazione parlando, autodiagnosi capacità e repair guidato.
+
+## Fase 11 — Prodotto finale (dopo le fasi 12-18)
 - [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni.
 
