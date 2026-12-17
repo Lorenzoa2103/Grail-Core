@@ -46,7 +46,8 @@ public static class ToolsCatalog
         FileOperationsService? fileOperationsService = null,
         WebService? webService = null,
         ScreenVisionService? screenVisionService = null,
-        MaintenanceService? maintenanceService = null)
+        MaintenanceService? maintenanceService = null,
+        CopilotEyesCoordinator? copilotEyesCoordinator = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -130,6 +131,11 @@ public static class ToolsCatalog
         if (screenVisionService is not null)
         {
             tools.Add(new CaptureScreenTool(screenVisionService));
+        }
+
+        if (copilotEyesCoordinator is not null)
+        {
+            tools.Add(new GetScreenContextTool(copilotEyesCoordinator));
         }
 
         if (maintenanceService is not null)

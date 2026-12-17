@@ -1185,6 +1185,11 @@
                      ToolTip="Wake word locale &quot;Hey Grail&quot;, modalità voicechat, sensibilità, timeout silenzio e privacy.">
                 <views:VoiceReadyControl x:Name="VoiceReadyPanel" />
             </TabItem>
+
+            <TabItem x:Name="CopilotEyesTab" Header="15. Occhi co-pilota"
+                     ToolTip="Monitoraggio schermo continuo su tua scelta, pausa privacy su campi sensibili e comandi sullo schermo.">
+                <views:CopilotEyesControl x:Name="CopilotEyesPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

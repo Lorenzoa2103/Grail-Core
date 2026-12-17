@@ -17,6 +17,7 @@ public sealed class TrayIconController : IDisposable
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripMenuItem _widgetItem;
     private readonly WinForms.ToolStripMenuItem _voiceItem;
+    private readonly WinForms.ToolStripMenuItem _eyesItem;
     private readonly WinForms.ToolStripMenuItem _observerItem;
     private readonly WinForms.ToolStripMenuItem _killSwitchItem;
     private readonly WinForms.ToolStripMenuItem _onlineStatusItem;
@@ -25,6 +26,7 @@ public sealed class TrayIconController : IDisposable
     private bool _isKillSwitchEngaged;
     private bool _isMicrophoneActive;
     private string? _voiceTooltipOverride;
+    private string? _eyesTooltipOverride;
     private bool _isObserverEnabled = true;
     private string _onlineShortStatus = "Online ...";
     private bool _disposed;
@@ -36,7 +38,8 @@ public sealed class TrayIconController : IDisposable
         Action? onToggleWidget = null,
         Action? onRunObserverNow = null,
         Action? onOpenObserverSettings = null,
-        Action? onToggleVoice = null)
+        Action? onToggleVoice = null,
+        Action? onToggleCopilotEyes = null)
     {
         _menu = new WinForms.ContextMenuStrip();
 
@@ -63,6 +66,16 @@ public sealed class TrayIconController : IDisposable
         {
             _voiceItem.Click += (_, _) => onToggleVoice();
             _menu.Items.Add(_voiceItem);
+        }
+
+        _eyesItem = new WinForms.ToolStripMenuItem("Occhi co-pilota: attiva")
+        {
+            Visible = onToggleCopilotEyes is not null
+        };
+        if (onToggleCopilotEyes is not null)
+        {
+            _eyesItem.Click += (_, _) => onToggleCopilotEyes();
+            _menu.Items.Add(_eyesItem);
         }
 
         _menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -187,6 +200,18 @@ public sealed class TrayIconController : IDisposable
         RefreshTooltip();
     }
 
+    public void UpdateCopilotEyesState(bool isMonitoringEnabled, string? badgeText)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _eyesTooltipOverride = isMonitoringEnabled && !string.IsNullOrWhiteSpace(badgeText) ? badgeText : null;
+        _eyesItem.Text = isMonitoringEnabled ? "Occhi co-pilota: spegni" : "Occhi co-pilota: attiva";
+        RefreshTooltip();
+    }
+
     public void UpdateOnlineBackendState(bool? isReachable)
     {
         if (_disposed)
@@ -247,6 +272,10 @@ public sealed class TrayIconController : IDisposable
         else if (!string.IsNullOrWhiteSpace(_voiceTooltipOverride))
         {
             text = $"Grail — {_voiceTooltipOverride}";
+        }
+        else if (!string.IsNullOrWhiteSpace(_eyesTooltipOverride))
+        {
+            text = $"Grail — {_eyesTooltipOverride}";
         }
         else if (_isMicrophoneActive)
         {

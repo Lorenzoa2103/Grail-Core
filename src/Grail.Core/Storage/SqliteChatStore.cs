@@ -15,6 +15,7 @@ using Grail.Core.Settings;
 using Grail.Core.Tools;
 using Grail.Core.UiAutomation;
 using Grail.Core.Voice;
+using Grail.Core.Vision;
 using Microsoft.Data.Sqlite;
 
 namespace Grail.Core.Storage;
@@ -159,7 +160,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink
 {
     private readonly string _connectionString;
 
@@ -701,6 +702,75 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
                 HadTranscript: reader.GetInt32(8) != 0,
                 VoiceChatMode: reader.GetInt32(9) != 0,
                 ReasonCode: reader.GetString(10)));
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// Metadata-only audit for Copilot Eyes (never stores window titles, control text, visible screen text, screenshots, or secrets).
+    /// </summary>
+    public void AppendCopilotEyesAuditEntry(
+        string eventKind,
+        string stateAfter,
+        string? processName,
+        string? privacyReason,
+        int controlsCount,
+        bool sentScreenshotToVision,
+        double cpuPercent,
+        string reasonCode)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO copilot_eyes_audit_log (
+                timestamp_utc, event_kind, state_after, process_name,
+                privacy_reason, controls_count, sent_screenshot_to_vision, cpu_percent, reason_code)
+            VALUES ($ts, $kind, $state, $proc, $priv, $ctrls, $vision, $cpu, $reason);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$kind", eventKind);
+        cmd.Parameters.AddWithValue("$state", stateAfter);
+        cmd.Parameters.AddWithValue("$proc", processName is null ? DBNull.Value : processName);
+        cmd.Parameters.AddWithValue("$priv", privacyReason is null ? DBNull.Value : privacyReason);
+        cmd.Parameters.AddWithValue("$ctrls", Math.Max(0, controlsCount));
+        cmd.Parameters.AddWithValue("$vision", sentScreenshotToVision ? 1 : 0);
+        cmd.Parameters.AddWithValue("$cpu", Math.Max(0.0, cpuPercent));
+        cmd.Parameters.AddWithValue("$reason", reasonCode);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<CopilotEyesAuditEntry> GetRecentCopilotEyesAuditEntries(int limit = 20)
+    {
+        var entries = new List<CopilotEyesAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, event_kind, state_after, process_name,
+                   privacy_reason, controls_count, sent_screenshot_to_vision, cpu_percent, reason_code
+            FROM copilot_eyes_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new CopilotEyesAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                EventKind: reader.GetString(2),
+                StateAfter: reader.GetString(3),
+                ProcessName: reader.IsDBNull(4) ? null : reader.GetString(4),
+                PrivacyReason: reader.IsDBNull(5) ? null : reader.GetString(5),
+                ControlsCount: reader.GetInt32(6),
+                SentScreenshotToVision: reader.GetInt32(7) != 0,
+                CpuPercent: reader.GetDouble(8),
+                ReasonCode: reader.GetString(9)));
         }
 
         return entries;
@@ -2049,6 +2119,22 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_voice_ready_audit_log_ts
                 ON voice_ready_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS copilot_eyes_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                event_kind TEXT NOT NULL,
+                state_after TEXT NOT NULL,
+                process_name TEXT NULL,
+                privacy_reason TEXT NULL,
+                controls_count INTEGER NOT NULL,
+                sent_screenshot_to_vision INTEGER NOT NULL,
+                cpu_percent REAL NOT NULL,
+                reason_code TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_copilot_eyes_audit_log_ts
+                ON copilot_eyes_audit_log(timestamp_utc DESC, id DESC);
 
             CREATE TABLE IF NOT EXISTS snapshot_audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

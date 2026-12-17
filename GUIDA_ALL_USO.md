@@ -725,3 +725,32 @@ Puoi parlare con Grail senza aprire prima la finestra e senza inviare audio su i
 - Il rilevamento di *"Hey Grail"* e la trascrizione del comando avvengono **solo sul tuo PC**: nessun audio viene inviato fuori prima della wake word.
 - **Nessuna registrazione audio viene salvata** su disco (il buffer in memoria viene azzerato subito dopo l'uso).
 - Il registro salva **solo metadati** (data/ora, motore, stato, durata, punteggio): mai audio, mai parole dette, mai segreti.
+
+---
+
+## 15. Occhi co-pilota (contesto schermo con pausa privacy)
+
+Gli **Occhi co-pilota** permettono a Grail di capire quale programma e quale finestra stai guardando per aiutarti subito, senza spiare né salvare schermate sul computer.
+
+### Come si attiva
+- **Spento di default**: per privacy, alla prima apertura gli Occhi co-pilota sono spenti.
+- Puoi attivarli quando vuoi in **Impostazioni → 15. Occhi co-pilota**, cliccando sull'interruttore **Attiva monitoraggio continuo dello schermo**, oppure dal menu dell'icona Grail vicino all'orologio (**Occhi co-pilota: attiva / spegni**).
+- Quando è attivo, in alto compare sempre il badge **Sta guardando lo schermo** (e un piccolo indicatore sull'orbe volante).
+
+### Pausa privacy automatica (oscuramento su campi sensibili)
+- Appena apri o selezioni un campo **password**, un campo mascherato (`••••`), un campo per **carta di pagamento / CVV / IBAN**, un **codice di verifica / OTP**, un **gestore password** (es. KeePass, Bitwarden, 1Password) o una finestra di accesso/banca/navigazione privata:
+  - Il badge cambia subito in **Pausa privacy** (verde con scudo).
+  - Grail svuota il contesto schermo in memoria e **non legge nessun testo né scatta immagini** finché sei lì.
+  - Appena torni su una finestra o campo normale, gli Occhi co-pilota riprendono da soli.
+
+### Comandi naturali sullo schermo
+Quando gli Occhi co-pilota sono attivi puoi chiedere in **Grail Chat** o a **voce**:
+- *"Cosa sto guardando?"* — spiega che programma/finestra è aperta e quali controlli principali ci sono.
+- *"Riassumi questa pagina"* — legge in memoria solo il testo visibile ripulito dai segreti (o usa un modello con visione solo in memoria se la pagina non espone testo) e ne fa un riassunto chiaro.
+- *"Dove clicco per...?"* — indica il pulsante o controllo esatto da premere tra quelli visibili (i click automatici restano soggetti alle normali conferme di sicurezza).
+
+### Risorse e privacy
+- **Nessuno screenshot salvato su disco**: le eventuali immagini per i modelli con visione restano solo in memoria e spariscono subito.
+- **Risparmio CPU automatico**: Grail rallenta i controlli quando lo schermo è fermo, mette in pausa quando stai già guardando la finestra di Grail e rispetta un tetto massimo di CPU configurabile (predefinito 3%).
+- **Stop immediato**: lo **Stop emergenza (`Ctrl+Alt+K`)** ferma all'istante gli Occhi co-pilota.
+- **Registro solo metadati**: il log locale salva solo orario, nome app, stato, eventuale pausa privacy e consumo CPU, mai titoli completi, testi della pagina o segreti.

@@ -73,6 +73,21 @@
                     IsHitTestVisible="False">
                 <ui:SymbolIcon Symbol="Mic20" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
+
+            <!-- Piccolo indicatore occhi co-pilota sull'orbe (zero animazioni) -->
+            <Border x:Name="OrbEyesBadge"
+                    Visibility="Collapsed"
+                    Width="16" Height="16"
+                    CornerRadius="8"
+                    Background="#F59E0B"
+                    BorderBrush="White"
+                    BorderThickness="1.5"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    Margin="1,0,0,1"
+                    IsHitTestVisible="False">
+                <ui:SymbolIcon x:Name="OrbEyesBadgeIcon" Symbol="Eye20" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
         </Grid>
 
         <!-- Stato espanso: mini-chat compatta collegata alla stessa Grail Chat -->
