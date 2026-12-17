@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Grail.Core.Autonomy;
 using Grail.Core.Security;
 using Grail.Core.Tools;
 
@@ -11,7 +12,8 @@ public enum PolicyDecision
     DeniedByUser,
     DeniedNoConfirmationHandler,
     DeniedKillSwitch,
-    DeniedToolNotAllowed
+    DeniedToolNotAllowed,
+    DeniedByPolicy
 }
 
 public sealed record ToolConfirmationRequest(
@@ -37,17 +39,20 @@ public sealed record PolicyEvaluation(
 /// </summary>
 public sealed class PolicyEngine(
     KillSwitch killSwitch,
-    IActionConfirmationHandler? confirmationHandler = null)
+    IActionConfirmationHandler? confirmationHandler = null,
+    ISafeAutonomyPolicyHook? autonomyHook = null)
 {
     public KillSwitch KillSwitch { get; } = killSwitch ?? throw new ArgumentNullException(nameof(killSwitch));
     private readonly IActionConfirmationHandler? _confirmationHandler = confirmationHandler;
+    private readonly ISafeAutonomyPolicyHook? _autonomyHook = autonomyHook;
 
     public async Task<PolicyEvaluation> EvaluateAsync(
         string requestedToolName,
         IAgentTool? resolvedTool,
         JsonElement arguments,
         string? activeApiKey = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool isAwayExecution = false)
     {
         ToolRiskLevel riskLevel = resolvedTool?.Definition.RiskLevel ?? ToolRiskLevel.DestructiveOrAdmin;
 
@@ -93,6 +98,36 @@ public sealed class PolicyEngine(
                 RiskLevel: riskLevel,
                 ReasonCode: safeReason,
                 UserFacingMessage: "OK");
+        }
+
+        if (_autonomyHook is not null)
+        {
+            AutonomyDecisionResult autonomyDecision = _autonomyHook.EvaluateTool(
+                requestedToolName,
+                resolvedTool,
+                arguments,
+                isAwayExecution);
+
+            if (autonomyDecision.Action == AutonomyPolicyAction.Deny)
+            {
+                return new PolicyEvaluation(
+                    IsPermitted: false,
+                    Decision: PolicyDecision.DeniedByPolicy,
+                    RiskLevel: riskLevel,
+                    ReasonCode: autonomyDecision.ReasonCode,
+                    UserFacingMessage: autonomyDecision.UserFacingMessage ?? "Azione bloccata dalle regole di autonomia sicura.");
+            }
+
+            if (autonomyDecision.Action == AutonomyPolicyAction.AutoAllow &&
+                riskLevel == ToolRiskLevel.ReversibleWrite)
+            {
+                return new PolicyEvaluation(
+                    IsPermitted: true,
+                    Decision: PolicyDecision.Allowed,
+                    RiskLevel: riskLevel,
+                    ReasonCode: autonomyDecision.ReasonCode,
+                    UserFacingMessage: "OK");
+            }
         }
 
         if (_confirmationHandler is null)

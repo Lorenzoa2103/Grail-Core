@@ -1175,6 +1175,11 @@
                      ToolTip="Scegli quali segnali locali attivare, imposta budget notifiche, ore silenziose, briefing mattutino e promemoria.">
                 <views:PerceptionControl x:Name="PerceptionPanel" />
             </TabItem>
+
+            <TabItem x:Name="AutonomyTab" Header="13. Autonomia sicura"
+                     ToolTip="Permessi a tempo, regole per cartella, coda assenza, autodiagnosi e riparazione guidata.">
+                <views:SafeAutonomyControl x:Name="SafeAutonomyPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

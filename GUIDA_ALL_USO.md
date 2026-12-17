@@ -656,3 +656,44 @@ Prima di attivarle puoi premere **Aggiorna anteprima** nella sezione **Cosa vedr
 
 ### Esportazione e cancellazione dati
 - Puoi esportare in qualsiasi momento i metadati salvati in formato JSON oppure cancellare lo storico degli eventi di percezione tenendo premuto **Cancella dati percezione** (i promemoria e le impostazioni restano).
+
+---
+
+## 13. Autonomia sicura e autodiagnosi (Task 37)
+
+Da questa versione puoi dare a Grail margini di autonomia precisi e temporanei, sempre dentro confini chiari, e controllare lo stato dell'app in qualsiasi momento.
+
+Trovi tutto in **Impostazioni → 13. Autonomia sicura** (anche dal menu rapido in basso a sinistra).
+
+### Permessi a tempo
+- Puoi concedere un'autorizzazione temporanea per modificare file in una cartella già autorizzata senza dover confermare ogni singola azione (es. **15 minuti**, **1 ora**, **4 ore**, massimo **24 ore**).
+- Non esistono permessi permanenti silenziosi: ogni permesso **scade da solo** e puoi revocarlo subito con **Revoca** (oppure revocarli tutti tenendo premuto **Revoca tutti i permessi**).
+- I permessi a tempo coprono solo **scritture reversibili** (crea/scrivi, rinomina, sposta, copia, ripristina). **Eliminazioni e azioni irreversibili** chiedono sempre conferma.
+- Ogni concessione o revoca viene salvata nel registro di audit con soli metadati (mai percorsi completi né segreti).
+
+### Regole per cartella
+- Ogni cartella autorizzata ha un livello di accesso:
+  - **Sola lettura** *(predefinito, il più sicuro)*: Grail può leggere ma non modificare né eliminare file.
+  - **Scrittura con conferma**: Grail può modificare file solo dopo la tua conferma (oppure senza conferma se hai concesso un permesso a tempo attivo su quella cartella).
+  - **Scrittura libera reversibile**: Grail può modificare file reversibili senza chiedere conferma; eliminazioni e azioni distruttive chiedono comunque conferma.
+- Se hai una sottocartella autorizzata con una regola più specifica, vale quella più specifica. Lo **Stop emergenza** blocca sempre tutto.
+
+### Coda assenza
+- Attiva **Sono via (modalità assenza)** e lascia attività nella coda.
+- Quando elabori la coda, Grail esegue solo ciò che rientra nei permessi concessi e mette in **In attesa conferma** ciò che richiede il tuo ok.
+- **Invii, pagamenti ed eliminazioni** (email, messaggi, bonifici, cancellazioni, modifiche di sistema) vengono sempre **bloccati** in modalità assenza.
+- Al ritorno premi **Riepilogo ritorno** (o disattiva l'interruttore) per vedere cosa è stato completato, cosa aspetta conferma e cosa è stato bloccato.
+
+### Configurazione parlando in chat
+In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza chiamare l'AI). Grail mostra **sempre un'anteprima** e non applica nulla finché non scrivi **conferma** (oppure **annulla**):
+- *"attiva osservatore"* / *"disattiva osservatore"*
+- *"silenzio fino a domani"* / *"togli silenzio"*
+- *"aggiungi cartella Documenti"* (viene aggiunta in **Sola lettura**)
+- *"per 1 ora puoi modificare Documenti"* (propone un permesso temporaneo)
+- *"sono via"* / *"sono tornato"* (attiva/disattiva la modalità assenza)
+- *"autodiagnosi"* (esegue subito il controllo in sola lettura)
+- **Mai segreti in chat**: se provi a scrivere chiavi API, password o token in chat, Grail rifiuta subito la richiesta e ti rimanda alle Impostazioni.
+
+### Autodiagnosi e riparazione guidata
+- Premi **Controlla ora** per verificare 7 aree: **Chiavi AI** (solo se presenti, senza mai mostrarle), **Backend online**, **Dashboard web**, **Collegamenti MCP**, **Voce**, **Permessi e cartelle** e **Spazio su disco**.
+- Per ogni area che richiede attenzione compare un pulsante **Ripara** con i passi guidati uno per uno e il salto diretto alla scheda giusta. Grail non esegue mai riparazioni silenziose rischiose.

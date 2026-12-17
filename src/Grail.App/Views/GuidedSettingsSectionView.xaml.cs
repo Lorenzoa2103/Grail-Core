@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Autonomy;
 using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
@@ -52,6 +53,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
     public event EventHandler? SettingsChanged;
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
+    public event EventHandler<string>? OpenMainSectionRequested;
 
     public GuidedSettingsSectionView()
     {
@@ -76,7 +78,8 @@ public partial class GuidedSettingsSectionView : UserControl
         MemoryService? memoryService = null,
         SkillService? skillService = null,
         McpClientService? mcpClientService = null,
-        PerceptionService? perceptionService = null)
+        PerceptionService? perceptionService = null,
+        SafeAutonomyService? safeAutonomyService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -101,6 +104,19 @@ public partial class GuidedSettingsSectionView : UserControl
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         SkillsAndMcpPanel.Initialize(skillService, mcpClientService, chatService);
         PerceptionPanel.Initialize(perceptionService);
+        SafeAutonomyPanel.Initialize(safeAutonomyService);
+        SafeAutonomyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
+        SafeAutonomyPanel.OpenSettingsStepRequested += (_, step) =>
+        {
+            if (string.Equals(step, "frontend", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenMainSectionRequested?.Invoke(this, "frontend");
+            }
+            else
+            {
+                OpenStep(step);
+            }
+        };
         RefreshAllFields(prefillDetectedValues: true);
     }
 
@@ -119,6 +135,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "memory" => MemoryTab,
             "skills" or "mcp" or "subagents" => SkillsMcpTab,
             "perception" or "briefing" or "reminders" => PerceptionTab,
+            "autonomy" or "diagnostics" or "leases" or "away" => AutonomyTab,
             _ => GeminiTab
         };
     }
@@ -138,6 +155,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
     public void RefreshAllFields(bool prefillDetectedValues = false)
     {
+        SafeAutonomyPanel.RefreshUi();
         if (_groqKeyStore is not null)
         {
             FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);

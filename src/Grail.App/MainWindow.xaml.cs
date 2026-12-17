@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ using Wpf.Ui.Controls;
 using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Autonomy;
 using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
@@ -81,6 +83,7 @@ public partial class MainWindow : FluentWindow
     private readonly PeriodicReportBackupScheduler _backupScheduler;
     private readonly BackgroundObserverService _observerService;
     private readonly PerceptionService _perceptionService;
+    private readonly SafeAutonomyService _safeAutonomyService;
     private readonly AntigravityCliService _antigravityCliService;
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
@@ -143,7 +146,16 @@ public partial class MainWindow : FluentWindow
                 RefreshAllTopBarStatuses();
             });
 
-        var policyEngine = new PolicyEngine(killSwitch, new WpfConfirmationHandler(this));
+        var fileNavConfigStore = new FileNavigationConfigStore();
+        _safeAutonomyService = new SafeAutonomyService(
+            new AutonomyStore(),
+            fileNavConfigStore,
+            killSwitch,
+            sharedKillSwitch: _sharedKillSwitch,
+            auditSink: chatStore,
+            extraSecretsProvider: CollectActiveLocalSecrets);
+
+        var policyEngine = new PolicyEngine(killSwitch, new WpfConfirmationHandler(this), _safeAutonomyService);
 
         _antigravityCliService = new AntigravityCliService(
             new AntigravityCliConfigStore(),
@@ -173,7 +185,6 @@ public partial class MainWindow : FluentWindow
             sharedKillSwitch: _sharedKillSwitch,
             activeApiKeyProvider: () => _keyStore.ResolveApiKey().ApiKey);
 
-        var fileNavConfigStore = new FileNavigationConfigStore();
         _fileNavigationService = new FileNavigationService(
             fileNavConfigStore,
             killSwitch,
@@ -189,7 +200,8 @@ public partial class MainWindow : FluentWindow
             killSwitch,
             chatStore,
             _sharedKillSwitch,
-            activeSecretProvider: () => _keyStore.ResolveApiKey().ApiKey);
+            activeSecretProvider: () => _keyStore.ResolveApiKey().ApiKey,
+            canWriteFolder: _safeAutonomyService.CanWriteToPath);
 
         var webService = new WebService(
             SharedHttpClient,
@@ -325,7 +337,8 @@ public partial class MainWindow : FluentWindow
             maintenanceService: maintenanceService,
             skillService: _skillService,
             mcpClientService: _mcpClientService,
-            perceptionService: _perceptionService);
+            perceptionService: _perceptionService,
+            safeAutonomyService: _safeAutonomyService);
 
         _observerService = new BackgroundObserverService(
             new ObserverStore(),
@@ -427,6 +440,41 @@ public partial class MainWindow : FluentWindow
         };
         FrontendView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
+        _safeAutonomyService.AttachHandlers(
+            setObserverEnabled: enabled =>
+            {
+                ObserverSettings current = _observerService.GetSettings();
+                _observerService.UpdateSettings(current with { Enabled = enabled }, "chat");
+                return true;
+            },
+            setSilenceUntil: (enabled, untilUtc) =>
+            {
+                PerceptionSettings current = _perceptionService.GetSettings();
+                if (!enabled)
+                {
+                    _perceptionService.UpdateSettings(current with { QuietHoursEnabled = false }, "chat");
+                    return true;
+                }
+
+                DateTimeOffset nowLocal = DateTimeOffset.Now;
+                DateTimeOffset endLocal = (untilUtc ?? nowLocal.AddHours(10)).ToLocalTime();
+                _perceptionService.UpdateSettings(current with
+                {
+                    QuietHoursEnabled = true,
+                    QuietStartHour = nowLocal.Hour,
+                    QuietStartMinute = nowLocal.Minute,
+                    QuietEndHour = endLocal.Hour,
+                    QuietEndMinute = endLocal.Minute
+                }, "chat");
+                return true;
+            },
+            addAllowedFolder: folderPath =>
+            {
+                _fileNavigationService.AddAllowedFolder(folderPath);
+                return true;
+            },
+            diagnosticsProbe: CollectDiagnosticsSnapshotAsync);
+
         GuidedSettingsView.Initialize(
             _keyStore,
             _groqKeyStore,
@@ -444,7 +492,9 @@ public partial class MainWindow : FluentWindow
             _memoryService,
             _skillService,
             _mcpClientService,
-            _perceptionService);
+            _perceptionService,
+            _safeAutonomyService);
+        GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             ApplyPresenceSettings();
@@ -948,6 +998,97 @@ public partial class MainWindow : FluentWindow
     {
         SelectSection("settings");
         GuidedSettingsView.OpenStep(stepKey);
+    }
+
+    private async Task<DiagnosticsSnapshotInput> CollectDiagnosticsSnapshotAsync(CancellationToken cancellationToken)
+    {
+        bool hasGemini = _keyStore.ResolveApiKey().IsConfigured;
+        bool hasGroq = _groqKeyStore.ResolveApiKey().IsConfigured;
+        BrainSettings brain = _brainConfigStore.LoadSettings();
+        bool hasOpenRouter = _brainConfigStore.ResolveOpenRouterApiKey().IsConfigured;
+        bool hasCustom = _brainConfigStore.ResolveCustomApiKey().IsConfigured;
+        bool isLocalOllama = brain.CustomProvider is { Enabled: true } cp &&
+                             cp.BaseUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase);
+
+        string backendUrl = _onlineEndpointsStore.ResolveBackendUrl(_agentLinkService.GetSettings().BackendBaseUrl);
+        bool backendConfigured = !string.IsNullOrWhiteSpace(backendUrl);
+        bool? backendReachable = null;
+        string backendNote = "Non configurato";
+        if (backendConfigured)
+        {
+            try
+            {
+                OnlineBackendHealthResult health = await _onlineBackendHealthChecker.CheckHealthAsync(backendUrl, cancellationToken).ConfigureAwait(false);
+                backendReachable = health.IsReachable;
+                backendNote = health.Summary;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                backendReachable = false;
+                backendNote = ex.GetType().Name;
+            }
+        }
+
+        string dashboardUrl = _onlineEndpointsStore.ResolveDashboardUrl();
+        bool dashboardConfigured = !string.IsNullOrWhiteSpace(dashboardUrl);
+
+        McpClientConfig mcpCfg = _mcpClientService.GetConfig();
+        IReadOnlyList<McpServerStatus> mcpStatuses = _mcpClientService.GetServerStatuses();
+
+        IReadOnlyList<FolderRuleView> folders = _safeAutonomyService.GetAllFolderRules();
+        int activeLeases = _safeAutonomyService.GetLeases(includeInactive: false).Count;
+
+        double? freeGb = null;
+        double? freePct = null;
+        string? driveName = null;
+        try
+        {
+            string? root = System.IO.Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+            if (!string.IsNullOrWhiteSpace(root))
+            {
+                var drive = new DriveInfo(root);
+                if (drive.IsReady && drive.TotalSize > 0)
+                {
+                    driveName = drive.Name;
+                    freeGb = Math.Round(drive.AvailableFreeSpace / (1024d * 1024d * 1024d), 1);
+                    freePct = Math.Round(drive.AvailableFreeSpace * 100d / drive.TotalSize, 1);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore drive access errors.
+        }
+
+        return new DiagnosticsSnapshotInput(
+            HasGeminiKey: hasGemini,
+            HasGroqKey: hasGroq,
+            HasOpenRouterKey: hasOpenRouter,
+            HasCustomKey: hasCustom,
+            IsCustomLocalOllama: isLocalOllama,
+            ActiveProviderLabel: brain.ActiveProviderMode.ToString(),
+            BackendConfigured: backendConfigured,
+            BackendReachable: backendReachable,
+            BackendStatusNote: backendNote,
+            DashboardConfigured: dashboardConfigured,
+            DashboardStatusNote: dashboardConfigured ? "Indirizzo dashboard configurato." : "Non configurata",
+            McpEnabled: mcpCfg.ClientEnabled,
+            McpApprovedServers: mcpStatuses.Count(s => s.UserApproved),
+            McpConnectedServers: mcpStatuses.Count(s => s.IsConnected),
+            McpAllowlistCount: mcpCfg.SafeAllowedCommands.Count,
+            VoiceSupported: OperatingSystem.IsWindows(),
+            VoiceReady: hasGemini && OperatingSystem.IsWindows(),
+            VoiceStatusNote: hasGemini ? "Pronta" : "Inserisci la chiave Gemini per usare la voce.",
+            AuthorizedFoldersCount: folders.Count,
+            MissingAuthorizedFoldersCount: folders.Count(f => !f.ExistsOnDisk),
+            WritableFoldersCount: folders.Count(f => f.Level != FolderAccessLevel.ReadOnly),
+            ActiveLeasesCount: activeLeases,
+            KillSwitchActive: _chatService.KillSwitch.IsEngaged || _sharedKillSwitch.IsEngaged(),
+            SystemDriveFreeGb: freeGb,
+            SystemDriveFreePercent: freePct,
+            SystemDriveName: driveName,
+            ObserverEnabled: _observerService.GetSettings().Enabled,
+            PerceptionEnabled: _perceptionService.GetSettings().Enabled);
     }
 
     private async Task SendErrorToChatAsync(string sectionName, string errorMessage)

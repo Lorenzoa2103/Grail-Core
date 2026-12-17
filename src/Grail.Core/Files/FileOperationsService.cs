@@ -50,7 +50,8 @@ public sealed class FileOperationsService(
     IFileNavigationAuditSink? auditSink = null,
     SharedKillSwitchState? sharedKillSwitch = null,
     FileNavigationPathGuard? pathGuard = null,
-    Func<string?>? activeSecretProvider = null)
+    Func<string?>? activeSecretProvider = null,
+    Func<string, bool>? canWriteFolder = null)
 {
     private readonly FileNavigationConfigStore _configStore = configStore ?? throw new ArgumentNullException(nameof(configStore));
     private readonly FileQuarantineStore _quarantine = quarantineStore ?? throw new ArgumentNullException(nameof(quarantineStore));
@@ -59,6 +60,7 @@ public sealed class FileOperationsService(
     private readonly SharedKillSwitchState? _sharedKillSwitch = sharedKillSwitch;
     private readonly FileNavigationPathGuard _guard = pathGuard ?? new FileNavigationPathGuard();
     private readonly Func<string?>? _activeSecretProvider = activeSecretProvider;
+    private readonly Func<string, bool>? _canWriteFolder = canWriteFolder;
 
     public FileQuarantineStore QuarantineStore => _quarantine;
 
@@ -182,6 +184,11 @@ public sealed class FileOperationsService(
             return BlockedMutation("write_file", FileNavigationOutcome.BlockedInvalidArguments, "Il file esiste già e overwrite è impostato su false.");
         }
 
+        if (_canWriteFolder is not null && !_canWriteFolder(validation.CanonicalPath))
+        {
+            return BlockedMutation("write_file", FileNavigationOutcome.BlockedNotAuthorized, "La cartella è impostata in sola lettura. Cambia la regola in Impostazioni → 13. Autonomia sicura.");
+        }
+
         string canonical = validation.CanonicalPath;
         string? parentDir = Path.GetDirectoryName(canonical);
         if (!string.IsNullOrEmpty(parentDir) && !Directory.Exists(parentDir))
@@ -300,6 +307,11 @@ public sealed class FileOperationsService(
             return BlockedMutation("copy_file", FileNavigationOutcome.BlockedInvalidArguments, "Il file di destinazione esiste già. Imposta overwrite=true per sostituirlo.");
         }
 
+        if (_canWriteFolder is not null && !_canWriteFolder(dst.CanonicalPath))
+        {
+            return BlockedMutation("copy_file", FileNavigationOutcome.BlockedNotAuthorized, "La cartella di destinazione è impostata in sola lettura.");
+        }
+
         try
         {
             var info = new FileInfo(src.CanonicalPath);
@@ -348,6 +360,11 @@ public sealed class FileOperationsService(
             return BlockedMutation("delete_file", FileNavigationOutcome.BlockedInvalidArguments, "L'eliminazione in quarantena supporta solo singoli file.");
         }
 
+        if (_canWriteFolder is not null && !_canWriteFolder(src.CanonicalPath))
+        {
+            return BlockedMutation("delete_file", FileNavigationOutcome.BlockedNotAuthorized, "La cartella è impostata in sola lettura.");
+        }
+
         try
         {
             long size = new FileInfo(src.CanonicalPath).Length;
@@ -381,8 +398,13 @@ public sealed class FileOperationsService(
         QuarantineOperationResult result = _quarantine.RestoreFile(quarantineId, originalPath =>
         {
             FilePathValidationResult check = _guard.ValidatePath(settings.AllowedFolders, originalPath, requireExisting: false);
-            if (check.IsValid)
+            if (check.IsValid && !string.IsNullOrEmpty(check.CanonicalPath))
             {
+                if (_canWriteFolder is not null && !_canWriteFolder(check.CanonicalPath))
+                {
+                    return (false, null, "La cartella originale è impostata in sola lettura.");
+                }
+
                 return (true, check.CanonicalPath, null);
             }
 
@@ -442,6 +464,12 @@ public sealed class FileOperationsService(
         if (dst.ExistsAsFile && !overwrite)
         {
             return BlockedMutation(operation, FileNavigationOutcome.BlockedInvalidArguments, "Il file di destinazione esiste già. Imposta overwrite=true per sostituirlo.");
+        }
+
+        if (_canWriteFolder is not null &&
+            (!_canWriteFolder(src.CanonicalPath!) || !_canWriteFolder(dst.CanonicalPath)))
+        {
+            return BlockedMutation(operation, FileNavigationOutcome.BlockedNotAuthorized, "Una delle cartelle coinvolte è impostata in sola lettura.");
         }
 
         try

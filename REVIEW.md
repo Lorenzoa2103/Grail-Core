@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 37 — Autonomia sicura (2026-12-17)
+- Va bene: permessi a tempo max 24h mai permanenti, regole cartella restrittive, coda assenza con blocco invii/pagamenti/eliminazioni, configurazione parlando con anteprima e conferma, autodiagnosi 7 capacità, 242/242 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo.
+- Prossimo task consigliato: Fase 19 Task 38 voce sempre pronta.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 36 — Percezione e proattività (2026-12-17)
 - Va bene: event bus opt-in spento di default, budget notifiche con ore silenziose e deduplicazione, osservatore integrato senza perdere anti-spam, sonda sola lettura metadati, promemoria zero-LLM, briefing AgentLink opt-in, 236/236 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo.
