@@ -7,6 +7,7 @@ using Grail.Core.Brain;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
+using Grail.Core.Maintenance;
 using Grail.Core.Memory;
 using Grail.Core.Policy;
 using Grail.Core.Security;
@@ -45,7 +46,8 @@ public sealed class ChatService(
     MemoryService? memoryService = null,
     AgentConfigStore? agentConfigStore = null,
     AgentUndoService? undoService = null,
-    SharedKillSwitchState? sharedKillSwitch = null)
+    SharedKillSwitchState? sharedKillSwitch = null,
+    MaintenanceService? maintenanceService = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -67,6 +69,7 @@ public sealed class ChatService(
     private readonly AgentConfigStore? _agentConfigStore = agentConfigStore;
     private readonly AgentUndoService? _undoService = undoService;
     private readonly SharedKillSwitchState? _sharedKillSwitch = sharedKillSwitch;
+    private readonly MaintenanceService? _maintenanceService = maintenanceService;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -284,6 +287,36 @@ public sealed class ChatService(
 
     private bool IsAnyKillSwitchEngaged() =>
         _policyEngine.KillSwitch.IsEngaged || (_sharedKillSwitch?.IsEngaged() ?? false);
+
+    private async Task<string?> TryHandleMaintenanceSlashCommandAsync(string content, CancellationToken ct)
+    {
+        if (_maintenanceService is null || string.IsNullOrWhiteSpace(content)) return null;
+        string trimmed = content.Trim();
+        if (trimmed.Equals("/health", StringComparison.OrdinalIgnoreCase))
+        {
+            PcHealthReport report = await _maintenanceService.GetHealthReportAsync(ct).ConfigureAwait(false);
+            return MaintenanceService.FormatHealthReportMarkdown(report);
+        }
+
+        if (trimmed.Equals("/disk", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("/disk ", StringComparison.OrdinalIgnoreCase))
+        {
+            string? arg = trimmed.Length > 5 ? trimmed[5..].Trim() : null;
+            DiskUsageResult disk = _maintenanceService.AnalyzeDiskUsage(arg);
+            return MaintenanceService.FormatDiskUsageMarkdown(disk);
+        }
+
+        if (trimmed.Equals("/clean", StringComparison.OrdinalIgnoreCase))
+        {
+            CleanScanResult scan = _maintenanceService.ScanCleanableFiles();
+            if (!scan.IsSuccess) return $"Impossibile cercare file temporanei: {scan.ErrorMessage}";
+            if (scan.Items.Count == 0) return "**Pulizia PC**: nessun file temporaneo vecchio da spostare in quarantena.";
+            double mb = Math.Round(scan.TotalBytes / (1024.0 * 1024.0), 2);
+            return $"**Pulizia PC (solo anteprima)**\nTrovati **{scan.Items.Count} file temporanei** (~{mb} MB) che posso spostare nella quarantena ripristinabile. Chiedimi pure di pulirli se vuoi procedere (ti chiederò conferma prima di spostarli).";
+        }
+
+        return null;
+    }
 
     private void PublishAgentSnapshot(AgentRunSnapshot snapshot)
     {
@@ -618,6 +651,18 @@ public sealed class ChatService(
         }
 
         ChatIntentClassification classification = ChatIntentRouter.Classify(userMessage);
+
+        // Instant read-only maintenance slash commands (/disk, /health, /clean).
+        if (forcedMode is null && _maintenanceService is not null)
+        {
+            string? slashReply = await TryHandleMaintenanceSlashCommandAsync(savedUserMessage.Content, cancellationToken).ConfigureAwait(false);
+            if (slashReply is not null)
+            {
+                ChatMessage slashMsg = _store.AddMessage(conversation.Id, "model", slashReply, "Grail · Manutenzione");
+                var slashApi = new GeminiChatResult(true, "Grail · Manutenzione", slashReply, GeminiConnectionErrorKind.None, ReplyText: slashReply);
+                return new ChatTurnResult(savedUserMessage, slashMsg, slashApi);
+            }
+        }
 
         // Layer 2 memory: handle explicit "ricordati..." requests before calling any AI provider.
         MemoryRememberResult? rememberResult = forcedMode is null
@@ -1920,15 +1965,20 @@ public sealed class ChatService(
                 continue;
             }
 
-            // Capture pre-write file snapshot for typed file-modifying tools (scoped to this run).
-            string? fileUndoEntryId = null;
-            string? fileUndoTargetPath = null;
+            // Capture pre-write file snapshots for typed file-modifying tools (scoped to this run).
+            var fileUndoCaptures = new List<(string EntryId, string TargetPath)>();
             if (tool is IFileModifyingTool fileModTool && _undoService is not null)
             {
-                fileUndoTargetPath = fileModTool.GetTargetFilePath(call.Arguments);
-                if (!string.IsNullOrWhiteSpace(fileUndoTargetPath))
+                foreach (string targetPath in fileModTool.GetTargetFilePaths(call.Arguments))
                 {
-                    fileUndoEntryId = _undoService.CaptureFileBeforeWrite(runState.RunId, tool.Definition.Name, fileUndoTargetPath);
+                    if (!string.IsNullOrWhiteSpace(targetPath) && !Directory.Exists(targetPath))
+                    {
+                        string? entryId = _undoService.CaptureFileBeforeWrite(runState.RunId, tool.Definition.Name, targetPath);
+                        if (entryId is not null)
+                        {
+                            fileUndoCaptures.Add((entryId, targetPath));
+                        }
+                    }
                 }
             }
 
@@ -1952,10 +2002,14 @@ public sealed class ChatService(
             bool isUndoable = false;
             if (execResult.IsSuccess && _undoService is not null)
             {
-                if (fileUndoEntryId is not null && fileUndoTargetPath is not null)
+                if (fileUndoCaptures.Count > 0)
                 {
-                    _undoService.RecordFileAfterWrite(runState.RunId, fileUndoEntryId, fileUndoTargetPath);
-                    runState.UndoCount++;
+                    foreach ((string entryId, string targetPath) in fileUndoCaptures)
+                    {
+                        _undoService.RecordFileAfterWrite(runState.RunId, entryId, targetPath);
+                    }
+
+                    runState.UndoCount += fileUndoCaptures.Count;
                     isUndoable = true;
                 }
                 else if (string.Equals(tool.Definition.Name, ReversibleSettingsService.SetToolName, StringComparison.Ordinal) &&

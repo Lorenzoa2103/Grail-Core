@@ -91,11 +91,21 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="AgentLinkPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,0,2"
+                <Border x:Name="AgentLinkPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
                         Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="AgentLinkDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
                         <TextBlock x:Name="AgentLinkLabel" Text="Muse" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="VisionBadge" CornerRadius="12" Padding="9,3.5" Margin="0,2,0,2"
+                        Visibility="Collapsed"
+                        Background="#26F59E0B" BorderBrush="#80F59E0B" BorderThickness="1"
+                        ToolTip="Grail sta acquisendo una schermata su tua richiesta. Nessun file viene salvato in silenzio.">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Eye20" FontSize="13" Foreground="#F59E0B" Margin="0,0,5,0" />
+                        <TextBlock Text="Sta guardando lo schermo" FontSize="11.5" FontWeight="SemiBold" Foreground="#F59E0B" />
                     </StackPanel>
                 </Border>
             </WrapPanel>

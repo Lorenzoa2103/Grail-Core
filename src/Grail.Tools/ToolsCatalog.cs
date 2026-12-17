@@ -1,18 +1,26 @@
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
+using Grail.Core.Files;
+using Grail.Core.Maintenance;
 using Grail.Core.Power;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
 using Grail.Core.Tools;
 using Grail.Core.UiAutomation;
+using Grail.Core.Vision;
+using Grail.Core.Web;
 using Grail.Tools.Actions;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
+using Grail.Tools.Files;
+using Grail.Tools.Maintenance;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
 using Grail.Tools.UiAutomation;
+using Grail.Tools.Vision;
+using Grail.Tools.Web;
 
 namespace Grail.Tools;
 
@@ -34,7 +42,11 @@ public static class ToolsCatalog
         ElevatedHelperClientService? elevatedHelperService = null,
         UiAutomationService? uiAutomationService = null,
         FileNavigationService? fileNavigationService = null,
-        SystemPowerService? powerService = null)
+        SystemPowerService? powerService = null,
+        FileOperationsService? fileOperationsService = null,
+        WebService? webService = null,
+        ScreenVisionService? screenVisionService = null,
+        MaintenanceService? maintenanceService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -93,6 +105,39 @@ public static class ToolsCatalog
         if (powerService is not null)
         {
             tools.Add(new SuspendPcTool(powerService));
+        }
+
+        if (fileOperationsService is not null)
+        {
+            tools.Add(new ReadFileTool(fileOperationsService));
+            tools.Add(new WriteFileTool(fileOperationsService));
+            tools.Add(new RenameFileTool(fileOperationsService));
+            tools.Add(new MoveFileTool(fileOperationsService));
+            tools.Add(new CopyFileTool(fileOperationsService));
+            tools.Add(new DeleteFileTool(fileOperationsService));
+            tools.Add(new ListQuarantineTool(fileOperationsService));
+            tools.Add(new RestoreQuarantinedFileTool(fileOperationsService));
+            tools.Add(new PurgeQuarantinedFileTool(fileOperationsService));
+        }
+
+        if (webService is not null)
+        {
+            tools.Add(new WebSearchTool(webService));
+            tools.Add(new WebFetchTool(webService));
+            tools.Add(new OpenUrlTool(webService));
+        }
+
+        if (screenVisionService is not null)
+        {
+            tools.Add(new CaptureScreenTool(screenVisionService));
+        }
+
+        if (maintenanceService is not null)
+        {
+            tools.Add(new AnalyzeDiskUsageTool(maintenanceService));
+            tools.Add(new PcHealthCheckTool(maintenanceService));
+            tools.Add(new ScanCleanableFilesTool(maintenanceService));
+            tools.Add(new CleanFilesToQuarantineTool(maintenanceService));
         }
 
         return new ToolRegistry(tools);

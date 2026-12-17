@@ -42,6 +42,9 @@ public interface IConditionalConfirmationTool
 public interface IFileModifyingTool
 {
     string? GetTargetFilePath(JsonElement arguments);
+
+    IReadOnlyList<string> GetTargetFilePaths(JsonElement arguments) =>
+        GetTargetFilePath(arguments) is { Length: > 0 } single ? [single] : [];
 }
 
 /// <summary>

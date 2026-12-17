@@ -54,7 +54,16 @@ public static class AgentToolDiscovery
         ["impostazioni"] = ChatToolCategory.Settings,
         ["ui"] = ChatToolCategory.UiAutomation,
         ["ui_automation"] = ChatToolCategory.UiAutomation,
-        ["interfaccia"] = ChatToolCategory.UiAutomation
+        ["interfaccia"] = ChatToolCategory.UiAutomation,
+        ["web"] = ChatToolCategory.Web,
+        ["browser"] = ChatToolCategory.Web,
+        ["internet"] = ChatToolCategory.Web,
+        ["maintenance"] = ChatToolCategory.Maintenance,
+        ["manutenzione"] = ChatToolCategory.Maintenance,
+        ["disk"] = ChatToolCategory.Maintenance,
+        ["disco"] = ChatToolCategory.Maintenance,
+        ["health"] = ChatToolCategory.Maintenance,
+        ["salute"] = ChatToolCategory.Maintenance
     };
 
     public static bool ShouldUseProgressiveDiscovery(
@@ -112,6 +121,8 @@ public static class AgentToolDiscovery
             ChatToolCategory.Snapshot => "snapshot",
             ChatToolCategory.Settings => "settings",
             ChatToolCategory.UiAutomation => "ui_automation",
+            ChatToolCategory.Web => "web",
+            ChatToolCategory.Maintenance => "maintenance",
             _ => "other"
         };
 
@@ -146,7 +157,9 @@ public static class AgentToolDiscovery
         "code_and_agy",
         "snapshot",
         "settings",
-        "ui_automation"
+        "ui_automation",
+        "web",
+        "maintenance"
     ];
 }
 

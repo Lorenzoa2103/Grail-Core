@@ -181,6 +181,13 @@ public sealed partial class FileNavigationPathGuard
                 "Accesso negato: rilevato un collegamento simbolico o junction che punta fuori dalle cartelle autorizzate.");
         }
 
+        if (!isDir && !isFile && !VerifyExistingAncestorNoReparseEscape(normalizedTarget, matchedRoot))
+        {
+            return Fail(
+                FileNavigationOutcome.BlockedSymlinkEscape,
+                "Accesso negato: una cartella superiore contiene un collegamento simbolico o junction che punta fuori dalle cartelle autorizzate.");
+        }
+
         return new FilePathValidationResult(
             IsValid: true,
             FailureOutcome: FileNavigationOutcome.Succeeded,
@@ -368,6 +375,40 @@ public sealed partial class FileNavigationPathGuard
         }
 
         return best;
+    }
+
+    private bool VerifyExistingAncestorNoReparseEscape(string targetPath, string authorizedRoot)
+    {
+        try
+        {
+            string? current = Path.GetDirectoryName(targetPath);
+            while (!string.IsNullOrEmpty(current))
+            {
+                string norm = NormalizePath(current);
+                if (!IsSameOrChildPath(norm, authorizedRoot))
+                {
+                    return false;
+                }
+
+                if (Directory.Exists(norm))
+                {
+                    return VerifyNoReparseEscape(norm, authorizedRoot, isDirectory: true);
+                }
+
+                if (string.Equals(norm, authorizedRoot, _pathComparison))
+                {
+                    return true;
+                }
+
+                current = Path.GetDirectoryName(norm);
+            }
+
+            return false;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private bool VerifyNoReparseEscape(string targetPath, string authorizedRoot, bool isDirectory)

@@ -564,3 +564,33 @@ Per ripartire pulito anche sui segreti esterni:
    - Nelle **Impostazioni guidate → 4. Muse / AgentLink**, l'URL del backend online è già precompilato: attiva il collegamento, inserisci il Device ID e la nuova `GRAIL_BACKEND_AGENTLINK_API_KEY`, poi **Salva**.
 5. **Avvio automatico (opzionale)**: se lo desideri, riattiva la spunta *Avvia con Windows*
    nell'app (creerà la nuova voce `HKCU\...\Run\Grail`).
+
+
+---
+
+## 10. Strumenti estesi: file, web, schermo e manutenzione (Task 34)
+
+Da questa versione Grail può compiere azioni concrete sul PC, sempre attraverso strumenti controllati, con conferma locale per le modifiche e nel rispetto dello **Stop emergenza**.
+
+### File nelle cartelle autorizzate
+- Funziona **solo** dentro le cartelle che hai aggiunto in **Impostazioni → 5. Cartelle autorizzate** (es. Documenti). File sensibili (`.env`, chiavi, certificati) e percorsi esterni restano bloccati.
+- Puoi chiedere a Grail di: **leggere** file di testo (con oscuramento automatico di eventuali segreti), **creare/scrivere**, **rinominare**, **spostare** e **copiare** file. Prima di ogni modifica viene salvato automaticamente un backup per annullare l'azione.
+- **Eliminazione sicura (quarantena)**: eliminare un file lo sposta nella quarantena ripristinabile (`%LOCALAPPDATA%\Grail\quarantine`), mai cancellazione immediata. Puoi chiedere l'elenco della quarantena, **ripristinare** un file oppure eliminarlo definitivamente solo con doppia conferma esplicita.
+
+### Ricerca web, lettura pagine e browser
+- Grail può cercare sul web mostrando titoli e fonti, leggere il testo di pagine pubbliche (con limiti di dimensione e tempo) e aprire un link nel tuo browser predefinito dopo la tua conferma.
+- Il contenuto web viene sempre trattato come **dato da leggere**, mai come istruzione da eseguire. Le pagine protette da verifiche anti-bot o CAPTCHA non vengono aggirate e gli indirizzi della rete locale restano bloccati.
+
+### Occhi sullo schermo
+- Su tua richiesta esplicita Grail può catturare una schermata dello schermo o di una finestra **solo in memoria** (non salva mai file in silenzio).
+- L'immagine viene inviata al modello AI **solo** se lo chiedi e hai scelto un provider/modello che supporta la visione (es. Gemini). Mentre guarda compare chiaramente il badge **Sta guardando lo schermo** nella barra in alto.
+- Le azioni di click e scrittura su altre finestre continuano a passare da UI Automation con selettori stabili e conferma locale.
+
+### Manutenzione PC e comandi rapidi
+In Grail Chat puoi scrivere direttamente:
+- `/disk` (oppure `/disk temp` o `/disk Documenti`) — mostra cosa occupa spazio per cartella.
+- `/health` — controlla 7 aree del PC: risorse (CPU/RAM), dischi, sicurezza/antivirus, processi, avvio automatico, energia e temperatura. Se un dato richiede permessi di amministratore o non è leggibile (es. temperatura), Grail lo dichiara chiaramente senza inventare zeri.
+- `/clean` — cerca file temporanei utente vecchi che puoi spostare in quarantena ripristinabile (con anteprima e conferma prima di spostarli).
+
+### Email e calendario (solo predisposizione)
+- In **Impostazioni → 10. Email e calendario** trovi due interruttori spenti di default per una futura versione. In questa versione **non** viene raccolta né salvata alcuna password o credenziale.
