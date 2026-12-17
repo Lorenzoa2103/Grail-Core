@@ -377,7 +377,13 @@ public sealed class VoiceReadyCoordinator : IAsyncDisposable
     /// Speaks an assistant reply when voicechat mode is enabled (voice + text); otherwise stays silent (text only).
     /// Never emits a duplicate Windows toast.
     /// </summary>
-    public async Task<ChatReplyDelivery> HandleChatReplyAsync(string? replyText, CancellationToken cancellationToken = default)
+    public Task<ChatReplyDelivery> HandleChatReplyAsync(string? replyText, CancellationToken cancellationToken = default) =>
+        HandleChatReplyInternalAsync(replyText, finishOnComplete: true, cancellationToken);
+
+    private async Task<ChatReplyDelivery> HandleChatReplyInternalAsync(
+        string? replyText,
+        bool finishOnComplete,
+        CancellationToken cancellationToken)
     {
         ChatReplyDelivery decision;
         lock (_gate)
@@ -390,7 +396,7 @@ public sealed class VoiceReadyCoordinator : IAsyncDisposable
 
         if (decision.SpeakVoice && !string.IsNullOrWhiteSpace(replyText))
         {
-            await SpeakTextInternalAsync(replyText, cancellationToken).ConfigureAwait(false);
+            await SpeakTextInternalAsync(replyText, cancellationToken, finishOnComplete).ConfigureAwait(false);
         }
 
         return decision;
@@ -692,12 +698,12 @@ public sealed class VoiceReadyCoordinator : IAsyncDisposable
                 return;
             }
 
-            ChatReplyDelivery delivery = await HandleChatReplyAsync(reply, ct).ConfigureAwait(false);
+            ChatReplyDelivery delivery = await HandleChatReplyInternalAsync(reply, finishOnComplete: false, ct).ConfigureAwait(false);
             RecordAudit("command_completed", Settings.Sensitivity, null, durationMs, hadTranscript: true, delivery.SpeakVoice ? "VoiceAndText" : "TextOnly");
 
-            if (!delivery.SpeakVoice)
+            if (!IsKillSwitchActive())
             {
-                FinishToIdleOrWake("Comando completato.", isError: false);
+                FinishToIdleOrWake(delivery.SpeakVoice ? "Risposta completata." : "Comando completato.", isError: false);
             }
         }
         catch (OperationCanceledException)
@@ -730,7 +736,7 @@ public sealed class VoiceReadyCoordinator : IAsyncDisposable
         }
     }
 
-    private async Task<bool> SpeakTextInternalAsync(string text, CancellationToken cancellationToken)
+    private async Task<bool> SpeakTextInternalAsync(string text, CancellationToken cancellationToken, bool finishOnComplete = true)
     {
         if (IsKillSwitchActive() || _disposed || string.IsNullOrWhiteSpace(text))
         {
@@ -750,7 +756,11 @@ public sealed class VoiceReadyCoordinator : IAsyncDisposable
         try
         {
             await _tts.SpeakAsync(text, linked.Token).ConfigureAwait(false);
-            FinishToIdleOrWake("Risposta completata.", isError: false);
+            if (finishOnComplete)
+            {
+                FinishToIdleOrWake("Risposta completata.", isError: false);
+            }
+
             return true;
         }
         catch (OperationCanceledException)

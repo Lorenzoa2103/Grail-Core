@@ -12,6 +12,7 @@ using Grail.Core.Groq;
 using Grail.Core.Maintenance;
 using Grail.Core.Mcp;
 using Grail.Core.Memory;
+using Grail.Core.OsCopilot;
 using Grail.Core.Perception;
 using Grail.Core.Policy;
 using Grail.Core.Security;
@@ -59,7 +60,8 @@ public sealed class ChatService(
     PerceptionService? perceptionService = null,
     SafeAutonomyService? safeAutonomyService = null,
     CopilotEyesCoordinator? copilotEyesCoordinator = null,
-    BrowserCopilotService? browserCopilotService = null)
+    BrowserCopilotService? browserCopilotService = null,
+    OsCopilotService? osCopilotService = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -88,6 +90,7 @@ public sealed class ChatService(
     private readonly SafeAutonomyService? _safeAutonomyService = safeAutonomyService;
     private readonly CopilotEyesCoordinator? _copilotEyesCoordinator = copilotEyesCoordinator;
     private readonly BrowserCopilotService? _browserCopilotService = browserCopilotService;
+    private readonly OsCopilotService? _osCopilotService = osCopilotService;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -110,6 +113,7 @@ public sealed class ChatService(
     public McpClientService? McpClientService => _mcpClientService;
     public CopilotEyesCoordinator? CopilotEyesCoordinator => _copilotEyesCoordinator;
     public BrowserCopilotService? BrowserCopilotService => _browserCopilotService;
+    public OsCopilotService? OsCopilotService => _osCopilotService;
     public bool IsManualPlanMode { get; set; }
     public bool HasActiveRun { get { lock (_runLock) { return _activeUserCancelCts is not null; } } }
     public AgentRunSnapshot? LatestAgentRunSnapshot { get { lock (_runLock) { return _latestAgentRunSnapshot; } } }
@@ -891,20 +895,41 @@ public sealed class ChatService(
             runSubagentsTool: runSubagentsTool,
             mcpTools: mcpTools);
 
-        if (runMode != AgentRunMode.Normal)
-        {
-            PublishAgentSnapshot(runState.BuildSnapshot(
-                AgentRunStatus.Running,
-                statusMessage: runMode == AgentRunMode.PlanModeReadOnly
-                    ? (string.IsNullOrWhiteSpace(planReason) ? "Modalità piano attiva (sola lettura)..." : planReason)
-                    : "Esecuzione del piano approvato..."));
-        }
-
         TurnExecutionOutcome outcome;
         AgentRunStatus? forcedStatus = null;
         string? forcedStatusMessage = null;
         try
         {
+            // OS Co-pilot natural commands (Voice & Chat): media, apps/windows, natural files with preview/undo,
+            // live Agent Timeline, immediate Stop button (linkedCts), and Kill Switch.
+            if (forcedMode is null && _osCopilotService is not null)
+            {
+                string triggerSource = string.IsNullOrWhiteSpace(options?.TriggerSource) ? "chat" : options!.TriggerSource;
+                OsCopilotNaturalCommandResult osResult = await _osCopilotService.TryHandleNaturalCommandAsync(
+                    conversation.Id,
+                    savedUserMessage.Content,
+                    runState.RunId,
+                    onTimelineProgress: PublishAgentSnapshot,
+                    triggerSource: triggerSource,
+                    readOnlyOnly: manualPlan,
+                    cancellationToken: linkedCts.Token).ConfigureAwait(false);
+                if (osResult.Matched)
+                {
+                    ChatMessage osMsg = _store.AddMessage(conversation.Id, "model", osResult.ReplyText, osResult.BadgeLabel);
+                    var osApi = new GeminiChatResult(true, osResult.BadgeLabel, osResult.ReplyText, GeminiConnectionErrorKind.None, ReplyText: osResult.ReplyText);
+                    return new ChatTurnResult(savedUserMessage, osMsg, osApi, AgentRun: osResult.AgentRun);
+                }
+            }
+
+            if (runMode != AgentRunMode.Normal)
+            {
+                PublishAgentSnapshot(runState.BuildSnapshot(
+                    AgentRunStatus.Running,
+                    statusMessage: runMode == AgentRunMode.PlanModeReadOnly
+                        ? (string.IsNullOrWhiteSpace(planReason) ? "Modalità piano attiva (sola lettura)..." : planReason)
+                        : "Esecuzione del piano approvato..."));
+            }
+
             outcome = await ExecuteWithOptionalEscalationAsync(
                 conversation,
                 effectivePromptMessage,

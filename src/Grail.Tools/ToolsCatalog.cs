@@ -4,6 +4,7 @@ using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Files;
 using Grail.Core.Maintenance;
+using Grail.Core.OsCopilot;
 using Grail.Core.Power;
 using Grail.Core.Settings;
 using Grail.Core.Snapshot;
@@ -17,6 +18,7 @@ using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Files;
 using Grail.Tools.Maintenance;
+using Grail.Tools.OsCopilot;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
@@ -50,7 +52,8 @@ public static class ToolsCatalog
         ScreenVisionService? screenVisionService = null,
         MaintenanceService? maintenanceService = null,
         CopilotEyesCoordinator? copilotEyesCoordinator = null,
-        BrowserCopilotService? browserCopilotService = null)
+        BrowserCopilotService? browserCopilotService = null,
+        OsCopilotService? osCopilotService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -151,6 +154,21 @@ public static class ToolsCatalog
             tools.Add(new BrowserNavigateBackTool(browserCopilotService));
             tools.Add(new BrowserTabsTool(browserCopilotService));
             tools.Add(new BrowserDownloadFileTool(browserCopilotService));
+        }
+
+        if (osCopilotService is not null)
+        {
+            tools.Add(new OsMediaStatusTool(osCopilotService));
+            tools.Add(new OsMediaControlTool(osCopilotService));
+            tools.Add(new OsListWindowsTool(osCopilotService));
+            tools.Add(new OsOpenAppTool(osCopilotService));
+            tools.Add(new OsWindowActionTool(osCopilotService));
+            tools.Add(new OsOpenFileTool(osCopilotService));
+            tools.Add(new OsSearchAndOpenFileTool(osCopilotService));
+            if (fileOperationsService is not null)
+            {
+                tools.Add(new OsFileWriteTextTool(osCopilotService, fileOperationsService));
+            }
         }
 
         if (maintenanceService is not null)

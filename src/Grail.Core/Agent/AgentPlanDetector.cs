@@ -80,6 +80,7 @@ public static partial class AgentPlanDetector
         string? raw = TryPickString(arguments, "setting")
             ?? TryPickString(arguments, "category")
             ?? TryPickString(arguments, "app_name")
+            ?? TryPickString(arguments, "target")
             ?? TryPickString(arguments, "action")
             ?? TryPickString(arguments, "service_name")
             ?? TryPickString(arguments, "process_name")
@@ -182,6 +183,16 @@ public static partial class AgentPlanDetector
             "ui_set_control_text" => "Scrivi testo UI",
             "ui_capture_screenshot_fallback" => "Cattura schermo",
             "ui_computer_use_fallback" => "Azione schermo",
+            "os_media_status" => "Stato media",
+            "os_media_control" => "Controllo media",
+            "os_list_windows" => "Finestre aperte",
+            "os_open_app" => "Apri app",
+            "os_window_action" => "Gestisci finestra",
+            "os_open_file" => "Apri file",
+            "os_search_and_open_file" => "Cerca e apri file",
+            "os_file_write_text" => "Modifica file",
+            "rename_file" => "Rinomina file",
+            "agent_undo" => "Annulla ultima azione",
             AgentDefaults.DiscoverToolsName => "Cerca strumenti",
             AgentDefaults.RunSubagentsToolName => "Subagenti paralleli",
             "load_skill" => "Carica skill",

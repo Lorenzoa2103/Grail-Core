@@ -28,7 +28,8 @@ public enum ChatToolCategory
     UiAutomation = 1 << 8,
     Web = 1 << 9,
     Maintenance = 1 << 10,
-    Mcp = 1 << 11
+    Mcp = 1 << 11,
+    Media = 1 << 12
 }
 
 public sealed record ChatIntentClassification(
@@ -127,13 +128,20 @@ public static partial class ChatIntentRouter
         ["elevated_helper"] = ChatToolCategory.ProcessesAndServices,
 
         ["start_app"] = ChatToolCategory.AppsAndStartup,
+        ["os_open_app"] = ChatToolCategory.AppsAndStartup,
         ["list_installed_apps"] = ChatToolCategory.AppsAndStartup,
         ["list_startup_items"] = ChatToolCategory.AppsAndStartup,
+
+        ["os_media_status"] = ChatToolCategory.Media,
+        ["os_media_control"] = ChatToolCategory.Media,
 
         ["list_directory"] = ChatToolCategory.Files,
         ["search_files"] = ChatToolCategory.Files,
         ["get_file_info"] = ChatToolCategory.Files,
         ["open_in_explorer"] = ChatToolCategory.Files,
+        ["os_open_file"] = ChatToolCategory.Files,
+        ["os_search_and_open_file"] = ChatToolCategory.Files,
+        ["os_file_write_text"] = ChatToolCategory.Files,
         ["read_file"] = ChatToolCategory.Files,
         ["write_file"] = ChatToolCategory.Files,
         ["rename_file"] = ChatToolCategory.Files,
@@ -157,6 +165,8 @@ public static partial class ChatIntentRouter
         ["undo_windows_setting"] = ChatToolCategory.Settings,
 
         ["ui_list_windows"] = ChatToolCategory.UiAutomation,
+        ["os_list_windows"] = ChatToolCategory.UiAutomation,
+        ["os_window_action"] = ChatToolCategory.UiAutomation,
         ["ui_get_window_controls"] = ChatToolCategory.UiAutomation,
         ["ui_click_control"] = ChatToolCategory.UiAutomation,
         ["ui_set_control_text"] = ChatToolCategory.UiAutomation,
@@ -547,6 +557,11 @@ public static partial class ChatIntentRouter
             categories |= ChatToolCategory.Maintenance;
         }
 
+        if (MediaRegex().IsMatch(text))
+        {
+            categories |= ChatToolCategory.Media;
+        }
+
         return categories;
     }
 
@@ -654,7 +669,7 @@ public static partial class ChatIntentRouter
     private static partial Regex PowerRegex();
 
     [GeneratedRegex(
-        @"\b(cartell[ae]|directory|documenti|desktop|download|immagini|esplora\s+file|explorer|cerca\s+file|lista\s+file|elenca\s+(i\s+)?file|leggi\s+(il\s+)?file|scrivi\s+(nel\s+|un\s+|il\s+)?file|crea\s+(un\s+)?file|rinomina|sposta\s+(il\s+)?file|copia\s+(il\s+)?file|elimina\s+(il\s+)?file|quarantena|cosa\s+contiene|file\s+nel|file\s+in|aprimmi|list_directory|search_files|get_file_info|open_in_explorer|read_file|write_file|rename_file|move_file|copy_file|delete_file|list_quarantine|restore_quarantined_file|purge_quarantined_file)\b|[a-zA-Z]:\\[^\s]+|\b[\w\-]+\.(txt|pdf|docx?|xlsx?|csv|json|xml|md|log|cs|py|ts|js|zip|png|jpe?g|exe)\b",
+        @"\b(cartell[ae]|directory|documenti|desktop|download|immagini|esplora\s+file|explorer|cerca\s+file|cerca\s+e\s+apri|trova\s+e\s+apri|lista\s+file|elenca\s+(i\s+)?file|leggi\s+(il\s+)?file|scrivi\s+(nel\s+|un\s+|il\s+)?file|scrivici|aggiungici|crea\s+(un\s+)?(nuovo\s+)?(file|documento)|rinomina|sposta\s+(il\s+)?file|copia\s+(il\s+)?file|elimina\s+(il\s+)?file|quarantena|cosa\s+contiene|file\s+nel|file\s+in|aprimmi|list_directory|search_files|get_file_info|open_in_explorer|read_file|write_file|rename_file|move_file|copy_file|delete_file|list_quarantine|restore_quarantined_file|purge_quarantined_file|os_open_file|os_search_and_open_file|os_file_write_text)\b|[a-zA-Z]:\\[^\s]+|\b[\w\-]+\.(txt|pdf|docx?|xlsx?|csv|json|xml|md|log|cs|py|ts|js|zip|png|jpe?g|exe)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FilesRegex();
 
@@ -669,7 +684,7 @@ public static partial class ChatIntentRouter
     private static partial Regex ProcessesServicesRegex();
 
     [GeneratedRegex(
-        @"\b((apri|aprimi|aprimmi|avvia|lancia)\s+(il\s+|la\s+|l['’])?(notepad|blocco\s+note|calc|calcolatrice|paint|mspaint|task\s*manager|taskmgr|gestione\s+attivit[aà]|mstsc|desktop\s+remoto|snipping|strumento\s+di\s+cattura|app|programma)|app\s+installat[ae]|programmi\s+installati|avvio\s+automatico|startup|start_app|list_installed_apps|list_startup_items)\b",
+        @"\b((apri|aprimi|aprimmi|avvia|lancia)\s+(il\s+|la\s+|l['’])?(notepad|blocco\s+note|calc|calcolatrice|paint|mspaint|task\s*manager|taskmgr|gestione\s+attivit[aà]|mstsc|desktop\s+remoto|snipping|strumento\s+di\s+cattura|spotify|chrome|edge|vscode|vs\s+code|word|excel|app|programma)|app\s+installat[ae]|programmi\s+installati|avvio\s+automatico|startup|start_app|os_open_app|list_installed_apps|list_startup_items)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AppsStartupRegex();
 
@@ -689,7 +704,7 @@ public static partial class ChatIntentRouter
     private static partial Regex SettingsRegex();
 
     [GeneratedRegex(
-        @"\b(finestr[ae]\s+apert[ae]|clicca\s+(su|il|la|sul|sulla)|premi\s+(il\s+)?(pulsante|bottone|tasto)|screenshot|cattura\s+(lo\s+)?schermo|guarda\s+(lo\s+)?schermo|schermata|scrivi\s+nel\s+campo|controlli\s+(della\s+)?finestra|cosa\s+sto\s+guardando|che\s+sto\s+guardando|cosa\s+c['’]?[eè]\s+sullo\s+schermo|riassumi\s+(questa\s+)?(pagina|schermata|lo\s+schermo|quello\s+che\s+vedo)|dove\s+(devo\s+)?clicc(?:o|are)|qual\s+[eè]\s+il\s+pulsante|ui_list_windows|ui_click_control|ui_capture_screenshot_fallback|capture_screen|get_screen_context)\b",
+        @"\b(finestr[ae]\s+apert[ae]|affianca|primo\s+piano|massimizza|minimizza|riduci\s+a\s+icona|ripristina\s+(la\s+)?finestra|clicca\s+(su|il|la|sul|sulla)|premi\s+(il\s+)?(pulsante|bottone|tasto)|screenshot|cattura\s+(lo\s+)?schermo|guarda\s+(lo\s+)?schermo|schermata|scrivi\s+nel\s+campo|controlli\s+(della\s+)?finestra|cosa\s+sto\s+guardando|che\s+sto\s+guardando|cosa\s+c['’]?[eè]\s+sullo\s+schermo|riassumi\s+(questa\s+)?(pagina|schermata|lo\s+schermo|quello\s+che\s+vedo)|dove\s+(devo\s+)?clicc(?:o|are)|qual\s+[eè]\s+il\s+pulsante|ui_list_windows|ui_click_control|ui_capture_screenshot_fallback|capture_screen|get_screen_context|os_list_windows|os_window_action)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UiAutomationRegex();
 
@@ -702,6 +717,11 @@ public static partial class ChatIntentRouter
         @"(^|\s)/(disk|health|clean)\b|\b(manutenzione|spazio\s+occupato|cosa\s+occupa\s+spazio|pulizia\s+(pc|disco|temp|temporanei)|file\s+temporanei|salute\s+(del\s+)?pc|antivirus|defender|firewall|temperatura|analyze_disk_usage|pc_health_check|scan_cleanable_files|clean_files_to_quarantine)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MaintenanceRegex();
+
+    [GeneratedRegex(
+        @"\b(canzon[ei]|brano|traccia|musica|riproduzione|play\s*/?\s*pausa|metti\s+in\s+pausa|volume|muto|silenzia\s+(?:l['’])?audio|riattiva\s+(?:l['’])?audio|cosa\s+sta\s+suonando|next\s+(?:song|track)|previous\s+(?:song|track)|os_media_status|os_media_control)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MediaRegex();
 
     [GeneratedRegex(
         @"\b(non\s+ho\s+(accesso|strumenti|tool)|mi\s+serve\s+uno\s+strumento|non\s+posso\s+(accedere|vedere|controllare|eseguire|aprire|leggere|modificare)\s+(al\s+tuo\s+pc|i\s+tuoi\s+file|il\s+tuo\s+(pc|sistema|computer)|direttamente)|i\s+don['’]t\s+have\s+access\s+to\s+(your\s+)?(pc|files|tools|system))\b",

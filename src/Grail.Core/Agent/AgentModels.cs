@@ -181,7 +181,8 @@ public sealed record ChatSendOptions(
     bool? PlanModeOverride = null,
     int? MaxStepsOverride = null,
     TimeSpan? TotalTimeoutOverride = null,
-    bool SkipAutoPlan = false);
+    bool SkipAutoPlan = false,
+    string TriggerSource = "chat");
 
 public sealed record AgentAuditEntry(
     long Id,

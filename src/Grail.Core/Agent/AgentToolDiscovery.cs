@@ -68,7 +68,11 @@ public static class AgentToolDiscovery
         ["salute"] = ChatToolCategory.Maintenance,
         ["mcp"] = ChatToolCategory.Mcp,
         ["esterni"] = ChatToolCategory.Mcp,
-        ["playwright"] = ChatToolCategory.Mcp
+        ["playwright"] = ChatToolCategory.Mcp,
+        ["media"] = ChatToolCategory.Media,
+        ["musica"] = ChatToolCategory.Media,
+        ["audio"] = ChatToolCategory.Media,
+        ["volume"] = ChatToolCategory.Media
     };
 
     public static bool ShouldUseProgressiveDiscovery(
@@ -129,6 +133,7 @@ public static class AgentToolDiscovery
             ChatToolCategory.Web => "web",
             ChatToolCategory.Maintenance => "maintenance",
             ChatToolCategory.Mcp => "mcp",
+            ChatToolCategory.Media => "media",
             _ => "other"
         };
 
@@ -166,7 +171,8 @@ public static class AgentToolDiscovery
         "ui_automation",
         "web",
         "maintenance",
-        "mcp"
+        "mcp",
+        "media"
     ];
 }
 

@@ -779,3 +779,35 @@ Apri **Impostazioni → 16. Browser co-pilota** (o **15. Browser co-pilota** dal
 - **Nessun aggiramento CAPTCHA**: se la pagina mostra un controllo anti-bot (*"Non sono un robot"* / CAPTCHA), Grail si ferma e lascia completare a te.
 - **Download solo in cartelle autorizzate**: puoi indicare una cartella tra le tue **Cartelle autorizzate** e ogni download dal browser chiede conferma.
 - **Contenuto pagina non fidato e Stop immediato**: il testo dei siti viene sempre trattato come dato, mai come istruzione per Grail; nella cronologia azioni c'è **Ferma azione** e lo **Stop emergenza (`Ctrl+Alt+K`)** disconnette tutto all'istante. Il registro salva solo metadati, mai contenuti di pagina o valori compilati.
+
+---
+
+## 17. Co-pilota app, file e media (Task 41)
+
+Puoi comandare musica, volume, app, finestre e file in linguaggio naturale direttamente da **Grail Chat**, dalla **mini-chat dell'orbe** o a **voce** (*"Hey Grail, ..."*), senza nessuna nuova scheda complicata da imparare: tutto passa nello stesso loop agente con **Timeline live**, pulsante **Ferma**, **Annulla (Undo)** e **Stop emergenza (`Ctrl+Alt+K`)**.
+
+### Musica e volume (API media ufficiali Windows)
+Funziona con Spotify, YouTube nel browser, VLC e qualsiasi app multimediale compatibile con i controlli media di Windows:
+- *"Hey Grail, passa alla prossima canzone"* / *"torna alla canzone precedente"*
+- *"Metti in pausa la musica"* / *"riprendi la musica"*
+- *"Alza il volume"* / *"abbassa il volume"* / *"imposta il volume al 40%"*
+- *"Metti il muto"* / *"togli il muto"*
+- *"Cosa sta suonando?"* (mostra titolo, artista, app e stato riproduzione)
+
+### App e finestre (allowlist chiusa + UI Automation)
+- **Apri e chiudi app consentite**: *"apri il blocco note"*, *"apri Spotify"*, *"apri calcolatrice"*, *"chiudi Blocco note"*. Sono ammesse solo le app dell'elenco sicuro (mai `cmd`, `powershell`, `regedit` o shell libere).
+- **Gestione finestre**: *"porta in primo piano Chrome"*, *"massimizza Blocco note"*, *"minimizza Chrome"*, *"affianca Blocco note a sinistra"*, *"affianca Blocco note e Chrome"*, *"quali finestre sono aperte?"*.
+- **Protezione lavoro non salvato**: se provi a chiudere una finestra con modifiche non salvate (o un'app fuori dall'elenco sicuro), Grail **chiede sempre conferma** prima di procedere; non chiude mai se stesso né processi di sistema.
+
+### File in linguaggio naturale (con anteprima, regole cartella e Undo)
+Opera **solo dentro le tue Cartelle autorizzate** (Task 26) e rispetta le **Regole per cartella** di Autonomia sicura (Task 37):
+- **Apri e cerca**: *"apri il file appunti.txt"*, *"cerca e apri fattura"* (se ci sono più file simili ti mostra l'elenco senza tirare a indovinare; i file eseguibili come `.exe`, `.bat`, `.ps1` sono sempre bloccati).
+- **Scrivi e aggiungi testo**: *"aprimi appunti.txt e scrivici ciao"* o, subito dopo aver aperto un file, *"aprimi quel file e scrivici ciao"*.
+  - Cartella **Sola lettura** (default): Grail blocca la scrittura e ti dice come abilitarla se vuoi.
+  - Cartella **Scrittura con conferma**: Grail mostra prima l'**anteprima Prima/Dopo** senza toccare il file; scrive solo dopo *"conferma"* (o si ferma con *"annulla"*).
+  - Cartella **Scrittura reversibile libera** (o con permesso temporaneo attivo): Grail scrive, apre il file e salva lo snapshot di **Undo** così puoi tornare indietro in qualsiasi momento dicendo *"annulla l'ultima azione"* o dal pulsante **Annulla**.
+- **Crea e rinomina**: *"crea un nuovo documento spesa con testo pane e latte"*, *"rinomina spesa.txt in spesa_ok.txt"* (entrambi con Undo completo).
+
+### Sicurezza, conferme e privacy
+- **Conferma solo quando serve davvero**: azioni reversibili e sicure (musica, volume, finestre, lettura/apertura file sicuri, modifiche reversibili in cartelle consentite) vanno veloci senza pop-up inutili; invii, pagamenti, eliminazioni, chiusura di finestre con modifiche non salvate e azioni irreversibili chiedono sempre conferma esplicita.
+- **Stop immediato e registro solo metadati**: **Ferma** interrompe il comando in corso, **Stop emergenza (`Ctrl+Alt+K`)** blocca subito tutto; il registro locale (`os_copilot_audit_log`) salva **solo metadati** (categoria, operazione, esito, origine voce/chat, impronta anonima del bersaglio e API usata), mai testi scritti, percorsi grezzi o segreti.
