@@ -115,3 +115,10 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 11 — Prodotto finale (dopo le fasi 12-18)
 - [ ] 29. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni. Include prova installazione da zero su altro PC pulito.
 
+
+## Principio vincolante tutto il progetto (Lorenzo 2026-12-17)
+- Meno codice self-made, più librerie e strumenti esterni gratuiti, maturi e mantenuti.
+- Vietato reimplementare in casa ciò che uno strumento esterno scelto già fa: es. browser = Playwright MCP ufficiale con estensione, wake word = openWakeWord, AI locale = Ollama, automazioni = n8n, rete privata = Tailscale, crash = Sentry.
+- Se lo strumento scelto non è installato, Grail guida o automatizza l'installazione e lo dichiara onestamente; vietati surrogati silenziosi fatti in casa.
+- In review Adolf verifica che il collegamento allo strumento esterno sia vero nel codice, non un'imitazione.
+- Eccezioni solo motivate per iscritto in PROGRESS.md: sicurezza, licenza, peso, assenza alternative gratuite.

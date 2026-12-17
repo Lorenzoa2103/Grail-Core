@@ -58,3 +58,10 @@ Lorenzo: fase n8n come operaio delegato di Grail. Exe finale open source per alt
 
 ## 2026-12-17 — Potatura, collaudo completo, altro PC
 Task 47 potatura/semplificazione nella fase ottimizzazione; Fase 25 Task 48 collaudo Lorenzo di ogni funzione anche da remoto prima della build finale; prova su altro PC pulito nel task build finale.
+
+## Principio vincolante tutto il progetto (Lorenzo 2026-12-17)
+- Meno codice self-made, più librerie e strumenti esterni gratuiti, maturi e mantenuti.
+- Vietato reimplementare in casa ciò che uno strumento esterno scelto già fa: es. browser = Playwright MCP ufficiale con estensione, wake word = openWakeWord, AI locale = Ollama, automazioni = n8n, rete privata = Tailscale, crash = Sentry.
+- Se lo strumento scelto non è installato, Grail guida o automatizza l'installazione e lo dichiara onestamente; vietati surrogati silenziosi fatti in casa.
+- In review Adolf verifica che il collegamento allo strumento esterno sia vero nel codice, non un'imitazione.
+- Eccezioni solo motivate per iscritto in PROGRESS.md: sicurezza, licenza, peso, assenza alternative gratuite.
