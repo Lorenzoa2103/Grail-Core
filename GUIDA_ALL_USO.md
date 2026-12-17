@@ -59,14 +59,30 @@ l'app è ancora viva in tray: chiudila da lì o con
 
 ### UI e funzionalità
 
-- **Grail Chat (scala AI automatica)**: conversazione testuale con storico e sessioni
-  in SQLite locale. Prova automaticamente i modelli gratuiti in cascata:
-  **Groq (`openai/gpt-oss-120b`) → `gemini-3.8-flash` → `gemini-3.5-flash-lite`**.
-  In caso di errore o quota esaurita (HTTP 429) scende automaticamente al modello
-  successivo. Ogni risposta è formattata automaticamente (titoli, grassetto, elenchi,
-  blocchi codice e tabelle) e mostra un'etichetta discreta con il modello esatto che ha
-  risposto. Tutti i modelli della scala usano lo stesso registro chiuso di strumenti PC,
-  la stessa policy, le conferme locali con default "No" e lo Stop emergenza.
+- **Grail Chat (chat leggera e scala AI automatica)**: conversazione testuale con storico
+  e sessioni in SQLite locale. Per risparmiare quota gratuita, prima di inviare la richiesta
+  Grail capisce automaticamente cosa stai chiedendo:
+  - **Domanda normale** (chiacchiere, spiegazioni, conoscenza): invia **solo** la tua frase,
+    senza cronologia né elenco degli strumenti del PC.
+  - **Riferimento alla conversazione** (es. *"continua"*, *"quello di prima"*): include solo
+    gli ultimi messaggi più rilevanti entro un limite di dimensione.
+  - **Azione sul PC** (file, CPU/RAM, processi, app, codice AGY, alimentazione, impostazioni):
+    include **solo** gli strumenti davvero utili a quella richiesta, in forma compatta. Nel
+    dubbio parte leggero e, se il modello segnala che gli serve uno strumento, ripete la
+    richiesta una sola volta in modalità completa.
+  - **Perché a volte risponde Groq e a volte Gemini**: Grail prova prima **Groq
+    (`openai/gpt-oss-120b`)**, perché è molto veloce e gratuito. Se Groq esaurisce
+    temporaneamente la quota, ha un errore del server, non risponde entro il tempo limite,
+    restituisce una risposta vuota/non valida oppure non hai inserito la chiave Groq, Grail
+    passa automaticamente a **`gemini-3.8-flash`** e poi a **`gemini-3.5-flash-lite`**.
+    Non scende di modello per richieste non valide né riesegue mai uno strumento già
+    eseguito durante il passaggio. Se nessuno dei modelli riesce a rispondere, mostra un
+    messaggio chiaro con la causa per ciascuno.
+  - Ogni risposta è formattata automaticamente (titoli, grassetto, elenchi, blocchi codice e
+    tabelle) e mostra un'etichetta discreta con il modello esatto che ha risposto (e, in caso
+    di passaggio automatico, il motivo tra parentesi). Tutti i modelli usano lo stesso registro
+    chiuso di strumenti PC, la stessa policy, le conferme locali con default "No" e lo Stop
+    emergenza.
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.

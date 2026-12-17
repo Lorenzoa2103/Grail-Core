@@ -26,7 +26,22 @@ public sealed record ChatMessage(
     string Role,
     string Content,
     string? Model,
-    DateTimeOffset CreatedUtc);
+    DateTimeOffset CreatedUtc,
+    string? FallbackReason = null);
+
+public sealed record ChatRoutingAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string? ConversationId,
+    string Intent,
+    int EstimatedTokens,
+    int ToolsCount,
+    int HistoryCount,
+    bool WasEscalated,
+    bool HadFallback,
+    string ModelUsed,
+    bool IsSuccess,
+    string Summary);
 
 public sealed record ApiAuditEntry(
     long Id,
@@ -252,7 +267,12 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
         cmd.ExecuteNonQuery();
     }
 
-    public ChatMessage AddMessage(string conversationId, string role, string content, string? model = null)
+    public ChatMessage AddMessage(
+        string conversationId,
+        string role,
+        string content,
+        string? model = null,
+        string? fallbackReason = null)
     {
         if (string.IsNullOrWhiteSpace(conversationId))
         {
@@ -281,8 +301,8 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
         {
             insert.Transaction = tx;
             insert.CommandText = """
-                INSERT INTO chat_messages (conversation_id, role, content, model, created_utc)
-                VALUES ($convId, $role, $content, $model, $created);
+                INSERT INTO chat_messages (conversation_id, role, content, model, created_utc, fallback_reason)
+                VALUES ($convId, $role, $content, $model, $created, $fallbackReason);
                 SELECT last_insert_rowid();
                 """;
             insert.Parameters.AddWithValue("$convId", conversationId);
@@ -290,6 +310,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
             insert.Parameters.AddWithValue("$content", cleanContent);
             insert.Parameters.AddWithValue("$model", (object?)model ?? DBNull.Value);
             insert.Parameters.AddWithValue("$created", nowIso);
+            insert.Parameters.AddWithValue("$fallbackReason", string.IsNullOrWhiteSpace(fallbackReason) ? DBNull.Value : fallbackReason.Trim());
             id = (long)(insert.ExecuteScalar() ?? 0L);
         }
 
@@ -307,7 +328,8 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
         }
 
         tx.Commit();
-        return new ChatMessage(id, conversationId, role, cleanContent, model, now);
+        string? cleanFallback = string.IsNullOrWhiteSpace(fallbackReason) ? null : fallbackReason.Trim();
+        return new ChatMessage(id, conversationId, role, cleanContent, model, now, cleanFallback);
     }
 
     public void UpdateLastInteractionId(string conversationId, string? interactionId)
@@ -334,7 +356,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
         using SqliteConnection connection = OpenConnection();
         using SqliteCommand cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT id, conversation_id, role, content, model, created_utc
+            SELECT id, conversation_id, role, content, model, created_utc, fallback_reason
             FROM chat_messages
             WHERE conversation_id = $convId
             ORDER BY id ASC;
@@ -350,10 +372,83 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
                 Role: reader.GetString(2),
                 Content: reader.GetString(3),
                 Model: reader.IsDBNull(4) ? null : reader.GetString(4),
-                CreatedUtc: DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
+                CreatedUtc: DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                FallbackReason: reader.IsDBNull(6) ? null : reader.GetString(6)));
         }
 
         return messages;
+    }
+
+    public void AppendChatRoutingAuditEntry(
+        string? conversationId,
+        string intent,
+        int estimatedTokens,
+        int toolsCount,
+        int historyCount,
+        bool wasEscalated,
+        bool hadFallback,
+        string modelUsed,
+        bool isSuccess,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO chat_routing_audit_log (
+                timestamp_utc, conversation_id, intent, estimated_tokens, tools_count,
+                history_count, was_escalated, had_fallback, model_used, is_success, summary)
+            VALUES (
+                $ts, $convId, $intent, $tokens, $tools,
+                $history, $escalated, $fallback, $model, $ok, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$convId", (object?)conversationId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$intent", intent);
+        cmd.Parameters.AddWithValue("$tokens", Math.Max(0, estimatedTokens));
+        cmd.Parameters.AddWithValue("$tools", Math.Max(0, toolsCount));
+        cmd.Parameters.AddWithValue("$history", Math.Max(0, historyCount));
+        cmd.Parameters.AddWithValue("$escalated", wasEscalated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$fallback", hadFallback ? 1 : 0);
+        cmd.Parameters.AddWithValue("$model", modelUsed);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$summary", summary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ChatRoutingAuditEntry> GetRecentChatRoutingAuditEntries(int limit = 20)
+    {
+        var entries = new List<ChatRoutingAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, conversation_id, intent, estimated_tokens, tools_count,
+                   history_count, was_escalated, had_fallback, model_used, is_success, summary
+            FROM chat_routing_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ChatRoutingAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                ConversationId: reader.IsDBNull(2) ? null : reader.GetString(2),
+                Intent: reader.GetString(3),
+                EstimatedTokens: reader.GetInt32(4),
+                ToolsCount: reader.GetInt32(5),
+                HistoryCount: reader.GetInt32(6),
+                WasEscalated: reader.GetInt32(7) == 1,
+                HadFallback: reader.GetInt32(8) == 1,
+                ModelUsed: reader.GetString(9),
+                IsSuccess: reader.GetInt32(10) == 1,
+                Summary: reader.GetString(11)));
+        }
+
+        return entries;
     }
 
     public void AppendAuditEntry(
@@ -1514,6 +1609,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
                 content TEXT NOT NULL,
                 model TEXT NULL,
                 created_utc TEXT NOT NULL,
+                fallback_reason TEXT NULL,
                 FOREIGN KEY (conversation_id) REFERENCES conversations(id)
             );
 
@@ -1771,8 +1867,46 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink
 
             CREATE INDEX IF NOT EXISTS idx_power_audit_log_ts
                 ON power_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS chat_routing_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                conversation_id TEXT NULL,
+                intent TEXT NOT NULL,
+                estimated_tokens INTEGER NOT NULL,
+                tools_count INTEGER NOT NULL,
+                history_count INTEGER NOT NULL,
+                was_escalated INTEGER NOT NULL,
+                had_fallback INTEGER NOT NULL,
+                model_used TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_chat_routing_audit_log_ts
+                ON chat_routing_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
+
+        EnsureColumnExists(connection, "chat_messages", "fallback_reason", "TEXT NULL");
+    }
+
+    private static void EnsureColumnExists(SqliteConnection connection, string tableName, string columnName, string columnDefinition)
+    {
+        using SqliteCommand pragma = connection.CreateCommand();
+        pragma.CommandText = $"PRAGMA table_info({tableName});";
+        using SqliteDataReader reader = pragma.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        using SqliteCommand alter = connection.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDefinition};";
+        alter.ExecuteNonQuery();
     }
 
     private SqliteConnection OpenConnection()
