@@ -83,7 +83,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 - [x] 41. `done` — App, file e media: comandi sistema operativo tipizzati (prossima canzone, volume, apri app/file e modificalo, finestre), UI Automation + API media Windows, fa da solo con conferma solo invia/paga/elimina, undo Task 33.
 
 ## Fase 21 — Muse comanda Grail da remoto (grill me 2026-12-17)
-- [ ] 43. `review` — Canale AgentLink istantaneo via long polling (connessione in uscita dal PC, nessuna porta aperta, comandi firmati/cifrati, scadenza e anti-replay): Adolf/Muse comanda da remoto TUTTI i tool Grail; azioni sicure senza conferma, rischiose con conferma Lorenzo su WhatsApp, irreversibili su SO/file system solo con conferma locale sul PC; policy locale fail-closed, kill switch, audit metadati, esito breve WhatsApp e dettaglio dashboard.
+- [x] 43. `done` — Canale AgentLink istantaneo via long polling (connessione in uscita dal PC, nessuna porta aperta, comandi firmati/cifrati, scadenza e anti-replay): Adolf/Muse comanda da remoto TUTTI i tool Grail; azioni sicure senza conferma, rischiose con conferma Lorenzo su WhatsApp, irreversibili su SO/file system solo con conferma locale sul PC; policy locale fail-closed, kill switch, audit metadati, esito breve WhatsApp e dettaglio dashboard.
 ## Fase 22 — Dashboard PC2 remoto
 - [ ] 44. `todo` — Dashboard diventa PC remoto: proiezione schermo, chat/comandi Grail, status PC, report, timeline azioni remote e conferme, tutto cifrato e protetto da chiave, campi sensibili oscurati.
 ## Fase 23 — Styling dashboard
