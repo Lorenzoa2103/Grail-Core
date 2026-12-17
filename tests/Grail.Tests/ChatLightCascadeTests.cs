@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Gemini;
@@ -103,7 +104,7 @@ public sealed class ChatLightCascadeTests : IDisposable
         using var geminiHttp = new HttpClient(new AsyncStubHandler((_, _) => throw new InvalidOperationException("Gemini should not be called.")));
 
         var store = new SqliteChatStore(Path.Combine(_tempDir, "general.db"));
-        ChatService service = CreateService(store, groqHttp, geminiHttp, CreateSampleToolRegistry());
+        ChatService service = CreateService(store, groqHttp, geminiHttp, CreateSampleToolRegistry(), groqEmergencyMode: true);
         ChatConversation conv = service.EnsureActiveConversation();
 
         // Seed 6 prior messages that must NOT be sent for a general question.
@@ -153,7 +154,7 @@ public sealed class ChatLightCascadeTests : IDisposable
 
         var store = new SqliteChatStore(Path.Combine(_tempDir, "action.db"));
         var options = new ChatRoutingOptions(ConversationRefMaxMessages: 3, ConversationRefTokenCap: 500);
-        ChatService service = CreateService(store, groqHttp, geminiHttp, CreateSampleToolRegistry(), routingOptions: options);
+        ChatService service = CreateService(store, groqHttp, geminiHttp, CreateSampleToolRegistry(), routingOptions: options, groqEmergencyMode: true);
         ChatConversation conv = service.EnsureActiveConversation();
 
         for (int i = 1; i <= 8; i++)
@@ -203,7 +204,7 @@ public sealed class ChatLightCascadeTests : IDisposable
         using var geminiHttp = new HttpClient(new AsyncStubHandler((_, _) => throw new InvalidOperationException("Gemini should not be called.")));
 
         var store = new SqliteChatStore(Path.Combine(_tempDir, "escalate.db"));
-        ChatService service = CreateService(store, groqHttp, geminiHttp, CreateSampleToolRegistry());
+        ChatService service = CreateService(store, groqHttp, geminiHttp, CreateSampleToolRegistry(), groqEmergencyMode: true);
         ChatConversation conv = service.EnsureActiveConversation();
 
         ChatTurnResult turn = await service.SendMessageAsync(conv.Id, "Fai una verifica veloce per favore");
@@ -219,7 +220,7 @@ public sealed class ChatLightCascadeTests : IDisposable
             loopCalls++;
             return Task.FromResult(GroqOk(ChatIntentRouter.NeedToolsMarker));
         }));
-        ChatService loopService = CreateService(store, loopGroq, geminiHttp, CreateSampleToolRegistry());
+        ChatService loopService = CreateService(store, loopGroq, geminiHttp, CreateSampleToolRegistry(), groqEmergencyMode: true);
         await loopService.SendMessageAsync(conv.Id, "Altra richiesta ambigua");
         Assert.Equal(2, loopCalls);
     }
@@ -242,7 +243,8 @@ public sealed class ChatLightCascadeTests : IDisposable
             prior,
             registry.Definitions,
             maxInputTokens: 120,
-            isEscalated: true);
+            isEscalated: true,
+            emergencyQuotaMode: true);
 
         Assert.True(payload.ToolsDropped > 0 || payload.HistoryMessagesDropped > 0);
         Assert.True(payload.EstimatedTokens <= 140);
@@ -254,25 +256,20 @@ public sealed class ChatLightCascadeTests : IDisposable
         string dbPath = Path.Combine(_tempDir, "cascade.db");
         var store = new SqliteChatStore(dbPath);
 
-        // 1) Groq 429 -> Gemini 3.8 Flash responds
-        using var groq429 = new HttpClient(new AsyncStubHandler((_, _) =>
+        // 1) Gemini 3.8 Flash 429 -> Gemini 3.5 Flash-Lite 429 -> Groq responds (Task 31 cascade)
+        using var gemini429 = new HttpClient(new AsyncStubHandler((_, _) =>
         {
             var resp = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
             resp.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(5));
             return Task.FromResult(resp);
         }));
-        using var geminiOk = new HttpClient(new AsyncStubHandler((req, _) =>
-        {
-            string body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
-            Assert.Contains("gemini-3.8-flash", body, StringComparison.Ordinal);
-            return Task.FromResult(GeminiOk("OK da 3.8"));
-        }));
+        using var groqOk = new HttpClient(new AsyncStubHandler((_, _) => Task.FromResult(GroqOk("OK da Groq"))));
 
-        ChatService svc1 = CreateService(store, groq429, geminiOk);
+        ChatService svc1 = CreateService(store, groqOk, gemini429);
         ChatConversation conv = svc1.EnsureActiveConversation();
         ChatTurnResult t1 = await svc1.SendMessageAsync(conv.Id, "Ciao");
         Assert.True(t1.ApiResult.IsSuccess);
-        Assert.Equal("gemini-3.8-flash", t1.AssistantMessage?.Model);
+        Assert.Equal("Groq · openai/gpt-oss-120b", t1.AssistantMessage?.Model);
         Assert.NotNull(t1.AssistantMessage?.FallbackReason);
         Assert.Contains("quota esaurita", t1.AssistantMessage!.FallbackReason!, StringComparison.OrdinalIgnoreCase);
 
@@ -281,7 +278,7 @@ public sealed class ChatLightCascadeTests : IDisposable
         ChatMessage reloadedMsg = reloadedStore.GetMessages(conv.Id).Last();
         Assert.Equal(t1.AssistantMessage.FallbackReason, reloadedMsg.FallbackReason);
 
-        // 2) Groq 500 -> Gemini 3.8 empty 200 -> Gemini 3.5 Flash-Lite responds
+        // 2) Gemini 3.8 empty 200 -> Gemini 3.5 Flash-Lite responds without calling Groq
         using var groq500 = new HttpClient(new AsyncStubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError))));
         using var geminiEmptyThenOk = new HttpClient(new AsyncStubHandler((req, _) =>
         {
@@ -297,27 +294,26 @@ public sealed class ChatLightCascadeTests : IDisposable
         ChatTurnResult t2 = await svc2.SendMessageAsync(conv.Id, "Altro saluto");
         Assert.True(t2.ApiResult.IsSuccess);
         Assert.Equal("gemini-3.5-flash-lite", t2.AssistantMessage?.Model);
-        Assert.Contains("errore server", t2.AssistantMessage!.FallbackReason!, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("vuota", t2.AssistantMessage.FallbackReason!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("vuota", t2.AssistantMessage!.FallbackReason!, StringComparison.OrdinalIgnoreCase);
 
-        // 3) Groq timeout -> Gemini 3.8 Flash responds without hanging
-        using var groqTimeout = new HttpClient(new AsyncStubHandler(async (_, ct) =>
+        // 3) Gemini timeout -> Groq responds without hanging
+        using var geminiTimeout = new HttpClient(new AsyncStubHandler(async (_, ct) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(10), ct);
-            return GroqOk("Troppo tardi");
+            return GeminiOk("Troppo tardi");
         }));
-        ChatService svc3 = CreateService(store, groqTimeout, geminiOk, perAttemptTimeout: TimeSpan.FromMilliseconds(80));
+        ChatService svc3 = CreateService(store, groqOk, geminiTimeout, perAttemptTimeout: TimeSpan.FromMilliseconds(80));
         ChatTurnResult t3 = await svc3.SendMessageAsync(conv.Id, "Saluto timeout");
         Assert.True(t3.ApiResult.IsSuccess);
-        Assert.Equal("gemini-3.8-flash", t3.AssistantMessage?.Model);
+        Assert.Equal("Groq · openai/gpt-oss-120b", t3.AssistantMessage?.Model);
         Assert.Contains("timeout", t3.AssistantMessage!.FallbackReason!, StringComparison.OrdinalIgnoreCase);
 
-        // 4) Groq malformed JSON -> Gemini 3.8 Flash responds
-        using var groqMalformed = new HttpClient(new AsyncStubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{not-json"))));
-        ChatService svc4 = CreateService(store, groqMalformed, geminiOk);
+        // 4) Gemini malformed JSON -> Groq responds
+        using var geminiMalformed = new HttpClient(new AsyncStubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{not-json"))));
+        ChatService svc4 = CreateService(store, groqOk, geminiMalformed);
         ChatTurnResult t4 = await svc4.SendMessageAsync(conv.Id, "Saluto malformato");
         Assert.True(t4.ApiResult.IsSuccess);
-        Assert.Equal("gemini-3.8-flash", t4.AssistantMessage?.Model);
+        Assert.Equal("Groq · openai/gpt-oss-120b", t4.AssistantMessage?.Model);
     }
 
     [Fact]
@@ -325,7 +321,7 @@ public sealed class ChatLightCascadeTests : IDisposable
     {
         var store = new SqliteChatStore(Path.Combine(_tempDir, "nofallback.db"));
 
-        // 1) Groq 400 (non-quota) -> no Gemini call
+        // 1) Groq 400 (non-quota) in Groq mode -> no Gemini call
         int geminiCalls = 0;
         using var groq400 = new HttpClient(new AsyncStubHandler((_, _) =>
             Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"message":"Invalid parameter xyz"}}"""))));
@@ -335,7 +331,7 @@ public sealed class ChatLightCascadeTests : IDisposable
             return Task.FromResult(GeminiOk("Non dovrebbe arrivare"));
         }));
 
-        ChatService svc1 = CreateService(store, groq400, geminiSpy);
+        ChatService svc1 = CreateService(store, groq400, geminiSpy, groqEmergencyMode: true);
         ChatConversation conv = svc1.EnsureActiveConversation();
         ChatTurnResult r1 = await svc1.SendMessageAsync(conv.Id, "Ciao");
         Assert.False(r1.ApiResult.IsSuccess);
@@ -373,7 +369,7 @@ public sealed class ChatLightCascadeTests : IDisposable
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
         }));
 
-        ChatService svc2 = CreateService(store, groqToolThen429, geminiSpy, new ToolRegistry([tool]));
+        ChatService svc2 = CreateService(store, groqToolThen429, geminiSpy, new ToolRegistry([tool]), groqEmergencyMode: true);
         ChatTurnResult r2 = await svc2.SendMessageAsync(conv.Id, "Controlla la CPU");
         Assert.False(r2.ApiResult.IsSuccess);
         Assert.Equal(1, toolRuns);
@@ -426,16 +422,25 @@ public sealed class ChatLightCascadeTests : IDisposable
         HttpClient geminiHttp,
         ToolRegistry? registry = null,
         ChatRoutingOptions? routingOptions = null,
-        TimeSpan? perAttemptTimeout = null)
+        TimeSpan? perAttemptTimeout = null,
+        bool groqEmergencyMode = false)
     {
+        var protector = new DpapiByteProtector();
         var groqStore = new GroqApiKeyStore(
-            new DpapiByteProtector(),
+            protector,
             Path.Combine(_tempDir, Guid.NewGuid().ToString("N") + "_groq.dpapi"),
             n => n == GroqApiKeyStore.ApiKeyEnvVar ? FakeGroqKey : null);
         var geminiStore = new GeminiApiKeyStore(
-            new DpapiByteProtector(),
+            protector,
             Path.Combine(_tempDir, Guid.NewGuid().ToString("N") + "_gem.dpapi"),
             n => n == GeminiApiKeyStore.ApiKeyEnvVar ? FakeGeminiKey : null);
+
+        BrainConfigStore? brainStore = null;
+        if (groqEmergencyMode)
+        {
+            brainStore = new BrainConfigStore(protector, Path.Combine(_tempDir, Guid.NewGuid().ToString("N") + "_brain"), _ => null);
+            brainStore.SaveSettings(new BrainSettings(ActiveProviderMode: AiProviderMode.Groq, EmergencyQuotaMode: true));
+        }
 
         return new ChatService(
             geminiStore,
@@ -445,7 +450,8 @@ public sealed class ChatLightCascadeTests : IDisposable
             groqKeyStore: groqStore,
             groqClient: new GroqClient(groqHttp),
             routingOptions: routingOptions,
-            perAttemptTimeout: perAttemptTimeout);
+            perAttemptTimeout: perAttemptTimeout,
+            brainConfigStore: brainStore);
     }
 
     private static ToolRegistry CreateSampleToolRegistry()

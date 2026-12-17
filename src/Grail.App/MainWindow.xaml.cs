@@ -15,12 +15,14 @@ using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
+using Grail.Core.Memory;
 using Grail.Core.Observer;
 using Grail.Core.Policy;
 using Grail.Core.Power;
@@ -55,6 +57,8 @@ public partial class MainWindow : FluentWindow
 
     private readonly GeminiApiKeyStore _keyStore;
     private readonly GroqApiKeyStore _groqKeyStore;
+    private readonly BrainConfigStore _brainConfigStore;
+    private readonly MemoryService _memoryService;
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
     private readonly SystemSnapshotService _snapshotService;
@@ -90,9 +94,12 @@ public partial class MainWindow : FluentWindow
         var dpapiProtector = new DpapiByteProtector();
         _keyStore = new GeminiApiKeyStore(dpapiProtector);
         _groqKeyStore = new GroqApiKeyStore(dpapiProtector);
+        _brainConfigStore = new BrainConfigStore(dpapiProtector);
         var geminiClient = new GeminiClient(SharedHttpClient);
         var groqClient = new GroqClient(SharedHttpClient);
+        var openAiClient = new OpenAiCompatibleClient(SharedHttpClient);
         var chatStore = new SqliteChatStore();
+        _memoryService = new MemoryService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
         _snapshotService = new SystemSnapshotService(new WindowsSystemSnapshotCollector(), chatStore);
         _syncConfigStore = new ReportSyncConfigStore(dpapiProtector);
         _syncService = new EncryptedReportSyncService(
@@ -204,7 +211,10 @@ public partial class MainWindow : FluentWindow
             toolRegistry,
             policyEngine: policyEngine,
             groqKeyStore: _groqKeyStore,
-            groqClient: groqClient);
+            groqClient: groqClient,
+            brainConfigStore: _brainConfigStore,
+            openAiClient: openAiClient,
+            memoryService: _memoryService);
 
         _presenceStore = new PresenceConfigStore();
 
@@ -273,7 +283,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
         TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
 
-        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService);
+        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService, _brainConfigStore);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.ConversationChanged += (_, _) => _floatingWidget?.RefreshIfExpanded();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
@@ -331,7 +341,9 @@ public partial class MainWindow : FluentWindow
             _fileNavigationService,
             new WindowsWakeOnLanInspector(),
             _observerService,
-            _presenceStore);
+            _presenceStore,
+            _brainConfigStore,
+            _memoryService);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             ApplyPresenceSettings();
@@ -927,7 +939,7 @@ public partial class MainWindow : FluentWindow
 
     private void UpdateSidebarStatuses()
     {
-        FeatureStatusReport chat = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore);
+        FeatureStatusReport chat = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore, _brainConfigStore);
         FeatureStatusReport github = GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService);
         FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
         FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
@@ -952,6 +964,9 @@ public partial class MainWindow : FluentWindow
         PresenceSettings presence = _presenceStore.LoadSettings();
         MenuPresenceDot.Fill = MapHealthDot(presence.WidgetEnabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
         _trayIcon.UpdateWidgetState(presence.WidgetEnabled);
+
+        MemorySettings memory = _memoryService.GetSettings();
+        MenuMemoryDot.Fill = MapHealthDot(memory.Enabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
     }
 
     private static void ApplySidebarItemStatus(System.Windows.Controls.Button button, Ellipse dot, System.Windows.Controls.TextBlock subLabel, FeatureStatusReport report)
@@ -971,7 +986,7 @@ public partial class MainWindow : FluentWindow
 
     private void UpdateGeminiTopBarStatus()
     {
-        FeatureStatusReport status = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore);
+        FeatureStatusReport status = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore, _brainConfigStore);
         StatusDotTone tone = status.State switch
         {
             FeatureHealthState.Active => StatusDotTone.Green,
@@ -1133,6 +1148,32 @@ public partial class MainWindow : FluentWindow
             if (groq.IsConfigured)
             {
                 secrets.Add(groq.ApiKey);
+            }
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
+        try
+        {
+            ApiKeyResolution openRouter = _brainConfigStore.ResolveOpenRouterApiKey();
+            if (openRouter.IsConfigured)
+            {
+                secrets.Add(openRouter.ApiKey);
+            }
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
+        try
+        {
+            ApiKeyResolution custom = _brainConfigStore.ResolveCustomApiKey();
+            if (custom.IsConfigured)
+            {
+                secrets.Add(custom.ApiKey);
             }
         }
         catch

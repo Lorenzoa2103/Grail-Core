@@ -22,10 +22,48 @@
                      ToolTip="Configura la scala AI gratuita di Grail Chat: Groq (primo) e Gemini (fallback e voce Gemini Live).">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 1 — Scala AI di Grail Chat (Groq e Gemini)" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Passo 1 — Cervello e Scala AI di Grail Chat" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Grail Chat prova prima Groq (gratuito) e, in caso di errore o quota piena, passa in automatico a Gemini 3.8 Flash e poi a Gemini 3.5 Flash-Lite. Se manca la chiave Groq, parte direttamente da Gemini senza errori. La voce usa sempre Gemini Live."
+                        <TextBlock Text="In modalità Auto, Grail usa Gemini come cervello principale a contesto pieno (3.8 Flash → 3.5 Flash-Lite), poi Groq come riserva veloce e OpenRouter (:free) come terza gamba. Puoi anche collegare un provider personalizzato OpenAI-compatibile (Qwen/DashScope, DeepSeek, Ollama locale) o cambiare provider al volo senza riavviare. La voce usa sempre Gemini Live."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                        <!-- Sezione 0: Selezione attiva a caldo -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Selezione attiva (cambio al volo senza riavvio)" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="1.4*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Provider attivo:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <ComboBox x:Name="SettingsProviderModeCombo" Height="32" Padding="8,4">
+                                            <ComboBoxItem Content="Auto (Cascata)" Tag="Auto" />
+                                            <ComboBoxItem Content="Gemini" Tag="Gemini" />
+                                            <ComboBoxItem Content="Groq" Tag="Groq" />
+                                            <ComboBoxItem Content="OpenRouter free" Tag="OpenRouter" />
+                                            <ComboBoxItem Content="Custom" Tag="Custom" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Modello forzato (opzionale, vuoto = predefinito):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="SettingsModelOverrideBox" Height="32" Padding="8,4"
+                                                 ToolTip="Es. gemini-3.8-flash, openrouter/free, qwen2.5:7b. Lascia vuoto per usare il modello predefinito." />
+                                    </StackPanel>
+                                    <ui:Button Grid.Column="4" Content="Applica ora" Appearance="Primary" Padding="14,6" VerticalAlignment="Bottom"
+                                               Click="ApplyBrainSelection_Click" />
+                                </Grid>
+                                <controls:SquashToggleSwitch x:Name="EmergencyQuotaToggle"
+                                                             Content="Modalità emergenza quota (riduce contesto e tool sulle domande normali)"
+                                                             ToolTip="Normalmente spenta: Grail usa il contesto completo. Attivala solo per risparmiare al massimo i token." />
+                                <TextBlock x:Name="BrainSelectionFeedbackText" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
 
                         <!-- Sezione A: Groq (primo della scala) -->
                         <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
@@ -38,7 +76,7 @@
                                                Padding="12,5"
                                                ToolTip="Apre nel browser console.groq.com per creare una chiave gratuita Groq."
                                                Click="OpenGroqConsole_Click" />
-                                    <TextBlock Text="Groq Free Tier — Primo modello della scala" FontSize="14.5" FontWeight="SemiBold"
+                                    <TextBlock Text="Groq Free Tier — Riserva veloce (seconda gamba)" FontSize="14.5" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                 </DockPanel>
 
@@ -86,8 +124,8 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Sezione B: Gemini (fallback chat e voce Gemini Live) -->
-                        <Border Style="{StaticResource GrailCardStyle}">
+                        <!-- Sezione B: Gemini (principale chat e voce Gemini Live) -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,6">
                                     <ui:Button DockPanel.Dock="Right"
@@ -97,7 +135,7 @@
                                                Padding="12,5"
                                                ToolTip="Apre nel browser Google AI Studio per creare la chiave gratuita Gemini."
                                                Click="OpenGoogleAiStudio_Click" />
-                                    <TextBlock Text="Gemini Free Tier — Fallback automatico e Voce (Gemini Live)" FontSize="14.5" FontWeight="SemiBold"
+                                    <TextBlock Text="Gemini Free Tier — Cervello principale (contesto pieno) e Voce Live" FontSize="14.5" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                 </DockPanel>
 
@@ -125,6 +163,106 @@
                                     <TextBlock x:Name="GeminiFeedbackText" TextWrapping="Wrap" FontSize="12"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                 </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Sezione C: OpenRouter free (terza gamba opzionale) -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <ui:Button DockPanel.Dock="Right"
+                                               Content="Apri OpenRouter Keys"
+                                               Appearance="Secondary"
+                                               Icon="{ui:SymbolIcon Open20}"
+                                               Padding="12,5"
+                                               Click="OpenOpenRouterKeys_Click" />
+                                    <TextBlock Text="OpenRouter Free — Terza gamba gratuita (opzionale)" FontSize="14.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock x:Name="OpenRouterStatusText" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.6*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Chiave OpenRouter (protetta solo per il tuo account Windows):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <PasswordBox x:Name="OpenRouterApiKeyBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Modello :free (default openrouter/free):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="OpenRouterModelBox" Height="32" Padding="8,4" Text="openrouter/free" />
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <ui:Button Content="Salva OpenRouter" Appearance="Primary" Padding="14,6" Margin="0,0,8,4" Click="SaveOpenRouter_Click" />
+                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearOpenRouter_Click" />
+                                    <ui:Button x:Name="TestOpenRouterButton" Content="Verifica OpenRouter" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestOpenRouter_Click" />
+                                </WrapPanel>
+                                <TextBlock x:Name="OpenRouterFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Sezione D: Provider personalizzato OpenAI-compatibile -->
+                        <Border Style="{StaticResource GrailCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Provider personalizzato OpenAI-compatibile (Qwen, DeepSeek, Ollama locale)" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                <TextBlock x:Name="CustomProviderStatusText" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Text="Preset rapido:" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <ui:Button Content="Ollama locale" Appearance="Secondary" Padding="10,4" Margin="0,0,6,0" Tag="ollama" Click="ApplyCustomPreset_Click" />
+                                    <ui:Button Content="Qwen / DashScope" Appearance="Secondary" Padding="10,4" Margin="0,0,6,0" Tag="qwen" Click="ApplyCustomPreset_Click" />
+                                    <ui:Button Content="DeepSeek" Appearance="Secondary" Padding="10,4" Tag="deepseek" Click="ApplyCustomPreset_Click" />
+                                </WrapPanel>
+
+                                <WrapPanel Margin="0,0,0,8">
+                                    <controls:SquashToggleSwitch x:Name="CustomEnabledToggle" Content="Attiva provider personalizzato" Margin="0,0,16,0" />
+                                    <controls:SquashToggleSwitch x:Name="CustomInCascadeToggle" Content="Includi in coda alla cascata Auto" />
+                                </WrapPanel>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Nome visualizzato:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="CustomNameBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Base URL (HTTPS, o HTTP solo per localhost/Ollama):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="CustomBaseUrlBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Modello:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <TextBox x:Name="CustomModelBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Chiave API (protetta, opzionale per Ollama locale):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                        <PasswordBox x:Name="CustomApiKeyBox" Height="32" Padding="8,4" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel Margin="0,0,0,6">
+                                    <ui:Button Content="Salva provider custom" Appearance="Primary" Padding="14,6" Margin="0,0,8,4" Click="SaveCustomProvider_Click" />
+                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearCustomProviderKey_Click" />
+                                    <ui:Button x:Name="TestCustomProviderButton" Content="Test connessione" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestCustomProvider_Click" />
+                                </WrapPanel>
+                                <TextBlock x:Name="CustomProviderFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -814,6 +952,127 @@
                                            Click="OpenWindowsTaskbarSettings_Click" />
                             </StackPanel>
                         </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 9) Memoria locale (4 strati) -->
+            <TabItem x:Name="MemoryTab" Header="9. Memoria"
+                     ToolTip="Gestisci la memoria locale a 4 strati di Grail: persona card, fatti e preferenze, abitudini e privacy.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 9 — Memoria locale di Grail (4 strati)" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Tutti i dati di memoria restano solo sul tuo PC in %LOCALAPPDATA%\Grail\memory. Grail non salva mai password, chiavi API o dati sensibili e non invia mai la memoria a provider non selezionati né nei report o su AgentLink senza tuo consenso esplicito. In chat puoi scrivere «ricordati che...»."
+                                   FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                        <!-- Privacy e condivisione -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Privacy e consenso" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                                <controls:SquashToggleSwitch x:Name="MemoryEnabledToggle" Content="Attiva memoria locale" Margin="0,0,0,6" />
+                                <controls:SquashToggleSwitch x:Name="MemoryLearnHabitsToggle" Content="Impara abitudini in modo prudente (solo conteggi aggregati)" Margin="0,0,0,6" />
+                                <TextBlock Text="Consenti l'invio del contesto di memoria ai provider:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,4" />
+                                <WrapPanel Margin="0,0,0,8">
+                                    <CheckBox x:Name="MemShareGeminiCheck" Content="Gemini" Margin="0,0,14,0" />
+                                    <CheckBox x:Name="MemShareGroqCheck" Content="Groq" Margin="0,0,14,0" />
+                                    <CheckBox x:Name="MemShareOpenRouterCheck" Content="OpenRouter" Margin="0,0,14,0" />
+                                    <CheckBox x:Name="MemShareCustomCheck" Content="Custom" />
+                                </WrapPanel>
+                                <controls:SquashToggleSwitch x:Name="MemoryExportOptInToggle" Content="Consenti riepilogo memoria nei report / AgentLink (solo se attivi questa opzione, spenta di default)" Margin="0,0,0,8" />
+                                <ui:Button Content="Salva impostazioni memoria" Appearance="Primary" Padding="14,6" HorizontalAlignment="Left" Click="SaveMemorySettings_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Strato 4: Persona card residente -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Persona card residente (sempre in contesto in forma compatta)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="1.5*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Come chiamarti:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                        <TextBox x:Name="PersonaNameBox" Height="30" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Ruolo o contesto:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                        <TextBox x:Name="PersonaRoleBox" Height="30" Padding="8,4" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Tono desiderato:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                        <TextBox x:Name="PersonaToneBox" Height="30" Padding="8,4" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Stile risposte:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                        <TextBox x:Name="PersonaStyleBox" Height="30" Padding="8,4" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Note extra (nessun segreto):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                <TextBox x:Name="PersonaNotesBox" Height="52" Padding="8,4" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,0,0,8" />
+                                <ui:Button Content="Salva persona card" Appearance="Primary" Padding="14,6" HorizontalAlignment="Left" Click="SavePersonaCard_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Strato 2: Memoria a lungo termine -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Memoria a lungo termine (fatti, preferenze e decisioni)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                                <ListBox x:Name="MemoryFactsList" Height="170" Margin="0,0,0,8" SelectionChanged="MemoryFactsList_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="2,3">
+                                                <TextBlock Text="{Binding HeaderLabel}" FontSize="10.5" Foreground="{DynamicResource GrailAccentBrush}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Content}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="MemoryFactCategoryCombo" Grid.Column="0" Height="32" Padding="8,4">
+                                        <ComboBoxItem Content="fatto" IsSelected="True" />
+                                        <ComboBoxItem Content="preferenza" />
+                                        <ComboBoxItem Content="decisione" />
+                                        <ComboBoxItem Content="progetto" />
+                                        <ComboBoxItem Content="altro" />
+                                    </ComboBox>
+                                    <TextBox x:Name="MemoryFactContentBox" Grid.Column="2" Height="32" Padding="8,4"
+                                             ToolTip="Scrivi un nuovo ricordo oppure seleziona una riga sopra per modificarla." />
+                                </Grid>
+                                <WrapPanel>
+                                    <ui:Button Content="Aggiungi" Appearance="Primary" Padding="12,5" Margin="0,0,6,4" Click="AddMemoryFact_Click" />
+                                    <ui:Button Content="Aggiorna selezionato" Appearance="Secondary" Padding="12,5" Margin="0,0,6,4" Click="UpdateMemoryFact_Click" />
+                                    <ui:Button Content="Elimina selezionato" Appearance="Secondary" Padding="12,5" Margin="0,0,6,4" Click="DeleteMemoryFact_Click" />
+                                    <controls:HoldToConfirmButton Content="Svuota memoria" Margin="0,0,0,4" HoldConfirmed="ClearAllMemoryFacts_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Strato 3: Profilo abitudini -->
+                        <Border Style="{StaticResource GrailCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Profilo abitudini (apprendimento prudente)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                                <TextBlock x:Name="HabitsSummaryText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                                <controls:HoldToConfirmButton Content="Azzera profilo abitudini" HorizontalAlignment="Left" HoldConfirmed="ResetHabits_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="MemoryFeedbackText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource GrailAccentBrush}" Margin="0,10,0,0" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

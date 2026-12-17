@@ -154,9 +154,9 @@ public sealed class FunctionCallingToolsTests
             Assert.Equal("Ho controllato i 3 processi principali.", turn.AssistantMessage?.Content);
             Assert.Equal(2, capturedRequests.Count);
 
-            // Task 28B: intent routing includes only process/service tools matching the prompt.
+            // Task 31: in default rich mode all tools are provided in compact form.
             Assert.Contains("\"list_processes\"", capturedRequests[0], StringComparison.Ordinal);
-            Assert.DoesNotContain("\"get_system_status\"", capturedRequests[0], StringComparison.Ordinal);
+            Assert.Contains("\"get_system_status\"", capturedRequests[0], StringComparison.Ordinal);
 
             Assert.Contains("\"previous_interaction_id\":\"int_fc_1\"", capturedRequests[1], StringComparison.Ordinal);
             Assert.Contains("\"type\":\"function_result\"", capturedRequests[1], StringComparison.Ordinal);

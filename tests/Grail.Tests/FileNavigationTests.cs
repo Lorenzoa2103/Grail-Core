@@ -389,8 +389,9 @@ public sealed class FileNavigationTests : IDisposable
             Path.Combine(_tempDir, "gemini.dpapi"),
             name => name == "GRAIL_GEMINI_API_KEY" ? "AIzaSyFAKE_TEST_GEMINI_KEY_123456789" : null);
 
+        var emptyGeminiKeyStore = new GeminiApiKeyStore(new DpapiByteProtector(), Path.Combine(_tempDir, "no_gemini.dpapi"), _ => null);
         var chatWithGroq = new ChatService(
-            geminiKeyStore, new GeminiClient(geminiHttp), store, registry,
+            emptyGeminiKeyStore, new GeminiClient(geminiHttp), store, registry,
             policyEngine: policyEngine, groqKeyStore: groqKeyStore, groqClient: new GroqClient(groqHttp));
 
         ChatConversation conv1 = chatWithGroq.EnsureActiveConversation();

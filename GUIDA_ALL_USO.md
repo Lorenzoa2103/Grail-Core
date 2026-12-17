@@ -44,45 +44,64 @@ l'app è ancora viva in tray: chiudila da lì o con
 
 ### Prima configurazione
 
-1. Apri **Impostazioni → 1. Modelli AI (Groq e Gemini)**.
-2. **Groq (opzionale, consigliato)**: clicca *Apri Groq Console* (`console.groq.com/keys`),
-   crea una chiave gratuita, incollala e clicca *Salva Groq* (protetta con DPAPI in
-   `%LOCALAPPDATA%\Grail\groq_api_key.dpapi`, oppure variabile d'ambiente
-   `GRAIL_GROQ_API_KEY`). Modello predefinito: `openai/gpt-oss-120b` (modificabile
-   dalle impostazioni o tramite `GRAIL_GROQ_MODEL`). Se manca la chiave Groq,
-   **Grail Chat** parte direttamente da Gemini senza errori.
-3. **Gemini (fallback chat e voce Gemini Live)**: clicca *Apri Google AI Studio*,
-   crea la chiave gratuita, incollala e clicca *Salva Gemini* (protetta con DPAPI in
-   `%LOCALAPPDATA%\Grail\gemini_api_key.dpapi`, oppure variabile d'ambiente
-   `GRAIL_GEMINI_API_KEY`).
-4. Usa *Verifica Groq* e *Verifica Gemini* per controllare subito i collegamenti.
+1. Apri **Impostazioni → 1. Modelli AI**.
+2. **Gemini (cervello principale a contesto pieno e voce Gemini Live — consigliato)**: clicca
+   *Apri Google AI Studio*, crea la chiave gratuita, incollala e clicca *Salva Gemini*
+   (protetta con DPAPI in `%LOCALAPPDATA%\Grail\gemini_api_key.dpapi`, oppure variabile
+   d'ambiente `GRAIL_GEMINI_API_KEY`). Modelli in cascata: `gemini-3.8-flash` →
+   `gemini-3.5-flash-lite`.
+3. **Groq (riserva veloce — opzionale)**: clicca *Apri Groq Console* (`console.groq.com/keys`),
+   crea una chiave gratuita, incollala e clicca *Salva Groq* (`GRAIL_GROQ_API_KEY`, modello
+   predefinito `openai/gpt-oss-120b`). Entra in gioco automaticamente se Gemini è in quota o
+   irraggiungibile.
+4. **OpenRouter Free (terza gamba gratuita — opzionale)**: clicca *Apri OpenRouter Keys*
+   (`openrouter.ai/keys`), incolla la chiave (`GRAIL_OPENROUTER_API_KEY`) e scegli un modello
+   `:free` (default `openrouter/free`).
+5. **Provider personalizzato OpenAI-compatibile (opzionale)**: supporta **Ollama locale**
+   (`http://localhost:11434/v1`, nessuna chiave richiesta), **Qwen / DashScope**, **DeepSeek**
+   e altri endpoint compatibili (HTTPS obbligatorio per server esterni; HTTP consentito solo
+   su `localhost`/`127.0.0.1`). Usa i preset rapidi e il pulsante **Test connessione**.
+6. Usa i pulsanti **Verifica** per controllare subito i collegamenti.
 
 ### UI e funzionalità
 
-- **Grail Chat (chat leggera e scala AI automatica)**: conversazione testuale con storico
-  e sessioni in SQLite locale. Per risparmiare quota gratuita, prima di inviare la richiesta
-  Grail capisce automaticamente cosa stai chiedendo:
-  - **Domanda normale** (chiacchiere, spiegazioni, conoscenza): invia **solo** la tua frase,
-    senza cronologia né elenco degli strumenti del PC.
-  - **Riferimento alla conversazione** (es. *"continua"*, *"quello di prima"*): include solo
-    gli ultimi messaggi più rilevanti entro un limite di dimensione.
-  - **Azione sul PC** (file, CPU/RAM, processi, app, codice AGY, alimentazione, impostazioni):
-    include **solo** gli strumenti davvero utili a quella richiesta, in forma compatta. Nel
-    dubbio parte leggero e, se il modello segnala che gli serve uno strumento, ripete la
-    richiesta una sola volta in modalità completa.
-  - **Perché a volte risponde Groq e a volte Gemini**: Grail prova prima **Groq
-    (`openai/gpt-oss-120b`)**, perché è molto veloce e gratuito. Se Groq esaurisce
-    temporaneamente la quota, ha un errore del server, non risponde entro il tempo limite,
-    restituisce una risposta vuota/non valida oppure non hai inserito la chiave Groq, Grail
-    passa automaticamente a **`gemini-3.8-flash`** e poi a **`gemini-3.5-flash-lite`**.
-    Non scende di modello per richieste non valide né riesegue mai uno strumento già
-    eseguito durante il passaggio. Se nessuno dei modelli riesce a rispondere, mostra un
-    messaggio chiaro con la causa per ciascuno.
+- **Grail Chat (cervello a contesto pieno e cascata AI affidabile)**: conversazione testuale
+  con storico e sessioni persistenti in SQLite locale (riapribili con data).
+  - **Contesto ricco di default**: Grail usa una persona ricca, la cronologia ampia della
+    sessione e tutti gli strumenti tipizzati in forma compatta anche sulle domande normali,
+    senza tagliare il contesto. La **compattazione episodica** interviene solo quando la
+    cronologia si avvicina ai limiti reali del modello, riassumendo i turni più vecchi senza
+    perdere decisioni e preferenze.
+  - **Modalità emergenza quota**: attivabile nelle impostazioni (o automaticamente in caso di
+    errore 429/413 durante il fallback); solo in quel caso il rilevamento intento riduce
+    cronologia e strumenti per risparmiare token al massimo.
+  - **Ordine della cascata (`Auto`)**: **`gemini-3.8-flash` → `gemini-3.5-flash-lite` → Groq
+    (`openai/gpt-oss-120b`) → OpenRouter (`openrouter/free`)** → eventuale provider custom (solo
+    se spunti *Includi in coda alla cascata Auto*). Il passaggio scatta su quota esaurita,
+    errori 5xx, timeout o risposte vuote/malformate; **non** scatta su richieste non valide
+    (400) e **non riesegue mai** uno strumento già eseguito.
+  - **Cambio provider/modello a caldo**: dal menu a tendina accanto a *Grail Chat* (o in
+    *Impostazioni → 1. Modelli AI*) puoi passare subito tra `Auto`, `Gemini`, `Groq`,
+    `OpenRouter free` e `Custom` (anche forzando un modello specifico) senza riavviare.
   - Ogni risposta è formattata automaticamente (titoli, grassetto, elenchi, blocchi codice e
     tabelle) e mostra un'etichetta discreta con il modello esatto che ha risposto (e, in caso
     di passaggio automatico, il motivo tra parentesi). Tutti i modelli usano lo stesso registro
     chiuso di strumenti PC, la stessa policy, le conferme locali con default "No" e lo Stop
     emergenza.
+- **Memoria locale a 4 strati (`Impostazioni → 9. Memoria`)**: tutto resta solo sul tuo PC in
+  `%LOCALAPPDATA%\Grail\memory`, senza mai salvare password, chiavi API, token o dati sensibili:
+  1. **Sessioni persistenti**: salvate a ogni turno in SQLite e riapribili con data.
+  2. **Memoria a lungo termine**: fatti, preferenze e decisioni visibili, modificabili e
+     cancellabili dalle impostazioni. In chat puoi scrivere *"ricordati che..."* per salvare
+     un ricordo (eventuali password o chiavi vengono rifiutate subito prima di uscire dal PC);
+     Grail richiama solo i ricordi rilevanti per la domanda corrente.
+  3. **Profilo abitudini**: apprendimento prudente basato **solo su conteggi aggregati** (fascia
+     oraria, strumenti usati, stile conciso/dettagliato), sempre ispezionabile e azzerabile.
+  4. **Persona card residente**: nome, ruolo/contesto, tono e stile desiderato, sempre inclusi
+     in forma compatta.
+  - **Privacy e consenso**: scegli a quali provider inviare la memoria (OpenRouter e Custom sono
+    spenti di default). La memoria non viene **mai** inviata nei report o su AgentLink senza
+    attivare esplicitamente l'opzione dedicata (spenta di default).
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.

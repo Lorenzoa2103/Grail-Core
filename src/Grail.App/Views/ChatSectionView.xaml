@@ -105,6 +105,21 @@
                     <TextBlock Text="Grail Chat" FontSize="20" FontWeight="Bold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                VerticalAlignment="Center" />
+                    <ComboBox x:Name="ProviderModeComboBox"
+                              Width="156"
+                              Height="30"
+                              Margin="12,0,0,0"
+                              Padding="8,2"
+                              FontSize="11.5"
+                              VerticalAlignment="Center"
+                              ToolTip="Cambia provider AI al volo senza riavviare. 'Auto' usa Gemini → Groq → OpenRouter."
+                              SelectionChanged="ProviderModeComboBox_SelectionChanged">
+                        <ComboBoxItem Content="Auto (Cascata)" Tag="Auto" />
+                        <ComboBoxItem Content="Gemini" Tag="Gemini" />
+                        <ComboBoxItem Content="Groq" Tag="Groq" />
+                        <ComboBoxItem Content="OpenRouter free" Tag="OpenRouter" />
+                        <ComboBoxItem Content="Custom" Tag="Custom" />
+                    </ComboBox>
                     <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="10,0,0,0"
                             Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center"
                             ToolTip="Indica se il microfono è acceso o spento.">
@@ -120,15 +135,15 @@
             <!-- Configurazione rapida Modelli AI (collassabile, aperta solo se manca ogni chiave) -->
             <Expander x:Name="GeminiConfigExpander"
                       Grid.Row="1"
-                      Header="Modelli AI — Grail Chat (Groq e Gemini)"
+                      Header="Modelli AI — Grail Chat (Gemini, Groq, OpenRouter, Custom)"
                       Margin="0,0,0,10"
-                      ToolTip="Apri questa sezione per controllare la scala AI (Groq → Gemini) o inserire la chiave Gemini.">
+                      ToolTip="Apri questa sezione per controllare la scala AI (Gemini → Groq → OpenRouter → Custom) o inserire la chiave Gemini.">
                 <Border Style="{StaticResource GrailCardStyle}" Margin="0,6,0,0">
                     <StackPanel>
                         <TextBlock x:Name="KeySourceText" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,2" />
                         <TextBlock x:Name="ModelText" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
 
-                        <TextBlock Text="Chiave personale Google AI Studio (fallback chat e voce Gemini Live):"
+                        <TextBlock Text="Chiave personale Google AI Studio (modello principale chat e voce Gemini Live):"
                                    FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
                         <PasswordBox x:Name="ApiKeyPasswordBox" Height="32" Padding="8,4" Margin="0,0,0,10"
                                      ToolTip="Incolla qui la chiave gratuita creata su Google AI Studio. Per Groq apri la Configurazione guidata." />
@@ -149,10 +164,10 @@
                                        Padding="12,6" Margin="0,0,8,4"
                                        ToolTip="Invia una breve prova a Gemini per verificare che la chiave funzioni."
                                        Click="TestConnection_Click" />
-                            <ui:Button Content="Configura Groq e Gemini"
+                            <ui:Button Content="Configura tutti i provider"
                                        Appearance="Secondary"
                                        Padding="12,6" Margin="0,0,0,4"
-                                       ToolTip="Apre la guida passo passo con i link diretti a Groq Console e Google AI Studio."
+                                       ToolTip="Apre la guida passo passo per Gemini, Groq, OpenRouter e provider personalizzati (Qwen, DeepSeek, Ollama)."
                                        Click="OpenGuidedGeminiSetup_Click" />
                         </WrapPanel>
 

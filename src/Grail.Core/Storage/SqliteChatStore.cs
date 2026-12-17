@@ -3,6 +3,7 @@ using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
+using Grail.Core.Memory;
 using Grail.Core.Observer;
 using Grail.Core.Power;
 using Grail.Core.Gemini;
@@ -142,10 +143,19 @@ public sealed record McpAuditEntry(
     int OutputLength,
     string Summary);
 
+public sealed record MemoryAuditEntry(
+    long Id,
+    DateTimeOffset TimestampUtc,
+    string Operation,
+    string Layer,
+    bool IsSuccess,
+    int ItemCount,
+    string Summary);
+
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink
 {
     private readonly string _connectionString;
 
@@ -1654,6 +1664,53 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         return entries;
     }
 
+    public void RecordMemoryAudit(string operation, string layer, bool isSuccess, int itemCount, string summary)
+    {
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 160).Text;
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO memory_audit_log (timestamp_utc, operation, layer, is_success, item_count, summary)
+            VALUES ($ts, $op, $layer, $ok, $count, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$layer", layer);
+        cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
+        cmd.Parameters.AddWithValue("$count", Math.Max(0, itemCount));
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<MemoryAuditEntry> GetRecentMemoryAuditEntries(int limit = 20)
+    {
+        var entries = new List<MemoryAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, layer, is_success, item_count, summary
+            FROM memory_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new MemoryAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                Layer: reader.GetString(3),
+                IsSuccess: reader.GetInt64(4) == 1,
+                ItemCount: reader.GetInt32(5),
+                Summary: reader.GetString(6)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -1969,6 +2026,19 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_observer_audit_log_ts
                 ON observer_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS memory_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                layer TEXT NOT NULL,
+                is_success INTEGER NOT NULL,
+                item_count INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_memory_audit_log_ts
+                ON memory_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
 

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
+using Grail.Core.Brain;
 using Grail.Core.FileNavigation;
 using Grail.Core.Security;
 using Grail.Core.Sync;
@@ -191,7 +192,7 @@ public static partial class GuidedSetupHelper
                     "gemini",
                     FeatureHealthState.Active,
                     "Attiva",
-                    $"Chiave Groq configurata (modello {groqKeyStore.ResolveModel()}, primo della scala AI).");
+                    $"Chiave Groq configurata (modello {groqKeyStore.ResolveModel()}, riserva veloce della scala AI).");
             }
 
             return new FeatureStatusReport(
@@ -199,7 +200,7 @@ public static partial class GuidedSetupHelper
                 "gemini",
                 FeatureHealthState.NotConfigured,
                 "Non configurata (opzionale)",
-                "Manca la chiave Groq: Grail Chat partirà direttamente da Gemini senza errori.");
+                "Chiave Groq assente: Grail Chat usa Gemini come modello principale senza errori.");
         }
         catch (InvalidOperationException)
         {
@@ -212,55 +213,167 @@ public static partial class GuidedSetupHelper
         }
     }
 
-    public static FeatureStatusReport EvaluateGrailChatStatus(
-        GeminiApiKeyStore geminiKeyStore,
-        GroqApiKeyStore? groqKeyStore = null)
+    public static FeatureStatusReport EvaluateOpenRouterStatus(BrainConfigStore brainConfigStore)
     {
-        ArgumentNullException.ThrowIfNull(geminiKeyStore);
-        FeatureStatusReport gemini = EvaluateGeminiStatus(geminiKeyStore);
-        FeatureStatusReport? groq = groqKeyStore is null ? null : EvaluateGroqStatus(groqKeyStore);
-
-        bool hasGroq = groq?.State == FeatureHealthState.Active;
-        bool hasGemini = gemini.State == FeatureHealthState.Active;
-
-        if (hasGroq && hasGemini)
+        ArgumentNullException.ThrowIfNull(brainConfigStore);
+        try
         {
+            ApiKeyResolution resolution = brainConfigStore.ResolveOpenRouterApiKey();
+            string model = brainConfigStore.ResolveOpenRouterModel();
+            if (resolution.IsConfigured)
+            {
+                return new FeatureStatusReport(
+                    "chat",
+                    "gemini",
+                    FeatureHealthState.Active,
+                    "Attiva",
+                    $"Chiave OpenRouter configurata (modello {model}, terza gamba gratuita).");
+            }
+
             return new FeatureStatusReport(
                 "chat",
                 "gemini",
-                FeatureHealthState.Active,
-                "Attiva (Groq + Gemini)",
-                $"Scala AI completa: Groq ({groqKeyStore!.ResolveModel()}) → {GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel}. Voce: Gemini Live.");
+                FeatureHealthState.NotConfigured,
+                "Non configurata (opzionale)",
+                "Chiave OpenRouter assente: terza gamba gratuita disattivata finché non inserisci una chiave.");
         }
-
-        if (hasGroq)
-        {
-            return new FeatureStatusReport(
-                "chat",
-                "gemini",
-                FeatureHealthState.Active,
-                "Attiva (Groq)",
-                $"Grail Chat attiva su Groq ({groqKeyStore!.ResolveModel()}). Aggiungi anche Gemini per fallback automatico e voce Gemini Live.");
-        }
-
-        if (hasGemini)
-        {
-            return new FeatureStatusReport(
-                "chat",
-                "gemini",
-                FeatureHealthState.Active,
-                "Attiva (Gemini)",
-                $"Chiave Groq assente: Grail Chat parte direttamente da Gemini ({GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel}). Voce: Gemini Live.");
-        }
-
-        if (gemini.State == FeatureHealthState.Misconfigured || groq?.State == FeatureHealthState.Misconfigured)
+        catch (InvalidOperationException)
         {
             return new FeatureStatusReport(
                 "chat",
                 "gemini",
                 FeatureHealthState.Misconfigured,
                 "Configurata male",
-                "Una delle chiavi salvate non è leggibile: reinseriscila nelle Impostazioni guidate.");
+                "La chiave OpenRouter salvata non è leggibile: reinseriscila nelle Impostazioni guidate.");
+        }
+    }
+
+    public static FeatureStatusReport EvaluateCustomProviderStatus(BrainConfigStore brainConfigStore)
+    {
+        ArgumentNullException.ThrowIfNull(brainConfigStore);
+        CustomProviderSettings custom = brainConfigStore.LoadSettings().CustomProvider ?? new CustomProviderSettings();
+        if (!custom.Enabled)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Disabled,
+                "Disattivato",
+                "Provider personalizzato OpenAI-compatibile disattivato (supporta Qwen, DeepSeek, Ollama locale).");
+        }
+
+        if (!BrainUrlValidator.TryNormalizeChatCompletionsEndpoint(custom.BaseUrl, out _, out bool isLoopback, out string? urlError))
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Misconfigured,
+                "URL non valido",
+                urlError ?? "Indirizzo URL del provider personalizzato non valido.");
+        }
+
+        if (string.IsNullOrWhiteSpace(custom.Model))
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Misconfigured,
+                "Modello mancante",
+                $"Inserisci il nome del modello per {custom.Name}.");
+        }
+
+        try
+        {
+            ApiKeyResolution key = brainConfigStore.ResolveCustomApiKey();
+            if (!isLoopback && !key.IsConfigured)
+            {
+                return new FeatureStatusReport(
+                    "chat",
+                    "gemini",
+                    FeatureHealthState.Misconfigured,
+                    "Chiave mancante",
+                    $"Inserisci la chiave API per {custom.Name} (opzionale solo per server locali come Ollama).");
+            }
+
+            string authLabel = key.IsConfigured ? "chiave protetta" : "locale senza chiave";
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Active,
+                $"Attivo ({custom.Name})",
+                $"{custom.Name} pronto (modello {custom.Model}, {authLabel}).");
+        }
+        catch (InvalidOperationException)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Misconfigured,
+                "Chiave non leggibile",
+                $"La chiave salvata per {custom.Name} non è leggibile: reinseriscila nelle Impostazioni guidate.");
+        }
+    }
+
+    public static FeatureStatusReport EvaluateGrailChatStatus(
+        GeminiApiKeyStore geminiKeyStore,
+        GroqApiKeyStore? groqKeyStore = null,
+        BrainConfigStore? brainConfigStore = null)
+    {
+        ArgumentNullException.ThrowIfNull(geminiKeyStore);
+        FeatureStatusReport gemini = EvaluateGeminiStatus(geminiKeyStore);
+        FeatureStatusReport? groq = groqKeyStore is null ? null : EvaluateGroqStatus(groqKeyStore);
+        FeatureStatusReport? openRouter = brainConfigStore is null ? null : EvaluateOpenRouterStatus(brainConfigStore);
+        FeatureStatusReport? custom = brainConfigStore is null ? null : EvaluateCustomProviderStatus(brainConfigStore);
+
+        bool hasGemini = gemini.State == FeatureHealthState.Active;
+        bool hasGroq = groq?.State == FeatureHealthState.Active;
+        bool hasOpenRouter = openRouter?.State == FeatureHealthState.Active;
+        bool hasCustom = custom?.State == FeatureHealthState.Active;
+
+        var activeNames = new List<string>();
+        var ladderParts = new List<string>();
+        if (hasGemini)
+        {
+            activeNames.Add("Gemini");
+            ladderParts.Add($"{GeminiApiKeyStore.DefaultPrimaryChatModel} → {GeminiApiKeyStore.DefaultFreeTierModel}");
+        }
+        if (hasGroq)
+        {
+            activeNames.Add("Groq");
+            ladderParts.Add($"Groq ({groqKeyStore!.ResolveModel()})");
+        }
+        if (hasOpenRouter)
+        {
+            activeNames.Add("OpenRouter");
+            ladderParts.Add($"OpenRouter ({brainConfigStore!.ResolveOpenRouterModel()})");
+        }
+        if (hasCustom)
+        {
+            string customName = brainConfigStore!.LoadSettings().CustomProvider?.Name ?? "Custom";
+            activeNames.Add(customName);
+            ladderParts.Add($"{customName} ({brainConfigStore.LoadSettings().CustomProvider?.Model})");
+        }
+
+        if (activeNames.Count > 0)
+        {
+            string shortLabel = activeNames.Count == 1
+                ? $"Attiva ({activeNames[0]})"
+                : $"Attiva ({string.Join(" + ", activeNames)})";
+            string detail = $"Scala AI: {string.Join(" → ", ladderParts)}. Voce: Gemini Live.";
+            return new FeatureStatusReport("chat", "gemini", FeatureHealthState.Active, shortLabel, detail);
+        }
+
+        if (gemini.State == FeatureHealthState.Misconfigured ||
+            groq?.State == FeatureHealthState.Misconfigured ||
+            openRouter?.State == FeatureHealthState.Misconfigured ||
+            custom?.State == FeatureHealthState.Misconfigured)
+        {
+            return new FeatureStatusReport(
+                "chat",
+                "gemini",
+                FeatureHealthState.Misconfigured,
+                "Configurata male",
+                "Una delle configurazioni AI ha un errore o una chiave non leggibile: controllala nelle Impostazioni guidate.");
         }
 
         return new FeatureStatusReport(
@@ -268,7 +381,7 @@ public static partial class GuidedSetupHelper
             "gemini",
             FeatureHealthState.NotConfigured,
             "Non configurata",
-            "Inserisci almeno una chiave (Groq o Gemini) nelle Impostazioni guidate per usare Grail Chat.");
+            "Configura almeno un provider (Gemini consigliato, Groq, OpenRouter o Ollama locale) nelle Impostazioni guidate.");
     }
 
     public static FeatureStatusReport EvaluateGeminiStatus(GeminiApiKeyStore keyStore)
