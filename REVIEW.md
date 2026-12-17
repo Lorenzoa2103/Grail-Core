@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 40 — Browser co-pilota (2026-12-17)
+- Va bene: Playwright MCP ufficiale Microsoft @playwright/mcp 0.0.87 con estensione sul browser vero, zero automazione self-made dichiarato e verificabile dal comando MCP, anteprima campo per campo, blocco sensibili e CAPTCHA, conferma invia/paga/elimina, installazione assistita, 266/266 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo installando Playwright MCP ed estensione dai pulsanti.
+- Prossimo task consigliato: Task 41 app file e media.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 39 — Occhi co-pilota (2026-12-17)
 - Va bene: monitoraggio opt-in, pausa privacy automatica su password/carte/codici, badge sempre visibile, screenshot mai salvati, comandi naturali sul contesto, CPU misurata quasi zero, 259/259 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo su campo password reale.
