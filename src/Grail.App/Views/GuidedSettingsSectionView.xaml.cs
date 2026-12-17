@@ -16,6 +16,7 @@ using Grail.Core.Integrations;
 using Grail.Core.Mcp;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
+using Grail.Core.Perception;
 using Grail.Core.Power;
 using Grail.Core.Presence;
 using Grail.Core.Skills;
@@ -74,7 +75,8 @@ public partial class GuidedSettingsSectionView : UserControl
         BrainConfigStore? brainConfigStore = null,
         MemoryService? memoryService = null,
         SkillService? skillService = null,
-        McpClientService? mcpClientService = null)
+        McpClientService? mcpClientService = null,
+        PerceptionService? perceptionService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -98,6 +100,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         SkillsAndMcpPanel.Initialize(skillService, mcpClientService, chatService);
+        PerceptionPanel.Initialize(perceptionService);
         RefreshAllFields(prefillDetectedValues: true);
     }
 
@@ -115,6 +118,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "presence" => PresenceTab,
             "memory" => MemoryTab,
             "skills" or "mcp" or "subagents" => SkillsMcpTab,
+            "perception" or "briefing" or "reminders" => PerceptionTab,
             _ => GeminiTab
         };
     }

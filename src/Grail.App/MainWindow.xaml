@@ -440,6 +440,15 @@
                         </DockPanel>
                     </Button>
 
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="perception" Click="OriginMenuStep_Click">
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                <TextBlock Text="11. Percezione e avvisi" FontSize="12.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+
                     <Separator Margin="6,8" Opacity="0.35" />
 
                     <TextBlock Text="ASPETTO"

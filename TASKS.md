@@ -72,7 +72,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 16 — Skills e subagenti
 - [x] 35. `done` — Skill pack locali, MCP client oltre che server, subagenti paralleli con card di stato.
 ## Fase 17 — Percezione e proattività
-- [ ] 36. `todo` — Event bus opt-in (finestra attiva, repo, mail importante, calendario, risorse), budget notifiche, briefing/promemoria/scadenze collegati ad AgentLink.
+- [ ] 36. `review` — Event bus opt-in (finestra attiva, repo, mail importante, calendario, risorse), budget notifiche, briefing/promemoria/scadenze collegati ad AgentLink.
 ## Fase 18 — Autonomia sicura
 - [ ] 37. `todo` — Authorization leases, regole path-scoped, coda away, configurazione parlando, autodiagnosi capacità e repair guidato.
 

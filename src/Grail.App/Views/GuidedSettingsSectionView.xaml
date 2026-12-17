@@ -1170,6 +1170,11 @@
                      ToolTip="Gestisci skill locali (SKILL.md), client MCP stdio (con preset Playwright MCP) e subagenti paralleli.">
                 <views:SkillsAndMcpControl x:Name="SkillsAndMcpPanel" />
             </TabItem>
+
+            <TabItem x:Name="PerceptionTab" Header="12. Percezione e avvisi"
+                     ToolTip="Scegli quali segnali locali attivare, imposta budget notifiche, ore silenziose, briefing mattutino e promemoria.">
+                <views:PerceptionControl x:Name="PerceptionPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

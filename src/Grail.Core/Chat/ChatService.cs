@@ -10,6 +10,7 @@ using Grail.Core.Groq;
 using Grail.Core.Maintenance;
 using Grail.Core.Mcp;
 using Grail.Core.Memory;
+using Grail.Core.Perception;
 using Grail.Core.Policy;
 using Grail.Core.Security;
 using Grail.Core.Settings;
@@ -51,7 +52,8 @@ public sealed class ChatService(
     SharedKillSwitchState? sharedKillSwitch = null,
     MaintenanceService? maintenanceService = null,
     SkillService? skillService = null,
-    McpClientService? mcpClientService = null)
+    McpClientService? mcpClientService = null,
+    PerceptionService? perceptionService = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -76,6 +78,7 @@ public sealed class ChatService(
     private readonly MaintenanceService? _maintenanceService = maintenanceService;
     private readonly SkillService? _skillService = skillService;
     private readonly McpClientService? _mcpClientService = mcpClientService;
+    private readonly PerceptionService? _perceptionService = perceptionService;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -696,6 +699,21 @@ public sealed class ChatService(
             }
         }
 
+        // Local reminders: handle explicit "ricordami..." / "remind me..." before memory or AI provider calls.
+        ReminderChatResult? reminderResult = forcedMode is null
+            ? _perceptionService?.TryHandleReminderInChat(savedUserMessage.Content)
+            : null;
+        if (reminderResult is { Matched: true })
+        {
+            string replyText = reminderResult.UserReply
+                ?? (reminderResult.RefusedForSecret
+                    ? "Per sicurezza non salvo dati sensibili nei promemoria."
+                    : "Promemoria salvato.");
+            ChatMessage remMsg = _store.AddMessage(conversation.Id, "model", replyText, "Grail · Promemoria");
+            var remApi = new GeminiChatResult(true, "Grail · Promemoria", replyText, GeminiConnectionErrorKind.None, ReplyText: replyText);
+            return new ChatTurnResult(savedUserMessage, remMsg, remApi);
+        }
+
         // Layer 2 memory: handle explicit "ricordati..." requests before calling any AI provider.
         MemoryRememberResult? rememberResult = forcedMode is null
             ? _memoryService?.TryHandleRememberInChat(savedUserMessage.Content)
@@ -1065,6 +1083,13 @@ public sealed class ChatService(
         if (readOnlyOnly && candidateTools is not null)
         {
             candidateTools = candidateTools.Where(t => t.RiskLevel == ToolRiskLevel.ReadOnly).ToList();
+        }
+
+        if (emergencyQuotaMode && candidateTools is not null)
+        {
+            candidateTools = candidateTools
+                .Where(t => !string.Equals(t.Name, AgentDefaults.RunSubagentsToolName, StringComparison.Ordinal))
+                .ToList();
         }
 
         IReadOnlyList<ToolDefinition>? toolsForPayload = candidateTools;
