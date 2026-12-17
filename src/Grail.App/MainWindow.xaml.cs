@@ -13,6 +13,7 @@ using Grail.App.Native;
 using Grail.App.Views;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
+using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Brain;
@@ -204,6 +205,9 @@ public partial class MainWindow : FluentWindow
         _agentLinkService.RepliesPolled += (_, pollResult) =>
             Dispatcher.BeginInvoke(() => AgentLinkView.UpdateRepliesUi(pollResult));
 
+        var agentConfigStore = new AgentConfigStore();
+        var agentUndoService = new AgentUndoService(killSwitch, _settingsService, auditSink: chatStore);
+
         _chatService = new ChatService(
             _keyStore,
             geminiClient,
@@ -214,7 +218,10 @@ public partial class MainWindow : FluentWindow
             groqClient: groqClient,
             brainConfigStore: _brainConfigStore,
             openAiClient: openAiClient,
-            memoryService: _memoryService);
+            memoryService: _memoryService,
+            agentConfigStore: agentConfigStore,
+            undoService: agentUndoService,
+            sharedKillSwitch: _sharedKillSwitch);
 
         _presenceStore = new PresenceConfigStore();
 

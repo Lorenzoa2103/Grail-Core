@@ -120,6 +120,14 @@
                         <ComboBoxItem Content="OpenRouter free" Tag="OpenRouter" />
                         <ComboBoxItem Content="Custom" Tag="Custom" />
                     </ComboBox>
+                    <CheckBox x:Name="PlanModeCheckBox"
+                              Content="Modalità piano"
+                              Margin="10,0,0,0"
+                              FontSize="11.5"
+                              VerticalAlignment="Center"
+                              ToolTip="Quando è attiva, Grail analizza in sola lettura e ti mostra un piano da approvare prima di fare modifiche."
+                              Checked="PlanModeCheckBox_Changed"
+                              Unchecked="PlanModeCheckBox_Changed" />
                     <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="10,0,0,0"
                             Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center"
                             ToolTip="Indica se il microfono è acceso o spento.">
@@ -237,8 +245,16 @@
                 </ListBox>
             </Border>
 
-            <!-- Progresso live AGY (con pulsante annulla) + skeleton animato di attesa risposta -->
+            <!-- Timeline agente multi-passo + progresso live AGY + skeleton animato di attesa risposta -->
             <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                <controls:AgentTimelineControl x:Name="AgentTimeline"
+                                               IsCompact="False"
+                                               Margin="0,0,0,8"
+                                               CancelRunRequested="AgentTimeline_CancelRunRequested"
+                                               ApprovePlanRequested="AgentTimeline_ApprovePlanRequested"
+                                               ModifyPlanRequested="AgentTimeline_ModifyPlanRequested"
+                                               CancelPlanRequested="AgentTimeline_CancelPlanRequested"
+                                               UndoLastRequested="AgentTimeline_UndoLastRequested" />
                 <Border x:Name="AgyProgressBanner"
                         Visibility="Collapsed"
                         CornerRadius="9"

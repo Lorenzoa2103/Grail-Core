@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Grail.Core.Agent;
 using Grail.Core.Antigravity;
 using Grail.Core.Brain;
 using Grail.Core.Chat;
@@ -62,6 +63,7 @@ public partial class ChatSectionView : UserControl
         if (_chatService is not null)
         {
             _chatService.BrainSelectionChanged -= ChatService_BrainSelectionChanged;
+            _chatService.AgentProgressChanged -= ChatService_AgentProgressChanged;
         }
 
         _keyStore = keyStore;
@@ -79,6 +81,8 @@ public partial class ChatSectionView : UserControl
         }
 
         _chatService.BrainSelectionChanged += ChatService_BrainSelectionChanged;
+        _chatService.AgentProgressChanged += ChatService_AgentProgressChanged;
+        PlanModeCheckBox.IsChecked = _chatService.IsManualPlanMode;
 
         bool isKeyConfigured = RefreshKeyStatus();
         GeminiConfigExpander.IsExpanded = !isKeyConfigured;
@@ -87,6 +91,108 @@ public partial class ChatSectionView : UserControl
 
     private void ChatService_BrainSelectionChanged(object? sender, BrainSettings settings) =>
         Dispatcher.BeginInvoke(() => SyncProviderCombo(settings.ActiveProviderMode));
+
+    private void ChatService_AgentProgressChanged(object? sender, AgentRunSnapshot snapshot) =>
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (string.Equals(snapshot.ConversationId, _activeConversationId, StringComparison.Ordinal))
+            {
+                AgentTimeline.UpdateSnapshot(snapshot);
+            }
+        });
+
+    private void PlanModeCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null) return;
+        _chatService.IsManualPlanMode = PlanModeCheckBox.IsChecked == true;
+        ChatStatusText.Text = _chatService.IsManualPlanMode
+            ? "Modalità piano attiva: prima solo analisi e piano da approvare."
+            : "Modalità piano manuale disattivata.";
+    }
+
+    private void AgentTimeline_CancelRunRequested(object? sender, EventArgs e)
+    {
+        if (_chatService is not null && _chatService.CancelActiveRun())
+        {
+            ChatStatusText.Text = "Annullamento del lavoro in corso...";
+        }
+    }
+
+    private async void AgentTimeline_ApprovePlanRequested(object? sender, string planId)
+    {
+        if (_chatService is null || string.IsNullOrWhiteSpace(_activeConversationId)) return;
+        await ExecutePlanActionAsync(() => _chatService.ApprovePendingPlanAsync(_activeConversationId, planId), "Esecuzione del piano approvato...");
+    }
+
+    private async void AgentTimeline_ModifyPlanRequested(object? sender, (string PlanId, string Feedback) args)
+    {
+        if (_chatService is null || string.IsNullOrWhiteSpace(_activeConversationId)) return;
+        await ExecutePlanActionAsync(() => _chatService.ModifyPendingPlanAsync(_activeConversationId, args.Feedback, args.PlanId), "Aggiornamento del piano in sola lettura...");
+    }
+
+    private void AgentTimeline_CancelPlanRequested(object? sender, string planId)
+    {
+        if (_chatService is null || string.IsNullOrWhiteSpace(_activeConversationId)) return;
+        if (_chatService.CancelPendingPlan(_activeConversationId, planId))
+        {
+            ChatStatusText.Text = "Piano annullato. Nessuna modifica eseguita.";
+        }
+    }
+
+    private async void AgentTimeline_UndoLastRequested(object? sender, string? runId)
+    {
+        if (_chatService is null) return;
+        SetInputEnabled(false);
+        ChatStatusText.Text = "Ripristino dell'ultima azione in corso...";
+        try
+        {
+            AgentUndoResult result = await _chatService.UndoLatestAgentActionAsync(runId);
+            ChatStatusText.Text = result.Message;
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            SetInputEnabled(true);
+        }
+    }
+
+    private async Task ExecutePlanActionAsync(Func<Task<ChatTurnResult>> action, string busyCaption)
+    {
+        SetInputEnabled(false);
+        ChatResponseSkeleton.Caption = busyCaption;
+        ChatResponseSkeleton.Visibility = Visibility.Visible;
+        ChatStatusText.Text = busyCaption;
+        try
+        {
+            ChatTurnResult turn = await action();
+            _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
+            if (turn.AssistantMessage is not null)
+            {
+                _messages.Add(ChatMessageViewItem.From(turn.AssistantMessage));
+            }
+
+            if (turn.AgentRun is not null)
+            {
+                AgentTimeline.UpdateSnapshot(turn.AgentRun);
+            }
+
+            RefreshSessionsList(_activeConversationId);
+            ScrollToLatestMessage();
+            ChatStatusText.Text = turn.ApiResult.Message;
+            ConversationChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            ChatStatusText.Text = ex.Message;
+        }
+        finally
+        {
+            ChatResponseSkeleton.Visibility = Visibility.Collapsed;
+            SetInputEnabled(true);
+            RefreshKeyStatus();
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     private void SyncProviderCombo(AiProviderMode mode)
     {
@@ -328,6 +434,7 @@ public partial class ChatSectionView : UserControl
 
         _activeConversationId = selected.Id;
         ReloadMessages();
+        AgentTimeline.Hide();
         ChatStatusText.Text = $"Sessione aperta: {selected.Title}";
         ConversationChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -342,6 +449,7 @@ public partial class ChatSectionView : UserControl
         ChatConversation conversation = _chatService.StartNewConversation();
         _activeConversationId = conversation.Id;
         _messages.Clear();
+        AgentTimeline.Hide();
         RefreshSessionsList(_activeConversationId);
         ChatStatusText.Text = "Nuova conversazione avviata.";
         ConversationChanged?.Invoke(this, EventArgs.Empty);
@@ -560,6 +668,11 @@ public partial class ChatSectionView : UserControl
             if (turn.AssistantMessage is not null)
             {
                 _messages.Add(ChatMessageViewItem.From(turn.AssistantMessage));
+            }
+
+            if (turn.AgentRun is not null)
+            {
+                AgentTimeline.UpdateSnapshot(turn.AgentRun);
             }
 
             RefreshSessionsList(_activeConversationId);

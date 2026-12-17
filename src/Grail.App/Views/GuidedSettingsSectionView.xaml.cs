@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Brain;
@@ -1202,6 +1203,39 @@ public partial class GuidedSettingsSectionView : UserControl
             RefreshMemoryFactsList();
             RefreshHabitsSummary();
         }
+
+        if (_chatService is not null)
+        {
+            AgentSettings ag = _chatService.GetAgentSettings();
+            AgentMaxStepsBox.Text = ag.MaxSteps.ToString(CultureInfo.InvariantCulture);
+            AgentTimeoutSecondsBox.Text = ag.TotalTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+            AgentAutoPlanCheck.IsChecked = ag.AutoPlanForComplex;
+            AgentProgressiveDiscoveryCheck.IsChecked = ag.ProgressiveToolDiscoveryEnabled;
+        }
+    }
+
+    private void SaveAgentSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chatService is null) return;
+        AgentSettings current = _chatService.GetAgentSettings();
+        int maxSteps = int.TryParse(AgentMaxStepsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedSteps)
+            ? parsedSteps
+            : current.MaxSteps;
+        int timeoutSec = int.TryParse(AgentTimeoutSecondsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedTimeout)
+            ? parsedTimeout
+            : current.TotalTimeoutSeconds;
+
+        AgentSettings saved = _chatService.SetAgentSettings(current with
+        {
+            MaxSteps = maxSteps,
+            TotalTimeoutSeconds = timeoutSec,
+            AutoPlanForComplex = AgentAutoPlanCheck.IsChecked == true,
+            ProgressiveToolDiscoveryEnabled = AgentProgressiveDiscoveryCheck.IsChecked == true
+        });
+
+        AgentMaxStepsBox.Text = saved.MaxSteps.ToString(CultureInfo.InvariantCulture);
+        AgentTimeoutSecondsBox.Text = saved.TotalTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+        AgentSettingsFeedbackText.Text = $"Impostazioni agente salvate: {saved.MaxSteps} passi max, {saved.TotalTimeoutSeconds}s timeout.";
     }
 
     private void ApplyBrainSelection_Click(object sender, RoutedEventArgs e)

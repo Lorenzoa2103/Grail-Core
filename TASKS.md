@@ -66,7 +66,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 13 — Memoria
 - [x] 32. `done` — Memoria a 4 strati: sessioni persistenti, lungo termine visibile/modificabile, profilo abitudini, persona card residente; compattazione contesto; "ricordati..." in chat.
 ## Fase 14 — Agente
-- [ ] 33. `todo` — Loop agente multi-passo con verifica, plan mode sola lettura, scoperta progressiva dei tool, timeline/cockpit in UI, undo con snapshot per modifiche file.
+- [ ] 33. `review` — Loop agente multi-passo con verifica, plan mode sola lettura, scoperta progressiva dei tool, timeline/cockpit in UI, undo con snapshot per modifiche file.
 ## Fase 15 — Mani
 - [ ] 34. `todo` — Tool tipizzati estesi: lettura/scrittura file autorizzati, browser/ricerca web e crawl leggero, email/calendario opzionali, GUI screenshot+click guidato, manutenzione disco/clean con quarantena/health.
 ## Fase 16 — Skills e subagenti

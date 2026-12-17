@@ -1,4 +1,5 @@
 using System.Globalization;
+using Grail.Core.Agent;
 using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Elevated;
@@ -155,7 +156,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink
 {
     private readonly string _connectionString;
 
@@ -1711,6 +1712,57 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         return entries;
     }
 
+    public void RecordAgentAudit(string runId, string eventType, string status, int stepCount, long durationMs, string summary)
+    {
+        string safeRunId = string.IsNullOrWhiteSpace(runId) ? "none" : runId.Trim();
+        if (safeRunId.Length > 40) safeRunId = safeRunId[..40];
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 180).Text;
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO agent_audit_log (timestamp_utc, run_id, event_type, status, step_count, duration_ms, summary)
+            VALUES ($ts, $runId, $evt, $status, $steps, $dur, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$runId", safeRunId);
+        cmd.Parameters.AddWithValue("$evt", string.IsNullOrWhiteSpace(eventType) ? "event" : eventType.Trim());
+        cmd.Parameters.AddWithValue("$status", string.IsNullOrWhiteSpace(status) ? "Unknown" : status.Trim());
+        cmd.Parameters.AddWithValue("$steps", Math.Max(0, stepCount));
+        cmd.Parameters.AddWithValue("$dur", Math.Max(0, durationMs));
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<AgentAuditEntry> GetRecentAgentAuditEntries(int limit = 20)
+    {
+        var entries = new List<AgentAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, run_id, event_type, status, step_count, duration_ms, summary
+            FROM agent_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new AgentAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                RunId: reader.GetString(2),
+                EventType: reader.GetString(3),
+                Status: reader.GetString(4),
+                StepCount: reader.GetInt32(5),
+                DurationMs: reader.GetInt64(6),
+                Summary: reader.GetString(7)));
+        }
+
+        return entries;
+    }
+
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
@@ -2039,6 +2091,20 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_memory_audit_log_ts
                 ON memory_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS agent_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                run_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                status TEXT NOT NULL,
+                step_count INTEGER NOT NULL,
+                duration_ms INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_agent_audit_log_ts
+                ON agent_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
 
