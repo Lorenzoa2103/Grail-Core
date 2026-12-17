@@ -17,12 +17,22 @@ public sealed class BackgroundObserverService : IAsyncDisposable
         string triggerSource,
         CancellationToken cancellationToken);
 
+    public delegate Task<(bool WindowsNotified, bool AgentLinkNotified)> PerceptionBusRouter(
+        string title,
+        string summary,
+        ObserverSeverity severity,
+        string triggerSource,
+        bool allowWindows,
+        bool allowAgentLink,
+        CancellationToken cancellationToken);
+
     private readonly ObserverStore _store;
     private readonly IObserverProbe _probe;
     private readonly KillSwitch _killSwitch;
     private readonly SharedKillSwitchState? _sharedKillSwitch;
     private readonly IObserverNotifier? _windowsNotifier;
     private readonly AgentLinkAlertSender? _agentLinkSender;
+    private readonly PerceptionBusRouter? _perceptionBusRouter;
     private readonly IObserverAuditSink? _auditSink;
     private readonly TimeProvider _timeProvider;
     private readonly Lock _scheduleLock = new();
@@ -45,7 +55,8 @@ public sealed class BackgroundObserverService : IAsyncDisposable
         IObserverNotifier? windowsNotifier = null,
         AgentLinkAlertSender? agentLinkSender = null,
         IObserverAuditSink? auditSink = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        PerceptionBusRouter? perceptionBusRouter = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _probe = probe ?? throw new ArgumentNullException(nameof(probe));
@@ -53,6 +64,7 @@ public sealed class BackgroundObserverService : IAsyncDisposable
         _sharedKillSwitch = sharedKillSwitch;
         _windowsNotifier = windowsNotifier;
         _agentLinkSender = agentLinkSender;
+        _perceptionBusRouter = perceptionBusRouter;
         _auditSink = auditSink;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -273,40 +285,62 @@ public sealed class BackgroundObserverService : IAsyncDisposable
 
             if (eval.AlertsToNotify.Count > 0 && !IsKillSwitchActive())
             {
-                bool isError = eval.HighestNotifiedSeverity == ObserverSeverity.Error;
-
-                if (settings.NotifyWindows && _windowsNotifier is not null)
-                {
-                    try
-                    {
-                        _windowsNotifier.ShowNotification(
-                            eval.RedactedNotificationTitle,
-                            eval.RedactedNotificationSummary,
-                            isError);
-                        windowsNotified = true;
-                    }
-                    catch
-                    {
-                        // Local notification failure must not block AgentLink or crash observer.
-                    }
-                }
-
-                if (settings.NotifyAgentLink && _agentLinkSender is not null && !IsKillSwitchActive())
+                if (_perceptionBusRouter is not null)
                 {
                     try
                     {
                         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _killSwitch.Token);
-                        string severityStr = isError ? "error" : "warning";
-                        agentLinkNotified = await _agentLinkSender(
+                        (windowsNotified, agentLinkNotified) = await _perceptionBusRouter(
                             eval.RedactedNotificationTitle,
                             eval.RedactedNotificationSummary,
-                            severityStr,
-                            $"observer_{trigger}",
+                            eval.HighestNotifiedSeverity ?? ObserverSeverity.Warning,
+                            trigger,
+                            settings.NotifyWindows,
+                            settings.NotifyAgentLink,
                             linkedCts.Token).ConfigureAwait(false);
                     }
                     catch
                     {
-                        // AgentLink failure is already handled/audited by AgentLinkBridgeService.
+                        // Bus routing failure must never crash observer.
+                    }
+                }
+                else
+                {
+                    bool isError = eval.HighestNotifiedSeverity == ObserverSeverity.Error;
+
+                    if (settings.NotifyWindows && _windowsNotifier is not null)
+                    {
+                        try
+                        {
+                            _windowsNotifier.ShowNotification(
+                                eval.RedactedNotificationTitle,
+                                eval.RedactedNotificationSummary,
+                                isError);
+                            windowsNotified = true;
+                        }
+                        catch
+                        {
+                            // Local notification failure must not block AgentLink or crash observer.
+                        }
+                    }
+
+                    if (settings.NotifyAgentLink && _agentLinkSender is not null && !IsKillSwitchActive())
+                    {
+                        try
+                        {
+                            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _killSwitch.Token);
+                            string severityStr = isError ? "error" : "warning";
+                            agentLinkNotified = await _agentLinkSender(
+                                eval.RedactedNotificationTitle,
+                                eval.RedactedNotificationSummary,
+                                severityStr,
+                                $"observer_{trigger}",
+                                linkedCts.Token).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            // AgentLink failure is already handled/audited by AgentLinkBridgeService.
+                        }
                     }
                 }
             }

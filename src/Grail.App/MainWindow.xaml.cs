@@ -24,10 +24,12 @@ using Grail.Core.FileNavigation;
 using Grail.Core.Files;
 using Grail.Core.Gemini;
 using Grail.Core.Groq;
+using Grail.Core.Integrations;
 using Grail.Core.Maintenance;
 using Grail.Core.Mcp;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
+using Grail.Core.Perception;
 using Grail.Core.Policy;
 using Grail.Core.Power;
 using Grail.Core.Presence;
@@ -46,6 +48,7 @@ using Grail.Tools.Actions;
 using Grail.Tools.Audio;
 using Grail.Tools.Maintenance;
 using Grail.Tools.Observer;
+using Grail.Tools.Perception;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Security;
@@ -77,6 +80,7 @@ public partial class MainWindow : FluentWindow
     private readonly EncryptedReportSyncService _syncService;
     private readonly PeriodicReportBackupScheduler _backupScheduler;
     private readonly BackgroundObserverService _observerService;
+    private readonly PerceptionService _perceptionService;
     private readonly AntigravityCliService _antigravityCliService;
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
@@ -267,6 +271,43 @@ public partial class MainWindow : FluentWindow
         _skillService.EnsureBuiltInSkills();
         _mcpClientService = new McpClientService(new McpClientConfigStore(), killSwitch, _sharedKillSwitch, auditSink: chatStore);
 
+        _presenceStore = new PresenceConfigStore();
+
+        _trayIcon = new TrayIconController(
+            onToggleWindow: () => Dispatcher.Invoke(ToggleWindowVisibility),
+            onToggleKillSwitch: () => Dispatcher.Invoke(ToggleKillSwitch),
+            onExit: () => Dispatcher.Invoke(ExitApplication),
+            onToggleWidget: () => Dispatcher.Invoke(ToggleFloatingWidget),
+            onRunObserverNow: () => _ = _observerService!.RunCheckOnceAsync("tray", forceIfDisabled: true),
+            onOpenObserverSettings: () => Dispatcher.Invoke(() =>
+            {
+                ShowMainWindow();
+                OpenGuidedSettingsStep("observer");
+            }));
+
+        var trayNotifier = new TrayObserverNotifier(this, _trayIcon);
+        _perceptionService = new PerceptionService(
+            new PerceptionStore(),
+            new WindowsPerceptionProbe(new NullCalendarProvider()),
+            killSwitch,
+            sharedKillSwitch: _sharedKillSwitch,
+            allowedFoldersProvider: () => _fileNavigationService.GetSettings().AllowedFolders,
+            windowsNotifier: trayNotifier,
+            agentLinkSender: async (title, summary, kind, severity, triggerSource, ct) =>
+            {
+                AgentLinkOperationResult res = await _agentLinkService.SendRedactedReportSummaryAsync(
+                    title: title,
+                    summary: summary,
+                    kind: kind,
+                    severity: severity,
+                    triggerSource: triggerSource,
+                    cancellationToken: ct).ConfigureAwait(false);
+                return res.IsSuccess;
+            },
+            auditSink: chatStore,
+            extraSecretsProvider: CollectActiveLocalSecrets,
+            observerSummaryProvider: () => _observerService?.GetState().LastSummary);
+
         _chatService = new ChatService(
             _keyStore,
             geminiClient,
@@ -283,28 +324,15 @@ public partial class MainWindow : FluentWindow
             sharedKillSwitch: _sharedKillSwitch,
             maintenanceService: maintenanceService,
             skillService: _skillService,
-            mcpClientService: _mcpClientService);
-
-        _presenceStore = new PresenceConfigStore();
-
-        _trayIcon = new TrayIconController(
-            onToggleWindow: () => Dispatcher.Invoke(ToggleWindowVisibility),
-            onToggleKillSwitch: () => Dispatcher.Invoke(ToggleKillSwitch),
-            onExit: () => Dispatcher.Invoke(ExitApplication),
-            onToggleWidget: () => Dispatcher.Invoke(ToggleFloatingWidget),
-            onRunObserverNow: () => _ = _observerService!.RunCheckOnceAsync("tray", forceIfDisabled: true),
-            onOpenObserverSettings: () => Dispatcher.Invoke(() =>
-            {
-                ShowMainWindow();
-                OpenGuidedSettingsStep("observer");
-            }));
+            mcpClientService: _mcpClientService,
+            perceptionService: _perceptionService);
 
         _observerService = new BackgroundObserverService(
             new ObserverStore(),
             new WindowsObserverProbe(),
             killSwitch,
             sharedKillSwitch: _sharedKillSwitch,
-            windowsNotifier: new TrayObserverNotifier(this, _trayIcon),
+            windowsNotifier: trayNotifier,
             agentLinkSender: async (title, summary, severity, triggerSource, ct) =>
             {
                 AgentLinkOperationResult res = await _agentLinkService.SendRedactedReportSummaryAsync(
@@ -316,7 +344,8 @@ public partial class MainWindow : FluentWindow
                     cancellationToken: ct).ConfigureAwait(false);
                 return res.IsSuccess;
             },
-            auditSink: chatStore);
+            auditSink: chatStore,
+            perceptionBusRouter: _perceptionService.PublishObserverAlertAsync);
 
         _voiceService = new VoiceSessionService(
             _keyStore,
@@ -414,7 +443,8 @@ public partial class MainWindow : FluentWindow
             _brainConfigStore,
             _memoryService,
             _skillService,
-            _mcpClientService);
+            _mcpClientService,
+            _perceptionService);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             ApplyPresenceSettings();
@@ -435,6 +465,7 @@ public partial class MainWindow : FluentWindow
         _agentLinkService.StartAutoPolling();
         _backupScheduler.RefreshSchedule();
         _observerService.Start(runInitialCheck: true, initialDelay: TimeSpan.FromSeconds(5));
+        _perceptionService.Start();
         _onlineHealthTimer.Start();
         _ = _powerService.NotifyResumedIfWasSleepingAsync();
 
@@ -508,6 +539,7 @@ public partial class MainWindow : FluentWindow
         _trayIcon.Dispose();
 
         DisposeAsyncBestEffort(_observerService, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_perceptionService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));

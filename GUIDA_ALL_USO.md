@@ -623,3 +623,36 @@ Trovi tutta la gestione in **Impostazioni → 11. Skill, MCP e subagenti** (anch
 - Nella **timeline** (sia in Grail Chat che nella mini-chat) compare una card per ogni subagente con stato e pulsante **Ferma** per interromperne solo uno senza bloccare gli altri.
 - I subagenti **non possono creare altri subagenti** e passano dalle stesse conferme di sicurezza. Al termine l'agente principale raccoglie e verifica tutti i risultati prima di risponderti.
 - Le modifiche ai file fatte da un subagente rientrano nello stesso **Annulla ultima azione** del lavoro principale.
+
+---
+
+## 12. Percezione locale, budget notifiche, briefing e promemoria (Task 36)
+
+Da questa versione Grail può accorgersi di ciò che succede sul PC e avvisarti **solo quando conta**, senza mai disturbarti o leggere i tuoi contenuti privati.
+
+Trovi tutta la gestione in **Impostazioni → 12. Percezione e avvisi** (anche dal menu rapido in basso a sinistra).
+
+### Sorgenti di percezione (tutte spente di default)
+Grail raccoglie **solo metadati e numeri riassuntivi** — mai contenuti di file, email, titoli di finestra o immagini dello schermo. Ogni sorgente si attiva singolarmente:
+- **Finestra attiva**: legge solo il nome del programma in primo piano (es. `msedge`, `devenv`), mai il titolo della finestra o i testi.
+- **Repository Git autorizzati**: controlla ramo attivo e numero di file modificati nelle sole cartelle autorizzate, mai contenuti o diff.
+- **Risorse del PC**: controlla percentuale RAM, spazio libero sui dischi fissi e ore di accensione.
+- **Calendario imminente (predisposto)**: pronto per una futura versione; ora non chiede né salva alcuna credenziale.
+- **Cartelle che si riempiono**: misura la dimensione totale delle cartelle autorizzate per segnalare crescite rapide, mai nomi o contenuti dei file.
+- **Batteria ed energia**: controlla percentuale batteria, alimentatore collegato e risparmio energetico.
+
+Prima di attivarle puoi premere **Aggiorna anteprima** nella sezione **Cosa vedrebbe Grail ora**: fa una lettura di prova al volo senza salvare eventi né inviare notifiche.
+
+### Budget notifiche e ore silenziose
+- **Tetto giornaliero**: limita il numero massimo di notifiche al giorno (default 12) e si azzera a mezzanotte.
+- **Ore silenziose**: di default dalle **22:00 alle 08:00**; gli avvisi normali e alti vengono messi in coda e consegnati al termine (gli avvisi critici possono comunque passare se l'opzione è attiva).
+- **Raggruppamento e zero doppioni**: gli avvisi meno urgenti vengono raggruppati in un solo messaggio entro la finestra configurata e lo stesso avviso non viene ripetuto.
+- Anche l'**Osservatore PC** (Task 30B) passa da questo stesso meccanismo, mantenendo il suo blocco anti-spam esistente.
+
+### Briefing mattutino e promemoria locali
+- **Promemoria in chat**: scrivi in Grail Chat frasi come *"ricordami tra 30 minuti di chiamare Mario"* o *"ricordami domani alle 9 di inviare il documento"*. Grail salva il promemoria in locale senza chiamare l'AI e rifiuta automaticamente password o dati sensibili. (A differenza di *"ricordati..."*, che salva un fatto nella memoria a lungo termine.)
+- **Briefing mattutino**: disattivato di default; puoi scegliere l'orario o generarlo subito con **Genera briefing ora**.
+- **Invio ad Adolf (WhatsApp via AgentLink)**: sia gli avvisi di percezione che il briefing partono **spenti** verso AgentLink e vengono inviati solo se attivi esplicitamente il relativo interruttore.
+
+### Esportazione e cancellazione dati
+- Puoi esportare in qualsiasi momento i metadati salvati in formato JSON oppure cancellare lo storico degli eventi di percezione tenendo premuto **Cancella dati percezione** (i promemoria e le impostazioni restano).

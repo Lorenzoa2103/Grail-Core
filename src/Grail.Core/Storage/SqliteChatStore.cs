@@ -6,6 +6,7 @@ using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Memory;
 using Grail.Core.Observer;
+using Grail.Core.Perception;
 using Grail.Core.Power;
 using Grail.Core.Gemini;
 using Grail.Core.Security;
@@ -156,7 +157,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink
 {
     private readonly string _connectionString;
 
@@ -1712,6 +1713,64 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         return entries;
     }
 
+    public void RecordPerceptionAudit(
+        string operation,
+        string source,
+        string decision,
+        int itemCount,
+        bool windowsNotified,
+        bool agentLinkNotified,
+        string summary)
+    {
+        string safeSummary = ToolOutputSanitizer.Sanitize(summary, activeApiKey: null, maxChars: 180).Text;
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO perception_audit_log (timestamp_utc, operation, source, decision, item_count, windows_notified, agentlink_notified, summary)
+            VALUES ($ts, $op, $src, $dec, $cnt, $win, $al, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$op", string.IsNullOrWhiteSpace(operation) ? "event" : operation.Trim());
+        cmd.Parameters.AddWithValue("$src", string.IsNullOrWhiteSpace(source) ? "unknown" : source.Trim());
+        cmd.Parameters.AddWithValue("$dec", string.IsNullOrWhiteSpace(decision) ? "unknown" : decision.Trim());
+        cmd.Parameters.AddWithValue("$cnt", Math.Max(0, itemCount));
+        cmd.Parameters.AddWithValue("$win", windowsNotified ? 1 : 0);
+        cmd.Parameters.AddWithValue("$al", agentLinkNotified ? 1 : 0);
+        cmd.Parameters.AddWithValue("$summary", safeSummary);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<PerceptionAuditEntry> GetRecentPerceptionAuditEntries(int limit = 20)
+    {
+        var entries = new List<PerceptionAuditEntry>();
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, source, decision, item_count, windows_notified, agentlink_notified, summary
+            FROM perception_audit_log
+            ORDER BY id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new PerceptionAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                Source: reader.GetString(3),
+                Decision: reader.GetString(4),
+                ItemCount: reader.GetInt32(5),
+                WindowsNotified: reader.GetInt32(6) != 0,
+                AgentLinkNotified: reader.GetInt32(7) != 0,
+                Summary: reader.GetString(8)));
+        }
+
+        return entries;
+    }
+
     public void RecordAgentAudit(string runId, string eventType, string status, int stepCount, long durationMs, string summary)
     {
         string safeRunId = string.IsNullOrWhiteSpace(runId) ? "none" : runId.Trim();
@@ -2105,6 +2164,21 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_agent_audit_log_ts
                 ON agent_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS perception_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                source TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                item_count INTEGER NOT NULL,
+                windows_notified INTEGER NOT NULL,
+                agentlink_notified INTEGER NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_perception_audit_log_ts
+                ON perception_audit_log(timestamp_utc DESC, id DESC);
             """;
         cmd.ExecuteNonQuery();
 
