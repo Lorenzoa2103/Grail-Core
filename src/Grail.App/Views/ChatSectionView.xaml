@@ -97,8 +97,17 @@
                                Appearance="Secondary"
                                Icon="{ui:SymbolIcon Mic20}"
                                Padding="10,5"
-                               ToolTip="Attiva o ferma la conversazione vocale (Gemini Live). Il microfono si accende solo quando premi questo pulsante."
+                               Margin="0,0,6,0"
+                               ToolTip="Avvia o ferma la voicechat locale (scorciatoia: Ctrl+Alt+V)."
                                Click="VoiceToggle_Click" />
+                    <ui:Button x:Name="VoiceChatModeButton"
+                               Content="Solo testo"
+                               Appearance="Secondary"
+                               Icon="{ui:SymbolIcon SpeakerMute20}"
+                               Padding="9,5"
+                               FontSize="11.5"
+                               ToolTip="Cambia modalità risposta: Voce + testo oppure Solo testo."
+                               Click="VoiceChatModeToggle_Click" />
                 </WrapPanel>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -302,12 +311,32 @@
                 <controls:SkeletonPlaceholder x:Name="ChatResponseSkeleton"
                                               Caption="Grail sta preparando la risposta..."
                                               Visibility="Collapsed" />
+
+                <Border x:Name="VoiceTranscriptBanner"
+                        Visibility="Collapsed"
+                        CornerRadius="8"
+                        Padding="10,6"
+                        Margin="0,6,0,0"
+                        Background="#1E0EA5E9"
+                        BorderBrush="#550EA5E9"
+                        BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Mic20" FontSize="14" Foreground="#0284C7" Margin="0,0,6,0" />
+                        <TextBlock x:Name="VoiceTranscriptText"
+                                   FontSize="12"
+                                   FontStyle="Italic"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
 
             <!-- Barra invio messaggio -->
             <Grid Grid.Row="4" Margin="0,10,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="MessageInputBox"
@@ -320,8 +349,29 @@
                          VerticalScrollBarVisibility="Auto"
                          ToolTip="Scrivi una domanda o una richiesta per Grail Chat. Premi Invio per inviare, Shift+Invio per andare a capo."
                          PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
-                <ui:Button x:Name="SendButton"
+                <ui:Button x:Name="ChatMicButton"
                            Grid.Column="1"
+                           Appearance="Secondary"
+                           Icon="{ui:SymbolIcon Mic20}"
+                           Margin="8,0,0,0"
+                           MinWidth="46"
+                           MinHeight="46"
+                           Padding="0"
+                           ToolTip="Avvia o ferma la voicechat (Ctrl+Alt+V)."
+                           Click="VoiceToggle_Click" />
+                <ui:Button x:Name="ChatMuteButton"
+                           Grid.Column="2"
+                           Appearance="Secondary"
+                           Icon="{ui:SymbolIcon MicOff20}"
+                           Visibility="Collapsed"
+                           Margin="6,0,0,0"
+                           MinWidth="42"
+                           MinHeight="46"
+                           Padding="0"
+                           ToolTip="Muta o riattiva il microfono."
+                           Click="VoiceMute_Click" />
+                <ui:Button x:Name="SendButton"
+                           Grid.Column="3"
                            Content="Invia"
                            Appearance="Primary"
                            Icon="{ui:SymbolIcon Send20}"

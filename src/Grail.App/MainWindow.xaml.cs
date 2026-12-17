@@ -59,6 +59,7 @@ using Grail.Tools.Web;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
 using Grail.Tools.UiAutomation;
+using Grail.Tools.Voice;
 
 namespace Grail.App;
 
@@ -77,6 +78,7 @@ public partial class MainWindow : FluentWindow
     private readonly McpClientService _mcpClientService;
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
+    private readonly VoiceReadyCoordinator _voiceReadyCoordinator;
     private readonly SystemSnapshotService _snapshotService;
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
@@ -295,9 +297,10 @@ public partial class MainWindow : FluentWindow
             {
                 ShowMainWindow();
                 OpenGuidedSettingsStep("observer");
-            }));
+            }),
+            onToggleVoice: () => Dispatcher.Invoke(() => _voiceReadyCoordinator?.ToggleVoiceChat()));
 
-        var trayNotifier = new TrayObserverNotifier(this, _trayIcon);
+        var trayNotifier = new TrayObserverNotifier(this, _trayIcon, () => _voiceReadyCoordinator);
         _perceptionService = new PerceptionService(
             new PerceptionStore(),
             new WindowsPerceptionProbe(new NullCalendarProvider()),
@@ -367,11 +370,40 @@ public partial class MainWindow : FluentWindow
             toolRegistry,
             new WindowsMicrophoneInput(),
             new WindowsPcmAudioOutput());
+
+        var voiceReadyStore = new VoiceReadyConfigStore();
+        VoiceReadySettings initialVoiceSettings = voiceReadyStore.Load();
+        var wakeEngine = new CompositeWakeWordEngine(
+            [
+                new OpenWakeWordProcessEngine(initialVoiceSettings.OpenWakeWordPythonPath, initialVoiceSettings.OpenWakeWordModelPath),
+                new WindowsSapiWakeWordEngine(initialVoiceSettings.WakeWordPhrase)
+            ],
+            initialVoiceSettings.PreferredEngine);
+        _voiceReadyCoordinator = new VoiceReadyCoordinator(
+            voiceReadyStore,
+            new WindowsMicrophoneInput(),
+            wakeEngine,
+            new WindowsSapiTranscriber(),
+            new WindowsSapiTextToSpeech(),
+            killSwitch,
+            commandExecutor: (transcript, ct) => Dispatcher.InvokeAsync(() => ChatView.SendVoiceCommandAsync(transcript, ct)).Task.Unwrap(),
+            sharedKillSwitch: _sharedKillSwitch,
+            auditSink: chatStore,
+            isWindowClosedOrHidden: () => Dispatcher.Invoke(() => !IsVisible || WindowState == WindowState.Minimized),
+            toastNotifier: (title, message, isError) => Dispatcher.BeginInvoke(() => _trayIcon.ShowBalloonNotification(title, message, isError)));
+
+        _voiceReadyCoordinator.StateChanged += (_, snapshot) =>
+            Dispatcher.BeginInvoke(() => ApplyVoiceReadySnapshot(snapshot));
+        _voiceReadyCoordinator.TranscriptReady += (_, transcript) =>
+            Dispatcher.BeginInvoke(() => ChatView.ShowVoiceTranscriptPreview(transcript));
+
         _voiceService.StateChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() =>
             {
+                bool liveActive = snapshot.State is VoiceSessionState.Connecting or VoiceSessionState.Listening;
+                _voiceReadyCoordinator.SetPausedForExternalLiveSession(liveActive);
                 ChatView.UpdateVoiceVisuals(snapshot);
-                _trayIcon.UpdateMicrophoneState(snapshot.IsMicrophoneActive);
+                _trayIcon.UpdateMicrophoneState(snapshot.IsMicrophoneActive || _voiceReadyCoordinator.CurrentSnapshot.IsMicrophoneHardwareActive);
             });
 
         _onlineEndpointsStore = new OnlineEndpointsConfigStore();
@@ -388,16 +420,22 @@ public partial class MainWindow : FluentWindow
 
         _hotkeyManager.ToggleWindowRequested += (_, _) => Dispatcher.Invoke(ToggleWindowVisibility);
         _hotkeyManager.KillSwitchRequested += (_, _) => Dispatcher.Invoke(ToggleKillSwitch);
+        _hotkeyManager.ToggleVoiceRequested += (_, _) => Dispatcher.Invoke(() => _voiceReadyCoordinator.ToggleVoiceChat());
 
         // Collega gli eventi della Topbar e dei controlli di sezione
         TopStatusBar.KillSwitchToggleRequested += (_, _) => ToggleKillSwitch();
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
         TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
+        TopStatusBar.VoiceSettingsRequested += (_, _) => OpenGuidedSettingsStep("voice");
 
         ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService, _brainConfigStore);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.ConversationChanged += (_, _) => _floatingWidget?.RefreshIfExpanded();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        ChatView.VoiceToggleRequested += (_, _) => _voiceReadyCoordinator.ToggleVoiceChat();
+        ChatView.VoiceMuteRequested += (_, _) => _voiceReadyCoordinator.ToggleMute();
+        ChatView.VoiceChatModeToggleRequested += (_, _) => _voiceReadyCoordinator.SetVoiceChatMode(!_voiceReadyCoordinator.Settings.VoiceChatModeEnabled);
+        ChatView.AssistantReplyReceived += (_, reply) => _ = _voiceReadyCoordinator.HandleChatReplyAsync(reply);
 
         GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler);
         GitHubSyncView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
@@ -493,7 +531,9 @@ public partial class MainWindow : FluentWindow
             _skillService,
             _mcpClientService,
             _perceptionService,
-            _safeAutonomyService);
+            _safeAutonomyService,
+            _voiceReadyCoordinator,
+            _voiceService);
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
@@ -539,15 +579,21 @@ public partial class MainWindow : FluentWindow
             SelectSection("chat");
         };
         _floatingWidget.HideWidgetRequested += (_, _) => SetFloatingWidgetEnabled(false);
+        _floatingWidget.VoiceToggleRequested += (_, _) => _voiceReadyCoordinator.ToggleVoiceChat();
         _floatingWidget.TurnCompleted += (_, turn) =>
         {
             ChatView.AppendExternalTurn(turn);
             RefreshAllStatusesAndViews();
+            if (turn.AssistantMessage is not null && !string.IsNullOrWhiteSpace(turn.AssistantMessage.Content))
+            {
+                _ = _voiceReadyCoordinator.HandleChatReplyAsync(turn.AssistantMessage.Content);
+            }
         };
 
         UpdateKillSwitchVisuals();
         ApplyPresenceSettings();
         RefreshAllTopBarStatuses();
+        ApplyVoiceReadySnapshot(_voiceReadyCoordinator.InitializeIfEnabled());
         _ = CheckOnlineBackendHealthAsync();
     }
 
@@ -559,12 +605,13 @@ public partial class MainWindow : FluentWindow
         _hwndSource?.AddHook(WndProcHook);
 
         HotkeyRegistrationSummary reg = _hotkeyManager.Register(handle);
-        if (!reg.ToggleWindowRegistered || !reg.KillSwitchRegistered)
+        if (!reg.ToggleWindowRegistered || !reg.KillSwitchRegistered || !reg.ToggleVoiceRegistered)
         {
             WindowsSettingsView.SetHotkeysInfo(
                 $"Scorciatoie globali parziali (in conflitto con un'altra app): " +
                 $"Apri/Nascondi={(reg.ToggleWindowRegistered ? "OK" : "occupata")}, " +
-                $"Stop emergenza={(reg.KillSwitchRegistered ? "OK" : "occupata")}.");
+                $"Stop emergenza={(reg.KillSwitchRegistered ? "OK" : "occupata")}, " +
+                $"Voce={(reg.ToggleVoiceRegistered ? "OK" : "occupata")}.");
         }
     }
 
@@ -591,6 +638,7 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_observerService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_perceptionService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_voiceReadyCoordinator, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
@@ -1077,8 +1125,8 @@ public partial class MainWindow : FluentWindow
             McpConnectedServers: mcpStatuses.Count(s => s.IsConnected),
             McpAllowlistCount: mcpCfg.SafeAllowedCommands.Count,
             VoiceSupported: OperatingSystem.IsWindows(),
-            VoiceReady: hasGemini && OperatingSystem.IsWindows(),
-            VoiceStatusNote: hasGemini ? "Pronta" : "Inserisci la chiave Gemini per usare la voce.",
+            VoiceReady: OperatingSystem.IsWindows() && (hasGemini || _voiceReadyCoordinator.GetTranscriberStatus().IsAvailable),
+            VoiceStatusNote: _voiceReadyCoordinator.CurrentSnapshot.StatusMessage,
             AuthorizedFoldersCount: folders.Count,
             MissingAuthorizedFoldersCount: folders.Count(f => !f.ExistsOnDisk),
             WritableFoldersCount: folders.Count(f => f.Level != FolderAccessLevel.ReadOnly),
@@ -1484,9 +1532,34 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private sealed class TrayObserverNotifier(Window owner, TrayIconController trayIcon) : IObserverNotifier
+    private void ApplyVoiceReadySnapshot(VoiceReadySnapshot snapshot)
     {
-        public void ShowNotification(string title, string message, bool isError) =>
+        TopStatusBar.SetVoiceReadyState(snapshot);
+        ChatView.UpdateVoiceReadyVisuals(snapshot);
+        _floatingWidget?.UpdateVoiceReadyVisuals(snapshot);
+        GuidedSettingsView.UpdateVoiceReadySnapshot(snapshot);
+        bool isVoiceActive = snapshot.State is VoiceReadyState.CommandListening or VoiceReadyState.Processing or VoiceReadyState.Speaking;
+        _trayIcon.UpdateVoiceReadyState(
+            snapshot.IsMicrophoneHardwareActive || _voiceService.IsMicrophoneActive,
+            isVoiceActive,
+            snapshot.BadgeText);
+    }
+
+    private sealed class TrayObserverNotifier(
+        Window owner,
+        TrayIconController trayIcon,
+        Func<VoiceReadyCoordinator?> coordinatorProvider) : IObserverNotifier
+    {
+        public void ShowNotification(string title, string message, bool isError)
+        {
+            VoiceReadyCoordinator? coordinator = coordinatorProvider();
+            if (coordinator is not null)
+            {
+                _ = coordinator.RouteNotificationAsync(title, message, isBackgroundActivity: true, isError: isError);
+                return;
+            }
+
             owner.Dispatcher.Invoke(() => trayIcon.ShowBalloonNotification(title, message, isError));
+        }
     }
 }

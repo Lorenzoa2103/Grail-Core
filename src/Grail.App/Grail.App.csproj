@@ -12,6 +12,9 @@
   <ItemGroup>
     <Resource Include="Assets\grail.ico" />
     <Resource Include="Assets\grail-icon.png" />
+    <Content Include="Assets\openwakeword_worker.py">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

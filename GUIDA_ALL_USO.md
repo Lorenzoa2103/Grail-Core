@@ -697,3 +697,31 @@ In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza 
 ### Autodiagnosi e riparazione guidata
 - Premi **Controlla ora** per verificare 7 aree: **Chiavi AI** (solo se presenti, senza mai mostrarle), **Backend online**, **Dashboard web**, **Collegamenti MCP**, **Voce**, **Permessi e cartelle** e **Spazio su disco**.
 - Per ogni area che richiede attenzione compare un pulsante **Ripara** con i passi guidati uno per uno e il salto diretto alla scheda giusta. Grail non esegue mai riparazioni silenziose rischiose.
+
+## 14. Voce sempre pronta ("Hey Grail") (Task 38)
+
+Puoi parlare con Grail senza aprire prima la finestra e senza inviare audio su internet finché non lo chiami. Tutto si configura in **Impostazioni → 14. Voce sempre pronta** (oppure dalla voce **13. Voce sempre pronta** nel menu rapido dell'ingranaggio).
+
+### Parola d'attivazione "Hey Grail" (locale e spenta di default)
+- **Opt-in spento di default**: Grail non accende mai il microfono finché non attivi tu l'interruttore **Ascolta sempre "Hey Grail" in locale** o premi il microfono.
+- **Motori gratuiti sul PC**: in modalità **Automatico** Grail usa **openWakeWord** (Apache-2.0, se installato in Python con `pip install openwakeword`) e, se non presente, passa automaticamente a **Windows SAPI** offline integrato in Windows.
+- **Badge sempre visibile**: quando il microfono è attivo (anche solo in attesa di *"Hey Grail"*), vedi sempre il badge nella barra in alto dell'app, nella tray di Windows e un piccolo pallino sull'orbe volante.
+- **Sensibilità e silenzio**: puoi regolare la **sensibilità** (10%–95%) e il **timeout di silenzio** (2–20 secondi, default 6s). Se dopo *"Hey Grail"* non dici nulla, Grail chiude l'ascolto in modo pulito.
+- **Stop immediato**: lo **Stop di emergenza** (`Ctrl+Alt+K`) taglia subito microfono e audio in uscita.
+
+### Microfono in Grail Chat e mini-chat widget
+- Trovi il pulsante **microfono** sia nella barra di invio di **Grail Chat** (accanto a *Invia*) sia nella **mini-chat** dell'orbe volante.
+- **Scorciatoia globale**: premi **`Ctrl+Alt+V`** da qualsiasi programma per avviare o fermare la voicechat.
+- Stati chiari: **Microfono spento**, **MICROFONO ATTIVO · Hey Grail** (in attesa locale), **IN ASCOLTO** (sta registrando il comando), **ELABORAZIONE** (trascrizione e risposta), **STA PARLANDO**, **MUTO** (pulsante dedicato quando attivo).
+- Quando parli, Grail mostra la **trascrizione** del comando sopra la casella di testo e lo esegue nello stesso loop agente della chat, con le **stesse regole e conferme**.
+
+### Modalità voicechat e notifiche senza doppioni
+- **Voicechat attiva (`Voce + testo`)**: Grail risponde sia a voce (sintesi vocale offline Windows, es. *Microsoft Elsa Desktop*) sia per iscritto.
+- **Voicechat disattiva (`Solo testo`)**: Grail risponde solo per iscritto.
+- **Notifiche**: le notifiche vocali partono **solo** per attività in background o quando la finestra di Grail è chiusa/ridotta a icona, e **non vengono mai duplicate** con il popup Windows per lo stesso evento (o voce, o notifica).
+- Per chi vuole l'audio diretto con **Gemini Live** (Task 8), il pulsante dedicato resta disponibile nella scheda **14. Voce sempre pronta** (con pausa automatica del wake word locale durante la sessione).
+
+### Privacy: cosa resta sul tuo PC
+- Il rilevamento di *"Hey Grail"* e la trascrizione del comando avvengono **solo sul tuo PC**: nessun audio viene inviato fuori prima della wake word.
+- **Nessuna registrazione audio viene salvata** su disco (il buffer in memoria viene azzerato subito dopo l'uso).
+- Il registro salva **solo metadati** (data/ora, motore, stato, durata, punteggio): mai audio, mai parole dette, mai segreti.

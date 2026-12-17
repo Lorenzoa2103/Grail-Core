@@ -79,7 +79,9 @@ public partial class GuidedSettingsSectionView : UserControl
         SkillService? skillService = null,
         McpClientService? mcpClientService = null,
         PerceptionService? perceptionService = null,
-        SafeAutonomyService? safeAutonomyService = null)
+        SafeAutonomyService? safeAutonomyService = null,
+        Grail.Core.Voice.VoiceReadyCoordinator? voiceReadyCoordinator = null,
+        Grail.Core.Voice.VoiceSessionService? liveVoiceService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -105,6 +107,8 @@ public partial class GuidedSettingsSectionView : UserControl
         SkillsAndMcpPanel.Initialize(skillService, mcpClientService, chatService);
         PerceptionPanel.Initialize(perceptionService);
         SafeAutonomyPanel.Initialize(safeAutonomyService);
+        VoiceReadyPanel.Initialize(voiceReadyCoordinator, liveVoiceService);
+        VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.OpenSettingsStepRequested += (_, step) =>
         {
@@ -136,6 +140,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "skills" or "mcp" or "subagents" => SkillsMcpTab,
             "perception" or "briefing" or "reminders" => PerceptionTab,
             "autonomy" or "diagnostics" or "leases" or "away" => AutonomyTab,
+            "voice" or "voce" or "wake" or "mic" => VoiceReadyTab,
             _ => GeminiTab
         };
     }
@@ -153,9 +158,13 @@ public partial class GuidedSettingsSectionView : UserControl
         }
     }
 
+    public void UpdateVoiceReadySnapshot(Grail.Core.Voice.VoiceReadySnapshot snapshot) =>
+        VoiceReadyPanel.UpdateSnapshot(snapshot);
+
     public void RefreshAllFields(bool prefillDetectedValues = false)
     {
         SafeAutonomyPanel.RefreshUi();
+        VoiceReadyPanel.RefreshUi();
         if (_groqKeyStore is not null)
         {
             FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);

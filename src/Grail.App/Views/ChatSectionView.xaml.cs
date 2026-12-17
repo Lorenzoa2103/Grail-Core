@@ -35,6 +35,10 @@ public partial class ChatSectionView : UserControl
     public event EventHandler? StatusChanged;
     public event EventHandler? ConversationChanged;
     public event EventHandler<string>? OpenGuidedSettingsRequested;
+    public event EventHandler? VoiceToggleRequested;
+    public event EventHandler? VoiceMuteRequested;
+    public event EventHandler? VoiceChatModeToggleRequested;
+    public event EventHandler<string>? AssistantReplyReceived;
 
     public string ActiveConversationId => _activeConversationId;
 
@@ -286,6 +290,117 @@ public partial class ChatSectionView : UserControl
         MessageInputBox.IsEnabled = allow;
         TestConnectionButton.IsEnabled = allow;
         VoiceToggleButton.IsEnabled = _chatService is null || !_chatService.KillSwitch.IsEngaged;
+        ChatMicButton.IsEnabled = VoiceToggleButton.IsEnabled;
+        ChatMuteButton.IsEnabled = VoiceToggleButton.IsEnabled;
+    }
+
+    public void UpdateVoiceReadyVisuals(VoiceReadySnapshot snapshot)
+    {
+        bool killBlocked = snapshot.State == VoiceReadyState.BlockedByKillSwitch;
+        VoiceToggleButton.IsEnabled = !killBlocked;
+        ChatMicButton.IsEnabled = !killBlocked;
+        ChatMuteButton.IsEnabled = !killBlocked;
+
+        MicIndicatorText.Text = snapshot.BadgeText;
+        switch (snapshot.State)
+        {
+            case VoiceReadyState.CommandListening:
+                MicIndicatorBorder.Background = UiStatusPalette.RedBg;
+                MicIndicatorBorder.BorderBrush = UiStatusPalette.RedBorder;
+                MicIndicatorDot.Fill = UiStatusPalette.RedDot;
+                MicIndicatorText.Foreground = UiStatusPalette.RedText;
+                VoiceToggleButton.Content = "Ferma voce";
+                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Danger;
+                ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Stop20);
+                ChatMicButton.ToolTip = "In ascolto — clicca per fermare (Ctrl+Alt+V)";
+                break;
+            case VoiceReadyState.Speaking:
+                MicIndicatorBorder.Background = UiStatusPalette.GreenBg;
+                MicIndicatorBorder.BorderBrush = UiStatusPalette.GreenBorder;
+                MicIndicatorDot.Fill = UiStatusPalette.GreenDot;
+                MicIndicatorText.Foreground = UiStatusPalette.GreenText;
+                VoiceToggleButton.Content = "Ferma voce";
+                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Speaker220);
+                ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Success;
+                ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Speaker220);
+                ChatMicButton.ToolTip = "Sta parlando — clicca per fermare (Ctrl+Alt+V)";
+                break;
+            case VoiceReadyState.WakeListening:
+            case VoiceReadyState.Processing:
+                MicIndicatorBorder.Background = UiStatusPalette.AmberBg;
+                MicIndicatorBorder.BorderBrush = UiStatusPalette.AmberBorder;
+                MicIndicatorDot.Fill = UiStatusPalette.AmberDot;
+                MicIndicatorText.Foreground = UiStatusPalette.AmberText;
+                VoiceToggleButton.Content = snapshot.State == VoiceReadyState.Processing ? "Ferma voce" : "Parla ora";
+                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Caution;
+                ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                ChatMicButton.ToolTip = $"{snapshot.StatusMessage} (Ctrl+Alt+V)";
+                break;
+            case VoiceReadyState.Muted:
+                MicIndicatorBorder.Background = UiStatusPalette.GrayBg;
+                MicIndicatorBorder.BorderBrush = UiStatusPalette.GrayBorder;
+                MicIndicatorDot.Fill = UiStatusPalette.GrayDot;
+                MicIndicatorText.Foreground = UiStatusPalette.GrayText;
+                VoiceToggleButton.Content = "Avvia voce";
+                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.MicOff20);
+                ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+                ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.MicOff20);
+                ChatMicButton.ToolTip = "Microfono in muto — clicca per riattivare (Ctrl+Alt+V)";
+                break;
+            default:
+                MicIndicatorBorder.Background = UiStatusPalette.GrayBg;
+                MicIndicatorBorder.BorderBrush = UiStatusPalette.GrayBorder;
+                MicIndicatorDot.Fill = UiStatusPalette.GrayDot;
+                MicIndicatorText.Foreground = UiStatusPalette.GrayText;
+                VoiceToggleButton.Content = "Avvia voce";
+                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+                ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
+                ChatMicButton.ToolTip = "Avvia voicechat locale (Ctrl+Alt+V)";
+                break;
+        }
+
+        ChatMuteButton.Visibility = snapshot.IsMicrophoneHardwareActive || snapshot.IsMuted
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ChatMuteButton.Icon = new Wpf.Ui.Controls.SymbolIcon(
+            snapshot.IsMuted ? Wpf.Ui.Controls.SymbolRegular.Mic20 : Wpf.Ui.Controls.SymbolRegular.MicOff20);
+        ChatMuteButton.ToolTip = snapshot.IsMuted ? "Riattiva microfono" : "Muta microfono";
+
+        VoiceChatModeButton.Content = snapshot.IsVoiceChatModeEnabled ? "Voce + testo" : "Solo testo";
+        VoiceChatModeButton.Icon = new Wpf.Ui.Controls.SymbolIcon(
+            snapshot.IsVoiceChatModeEnabled ? Wpf.Ui.Controls.SymbolRegular.Speaker220 : Wpf.Ui.Controls.SymbolRegular.SpeakerMute20);
+
+        if (snapshot.State is VoiceReadyState.Off or VoiceReadyState.WakeListening)
+        {
+            VoiceTranscriptBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    public void ShowVoiceTranscriptPreview(string transcript)
+    {
+        if (string.IsNullOrWhiteSpace(transcript))
+        {
+            VoiceTranscriptBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        VoiceTranscriptText.Text = $"Hai detto: \"{transcript}\"";
+        VoiceTranscriptBanner.Visibility = Visibility.Visible;
+    }
+
+    public async Task<string?> SendVoiceCommandAsync(string transcript, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(transcript) || _chatService is null)
+        {
+            return null;
+        }
+
+        ShowVoiceTranscriptPreview(transcript);
+        ChatTurnResult? turn = await SendTextMessageCoreAsync(transcript, emitReplyEvent: false, cancellationToken);
+        return turn?.AssistantMessage?.Content;
     }
 
     public void UpdateVoiceVisuals(VoiceStateSnapshot snapshot)
@@ -521,6 +636,12 @@ public partial class ChatSectionView : UserControl
 
     private async void VoiceToggle_Click(object sender, RoutedEventArgs e)
     {
+        if (VoiceToggleRequested is not null)
+        {
+            VoiceToggleRequested.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (_voiceService is null || _chatService is null)
         {
             return;
@@ -544,6 +665,12 @@ public partial class ChatSectionView : UserControl
             VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
         }
     }
+
+    private void VoiceMute_Click(object sender, RoutedEventArgs e) =>
+        VoiceMuteRequested?.Invoke(this, EventArgs.Empty);
+
+    private void VoiceChatModeToggle_Click(object sender, RoutedEventArgs e) =>
+        VoiceChatModeToggleRequested?.Invoke(this, EventArgs.Empty);
 
     private async void Snapshot_Click(object sender, RoutedEventArgs e)
     {
@@ -651,11 +778,14 @@ public partial class ChatSectionView : UserControl
         await SendTextMessageAsync(text);
     }
 
-    private async Task SendTextMessageAsync(string text)
+    private Task SendTextMessageAsync(string text) =>
+        SendTextMessageCoreAsync(text, emitReplyEvent: true, CancellationToken.None);
+
+    private async Task<ChatTurnResult?> SendTextMessageCoreAsync(string text, bool emitReplyEvent, CancellationToken cancellationToken)
     {
         if (_chatService is null)
         {
-            return;
+            return null;
         }
 
         SetInputEnabled(false);
@@ -666,7 +796,7 @@ public partial class ChatSectionView : UserControl
 
         try
         {
-            ChatTurnResult turn = await _chatService.SendMessageAsync(_activeConversationId, text);
+            ChatTurnResult turn = await _chatService.SendMessageAsync(_activeConversationId, text, cancellationToken);
             _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
             if (turn.AssistantMessage is not null)
             {
@@ -684,10 +814,17 @@ public partial class ChatSectionView : UserControl
                 ? turn.ApiResult.Message
                 : $"{turn.ApiResult.Message} • {turn.MemoryNotice}";
             ConversationChanged?.Invoke(this, EventArgs.Empty);
+            if (emitReplyEvent && turn.AssistantMessage is not null && !string.IsNullOrWhiteSpace(turn.AssistantMessage.Content))
+            {
+                AssistantReplyReceived?.Invoke(this, turn.AssistantMessage.Content);
+            }
+
+            return turn;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             ChatStatusText.Text = ex.Message;
+            return null;
         }
         finally
         {

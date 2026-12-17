@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Shapes;
+using Grail.Core.Voice;
 
 namespace Grail.App.Views;
 
@@ -9,6 +11,7 @@ public partial class TopStatusBarControl : UserControl
     public event EventHandler? KillSwitchToggleRequested;
     public event EventHandler? HelpGuideRequested;
     public event EventHandler<FrameworkElement>? SettingsMenuRequested;
+    public event EventHandler? VoiceSettingsRequested;
 
     public TopStatusBarControl()
     {
@@ -36,6 +39,28 @@ public partial class TopStatusBarControl : UserControl
     public void SetVisionLookingState(bool isLooking)
     {
         VisionBadge.Visibility = isLooking ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void SetVoiceReadyState(VoiceReadySnapshot snapshot)
+    {
+        if (!snapshot.ShowAlwaysVisibleMicBadge && snapshot.State != VoiceReadyState.Muted)
+        {
+            MicBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        MicBadge.Visibility = Visibility.Visible;
+        MicBadgeText.Text = snapshot.BadgeText;
+        MicBadge.ToolTip = $"{snapshot.StatusMessage} (Clicca per impostazioni voce · Ctrl+Alt+V)";
+
+        StatusDotTone tone = snapshot.State switch
+        {
+            VoiceReadyState.CommandListening => StatusDotTone.Red,
+            VoiceReadyState.WakeListening or VoiceReadyState.Processing => StatusDotTone.Amber,
+            VoiceReadyState.Speaking => StatusDotTone.Green,
+            _ => StatusDotTone.Gray
+        };
+        ApplyPill(MicBadge, MicBadgeDot, MicBadgeText, tone, MicBadge.ToolTip.ToString() ?? string.Empty);
     }
 
     public void SetKillSwitchState(bool isEngaged)
@@ -92,4 +117,7 @@ public partial class TopStatusBarControl : UserControl
             SettingsMenuRequested?.Invoke(this, anchor);
         }
     }
+
+    private void MicBadge_Click(object sender, MouseButtonEventArgs e) =>
+        VoiceSettingsRequested?.Invoke(this, EventArgs.Empty);
 }
