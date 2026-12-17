@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 30C — Presenza JARVIS (2026-12-17)
+- Va bene: icona ufficiale orbe/G azzurra PNG+ICO multi-risoluzione su tray/finestra/exe, tray clic apri/nascondi con menu completo e tooltip stato, nota onesta su Windows 11 (nessuna API per forzare fuori dal menu ^, guida con pulsante impostazioni barra), widget orbe trasparente fuori Alt+Tab, posizione ricordata e clamping multi-monitor, zero animazioni infinite a riposo, mini-chat sullo stesso ChatService con freccia per finestra completa, conferme corrette a finestra nascosta, impostazioni 8. Presenza e widget, 198/198 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo: fissaggio icona, trascinamento orbe, mini-chat, tema chiaro/scuro, CPU a riposo.
+- Prossimo task consigliato: Task 29 build di rilascio exe e primo avvio guidato (Fase 11 finale).
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 30B — Osservatore JARVIS (2026-12-17)
 - Va bene: sola lettura senza admin/shell, controllo avvio + orario, 8 segnali salute/sicurezza con baseline a sole impronte SHA-256, anti-spam 24h con riavviso su peggioramento e reset al rientro, doppio canale notifica Windows + observer_alert AgentLink senza modifiche backend, kill switch prima di raccolta e invio, impostazioni 7. Osservatore PC con Controlla ora e ultimo esito, audit soli metadati, 189/189 test riportati.
 - Da correggere: niente di bloccante. Prova live a Lorenzo con soglia temporanea bassa.

@@ -718,6 +718,105 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- 8) Presenza JARVIS: icona tray e widget volante -->
+            <TabItem x:Name="PresenceTab" Header="8. Presenza e widget"
+                     ToolTip="Configura il widget volante (orbe) con mini-chat rapida e come tenere l'icona di Grail sempre visibile vicino all'orologio.">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Passo 8 — Presenza e widget volante" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="L'orbe volante di Grail resta sempre a portata di clic sul desktop: cliccalo per aprire una mini-chat compatta, usa la freccia per aprire la finestra completa oppure trascinalo dove preferisci (la posizione viene ricordata)."
+                                   FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Widget volante (orbe)" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+
+                                <controls:SquashToggleSwitch x:Name="PresenceWidgetEnabledToggle"
+                                                             Content="Mostra il widget volante (orbe) sul desktop"
+                                                             Margin="0,0,0,8" />
+                                <controls:SquashToggleSwitch x:Name="PresenceWidgetTopmostToggle"
+                                                             Content="Mantieni sempre in primo piano sopra le altre finestre"
+                                                             Margin="0,0,0,12" />
+
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="PresenceOrbSizeValueText"
+                                               DockPanel.Dock="Right"
+                                               Text="56 px"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource GrailAccentBrush}" />
+                                    <TextBlock Text="Dimensione orbe (40 – 96 px):"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </DockPanel>
+                                <Slider x:Name="PresenceOrbSizeSlider"
+                                        Minimum="40"
+                                        Maximum="96"
+                                        Value="56"
+                                        TickFrequency="4"
+                                        IsSnapToTickEnabled="True"
+                                        Margin="0,0,0,12"
+                                        ValueChanged="PresenceOrbSizeSlider_ValueChanged" />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button x:Name="SavePresenceSettingsButton"
+                                               Content="Salva impostazioni"
+                                               Appearance="Primary"
+                                               Padding="14,6"
+                                               Margin="0,0,10,0"
+                                               Click="SavePresenceSettings_Click" />
+                                    <ui:Button x:Name="ResetPresencePositionButton"
+                                               Content="Ripristina posizione"
+                                               Appearance="Secondary"
+                                               Icon="{ui:SymbolIcon ArrowReset20}"
+                                               Padding="14,6"
+                                               ToolTip="Riporta l'orbe nell'angolo in basso a destra vicino all'orologio."
+                                               Click="ResetPresencePosition_Click" />
+                                </StackPanel>
+
+                                <TextBlock x:Name="PresenceFeedbackText"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource GrailCardStyle}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Image Source="pack://application:,,,/Assets/grail-icon.png"
+                                           Width="22"
+                                           Height="22"
+                                           Margin="0,0,8,0"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="Tieni l'icona di Grail sempre visibile a sinistra di ^"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+
+                                <TextBlock TextWrapping="Wrap" FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Margin="0,0,0,10"
+                                           Text="Per sicurezza e ordine, Windows 11 non permette alle app di fissarsi da sole fuori dalla freccia ^ accanto all'orologio. Se l'icona azzurra di Grail è nascosta nel menu ^, puoi fissarla in due secondi:&#x0a;1. Clicca la freccia ^ vicino all'orologio e trascina l'icona di Grail direttamente sulla barra, a sinistra di ^.&#x0a;2. Oppure apri le impostazioni della barra delle applicazioni qui sotto → Altre icone della barra delle applicazioni → attiva Grail." />
+
+                                <ui:Button x:Name="OpenWindowsTaskbarSettingsButton"
+                                           Content="Apri impostazioni barra Windows"
+                                           Appearance="Secondary"
+                                           Icon="{ui:SymbolIcon Open20}"
+                                           Padding="14,6"
+                                           HorizontalAlignment="Left"
+                                           Click="OpenWindowsTaskbarSettings_Click" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

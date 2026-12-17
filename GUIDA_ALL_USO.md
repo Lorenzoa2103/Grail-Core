@@ -195,11 +195,33 @@ l'app è ancora viva in tray: chiudila da lì o con
     modificare cadenza e soglie principali, premere **Controlla ora** e leggere data ed
     esito dell'ultimo controllo. Rispetta sempre lo Stop emergenza e registra solo
     metadati nell'audit locale (`observer_audit_log`).
-- **Tray e hotkey**: `Ctrl+Alt+G` mostra/nasconde la finestra; menu tray con
-  Apri/Nascondi, stato del Backend online, Stop emergenza/Ripristina, Esci.
-  Avvio con Windows opt-in da *Impostazioni Windows* (chiave Run utente `HKCU`,
-  reversibile, nessun privilegio admin): all'accensione del PC parte solo `Grail.App`
-  in background (`--background`) accanto all'orologio.
+- **Presenza JARVIS (icona tray e widget volante)**:
+  - **Icona ufficiale nella barra (vicino all'orologio)**: orbe azzurro JARVIS con **G**
+    al centro (usata anche per finestra ed eseguibile). Un **clic sinistro** apre o
+    nasconde Grail; il **tasto destro** apre il menu con *Apri / Nascondi Grail*,
+    *Mostra / Nascondi widget volante*, *Osservatore PC* (*Controlla PC ora* e
+    *Impostazioni osservatore*), stato del Backend online, *Stop emergenza / Ripristina*
+    ed *Esci*. Passando il mouse sull'icona vedi lo stato essenziale.
+  - **Come fissarla sempre a sinistra della freccia `^`**: per scelta di Windows 11, le
+    app non possono fissarsi da sole fuori dal menu `^`. Se Grail finisce dentro `^`,
+    trascina la sua icona fuori sulla barra a sinistra di `^`, oppure apri
+    **Impostazioni → 8. Presenza e widget** e clicca *Apri impostazioni barra Windows*
+    → *Altre icone della barra delle applicazioni* → attiva **Grail**.
+  - **Widget volante (orbe) e mini-chat**: piccolo orbe trasparente sul desktop, sempre
+    in primo piano e trascinabile (la posizione viene ricordata tra un riavvio e l'altro).
+    Un clic sull'orbe apre una **mini-chat compatta** collegata alla stessa **Grail Chat**
+    (stessa conversazione attiva, stessa cascata AI Groq/Gemini, stessi strumenti, policy,
+    conferme e Stop emergenza). La **freccia** in alto apre la finestra completa di Grail;
+    la **X** (o `Esc`) richiude la mini-chat e torna all'orbe. A riposo non ci sono
+    animazioni continue, così il consumo CPU resta nullo.
+  - **Impostazioni**: apri **Impostazioni → 8. Presenza e widget** (o dal menu rapido
+    della rotella) per attivare/disattivare il widget, regolare la dimensione dell'orbe,
+    attivare/disattivare *Sempre in primo piano* e ripristinare la posizione predefinita.
+  - **Scorciatoie e avvio con Windows**: `Ctrl+Alt+G` mostra/nasconde la finestra;
+    `Ctrl+Alt+K` attiva/disattiva lo Stop emergenza. Avvio con Windows opt-in da
+    *Impostazioni Windows* (chiave Run utente `HKCU`, reversibile, nessun privilegio
+    admin): all'accensione del PC parte solo `Grail.App` in background (`--background`)
+    accanto all'orologio (e il widget volante, se attivo).
 - **Topbar solo-online**: mostra in alto 6 pallini di stato (verde / giallo / rosso
   con tooltip dettagliato): **App**, **Backend online**, **Gemini**, **Backup GitHub**,
   **AGY** e **Muse**.

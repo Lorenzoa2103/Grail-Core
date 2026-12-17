@@ -12,6 +12,7 @@ using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Observer;
 using Grail.Core.Power;
+using Grail.Core.Presence;
 using Grail.Core.Sync;
 
 namespace Grail.App.Views;
@@ -29,6 +30,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private FileNavigationService? _fileNavigationService;
     private IWakeOnLanInspector? _wolInspector;
     private BackgroundObserverService? _observerService;
+    private PresenceConfigStore? _presenceStore;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -56,7 +58,8 @@ public partial class GuidedSettingsSectionView : UserControl
         OnlineEndpointsConfigStore onlineEndpointsStore,
         FileNavigationService fileNavigationService,
         IWakeOnLanInspector? wolInspector = null,
-        BackgroundObserverService? observerService = null)
+        BackgroundObserverService? observerService = null,
+        PresenceConfigStore? presenceStore = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -69,6 +72,7 @@ public partial class GuidedSettingsSectionView : UserControl
         _fileNavigationService = fileNavigationService;
         _wolInspector = wolInspector;
         _observerService = observerService;
+        _presenceStore = presenceStore;
         if (_observerService is not null)
         {
             _observerService.CheckCompleted += (_, result) =>
@@ -90,6 +94,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "files" => FilesTab,
             "wol" => WolTab,
             "observer" => ObserverTab,
+            "presence" => PresenceTab,
             _ => GeminiTab
         };
     }
@@ -179,6 +184,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
         RefreshWolInfo();
         RefreshObserverInfo();
+        RefreshPresenceInfo();
     }
 
     // --- 1A) Groq API ---
@@ -1054,6 +1060,82 @@ public partial class GuidedSettingsSectionView : UserControl
             RunObserverNowButton.IsEnabled = true;
         }
     }
+
+    // --- 8) Presenza JARVIS e widget volante ---
+    private void RefreshPresenceInfo()
+    {
+        if (_presenceStore is null)
+        {
+            return;
+        }
+
+        PresenceSettings s = _presenceStore.LoadSettings();
+        PresenceWidgetEnabledToggle.IsChecked = s.WidgetEnabled;
+        PresenceWidgetTopmostToggle.IsChecked = s.WidgetTopmost;
+        PresenceOrbSizeSlider.Value = s.OrbSize;
+        PresenceOrbSizeValueText.Text = $"{s.OrbSize} px";
+    }
+
+    private void PresenceOrbSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (PresenceOrbSizeValueText is not null)
+        {
+            PresenceOrbSizeValueText.Text = $"{(int)Math.Round(e.NewValue)} px";
+        }
+    }
+
+    private void SavePresenceSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_presenceStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            PresenceSettings current = _presenceStore.LoadSettings();
+            PresenceSettings updated = current with
+            {
+                WidgetEnabled = PresenceWidgetEnabledToggle.IsChecked == true,
+                WidgetTopmost = PresenceWidgetTopmostToggle.IsChecked == true,
+                OrbSize = (int)Math.Round(PresenceOrbSizeSlider.Value)
+            };
+
+            PresenceSettings saved = _presenceStore.SaveSettings(updated);
+            RefreshPresenceInfo();
+            PresenceFeedbackText.Text = saved.WidgetEnabled
+                ? $"Impostazioni salvate. Widget attivo ({saved.OrbSize} px, {(saved.WidgetTopmost ? "sempre in primo piano" : "livello normale")})."
+                : "Impostazioni salvate. Widget volante nascosto (puoi riattivarlo qui o dall'icona vicino all'orologio).";
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            PresenceFeedbackText.Text = $"Errore durante il salvataggio: {ex.Message}";
+        }
+    }
+
+    private void ResetPresencePosition_Click(object sender, RoutedEventArgs e)
+    {
+        if (_presenceStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            PresenceSettings current = _presenceStore.LoadSettings();
+            _presenceStore.SaveSettings(current with { WidgetLeft = null, WidgetTop = null });
+            PresenceFeedbackText.Text = "Posizione del widget ripristinata nell'angolo in basso a destra.";
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            PresenceFeedbackText.Text = $"Impossibile ripristinare la posizione: {ex.Message}";
+        }
+    }
+
+    private void OpenWindowsTaskbarSettings_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl("ms-settings:taskbar", msg => PresenceFeedbackText.Text = msg);
 
     private static void OpenExternalUrl(string url, Action<string> onError)
     {

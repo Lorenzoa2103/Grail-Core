@@ -26,11 +26,24 @@ public partial class SkeletonPlaceholder : UserControl
     public SkeletonPlaceholder()
     {
         InitializeComponent();
-        Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
+        Loaded += (_, _) => UpdateShimmerState();
+        Unloaded += (_, _) => StopShimmer();
+        IsVisibleChanged += (_, _) => UpdateShimmerState();
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private void UpdateShimmerState()
+    {
+        if (IsLoaded && IsVisible)
+        {
+            StartShimmer();
+        }
+        else
+        {
+            StopShimmer();
+        }
+    }
+
+    private void StartShimmer()
     {
         // Animate the transform object directly: a Storyboard.TargetName inside a
         // ResourceDictionary is not in the control name scope and crashes on load.
@@ -45,7 +58,7 @@ public partial class SkeletonPlaceholder : UserControl
         }
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    private void StopShimmer()
     {
         if (Resources["ShimmerBrush"] is LinearGradientBrush { RelativeTransform: TranslateTransform transform })
         {

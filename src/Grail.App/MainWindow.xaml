@@ -7,6 +7,7 @@
                  xmlns:views="clr-namespace:Grail.App.Views"
                  mc:Ignorable="d"
                  Title="Grail"
+                 Icon="pack://application:,,,/Assets/grail.ico"
                  Height="770"
                  Width="1160"
                  MinHeight="580"
@@ -121,7 +122,11 @@
         <ui:TitleBar x:Name="WindowTitleBar"
                      Grid.Row="0"
                      Title="Grail — Assistente personale"
-                     Height="34" />
+                     Height="34">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/grail-icon.png" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
         <!-- Topbar con pallini di stato, Stop emergenza, Impostazioni rapide e Guida "?" -->
         <views:TopStatusBarControl x:Name="TopStatusBar" Grid.Row="1" />
@@ -402,6 +407,16 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
                                 <TextBlock Text="7. Osservatore PC" FontSize="12.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="presence" Click="OriginMenuStep_Click">
+                        <DockPanel>
+                            <Ellipse x:Name="MenuPresenceDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Sparkle20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                <TextBlock Text="8. Presenza e widget" FontSize="12.5" VerticalAlignment="Center" />
                             </StackPanel>
                         </DockPanel>
                     </Button>
