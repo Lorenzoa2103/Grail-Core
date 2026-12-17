@@ -81,7 +81,8 @@ public partial class GuidedSettingsSectionView : UserControl
         PerceptionService? perceptionService = null,
         SafeAutonomyService? safeAutonomyService = null,
         Grail.Core.Voice.VoiceReadyCoordinator? voiceReadyCoordinator = null,
-        Grail.Core.Voice.VoiceSessionService? liveVoiceService = null)
+        Grail.Core.Voice.VoiceSessionService? liveVoiceService = null,
+        Grail.Core.Vision.CopilotEyesCoordinator? copilotEyesCoordinator = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -108,7 +109,9 @@ public partial class GuidedSettingsSectionView : UserControl
         PerceptionPanel.Initialize(perceptionService);
         SafeAutonomyPanel.Initialize(safeAutonomyService);
         VoiceReadyPanel.Initialize(voiceReadyCoordinator, liveVoiceService);
+        CopilotEyesPanel.Initialize(copilotEyesCoordinator);
         VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
+        CopilotEyesPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.OpenSettingsStepRequested += (_, step) =>
         {
@@ -141,6 +144,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "perception" or "briefing" or "reminders" => PerceptionTab,
             "autonomy" or "diagnostics" or "leases" or "away" => AutonomyTab,
             "voice" or "voce" or "wake" or "mic" => VoiceReadyTab,
+            "eyes" or "occhi" or "screen" or "schermo" or "vision" => CopilotEyesTab,
             _ => GeminiTab
         };
     }
@@ -161,10 +165,14 @@ public partial class GuidedSettingsSectionView : UserControl
     public void UpdateVoiceReadySnapshot(Grail.Core.Voice.VoiceReadySnapshot snapshot) =>
         VoiceReadyPanel.UpdateSnapshot(snapshot);
 
+    public void UpdateCopilotEyesSnapshot(Grail.Core.Vision.CopilotEyesSnapshot snapshot) =>
+        CopilotEyesPanel.UpdateSnapshot(snapshot);
+
     public void RefreshAllFields(bool prefillDetectedValues = false)
     {
         SafeAutonomyPanel.RefreshUi();
         VoiceReadyPanel.RefreshUi();
+        CopilotEyesPanel.RefreshUi();
         if (_groqKeyStore is not null)
         {
             FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);

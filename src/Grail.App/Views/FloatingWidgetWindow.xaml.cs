@@ -274,6 +274,26 @@ public partial class FloatingWidgetWindow : Window
         UpdateInputEnabled();
     }
 
+    public void UpdateCopilotEyesVisuals(Grail.Core.Vision.CopilotEyesSnapshot snapshot)
+    {
+        switch (snapshot.State)
+        {
+            case Grail.Core.Vision.CopilotEyesState.Watching:
+                OrbEyesBadge.Visibility = Visibility.Visible;
+                OrbEyesBadge.Background = UiStatusPalette.AmberDot;
+                OrbEyesBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
+                break;
+            case Grail.Core.Vision.CopilotEyesState.PausedPrivacy:
+                OrbEyesBadge.Visibility = Visibility.Visible;
+                OrbEyesBadge.Background = UiStatusPalette.GreenDot;
+                OrbEyesBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark20;
+                break;
+            default:
+                OrbEyesBadge.Visibility = Visibility.Collapsed;
+                break;
+        }
+    }
+
     public void RefreshIfExpanded()
     {
         if (_isExpanded)

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Shapes;
+using Grail.Core.Vision;
 using Grail.Core.Voice;
 
 namespace Grail.App.Views;
@@ -12,6 +13,10 @@ public partial class TopStatusBarControl : UserControl
     public event EventHandler? HelpGuideRequested;
     public event EventHandler<FrameworkElement>? SettingsMenuRequested;
     public event EventHandler? VoiceSettingsRequested;
+    public event EventHandler? CopilotEyesSettingsRequested;
+
+    private bool _onDemandVisionLooking;
+    private CopilotEyesSnapshot? _copilotEyesSnapshot;
 
     public TopStatusBarControl()
     {
@@ -38,7 +43,58 @@ public partial class TopStatusBarControl : UserControl
 
     public void SetVisionLookingState(bool isLooking)
     {
-        VisionBadge.Visibility = isLooking ? Visibility.Visible : Visibility.Collapsed;
+        _onDemandVisionLooking = isLooking;
+        RefreshVisionBadge();
+    }
+
+    public void SetCopilotEyesState(CopilotEyesSnapshot snapshot)
+    {
+        _copilotEyesSnapshot = snapshot;
+        RefreshVisionBadge();
+    }
+
+    private void RefreshVisionBadge()
+    {
+        if (_onDemandVisionLooking || _copilotEyesSnapshot?.State == CopilotEyesState.Watching)
+        {
+            VisionBadge.Visibility = Visibility.Visible;
+            VisionBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
+            VisionBadgeText.Text = "Sta guardando lo schermo";
+            VisionBadge.Background = UiStatusPalette.AmberBg;
+            VisionBadge.BorderBrush = UiStatusPalette.AmberBorder;
+            VisionBadgeIcon.Foreground = UiStatusPalette.AmberDot;
+            VisionBadgeText.Foreground = UiStatusPalette.AmberText;
+            VisionBadge.ToolTip = (_copilotEyesSnapshot?.StatusMessage ?? "Grail sta guardando lo schermo.") + " (Clicca per impostazioni occhi · Ctrl+Alt+K stop)";
+            return;
+        }
+
+        if (_copilotEyesSnapshot?.State == CopilotEyesState.PausedPrivacy)
+        {
+            VisionBadge.Visibility = Visibility.Visible;
+            VisionBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark20;
+            VisionBadgeText.Text = "Pausa privacy";
+            VisionBadge.Background = UiStatusPalette.GreenBg;
+            VisionBadge.BorderBrush = UiStatusPalette.GreenBorder;
+            VisionBadgeIcon.Foreground = UiStatusPalette.GreenDot;
+            VisionBadgeText.Foreground = UiStatusPalette.GreenText;
+            VisionBadge.ToolTip = $"{_copilotEyesSnapshot.StatusMessage} (Clicca per impostazioni occhi)";
+            return;
+        }
+
+        if (_copilotEyesSnapshot is { ShowAlwaysVisibleBadge: true })
+        {
+            VisionBadge.Visibility = Visibility.Visible;
+            VisionBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
+            VisionBadgeText.Text = _copilotEyesSnapshot.BadgeText;
+            VisionBadge.Background = UiStatusPalette.GrayBg;
+            VisionBadge.BorderBrush = UiStatusPalette.GrayBorder;
+            VisionBadgeIcon.Foreground = UiStatusPalette.GrayDot;
+            VisionBadgeText.Foreground = UiStatusPalette.GrayText;
+            VisionBadge.ToolTip = $"{_copilotEyesSnapshot.StatusMessage} (Clicca per impostazioni occhi)";
+            return;
+        }
+
+        VisionBadge.Visibility = Visibility.Collapsed;
     }
 
     public void SetVoiceReadyState(VoiceReadySnapshot snapshot)
@@ -120,4 +176,7 @@ public partial class TopStatusBarControl : UserControl
 
     private void MicBadge_Click(object sender, MouseButtonEventArgs e) =>
         VoiceSettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void VisionBadge_Click(object sender, MouseButtonEventArgs e) =>
+        CopilotEyesSettingsRequested?.Invoke(this, EventArgs.Empty);
 }

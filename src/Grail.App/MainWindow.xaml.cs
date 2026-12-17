@@ -59,6 +59,7 @@ using Grail.Tools.Web;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
 using Grail.Tools.UiAutomation;
+using Grail.Tools.Vision;
 using Grail.Tools.Voice;
 
 namespace Grail.App;
@@ -79,6 +80,7 @@ public partial class MainWindow : FluentWindow
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
     private readonly VoiceReadyCoordinator _voiceReadyCoordinator;
+    private readonly CopilotEyesCoordinator _copilotEyesCoordinator;
     private readonly SystemSnapshotService _snapshotService;
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
@@ -223,9 +225,22 @@ public partial class MainWindow : FluentWindow
                 return res.IsSuccess ? res.ReplyText : null;
             },
             auditSink: chatStore,
-            sharedKillSwitch: _sharedKillSwitch);
+            sharedKillSwitch: _sharedKillSwitch,
+            sensitiveScreenChecker: () => _copilotEyesCoordinator?.CheckCurrentSensitivity() ?? SensitiveScreenDetection.None);
         screenVisionService.LookingStateChanged += (_, isLooking) =>
             Dispatcher.BeginInvoke(() => TopStatusBar.SetVisionLookingState(isLooking));
+
+        _copilotEyesCoordinator = new CopilotEyesCoordinator(
+            new CopilotEyesConfigStore(),
+            new WindowsCopilotScreenProbe(uiBackend),
+            killSwitch,
+            screenVisionService: screenVisionService,
+            brainSettingsProvider: () => _brainConfigStore.LoadSettings(),
+            sharedKillSwitch: _sharedKillSwitch,
+            auditSink: chatStore,
+            extraSecretsProvider: CollectActiveLocalSecrets);
+        _copilotEyesCoordinator.StateChanged += (_, snapshot) =>
+            Dispatcher.BeginInvoke(() => ApplyCopilotEyesSnapshot(snapshot));
 
         var maintenanceService = new MaintenanceService(
             new WindowsMaintenanceProbe(),
@@ -254,7 +269,8 @@ public partial class MainWindow : FluentWindow
             fileOperationsService,
             webService,
             screenVisionService,
-            maintenanceService);
+            maintenanceService,
+            _copilotEyesCoordinator);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -298,7 +314,9 @@ public partial class MainWindow : FluentWindow
                 ShowMainWindow();
                 OpenGuidedSettingsStep("observer");
             }),
-            onToggleVoice: () => Dispatcher.Invoke(() => _voiceReadyCoordinator?.ToggleVoiceChat()));
+            onToggleVoice: () => Dispatcher.Invoke(() => _voiceReadyCoordinator?.ToggleVoiceChat()),
+            onToggleCopilotEyes: () => Dispatcher.Invoke(() =>
+                _copilotEyesCoordinator?.SetEnabled(!_copilotEyesCoordinator.Settings.Enabled)));
 
         var trayNotifier = new TrayObserverNotifier(this, _trayIcon, () => _voiceReadyCoordinator);
         _perceptionService = new PerceptionService(
@@ -341,7 +359,8 @@ public partial class MainWindow : FluentWindow
             skillService: _skillService,
             mcpClientService: _mcpClientService,
             perceptionService: _perceptionService,
-            safeAutonomyService: _safeAutonomyService);
+            safeAutonomyService: _safeAutonomyService,
+            copilotEyesCoordinator: _copilotEyesCoordinator);
 
         _observerService = new BackgroundObserverService(
             new ObserverStore(),
@@ -427,6 +446,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
         TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
         TopStatusBar.VoiceSettingsRequested += (_, _) => OpenGuidedSettingsStep("voice");
+        TopStatusBar.CopilotEyesSettingsRequested += (_, _) => OpenGuidedSettingsStep("eyes");
 
         ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService, _brainConfigStore);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
@@ -533,7 +553,8 @@ public partial class MainWindow : FluentWindow
             _perceptionService,
             _safeAutonomyService,
             _voiceReadyCoordinator,
-            _voiceService);
+            _voiceService,
+            _copilotEyesCoordinator);
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
@@ -594,6 +615,7 @@ public partial class MainWindow : FluentWindow
         ApplyPresenceSettings();
         RefreshAllTopBarStatuses();
         ApplyVoiceReadySnapshot(_voiceReadyCoordinator.InitializeIfEnabled());
+        ApplyCopilotEyesSnapshot(_copilotEyesCoordinator.InitializeIfEnabled());
         _ = CheckOnlineBackendHealthAsync();
     }
 
@@ -638,6 +660,7 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_observerService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_perceptionService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_copilotEyesCoordinator, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceReadyCoordinator, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
@@ -1543,6 +1566,14 @@ public partial class MainWindow : FluentWindow
             snapshot.IsMicrophoneHardwareActive || _voiceService.IsMicrophoneActive,
             isVoiceActive,
             snapshot.BadgeText);
+    }
+
+    private void ApplyCopilotEyesSnapshot(CopilotEyesSnapshot snapshot)
+    {
+        TopStatusBar.SetCopilotEyesState(snapshot);
+        _floatingWidget?.UpdateCopilotEyesVisuals(snapshot);
+        GuidedSettingsView.UpdateCopilotEyesSnapshot(snapshot);
+        _trayIcon.UpdateCopilotEyesState(snapshot.IsMonitoringEnabled, snapshot.BadgeText);
     }
 
     private sealed class TrayObserverNotifier(

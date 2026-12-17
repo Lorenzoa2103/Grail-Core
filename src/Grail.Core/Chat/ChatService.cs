@@ -18,6 +18,7 @@ using Grail.Core.Settings;
 using Grail.Core.Skills;
 using Grail.Core.Storage;
 using Grail.Core.Tools;
+using Grail.Core.Vision;
 
 namespace Grail.Core.Chat;
 
@@ -55,7 +56,8 @@ public sealed class ChatService(
     SkillService? skillService = null,
     McpClientService? mcpClientService = null,
     PerceptionService? perceptionService = null,
-    SafeAutonomyService? safeAutonomyService = null)
+    SafeAutonomyService? safeAutonomyService = null,
+    CopilotEyesCoordinator? copilotEyesCoordinator = null)
 {
     public static readonly TimeSpan DefaultPerAttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly IReadOnlyDictionary<string, string> OpenRouterHeaders = new Dictionary<string, string>
@@ -82,6 +84,7 @@ public sealed class ChatService(
     private readonly McpClientService? _mcpClientService = mcpClientService;
     private readonly PerceptionService? _perceptionService = perceptionService;
     private readonly SafeAutonomyService? _safeAutonomyService = safeAutonomyService;
+    private readonly CopilotEyesCoordinator? _copilotEyesCoordinator = copilotEyesCoordinator;
     private readonly ChatRoutingOptions _routingOptions = routingOptions ?? new ChatRoutingOptions();
     private readonly TimeSpan _perAttemptTimeout = perAttemptTimeout is { TotalMilliseconds: > 0 } t
         ? t
@@ -102,6 +105,7 @@ public sealed class ChatService(
     public AgentUndoService? UndoService => _undoService;
     public SkillService? SkillService => _skillService;
     public McpClientService? McpClientService => _mcpClientService;
+    public CopilotEyesCoordinator? CopilotEyesCoordinator => _copilotEyesCoordinator;
     public bool IsManualPlanMode { get; set; }
     public bool HasActiveRun { get { lock (_runLock) { return _activeUserCancelCts is not null; } } }
     public AgentRunSnapshot? LatestAgentRunSnapshot { get { lock (_runLock) { return _latestAgentRunSnapshot; } } }
@@ -743,6 +747,53 @@ public sealed class ChatService(
             return new ChatTurnResult(savedUserMessage, refusalMsg, refusalApi, rememberResult.UserNotice);
         }
 
+        // Copilot Eyes natural-language screen commands ("cosa sto guardando?", "riassumi questa pagina", "dove clicco per...?").
+        string? onDemandScreenContextBlock = null;
+        if (forcedMode is null && _copilotEyesCoordinator is not null)
+        {
+            ScreenCommandMatch screenCmd = ScreenContextCommandDetector.Detect(savedUserMessage.Content);
+            if (screenCmd.Kind != ScreenCommandKind.None)
+            {
+                if (_copilotEyesCoordinator.State == CopilotEyesState.PausedPrivacy)
+                {
+                    string pauseText = "Pausa privacy attiva: in questo momento sullo schermo è rilevato un campo o una finestra sensibile (password, carta, codice o accesso). Non leggo il contenuto né catturo schermate finché non torni su una finestra normale.";
+                    ChatMessage pauseMsg = _store.AddMessage(conversation.Id, "model", pauseText, "Grail · Occhi co-pilota");
+                    var pauseApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", pauseText, GeminiConnectionErrorKind.None, ReplyText: pauseText);
+                    return new ChatTurnResult(savedUserMessage, pauseMsg, pauseApi);
+                }
+
+                if (!_copilotEyesCoordinator.Settings.Enabled)
+                {
+                    string offText = "Gli **Occhi co-pilota** sono spenti di default per tutelare la tua privacy.\n\nPuoi attivarli quando vuoi in **Impostazioni → 15. Occhi co-pilota** (oppure dal menu dell'icona nella barra di sistema) e poi ripetermi la domanda.";
+                    ChatMessage offMsg = _store.AddMessage(conversation.Id, "model", offText, "Grail · Occhi co-pilota");
+                    var offApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", offText, GeminiConnectionErrorKind.None, ReplyText: offText);
+                    return new ChatTurnResult(savedUserMessage, offMsg, offApi);
+                }
+
+                bool needVisibleText = screenCmd.Kind is ScreenCommandKind.SummarizePage or ScreenCommandKind.DescribeCurrentView;
+                bool allowVision = screenCmd.Kind == ScreenCommandKind.SummarizePage;
+                CopilotOnDemandContextResult onDemand = await _copilotEyesCoordinator
+                    .ReadScreenContextOnDemandAsync(needVisibleText, allowVision, savedUserMessage.Content, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (onDemand.State == CopilotEyesState.PausedPrivacy)
+                {
+                    ChatMessage privMsg = _store.AddMessage(conversation.Id, "model", onDemand.Message, "Grail · Occhi co-pilota");
+                    var privApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", onDemand.Message, GeminiConnectionErrorKind.None, ReplyText: onDemand.Message);
+                    return new ChatTurnResult(savedUserMessage, privMsg, privApi);
+                }
+
+                if (!onDemand.IsSuccess)
+                {
+                    ChatMessage errEyesMsg = _store.AddMessage(conversation.Id, "model", onDemand.Message, "Grail · Occhi co-pilota");
+                    var errEyesApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", onDemand.Message, GeminiConnectionErrorKind.None, ReplyText: onDemand.Message);
+                    return new ChatTurnResult(savedUserMessage, errEyesMsg, errEyesApi);
+                }
+
+                onDemandScreenContextBlock = CopilotEyesCoordinator.FormatScreenCommandPromptContext(screenCmd, onDemand);
+            }
+        }
+
         // Clear any stale pending plan when starting a brand-new user turn (unless approving/modifying).
         if (forcedMode is null)
         {
@@ -780,7 +831,10 @@ public sealed class ChatService(
             MaxSteps: maxSteps,
             TotalTimeout: totalTimeout,
             AgentSettings: agentSettings,
-            PlanReason: planReason);
+            PlanReason: planReason)
+        {
+            ScreenContextPromptBlock = onDemandScreenContextBlock
+        };
 
         using var userCancelCts = new CancellationTokenSource();
         using var timeoutCts = new CancellationTokenSource(totalTimeout);
@@ -1201,6 +1255,22 @@ public sealed class ChatService(
             guidanceParts.Add(AgentDefaults.ProgressiveDiscoveryGuidance);
         }
 
+        if (!runState.IsSubagent)
+        {
+            if (!string.IsNullOrWhiteSpace(runState.ScreenContextPromptBlock))
+            {
+                guidanceParts.Add(runState.ScreenContextPromptBlock);
+            }
+            else if (!emergencyQuotaMode && _copilotEyesCoordinator is not null)
+            {
+                string? eyesContext = _copilotEyesCoordinator.BuildAgentLoopContextBlock(currentUserMessage);
+                if (!string.IsNullOrWhiteSpace(eyesContext))
+                {
+                    guidanceParts.Add(eyesContext);
+                }
+            }
+        }
+
         if (guidanceParts.Count > 0)
         {
             payload = payload with
@@ -1252,8 +1322,10 @@ public sealed class ChatService(
             return new TurnExecutionOutcome(err, 0, payload.EstimatedTokens, payload.Tools.Count, payload.IncludedHistory.Count, isEscalated, false, "KeyUnreadable", emergencyMode, null);
         }
 
-        // Reuse server-side interaction ID only when there is no local memory/summary override and no emergency starvation.
-        string? previousInteractionId = (_memoryService is null && !emergencyMode && runState.Mode == AgentRunMode.Normal)
+        // Reuse server-side interaction ID only when there is no local memory/summary/screen-context override and no emergency starvation.
+        bool hasDynamicScreenContext = !string.IsNullOrWhiteSpace(runState.ScreenContextPromptBlock)
+            || (_copilotEyesCoordinator?.Settings.Enabled ?? false);
+        string? previousInteractionId = (_memoryService is null && !emergencyMode && !hasDynamicScreenContext && runState.Mode == AgentRunMode.Normal)
             ? conversation.LastInteractionId
             : null;
 
@@ -2603,6 +2675,7 @@ public sealed class ChatService(
         public DiscoverToolsTool? DiscoverTool { get; private set; }
         public LoadSkillTool? LoadSkillTool { get; set; }
         public RunSubagentsTool? RunSubagentsTool { get; set; }
+        public string? ScreenContextPromptBlock { get; set; }
         public bool UsedProgressiveDiscovery { get; private set; }
         public bool HitMaxSteps { get; set; }
         public int UndoCount => Volatile.Read(ref _undoCount);

@@ -12,6 +12,7 @@ public enum ScreenVisionOutcome
     BlockedKillSwitch,
     BlockedNoVisionProvider,
     BlockedSelfWindow,
+    BlockedSensitiveScreen,
     BlockedWindowNotFound,
     FailedCapture,
     FailedAnalysis
@@ -81,7 +82,8 @@ public sealed class ScreenVisionService(
     Func<byte[], string, CancellationToken, Task<string?>>? visionAnalyzer = null,
     IAgentAuditSink? auditSink = null,
     SharedKillSwitchState? sharedKillSwitch = null,
-    int? currentProcessId = null)
+    int? currentProcessId = null,
+    Func<SensitiveScreenDetection>? sensitiveScreenChecker = null)
 {
     private readonly IUiAutomationBackend _backend = backend ?? throw new ArgumentNullException(nameof(backend));
     private readonly KillSwitch _killSwitch = killSwitch ?? throw new ArgumentNullException(nameof(killSwitch));
@@ -90,6 +92,7 @@ public sealed class ScreenVisionService(
     private readonly IAgentAuditSink? _auditSink = auditSink;
     private readonly SharedKillSwitchState? _sharedKillSwitch = sharedKillSwitch;
     private readonly int _currentProcessId = currentProcessId ?? Environment.ProcessId;
+    private readonly Func<SensitiveScreenDetection>? _sensitiveScreenChecker = sensitiveScreenChecker;
 
     private volatile bool _isLooking;
 
@@ -134,6 +137,13 @@ public sealed class ScreenVisionService(
                 return new ScreenCaptureResult(false, ScreenVisionOutcome.BlockedSelfWindow, 0, 0, 0, null, false, null,
                     "Per sicurezza non posso catturare la finestra di Grail stessa.");
             }
+        }
+
+        if (_sensitiveScreenChecker?.Invoke() is { IsSensitive: true } sensitiveDetection)
+        {
+            Audit(ScreenVisionOutcome.BlockedSensitiveScreen, false, 0, sensitiveDetection.Reason.ToString());
+            return new ScreenCaptureResult(false, ScreenVisionOutcome.BlockedSensitiveScreen, 0, 0, 0, null, false, null,
+                "Cattura schermo bloccata automaticamente (pausa privacy: campo o schermata sensibile rilevato).");
         }
 
         BrainSettings settings = _brainSettingsProvider();
