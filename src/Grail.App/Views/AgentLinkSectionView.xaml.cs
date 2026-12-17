@@ -12,6 +12,7 @@ namespace Grail.App.Views;
 public partial class AgentLinkSectionView : UserControl
 {
     private readonly ObservableCollection<AgentLinkReplyViewItem> _replies = [];
+    private readonly ObservableCollection<RemoteCommandViewItem> _remoteCommands = [];
 
     private AgentLinkBridgeService? _agentLinkService;
     private SystemSnapshotService? _snapshotService;
@@ -27,6 +28,7 @@ public partial class AgentLinkSectionView : UserControl
     {
         InitializeComponent();
         AgentLinkRepliesList.ItemsSource = _replies;
+        RemoteCommandsList.ItemsSource = _remoteCommands;
     }
 
     public void Initialize(
@@ -87,8 +89,42 @@ public partial class AgentLinkSectionView : UserControl
         }
 
         AgentLinkStatusText.Text = settings.Enabled
-            ? $"Collegamento attivo • PC: {settings.DeviceId} • Controllo: {(settings.AutoPollEnabled ? $"automatico ogni {settings.PollIntervalSeconds}s" : "manuale")} • Chiave: {keyState}."
+            ? $"Collegamento attivo • PC: {settings.DeviceId} • Canale: {(settings.AutoPollEnabled ? "istantaneo (long polling)" : "manuale")} • Chiave: {keyState}."
             : $"Collegamento disattivato • Chiave: {keyState}.";
+
+        UpdateChannelStatusUi(_agentLinkService.ChannelStatus);
+    }
+
+    public void UpdateChannelStatusUi(RemoteChannelStatus status)
+    {
+        (string badge, string bgHex) = status.State switch
+        {
+            RemoteChannelState.Connected => ("Connesso live", "#2610B981"),
+            RemoteChannelState.Connecting => ("Connessione...", "#26F59E0B"),
+            RemoteChannelState.Reconnecting => ("Riconnessione...", "#26F59E0B"),
+            RemoteChannelState.PausedKillSwitch => ("Kill Switch", "#26EF4444"),
+            RemoteChannelState.Revoked => ("Chiave revocata", "#26EF4444"),
+            RemoteChannelState.Error => ("Errore", "#26EF4444"),
+            _ => ("Disconnesso", "#2664748B")
+        };
+
+        RemoteChannelStateBadge.Text = badge;
+        RemoteChannelPill.Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(bgHex)!;
+
+        string lastBeat = status.LastHeartbeatUtc.HasValue
+            ? $" • Ultimo contatto: {status.LastHeartbeatUtc.Value.ToLocalTime():HH:mm:ss}"
+            : string.Empty;
+        string countPart = status.ExecutedCount > 0 ? $" • Comandi gestiti: {status.ExecutedCount}" : string.Empty;
+        RemoteChannelDetailText.Text = $"{status.Message}{lastBeat}{countPart}";
+    }
+
+    public void AddRemoteCommandEvent(RemoteCommandExecutionEvent evt)
+    {
+        _remoteCommands.Insert(0, RemoteCommandViewItem.From(evt));
+        while (_remoteCommands.Count > 20)
+        {
+            _remoteCommands.RemoveAt(_remoteCommands.Count - 1);
+        }
     }
 
     public void UpdateRepliesUi(AgentLinkPollResult result)
@@ -402,6 +438,21 @@ public partial class AgentLinkSectionView : UserControl
             string header = $"{reply.Title}{confirmBadge} • valida fino al {reply.ExpiresUtc.ToLocalTime():dd/MM HH:mm}";
             string preview = reply.Instruction.Length > 180 ? reply.Instruction[..180] + "..." : reply.Instruction;
             return new AgentLinkReplyViewItem(reply, header, preview);
+        }
+    }
+
+    private sealed record RemoteCommandViewItem(string HeaderText, string SummaryText)
+    {
+        public static RemoteCommandViewItem From(RemoteCommandExecutionEvent evt)
+        {
+            string tierLabel = evt.ConfirmationTier switch
+            {
+                RemoteConfirmationTier.SafeNoConfirmation => "sicuro",
+                RemoteConfirmationTier.RiskyWhatsAppConfirmation => "conferma WhatsApp",
+                _ => "conferma locale PC"
+            };
+            string header = $"{evt.ToolName} • {evt.Status} ({tierLabel}) • {evt.TimestampUtc.ToLocalTime():HH:mm:ss}";
+            return new RemoteCommandViewItem(header, evt.WhatsAppSummary);
         }
     }
 }

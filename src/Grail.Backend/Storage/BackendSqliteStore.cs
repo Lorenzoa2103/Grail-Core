@@ -878,6 +878,302 @@ public sealed class BackendSqliteStore
             lastWake);
     }
 
+    public async Task<RemoteCommandRecordDto> CreateRemoteCommandAsync(
+        string id,
+        string deviceId,
+        string toolName,
+        string argumentsJson,
+        string argumentsSha256,
+        string nonce,
+        string signature,
+        bool whatsAppConfirmed,
+        string? whatsAppConfirmationRef,
+        string requestedByKeyId,
+        DateTimeOffset createdUtc,
+        DateTimeOffset expiresUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO agentlink_commands (
+                id, device_id, tool_name, arguments_json, arguments_sha256,
+                nonce, signature, whatsapp_confirmed, whatsapp_confirmation_ref,
+                requested_by, status, confirmation_tier, policy_decision,
+                whatsapp_summary, dashboard_detail, error_code, duration_ms,
+                created_utc, expires_utc, dispatched_utc, completed_utc)
+            VALUES (
+                $id, $deviceId, $toolName, $argumentsJson, $argumentsSha256,
+                $nonce, $signature, $waConfirmed, $waRef,
+                $requestedBy, 'pending', NULL, NULL,
+                NULL, NULL, NULL, NULL,
+                $createdUtc, $expiresUtc, NULL, NULL);
+            """;
+
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$deviceId", deviceId);
+        cmd.Parameters.AddWithValue("$toolName", toolName);
+        cmd.Parameters.AddWithValue("$argumentsJson", argumentsJson);
+        cmd.Parameters.AddWithValue("$argumentsSha256", argumentsSha256);
+        cmd.Parameters.AddWithValue("$nonce", nonce);
+        cmd.Parameters.AddWithValue("$signature", signature);
+        cmd.Parameters.AddWithValue("$waConfirmed", whatsAppConfirmed ? 1 : 0);
+        cmd.Parameters.AddWithValue("$waRef", (object?)whatsAppConfirmationRef ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$requestedBy", requestedByKeyId);
+        cmd.Parameters.AddWithValue("$createdUtc", createdUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$expiresUtc", expiresUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+
+        return new RemoteCommandRecordDto(
+            id, deviceId, toolName, "pending", whatsAppConfirmed,
+            null, null, null, null, null, null,
+            createdUtc.ToUniversalTime(), expiresUtc.ToUniversalTime(), null, null);
+    }
+
+    public async Task<(IReadOnlyList<RemoteCommandEnvelopeDto> Commands, bool HasMore)> DequeuePendingRemoteCommandsAsync(
+        string deviceId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        int clampedLimit = Math.Clamp(limit, 1, 20);
+        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+        string nowIso = nowUtc.ToString("O", CultureInfo.InvariantCulture);
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync(cancellationToken);
+
+        // Expire any overdue pending commands first.
+        await using (var expireCmd = conn.CreateCommand())
+        {
+            expireCmd.Transaction = tx;
+            expireCmd.CommandText = """
+                UPDATE agentlink_commands
+                SET status = 'expired', error_code = 'CommandExpired'
+                WHERE device_id = $deviceId AND status = 'pending' AND expires_utc <= $nowIso;
+                """;
+            expireCmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+            expireCmd.Parameters.AddWithValue("$nowIso", nowIso);
+            await expireCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var items = new List<RemoteCommandEnvelopeDto>();
+        bool hasMore = false;
+
+        await using (var selectCmd = conn.CreateCommand())
+        {
+            selectCmd.Transaction = tx;
+            selectCmd.CommandText = """
+                SELECT id, device_id, tool_name, arguments_json, arguments_sha256,
+                       nonce, signature, whatsapp_confirmed, whatsapp_confirmation_ref,
+                       created_utc, expires_utc
+                FROM agentlink_commands
+                WHERE device_id = $deviceId AND status = 'pending' AND expires_utc > $nowIso
+                ORDER BY created_utc ASC
+                LIMIT $limitPlusOne;
+                """;
+            selectCmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+            selectCmd.Parameters.AddWithValue("$nowIso", nowIso);
+            selectCmd.Parameters.AddWithValue("$limitPlusOne", clampedLimit + 1);
+
+            await using var reader = await selectCmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                if (items.Count >= clampedLimit)
+                {
+                    hasMore = true;
+                    break;
+                }
+
+                items.Add(new RemoteCommandEnvelopeDto(
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.GetString(6),
+                    reader.GetInt32(7) != 0,
+                    reader.IsDBNull(8) ? null : reader.GetString(8),
+                    DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                    DateTimeOffset.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
+            }
+        }
+
+        foreach (RemoteCommandEnvelopeDto item in items)
+        {
+            await using var updCmd = conn.CreateCommand();
+            updCmd.Transaction = tx;
+            updCmd.CommandText = """
+                UPDATE agentlink_commands
+                SET status = 'dispatched', dispatched_utc = $nowIso
+                WHERE id = $id AND status = 'pending';
+                """;
+            updCmd.Parameters.AddWithValue("$id", item.Id);
+            updCmd.Parameters.AddWithValue("$nowIso", nowIso);
+            await updCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await tx.CommitAsync(cancellationToken);
+        return (items, hasMore);
+    }
+
+    public async Task<RemoteCommandRecordDto?> CompleteRemoteCommandAsync(
+        string commandId,
+        string status,
+        string? confirmationTier,
+        string? policyDecision,
+        string? whatsAppSummary,
+        string? dashboardDetail,
+        string? errorCode,
+        long? durationMs,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(commandId))
+        {
+            return null;
+        }
+
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using (var updCmd = conn.CreateCommand())
+        {
+            updCmd.CommandText = """
+                UPDATE agentlink_commands
+                SET status = $status,
+                    confirmation_tier = $tier,
+                    policy_decision = $policyDecision,
+                    whatsapp_summary = $waSummary,
+                    dashboard_detail = $dashDetail,
+                    error_code = $errorCode,
+                    duration_ms = $durationMs,
+                    completed_utc = $completedUtc
+                WHERE id = $id;
+                """;
+            updCmd.Parameters.AddWithValue("$id", commandId.Trim());
+            updCmd.Parameters.AddWithValue("$status", status);
+            updCmd.Parameters.AddWithValue("$tier", (object?)confirmationTier ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("$policyDecision", (object?)policyDecision ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("$waSummary", (object?)whatsAppSummary ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("$dashDetail", (object?)dashboardDetail ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("$errorCode", (object?)errorCode ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("$durationMs", (object?)durationMs ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("$completedUtc", nowIso);
+
+            int affected = await updCmd.ExecuteNonQueryAsync(cancellationToken);
+            if (affected == 0)
+            {
+                return null;
+            }
+        }
+
+        return await GetRemoteCommandByIdAsync(commandId, cancellationToken);
+    }
+
+    public async Task<RemoteCommandRecordDto?> GetRemoteCommandByIdAsync(
+        string commandId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(commandId))
+        {
+            return null;
+        }
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, device_id, tool_name, status, whatsapp_confirmed,
+                   confirmation_tier, policy_decision, whatsapp_summary, dashboard_detail,
+                   error_code, duration_ms, created_utc, expires_utc, dispatched_utc, completed_utc
+            FROM agentlink_commands
+            WHERE id = $id
+            LIMIT 1;
+            """;
+        cmd.Parameters.AddWithValue("$id", commandId.Trim());
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? ReadRemoteCommandRecord(reader) : null;
+    }
+
+    public async Task<IReadOnlyList<RemoteCommandRecordDto>> ListRecentRemoteCommandsAsync(
+        string? deviceId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        int clampedLimit = Math.Clamp(limit, 1, 100);
+        var items = new List<RemoteCommandRecordDto>();
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = string.IsNullOrWhiteSpace(deviceId)
+            ? """
+              SELECT id, device_id, tool_name, status, whatsapp_confirmed,
+                     confirmation_tier, policy_decision, whatsapp_summary, dashboard_detail,
+                     error_code, duration_ms, created_utc, expires_utc, dispatched_utc, completed_utc
+              FROM agentlink_commands
+              ORDER BY created_utc DESC
+              LIMIT $limit;
+              """
+            : """
+              SELECT id, device_id, tool_name, status, whatsapp_confirmed,
+                     confirmation_tier, policy_decision, whatsapp_summary, dashboard_detail,
+                     error_code, duration_ms, created_utc, expires_utc, dispatched_utc, completed_utc
+              FROM agentlink_commands
+              WHERE device_id = $deviceId
+              ORDER BY created_utc DESC
+              LIMIT $limit;
+              """;
+        if (!string.IsNullOrWhiteSpace(deviceId))
+        {
+            cmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+        }
+
+        cmd.Parameters.AddWithValue("$limit", clampedLimit);
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            items.Add(ReadRemoteCommandRecord(reader));
+        }
+
+        return items;
+    }
+
+    public async Task<int> CountPendingRemoteCommandsAsync(string deviceId, CancellationToken cancellationToken)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT COUNT(1)
+            FROM agentlink_commands
+            WHERE device_id = $deviceId AND status = 'pending' AND expires_utc > $nowIso;
+            """;
+        cmd.Parameters.AddWithValue("$deviceId", deviceId.Trim());
+        cmd.Parameters.AddWithValue("$nowIso", nowIso);
+
+        object? scalar = await cmd.ExecuteScalarAsync(cancellationToken);
+        return scalar is null ? 0 : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
+    }
+
+    private static RemoteCommandRecordDto ReadRemoteCommandRecord(SqliteDataReader reader) =>
+        new(
+            reader.GetString(0),
+            reader.GetString(1),
+            reader.GetString(2),
+            reader.GetString(3),
+            reader.GetInt32(4) != 0,
+            reader.IsDBNull(5) ? null : reader.GetString(5),
+            reader.IsDBNull(6) ? null : reader.GetString(6),
+            reader.IsDBNull(7) ? null : reader.GetString(7),
+            reader.IsDBNull(8) ? null : reader.GetString(8),
+            reader.IsDBNull(9) ? null : reader.GetString(9),
+            reader.IsDBNull(10) ? null : reader.GetInt64(10),
+            DateTimeOffset.Parse(reader.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            DateTimeOffset.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            reader.IsDBNull(13) ? null : DateTimeOffset.Parse(reader.GetString(13), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            reader.IsDBNull(14) ? null : DateTimeOffset.Parse(reader.GetString(14), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+
     private static AgentLinkWakeRecordDto ReadWakeRecord(SqliteDataReader reader) =>
         new(
             reader.GetString(0),
@@ -1002,6 +1298,33 @@ public sealed class BackendSqliteStore
 
             CREATE INDEX IF NOT EXISTS ix_wake_requests_device_requested
                 ON wake_requests (device_id, requested_utc DESC);
+
+            CREATE TABLE IF NOT EXISTS agentlink_commands (
+                id TEXT PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                arguments_json TEXT NOT NULL,
+                arguments_sha256 TEXT NOT NULL,
+                nonce TEXT NOT NULL UNIQUE,
+                signature TEXT NOT NULL,
+                whatsapp_confirmed INTEGER NOT NULL,
+                whatsapp_confirmation_ref TEXT NULL,
+                requested_by TEXT NOT NULL,
+                status TEXT NOT NULL,
+                confirmation_tier TEXT NULL,
+                policy_decision TEXT NULL,
+                whatsapp_summary TEXT NULL,
+                dashboard_detail TEXT NULL,
+                error_code TEXT NULL,
+                duration_ms INTEGER NULL,
+                created_utc TEXT NOT NULL,
+                expires_utc TEXT NOT NULL,
+                dispatched_utc TEXT NULL,
+                completed_utc TEXT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_agentlink_commands_device_status
+                ON agentlink_commands (device_id, status, created_utc ASC);
             """;
         cmd.ExecuteNonQuery();
     }

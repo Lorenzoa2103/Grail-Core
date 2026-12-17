@@ -29,14 +29,33 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     private readonly Func<IEnumerable<string?>>? _activeSecretsProvider;
     private readonly TimeProvider _timeProvider;
     private readonly Func<AgentLinkReply, CancellationToken, Task<bool>>? _remoteSuspendHandler;
+    private readonly RemoteCommandExecutor? _remoteCommandExecutor;
+    private readonly Func<string?>? _explicitSigningKeyProvider;
+    private readonly Func<int, TimeSpan>? _retryDelayOverride;
+    private readonly int _longPollWaitSeconds;
     private readonly HashSet<string> _dispatchedRemoteSuspendIds = new(StringComparer.Ordinal);
     private readonly Lock _pollLock = new();
 
     private CancellationTokenSource? _pollCts;
     private Task? _pollLoopTask;
+    private RemoteChannelStatus _channelStatus = RemoteChannelStatus.Disconnected;
+    private int _executedRemoteCommandsCount;
     private bool _disposed;
 
     public event EventHandler<AgentLinkPollResult>? RepliesPolled;
+    public event EventHandler<RemoteChannelStatus>? ChannelStatusChanged;
+    public event EventHandler<RemoteCommandExecutionEvent>? RemoteCommandExecuted;
+
+    public RemoteChannelStatus ChannelStatus
+    {
+        get
+        {
+            lock (_pollLock)
+            {
+                return _channelStatus;
+            }
+        }
+    }
 
     public AgentLinkBridgeService(
         AgentLinkConfigStore configStore,
@@ -45,7 +64,11 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         SqliteChatStore? auditStore = null,
         Func<IEnumerable<string?>>? activeSecretsProvider = null,
         TimeProvider? timeProvider = null,
-        Func<AgentLinkReply, CancellationToken, Task<bool>>? remoteSuspendHandler = null)
+        Func<AgentLinkReply, CancellationToken, Task<bool>>? remoteSuspendHandler = null,
+        RemoteCommandExecutor? remoteCommandExecutor = null,
+        int longPollWaitSeconds = 20,
+        Func<string?>? explicitSigningKeyProvider = null,
+        Func<int, TimeSpan>? retryDelayOverride = null)
     {
         _configStore = configStore ?? throw new ArgumentNullException(nameof(configStore));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -54,6 +77,10 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         _activeSecretsProvider = activeSecretsProvider;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _remoteSuspendHandler = remoteSuspendHandler;
+        _remoteCommandExecutor = remoteCommandExecutor;
+        _longPollWaitSeconds = Math.Clamp(longPollWaitSeconds, 0, 25);
+        _explicitSigningKeyProvider = explicitSigningKeyProvider;
+        _retryDelayOverride = retryDelayOverride;
     }
 
     /// <summary>
@@ -816,8 +843,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts periodic outbound-only polling if opt-in and auto-poll are both enabled.
-    /// Never opens listening ports and never auto-executes incoming guidance.
+    /// Starts the instant outbound-only long-polling channel if opt-in and auto-poll are both enabled.
+    /// Never opens listening ports on the PC; automatically reconnects with exponential backoff.
     /// </summary>
     public void StartAutoPolling()
     {
@@ -839,8 +866,10 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
 
             _pollCts = new CancellationTokenSource();
             CancellationToken token = _pollCts.Token;
-            TimeSpan interval = TimeSpan.FromSeconds(settings.PollIntervalSeconds);
-            _pollLoopTask = Task.Run(() => RunPollingLoopAsync(interval, token), token);
+            UpdateChannelStatusLocked(new RemoteChannelStatus(
+                RemoteChannelState.Connecting,
+                "Connessione al canale istantaneo AgentLink..."));
+            _pollLoopTask = Task.Run(() => RunLongPollingLoopAsync(token), token);
         }
     }
 
@@ -852,6 +881,10 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             ctsToCancel = _pollCts;
             _pollCts = null;
             _pollLoopTask = null;
+            if (_channelStatus.State != RemoteChannelState.Revoked)
+            {
+                UpdateChannelStatusLocked(RemoteChannelStatus.Disconnected);
+            }
         }
 
         if (ctsToCancel is not null)
@@ -869,6 +902,140 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
                 ctsToCancel.Dispose();
             }
         }
+    }
+
+    /// <summary>
+    /// Executes a single outbound long-poll cycle, dispatching any received signed remote commands
+    /// and legacy replies (including suspend_pc:suspend/lock).
+    /// </summary>
+    public async Task<AgentLinkLongPollResult> RunLongPollOnceAsync(
+        int? waitSeconds = null,
+        string triggerSource = "long_poll",
+        CancellationToken cancellationToken = default)
+    {
+        string trigger = NormalizeTrigger(triggerSource);
+        (AgentLinkOperationResult? preflightFailure, AgentLinkSettings settings, string? apiKey) =
+            PreflightCheck("long_poll_commands", trigger);
+        if (preflightFailure is not null)
+        {
+            if (preflightFailure.ErrorKind == AgentLinkErrorKind.KillSwitchActive)
+            {
+                SetChannelStatus(ChannelStatus with
+                {
+                    State = RemoteChannelState.PausedKillSwitch,
+                    Message = "Canale remoto in pausa: Kill Switch globale attivo."
+                });
+            }
+
+            return new AgentLinkLongPollResult(false, preflightFailure.ErrorKind, preflightFailure.Message, [], []);
+        }
+
+        int effectiveWait = Math.Clamp(waitSeconds ?? _longPollWaitSeconds, 0, 25);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _policyEngine.KillSwitch.Token);
+        AgentLinkLongPollResult result = await _transport
+            .LongPollCommandsAsync(settings.BackendBaseUrl, apiKey!, settings.DeviceId, effectiveWait, limit: 10, linkedCts.Token)
+            .ConfigureAwait(false);
+
+        // Graceful fallback if connected to an older backend without /agentlink/commands/poll
+        if (!result.IsSuccess && result.HttpStatusCode == 404)
+        {
+            AgentLinkPollResult legacy = await PollPendingGuidanceAsync(limit: 20, triggerSource: trigger, linkedCts.Token)
+                .ConfigureAwait(false);
+            return new AgentLinkLongPollResult(
+                legacy.IsSuccess,
+                legacy.ErrorKind,
+                legacy.Message,
+                [],
+                legacy.Replies,
+                legacy.HttpStatusCode,
+                legacy.RetryAfterSeconds);
+        }
+
+        if (!result.IsSuccess)
+        {
+            if (result.ErrorKind is AgentLinkErrorKind.Revoked or AgentLinkErrorKind.Unauthorized)
+            {
+                SetChannelStatus(ChannelStatus with
+                {
+                    State = RemoteChannelState.Revoked,
+                    Message = result.Message
+                });
+            }
+
+            _auditStore?.RecordAgentLinkAudit(
+                operation: "long_poll_commands",
+                triggerSource: trigger,
+                isSuccess: false,
+                httpStatusCode: result.HttpStatusCode,
+                messageId: null,
+                outcome: result.ErrorKind.ToString(),
+                itemsCount: 0,
+                summary: result.ErrorKind.ToString());
+            return result;
+        }
+
+        DateTimeOffset nowUtc = _timeProvider.GetUtcNow();
+        SetChannelStatus(ChannelStatus with
+        {
+            State = RemoteChannelState.Connected,
+            Message = "Canale istantaneo connesso (long polling in uscita).",
+            LastConnectedUtc = ChannelStatus.LastConnectedUtc ?? nowUtc,
+            LastHeartbeatUtc = nowUtc,
+            ConsecutiveErrors = 0,
+            NextRetrySeconds = null
+        });
+
+        // 1. Process legacy replies (guidance + suspend_pc:suspend/lock) without breaking existing behavior.
+        if (result.Replies.Count > 0)
+        {
+            await ProcessPolledRepliesAsync(result.Replies, result.HttpStatusCode, trigger, linkedCts.Token)
+                .ConfigureAwait(false);
+        }
+
+        // 2. Process typed signed remote tool commands.
+        if (result.Commands.Count > 0 && _remoteCommandExecutor is not null)
+        {
+            string? explicitSigningKey = ResolveExplicitSigningKey();
+            byte[] signingKey = RemoteCommandSigner.DeriveSigningKey(apiKey!, explicitSigningKey);
+
+            foreach (RemoteCommandEnvelope command in result.Commands)
+            {
+                if (linkedCts.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                (RemoteCommandResultPayload payload, RemoteCommandExecutionEvent evt) = await _remoteCommandExecutor
+                    .ExecuteAsync(command, settings.DeviceId, signingKey, linkedCts.Token)
+                    .ConfigureAwait(false);
+
+                int executedTotal = Interlocked.Increment(ref _executedRemoteCommandsCount);
+                SetChannelStatus(ChannelStatus with
+                {
+                    LastCommandUtc = evt.TimestampUtc,
+                    ExecutedCount = executedTotal
+                });
+
+                RemoteCommandExecuted?.Invoke(this, evt);
+
+                // Post structured result back via AgentLink (best-effort if KillSwitch isn't blocking HTTP).
+                if (!_policyEngine.KillSwitch.IsEngaged || string.Equals(payload.ErrorCode, "KillSwitchActive", StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        await _transport
+                            .PostRemoteCommandResultAsync(settings.BackendBaseUrl, apiKey!, command.Id, payload, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // Do not crash loop on result upload failure; local audit already recorded.
+                    }
+                }
+            }
+        }
+
+        return result;
     }
 
     public async ValueTask DisposeAsync()
@@ -918,42 +1085,266 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         }
     }
 
-    private async Task RunPollingLoopAsync(TimeSpan interval, CancellationToken cancellationToken)
+    private async Task RunLongPollingLoopAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(interval);
+        int consecutiveErrors = 0;
+
         try
         {
-            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            while (!cancellationToken.IsCancellationRequested)
             {
-                if (_policyEngine.KillSwitch.IsEngaged)
-                {
-                    continue;
-                }
-
                 AgentLinkSettings current = _configStore.LoadSettings();
-                if (!current.Enabled || !current.AutoPollEnabled)
+                if (!current.Enabled || !current.AutoPollEnabled || !current.HasValidBaseUrl)
                 {
+                    SetChannelStatus(RemoteChannelStatus.Disconnected);
                     break;
                 }
 
+                if (_policyEngine.KillSwitch.IsEngaged)
+                {
+                    SetChannelStatus(ChannelStatus with
+                    {
+                        State = RemoteChannelState.PausedKillSwitch,
+                        Message = "Canale remoto in pausa: Kill Switch globale attivo.",
+                        NextRetrySeconds = null
+                    });
+                    await DelayAsync(ComputeRetryDelay(1, isKillSwitchPause: true), cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                AgentLinkLongPollResult result;
                 try
                 {
-                    await PollPendingGuidanceAsync(limit: 20, triggerSource: "auto_poll", cancellationToken).ConfigureAwait(false);
+                    result = await RunLongPollOnceAsync(_longPollWaitSeconds, triggerSource: "long_poll", cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     break;
                 }
-                catch
+                catch (OperationCanceledException) when (_policyEngine.KillSwitch.IsEngaged)
                 {
-                    // Transient polling error; wait for next tick.
+                    SetChannelStatus(ChannelStatus with
+                    {
+                        State = RemoteChannelState.PausedKillSwitch,
+                        Message = "Canale remoto interrotto dal Kill Switch globale."
+                    });
+                    continue;
                 }
+                catch (Exception ex)
+                {
+                    result = new AgentLinkLongPollResult(false, AgentLinkErrorKind.NetworkError, ex.Message, [], []);
+                }
+
+                if (result.IsSuccess)
+                {
+                    consecutiveErrors = 0;
+                    continue;
+                }
+
+                if (result.ErrorKind is AgentLinkErrorKind.Revoked or AgentLinkErrorKind.Unauthorized)
+                {
+                    SetChannelStatus(ChannelStatus with
+                    {
+                        State = RemoteChannelState.Revoked,
+                        Message = result.Message,
+                        NextRetrySeconds = null
+                    });
+                    break;
+                }
+
+                if (result.ErrorKind is AgentLinkErrorKind.Disabled or AgentLinkErrorKind.NotConfigured)
+                {
+                    SetChannelStatus(RemoteChannelStatus.Disconnected with { Message = result.Message });
+                    break;
+                }
+
+                consecutiveErrors++;
+                TimeSpan delay = result.RetryAfterSeconds is int retryAfter and > 0
+                    ? TimeSpan.FromSeconds(Math.Min(retryAfter, 60))
+                    : ComputeRetryDelay(consecutiveErrors, isKillSwitchPause: false);
+
+                SetChannelStatus(ChannelStatus with
+                {
+                    State = RemoteChannelState.Reconnecting,
+                    Message = $"Riconnessione canale remoto tra {(int)Math.Ceiling(delay.TotalSeconds)}s ({result.ErrorKind})...",
+                    ConsecutiveErrors = consecutiveErrors,
+                    NextRetrySeconds = Math.Max(1, (int)Math.Ceiling(delay.TotalSeconds))
+                });
+
+                await DelayAsync(delay, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
         {
             // Expected on stop/dispose.
         }
+    }
+
+    private TimeSpan ComputeRetryDelay(int attempt, bool isKillSwitchPause)
+    {
+        if (_retryDelayOverride is not null)
+        {
+            return _retryDelayOverride(attempt);
+        }
+
+        if (isKillSwitchPause)
+        {
+            return TimeSpan.FromSeconds(2);
+        }
+
+        return attempt switch
+        {
+            <= 1 => TimeSpan.FromSeconds(1),
+            2 => TimeSpan.FromSeconds(2),
+            3 => TimeSpan.FromSeconds(5),
+            4 => TimeSpan.FromSeconds(10),
+            _ => TimeSpan.FromSeconds(30)
+        };
+    }
+
+    private static Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken) =>
+        delay <= TimeSpan.Zero ? Task.CompletedTask : Task.Delay(delay, cancellationToken);
+
+    private string? ResolveExplicitSigningKey()
+    {
+        if (_explicitSigningKeyProvider is not null)
+        {
+            return _explicitSigningKeyProvider();
+        }
+
+        return Environment.GetEnvironmentVariable(RemoteCommandSigner.SigningKeyEnvVar);
+    }
+
+    private void SetChannelStatus(RemoteChannelStatus status)
+    {
+        bool changed;
+        lock (_pollLock)
+        {
+            changed = !Equals(_channelStatus, status);
+            _channelStatus = status;
+        }
+
+        if (changed)
+        {
+            ChannelStatusChanged?.Invoke(this, status);
+        }
+    }
+
+    private void UpdateChannelStatusLocked(RemoteChannelStatus status)
+    {
+        bool changed = !Equals(_channelStatus, status);
+        _channelStatus = status;
+        if (changed)
+        {
+            ChannelStatusChanged?.Invoke(this, status);
+        }
+    }
+
+    private async Task<AgentLinkPollResult> ProcessPolledRepliesAsync(
+        IReadOnlyList<AgentLinkReply> rawReplies,
+        int? httpStatusCode,
+        string trigger,
+        CancellationToken linkedToken)
+    {
+        DateTimeOffset nowUtc = _timeProvider.GetUtcNow();
+        var validReplies = new List<AgentLinkReply>();
+        int expiredCount = 0;
+
+        foreach (AgentLinkReply reply in rawReplies)
+        {
+            if (reply.IsExpiredAt(nowUtc))
+            {
+                expiredCount++;
+                continue;
+            }
+
+            validReplies.Add(reply);
+        }
+
+        AgentLinkReply? remoteSuspendReply = null;
+        if (_remoteSuspendHandler is not null && !_policyEngine.KillSwitch.IsEngaged)
+        {
+            var remaining = new List<AgentLinkReply>(validReplies.Count);
+            foreach (AgentLinkReply reply in validReplies)
+            {
+                if (remoteSuspendReply is null && IsApprovedRemoteSuspendCommand(reply) && TryMarkRemoteSuspendDispatched(reply.Id))
+                {
+                    remoteSuspendReply = reply;
+                    continue;
+                }
+
+                remaining.Add(reply);
+            }
+
+            validReplies = remaining;
+        }
+
+        var filtered = new AgentLinkPollResult(
+            IsSuccess: true,
+            ErrorKind: AgentLinkErrorKind.None,
+            Message: validReplies.Count == 0
+                ? (expiredCount > 0
+                    ? $"Nessuna indicazione attiva ({expiredCount} scadute ignorate)."
+                    : "Nessuna nuova indicazione da Adolf Muser.")
+                : $"Ricevute {validReplies.Count} indicazioni attive" + (expiredCount > 0 ? $" ({expiredCount} scadute ignorate)." : "."),
+            Replies: validReplies,
+            ExpiredDroppedCount: expiredCount,
+            HttpStatusCode: httpStatusCode);
+
+        RepliesPolled?.Invoke(this, filtered);
+
+        if (remoteSuspendReply is not null && !_policyEngine.KillSwitch.IsEngaged)
+        {
+            _auditStore?.AppendPolicyAuditEntry(
+                conversationId: null,
+                toolName: "suspend_pc",
+                riskLevel: ToolRiskLevel.ReversibleWrite,
+                decision: nameof(PolicyDecision.Allowed),
+                reasonCode: "ApprovedExceptionRemoteSuspendNoConfirmation");
+
+            await AcknowledgeGuidanceAsync(remoteSuspendReply.Id, "executed", trigger, linkedToken).ConfigureAwait(false);
+            _auditStore?.RecordAgentLinkAudit(
+                operation: "remote_suspend",
+                triggerSource: trigger,
+                isSuccess: true,
+                httpStatusCode: null,
+                messageId: remoteSuspendReply.Id,
+                outcome: "dispatched",
+                itemsCount: 1,
+                summary: "RemoteSuspendDispatched");
+
+            try
+            {
+                bool ok = await _remoteSuspendHandler!(remoteSuspendReply, linkedToken).ConfigureAwait(false);
+                if (!ok)
+                {
+                    _auditStore?.RecordAgentLinkAudit(
+                        operation: "remote_suspend",
+                        triggerSource: trigger,
+                        isSuccess: false,
+                        httpStatusCode: null,
+                        messageId: remoteSuspendReply.Id,
+                        outcome: "failed",
+                        itemsCount: 0,
+                        summary: "RemoteSuspendFailed");
+                }
+            }
+            catch
+            {
+                _auditStore?.RecordAgentLinkAudit(
+                    operation: "remote_suspend",
+                    triggerSource: trigger,
+                    isSuccess: false,
+                    httpStatusCode: null,
+                    messageId: remoteSuspendReply.Id,
+                    outcome: "failed",
+                    itemsCount: 0,
+                    summary: "RemoteSuspendException");
+            }
+        }
+
+        return filtered;
     }
 
     private (AgentLinkOperationResult? Failure, AgentLinkSettings Settings, string? ApiKey) PreflightCheck(

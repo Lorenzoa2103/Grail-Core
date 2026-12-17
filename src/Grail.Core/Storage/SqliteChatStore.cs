@@ -1339,6 +1339,70 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
     }
 
     /// <summary>
+    /// Atomically records a remote command nonce/id for anti-replay protection across app restarts.
+    /// Returns false if the nonce or command_id was already consumed.
+    /// </summary>
+    public bool TryConsumeRemoteCommandNonce(
+        string nonce,
+        string commandId,
+        DateTimeOffset expiresUtc,
+        DateTimeOffset nowUtc)
+    {
+        if (string.IsNullOrWhiteSpace(nonce) || string.IsNullOrWhiteSpace(commandId))
+        {
+            return false;
+        }
+
+        string normNonce = nonce.Trim();
+        string normId = commandId.Trim();
+        string nowIso = nowUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        string expIso = expiresUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteTransaction tx = connection.BeginTransaction();
+
+        // Prune expired nonces (keep 5 min grace buffer) to bound table size.
+        string pruneBeforeIso = nowUtc.ToUniversalTime().AddMinutes(-5).ToString("O", CultureInfo.InvariantCulture);
+        using (SqliteCommand pruneCmd = connection.CreateCommand())
+        {
+            pruneCmd.Transaction = tx;
+            pruneCmd.CommandText = "DELETE FROM remote_command_nonces WHERE expires_utc < $pruneBefore;";
+            pruneCmd.Parameters.AddWithValue("$pruneBefore", pruneBeforeIso);
+            pruneCmd.ExecuteNonQuery();
+        }
+
+        using (SqliteCommand checkCmd = connection.CreateCommand())
+        {
+            checkCmd.Transaction = tx;
+            checkCmd.CommandText = "SELECT 1 FROM remote_command_nonces WHERE nonce = $nonce OR command_id = $commandId LIMIT 1;";
+            checkCmd.Parameters.AddWithValue("$nonce", normNonce);
+            checkCmd.Parameters.AddWithValue("$commandId", normId);
+            if (checkCmd.ExecuteScalar() is not null)
+            {
+                tx.Rollback();
+                return false;
+            }
+        }
+
+        using (SqliteCommand insertCmd = connection.CreateCommand())
+        {
+            insertCmd.Transaction = tx;
+            insertCmd.CommandText = """
+                INSERT INTO remote_command_nonces (nonce, command_id, consumed_utc, expires_utc)
+                VALUES ($nonce, $commandId, $consumedUtc, $expiresUtc);
+                """;
+            insertCmd.Parameters.AddWithValue("$nonce", normNonce);
+            insertCmd.Parameters.AddWithValue("$commandId", normId);
+            insertCmd.Parameters.AddWithValue("$consumedUtc", nowIso);
+            insertCmd.Parameters.AddWithValue("$expiresUtc", expIso);
+            insertCmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return true;
+    }
+
+    /// <summary>
     /// Records a metadata-only audit entry for an Antigravity CLI (agy) invocation or block.
     /// Never stores prompt text, stdout/stderr contents, full user paths, or secrets.
     /// </summary>
@@ -2599,6 +2663,16 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_os_copilot_audit_log_ts
                 ON os_copilot_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS remote_command_nonces (
+                nonce TEXT PRIMARY KEY,
+                command_id TEXT NOT NULL UNIQUE,
+                consumed_utc TEXT NOT NULL,
+                expires_utc TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_remote_command_nonces_exp
+                ON remote_command_nonces(expires_utc ASC);
             """;
         cmd.ExecuteNonQuery();
 

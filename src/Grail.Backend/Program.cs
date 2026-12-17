@@ -1,11 +1,14 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
 using Grail.Backend.Models;
 using Grail.Backend.Security;
 using Grail.Backend.Storage;
 using Grail.Core;
+using Grail.Core.AgentLink;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 
 const string CallerItemKey = "Grail.AuthenticatedCaller";
@@ -52,6 +55,7 @@ builder.Services.AddSingleton(sp =>
     return new BackendSqliteStore(configuredDbPath);
 });
 builder.Services.AddSingleton<ApiKeyAuthenticator>();
+builder.Services.AddSingleton<RemoteCommandSignalHub>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -635,6 +639,7 @@ app.MapPost("/agentlink/inbox/{id}/ack", async (
 app.MapPost("/agentlink/replies", async (
     HttpContext context,
     BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
     AgentLinkReplyRequest? request,
     CancellationToken cancellationToken) =>
 {
@@ -692,6 +697,8 @@ app.MapPost("/agentlink/replies", async (
         request.RequiresLocalConfirmation ?? true,
         expiresUtc,
         cancellationToken);
+
+    signalHub.NotifyDevice(targetDeviceId);
 
     await store.RecordAuditAsync(
         context.Request.Method,
@@ -1053,6 +1060,396 @@ app.MapPost("/agentlink/wake/{id}/outcome", async (
         cancellationToken);
 
     return Results.Ok(updated);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+// --- Remote Tool Commands & Instant Long Polling API (Task 43) ---
+
+app.MapPost("/agentlink/commands", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    ApiKeyAuthenticator authenticator,
+    RemoteCommandSignalHub signalHub,
+    RemoteCommandEnqueueRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to enqueue remote commands.", cancellationToken);
+    }
+
+    if (authenticator.CommandSigningKey is null)
+    {
+        return await BadRequestAsync(context, store, caller, "signing_key_unavailable", "Backend client/signing key is not configured.", cancellationToken);
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.ToolName))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_request", "tool_name is required.", cancellationToken);
+    }
+
+    var deviceId = PayloadSecurityGuard.NormalizeDeviceId(request.DeviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(deviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    var toolName = request.ToolName.Trim().ToLowerInvariant();
+    if (!Regex.IsMatch(toolName, @"^[a-z][a-z0-9_]{1,63}$", RegexOptions.CultureInvariant))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_tool_name", "tool_name must be a valid snake_case tool identifier.", cancellationToken);
+    }
+
+    string argumentsJson = "{}";
+    if (request.Arguments.HasValue && request.Arguments.Value.ValueKind != JsonValueKind.Null && request.Arguments.Value.ValueKind != JsonValueKind.Undefined)
+    {
+        if (request.Arguments.Value.ValueKind != JsonValueKind.Object)
+        {
+            return await BadRequestAsync(context, store, caller, "invalid_arguments", "arguments must be a JSON object.", cancellationToken);
+        }
+
+        argumentsJson = request.Arguments.Value.GetRawText();
+        if (Encoding.UTF8.GetByteCount(argumentsJson) > 8192)
+        {
+            return await BadRequestAsync(context, store, caller, "arguments_too_large", "arguments JSON exceeds 8 KB limit.", cancellationToken);
+        }
+    }
+
+    string? waRef = string.IsNullOrWhiteSpace(request.WhatsAppConfirmationRef) ? null : request.WhatsAppConfirmationRef.Trim();
+    if (waRef is not null && waRef.Length > 120)
+    {
+        return await BadRequestAsync(context, store, caller, "field_too_long", "whatsapp_confirmation_ref must be <= 120 chars.", cancellationToken);
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(toolName, argumentsJson, waRef, request.Reason);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    int ttlSeconds = request.TtlSeconds ?? 120;
+    if (ttlSeconds < 10 || ttlSeconds > 900)
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_ttl", "ttl_seconds must be between 10 and 900 seconds.", cancellationToken);
+    }
+
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+    DateTimeOffset expiresUtc = nowUtc.AddSeconds(ttlSeconds);
+    string commandId = Guid.NewGuid().ToString("N");
+    string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+    string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
+    bool whatsAppConfirmed = request.WhatsAppConfirmed ?? false;
+    string signature = RemoteCommandSigner.ComputeSignature(
+        authenticator.CommandSigningKey,
+        commandId,
+        deviceId,
+        toolName,
+        argsSha256,
+        nonce,
+        nowUtc,
+        expiresUtc,
+        whatsAppConfirmed);
+
+    RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
+        commandId,
+        deviceId,
+        toolName,
+        argumentsJson,
+        argsSha256,
+        nonce,
+        signature,
+        whatsAppConfirmed,
+        waRef,
+        caller.KeyId,
+        nowUtc,
+        expiresUtc,
+        cancellationToken);
+
+    signalHub.NotifyDevice(deviceId, nowUtc);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/agentlink/commands",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status201Created,
+        "remote_command_enqueued",
+        $"Enqueued remote command id={created.Id} tool={created.ToolName} device={created.DeviceId} wa_confirmed={whatsAppConfirmed}.",
+        cancellationToken);
+
+    return Results.Created($"/agentlink/commands/{created.Id}", created);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/agentlink/commands/poll", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    string? deviceId,
+    int? waitSeconds,
+    int? limit,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required for long polling.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(deviceId);
+    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
+    if (!deviceCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
+    }
+
+    int clampedWait = Math.Clamp(waitSeconds ?? 20, 0, 25);
+    int clampedLimit = Math.Clamp(limit ?? 10, 1, 20);
+    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+
+    using IDisposable pollerScope = signalHub.EnterPoller(resolvedDeviceId, nowUtc);
+    await store.TouchDeviceContactAsync(resolvedDeviceId, nowUtc, cancellationToken);
+
+    // Capture signal BEFORE querying SQLite to eliminate any lost-wakeup race window.
+    Task<bool> signalTask = signalHub.CaptureDeviceSignal(resolvedDeviceId);
+
+    (IReadOnlyList<RemoteCommandEnvelopeDto> commands, bool hasMore) =
+        await store.DequeuePendingRemoteCommandsAsync(resolvedDeviceId, clampedLimit, cancellationToken);
+    IReadOnlyList<AgentLinkReplyDto> replies =
+        await store.GetAgentLinkRepliesAsync(resolvedDeviceId, includeAcknowledged: false, includeExpired: false, limit: 20, cancellationToken);
+
+    if (commands.Count == 0 && replies.Count == 0 && clampedWait > 0)
+    {
+        bool signaled = await signalHub.WaitForDeviceSignalAsync(
+            resolvedDeviceId,
+            TimeSpan.FromSeconds(clampedWait),
+            cancellationToken,
+            signalTask);
+
+        if (signaled && !cancellationToken.IsCancellationRequested)
+        {
+            (commands, hasMore) =
+                await store.DequeuePendingRemoteCommandsAsync(resolvedDeviceId, clampedLimit, cancellationToken);
+            replies =
+                await store.GetAgentLinkRepliesAsync(resolvedDeviceId, includeAcknowledged: false, includeExpired: false, limit: 20, cancellationToken);
+        }
+    }
+
+    signalHub.TouchPoll(resolvedDeviceId, DateTimeOffset.UtcNow);
+
+    if (commands.Count > 0 || replies.Count > 0)
+    {
+        await store.RecordAuditAsync(
+            context.Request.Method,
+            context.Request.Path.Value ?? "/agentlink/commands/poll",
+            caller.KeyId,
+            caller.Role,
+            StatusCodes.Status200OK,
+            "remote_long_poll_delivered",
+            $"Delivered {commands.Count} commands and {replies.Count} replies to device={resolvedDeviceId}.",
+            cancellationToken);
+    }
+
+    return Results.Ok(new RemoteLongPollResponseDto(commands, replies, DateTimeOffset.UtcNow, hasMore));
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapPost("/agentlink/commands/{id}/result", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    string id,
+    RemoteCommandResultRequest? request,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to submit remote command results.", cancellationToken);
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.Status))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_request", "status is required.", cancellationToken);
+    }
+
+    string status = request.Status.Trim().ToLowerInvariant();
+    if (status is not ("completed" or "failed" or "denied" or "awaiting_whatsapp_confirmation"))
+    {
+        return await BadRequestAsync(context, store, caller, "invalid_status", "status must be completed, failed, denied, or awaiting_whatsapp_confirmation.", cancellationToken);
+    }
+
+    string waSummary = string.IsNullOrWhiteSpace(request.WhatsAppSummary) ? $"Stato comando: {status}." : request.WhatsAppSummary.Trim();
+    string dashDetail = string.IsNullOrWhiteSpace(request.DashboardDetail) ? waSummary : request.DashboardDetail.Trim();
+    if (waSummary.Length > 500 || dashDetail.Length > 4000)
+    {
+        return await BadRequestAsync(context, store, caller, "field_too_long", "whatsapp_summary (<=500) or dashboard_detail (<=4000) exceeds limit.", cancellationToken);
+    }
+
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(
+        waSummary, dashDetail, request.ConfirmationTier, request.PolicyDecision, request.ErrorCode);
+    if (!secretCheck.IsValid)
+    {
+        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
+    }
+
+    RemoteCommandRecordDto? updated = await store.CompleteRemoteCommandAsync(
+        id,
+        status,
+        request.ConfirmationTier?.Trim(),
+        request.PolicyDecision?.Trim(),
+        waSummary,
+        dashDetail,
+        request.ErrorCode?.Trim(),
+        request.DurationMs,
+        cancellationToken);
+
+    if (updated is null)
+    {
+        return Results.NotFound(new ApiErrorResponse("not_found", "Remote command not found."));
+    }
+
+    signalHub.NotifyCommandCompleted(updated.Id);
+
+    // Mirror concise summary to agentlink_outbox so Adolf's inbox sees remote command outcomes too.
+    string severity = status == "completed" ? "info" : (status == "awaiting_whatsapp_confirmation" ? "warning" : "error");
+    await store.CreateAgentLinkOutboxItemAsync(
+        itemType: "report",
+        deviceId: updated.DeviceId,
+        kind: "remote_command_result",
+        severity: severity,
+        title: $"Esito remoto {updated.ToolName} ({updated.Status})",
+        body: waSummary,
+        reportSequence: null,
+        chainHashPrefix: null,
+        correlationId: updated.Id,
+        cancellationToken);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/agentlink/commands/result",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "remote_command_result_stored",
+        $"Command id={updated.Id} tool={updated.ToolName} status={updated.Status} tier={updated.ConfirmationTier}.",
+        cancellationToken);
+
+    return Results.Ok(updated);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/agentlink/commands/{id}", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    string id,
+    int? waitSeconds,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink) && !IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Valid role required to inspect remote command.", cancellationToken);
+    }
+
+    RemoteCommandRecordDto? record = await store.GetRemoteCommandByIdAsync(id, cancellationToken);
+    if (record is null)
+    {
+        return Results.NotFound(new ApiErrorResponse("not_found", "Remote command not found."));
+    }
+
+    int clampedWait = Math.Clamp(waitSeconds ?? 0, 0, 25);
+    if (clampedWait > 0 && record.Status is "pending" or "dispatched")
+    {
+        await signalHub.WaitForCommandCompletedAsync(record.Id, TimeSpan.FromSeconds(clampedWait), cancellationToken);
+        record = await store.GetRemoteCommandByIdAsync(id, cancellationToken) ?? record;
+    }
+
+    return Results.Ok(record);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/agentlink/commands", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    string? deviceId,
+    int? limit,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to list remote commands.", cancellationToken);
+    }
+
+    var items = await store.ListRecentRemoteCommandsAsync(deviceId, limit ?? 25, cancellationToken);
+    return Results.Ok(items);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/api/remote/status", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    string? deviceId,
+    int? limit,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required to read remote status.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(deviceId);
+    var presence = signalHub.GetPresence(resolvedDeviceId, DateTimeOffset.UtcNow);
+    var pendingCount = await store.CountPendingRemoteCommandsAsync(resolvedDeviceId, cancellationToken);
+    var recent = await store.ListRecentRemoteCommandsAsync(resolvedDeviceId, limit ?? 15, cancellationToken);
+
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/remote/status",
+        caller.KeyId,
+        caller.Role,
+        StatusCodes.Status200OK,
+        "remote_status_read",
+        $"Read remote status device={resolvedDeviceId} connected={presence.IsConnected} recent={recent.Count}.",
+        cancellationToken);
+
+    return Results.Ok(new RemoteChannelStatusDto(
+        resolvedDeviceId,
+        presence.IsConnected,
+        presence.ActivePollers,
+        presence.LastPollUtc,
+        presence.LastCommandUtc,
+        pendingCount,
+        recent));
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+app.MapGet("/agentlink/remote/status", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    RemoteCommandSignalHub signalHub,
+    string? deviceId,
+    int? limit,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.AgentLink))
+    {
+        return await ForbiddenAsync(context, store, caller, "AgentLink role required to read remote status.", cancellationToken);
+    }
+
+    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(deviceId);
+    var presence = signalHub.GetPresence(resolvedDeviceId, DateTimeOffset.UtcNow);
+    var pendingCount = await store.CountPendingRemoteCommandsAsync(resolvedDeviceId, cancellationToken);
+    var recent = await store.ListRecentRemoteCommandsAsync(resolvedDeviceId, limit ?? 15, cancellationToken);
+
+    return Results.Ok(new RemoteChannelStatusDto(
+        resolvedDeviceId,
+        presence.IsConnected,
+        presence.ActivePollers,
+        presence.LastPollUtc,
+        presence.LastCommandUtc,
+        pendingCount,
+        recent));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.Run();

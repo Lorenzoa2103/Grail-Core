@@ -145,6 +145,69 @@ public sealed record ApiErrorResponse(
     [property: JsonPropertyName("error")] string Error,
     [property: JsonPropertyName("message")] string Message);
 
+public sealed record RemoteCommandEnqueueRequest(
+    [property: JsonPropertyName("device_id")] string? DeviceId,
+    [property: JsonPropertyName("tool_name")] string? ToolName,
+    [property: JsonPropertyName("arguments")] System.Text.Json.JsonElement? Arguments,
+    [property: JsonPropertyName("ttl_seconds")] int? TtlSeconds,
+    [property: JsonPropertyName("whatsapp_confirmed")] bool? WhatsAppConfirmed,
+    [property: JsonPropertyName("whatsapp_confirmation_ref")] string? WhatsAppConfirmationRef,
+    [property: JsonPropertyName("reason")] string? Reason);
+
+public sealed record RemoteCommandEnvelopeDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("tool_name")] string ToolName,
+    [property: JsonPropertyName("arguments_json")] string ArgumentsJson,
+    [property: JsonPropertyName("arguments_sha256")] string ArgumentsSha256,
+    [property: JsonPropertyName("nonce")] string Nonce,
+    [property: JsonPropertyName("signature")] string Signature,
+    [property: JsonPropertyName("whatsapp_confirmed")] bool WhatsAppConfirmed,
+    [property: JsonPropertyName("whatsapp_confirmation_ref")] string? WhatsAppConfirmationRef,
+    [property: JsonPropertyName("issued_utc")] DateTimeOffset IssuedUtc,
+    [property: JsonPropertyName("expires_utc")] DateTimeOffset ExpiresUtc);
+
+public sealed record RemoteCommandResultRequest(
+    [property: JsonPropertyName("status")] string? Status,
+    [property: JsonPropertyName("confirmation_tier")] string? ConfirmationTier,
+    [property: JsonPropertyName("policy_decision")] string? PolicyDecision,
+    [property: JsonPropertyName("whatsapp_summary")] string? WhatsAppSummary,
+    [property: JsonPropertyName("dashboard_detail")] string? DashboardDetail,
+    [property: JsonPropertyName("error_code")] string? ErrorCode,
+    [property: JsonPropertyName("duration_ms")] long? DurationMs);
+
+public sealed record RemoteCommandRecordDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("tool_name")] string ToolName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("whatsapp_confirmed")] bool WhatsAppConfirmed,
+    [property: JsonPropertyName("confirmation_tier")] string? ConfirmationTier,
+    [property: JsonPropertyName("policy_decision")] string? PolicyDecision,
+    [property: JsonPropertyName("whatsapp_summary")] string? WhatsAppSummary,
+    [property: JsonPropertyName("dashboard_detail")] string? DashboardDetail,
+    [property: JsonPropertyName("error_code")] string? ErrorCode,
+    [property: JsonPropertyName("duration_ms")] long? DurationMs,
+    [property: JsonPropertyName("created_utc")] DateTimeOffset CreatedUtc,
+    [property: JsonPropertyName("expires_utc")] DateTimeOffset ExpiresUtc,
+    [property: JsonPropertyName("dispatched_utc")] DateTimeOffset? DispatchedUtc,
+    [property: JsonPropertyName("completed_utc")] DateTimeOffset? CompletedUtc);
+
+public sealed record RemoteLongPollResponseDto(
+    [property: JsonPropertyName("commands")] IReadOnlyList<RemoteCommandEnvelopeDto> Commands,
+    [property: JsonPropertyName("replies")] IReadOnlyList<AgentLinkReplyDto> Replies,
+    [property: JsonPropertyName("server_utc")] DateTimeOffset ServerUtc,
+    [property: JsonPropertyName("has_more")] bool HasMore);
+
+public sealed record RemoteChannelStatusDto(
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("connected")] bool Connected,
+    [property: JsonPropertyName("active_pollers")] int ActivePollers,
+    [property: JsonPropertyName("last_poll_utc")] DateTimeOffset? LastPollUtc,
+    [property: JsonPropertyName("last_command_utc")] DateTimeOffset? LastCommandUtc,
+    [property: JsonPropertyName("pending_commands")] int PendingCommands,
+    [property: JsonPropertyName("recent_commands")] IReadOnlyList<RemoteCommandRecordDto> RecentCommands);
+
 /// <summary>
 /// Assembly marker type for WebApplicationFactory integration tests.
 /// </summary>

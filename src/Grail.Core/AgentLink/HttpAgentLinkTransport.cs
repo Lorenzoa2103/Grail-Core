@@ -119,6 +119,68 @@ public sealed class HttpAgentLinkTransport(HttpClient httpClient) : IAgentLinkTr
         return PostJsonForResourceAsync(baseUrl, "/api/auth/revoke", apiKey, payload, cancellationToken);
     }
 
+    public async Task<AgentLinkLongPollResult> LongPollCommandsAsync(
+        string baseUrl,
+        string apiKey,
+        string deviceId,
+        int waitSeconds,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        int clampedWait = Math.Clamp(waitSeconds, 0, 25);
+        int clampedLimit = Math.Clamp(limit, 1, 20);
+        string path =
+            $"/agentlink/commands/poll?deviceId={Uri.EscapeDataString(deviceId)}&waitSeconds={clampedWait}&limit={clampedLimit}";
+
+        using var request = CreateRequest(HttpMethod.Get, baseUrl, path, apiKey);
+        try
+        {
+            using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            int statusCode = (int)response.StatusCode;
+
+            if (!response.IsSuccessStatusCode)
+            {
+                (AgentLinkErrorKind kind, string message, int? retryAfter) = MapHttpError(response, body, apiKey);
+                return new AgentLinkLongPollResult(false, kind, message, [], [], statusCode, retryAfter);
+            }
+
+            AgentLinkLongPollResponseDto? dto = JsonSerializer.Deserialize<AgentLinkLongPollResponseDto>(body, JsonOptions);
+            return new AgentLinkLongPollResult(
+                IsSuccess: true,
+                ErrorKind: AgentLinkErrorKind.None,
+                Message: "Canale istantaneo connesso.",
+                Commands: dto?.Commands ?? [],
+                Replies: dto?.Replies ?? [],
+                HttpStatusCode: statusCode);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        {
+            string safeMessage = SecretRedactor.Redact(ex.Message, apiKey);
+            return new AgentLinkLongPollResult(
+                false,
+                AgentLinkErrorKind.NetworkError,
+                $"Errore di rete sul canale istantaneo AgentLink: {safeMessage}",
+                [],
+                []);
+        }
+    }
+
+    public Task<AgentLinkOperationResult> PostRemoteCommandResultAsync(
+        string baseUrl,
+        string apiKey,
+        string commandId,
+        RemoteCommandResultPayload payload,
+        CancellationToken cancellationToken = default)
+    {
+        string path = $"/agentlink/commands/{Uri.EscapeDataString(commandId.Trim())}/result";
+        return PostJsonForResourceAsync(baseUrl, path, apiKey, payload, cancellationToken);
+    }
+
     private async Task<AgentLinkOperationResult> PostJsonForResourceAsync<TPayload>(
         string baseUrl,
         string relativePath,
