@@ -14,7 +14,7 @@ namespace Grail.Tests;
 public sealed class PowerToolTests
 {
     [Fact]
-    public async Task PolicyEngine_AllowsSuspendWithoutConfirmation_RequiresConfirmationForLockAndHibernate_AndBlocksOnKillSwitch()
+    public async Task PolicyEngine_AllowsSuspendAndLockWithoutConfirmation_RequiresConfirmationForHibernate_AndBlocksOnKillSwitch()
     {
         using var sandbox = new TempSandbox();
         var backend = new FakePowerBackend();
@@ -47,25 +47,16 @@ public sealed class PowerToolTests
         Assert.True(suspendEval2.IsPermitted);
         Assert.Equal(0, confirmCalls);
 
-        // 3) lock requires confirmation (denied when handler absent or returns false, approved when true)
+        // 3) lock bypasses confirmation too (Lorenzo 2026-12-17: "standby/sospensione" = lock screen, remote)
         PolicyEvaluation lockNoHandler = await policyNoHandler.EvaluateAsync(tool.Definition.Name, tool, lockDoc.RootElement);
-        Assert.False(lockNoHandler.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, lockNoHandler.Decision);
-
-        PolicyEvaluation lockDenied = await policyWithHandler.EvaluateAsync(tool.Definition.Name, tool, lockDoc.RootElement);
-        Assert.False(lockDenied.IsPermitted);
-        Assert.Equal(1, confirmCalls);
-
-        approveNext = true;
-        PolicyEvaluation lockApproved = await policyWithHandler.EvaluateAsync(tool.Definition.Name, tool, lockDoc.RootElement);
-        Assert.True(lockApproved.IsPermitted);
-        Assert.Equal(2, confirmCalls);
+        Assert.True(lockNoHandler.IsPermitted);
+        Assert.Equal(0, confirmCalls);
 
         // 4) hibernate requires confirmation
         approveNext = false;
         PolicyEvaluation hibDenied = await policyWithHandler.EvaluateAsync(tool.Definition.Name, tool, hibernateDoc.RootElement);
         Assert.False(hibDenied.IsPermitted);
-        Assert.Equal(3, confirmCalls);
+        Assert.Equal(1, confirmCalls);
 
         // 5) invalid action still requires confirmation and is rejected by tool execution
         PolicyEvaluation invNoHandler = await policyNoHandler.EvaluateAsync(tool.Definition.Name, tool, invalidDoc.RootElement);
@@ -209,7 +200,7 @@ public sealed class PowerToolTests
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("1", "suspend_pc:suspend", false)));
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("2", """{"tool":"suspend_pc","action":"suspend","reason":"notte"}""", false)));
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("3", "suspend_pc:suspend", true)));
-        Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4", "suspend_pc:lock", false)));
+        Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4", "suspend_pc:lock", false)));
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("5", "suspend_pc:hibernate", false)));
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("6", "Per favore metti in standby suspend_pc:suspend", false)));
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("7", """{"tool":"suspend_pc","action":"suspend","extra":"evil"}""", false)));

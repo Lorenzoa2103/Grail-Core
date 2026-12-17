@@ -175,10 +175,16 @@ public partial class MainWindow : FluentWindow
             policyEngine,
             chatStore,
             activeSecretsProvider: CollectActiveLocalSecrets,
-            remoteSuspendHandler: async (_, ct) =>
+            remoteSuspendHandler: async (reply, ct) =>
             {
+                // Lorenzo's words: "ibernazione" = suspend (PC sleeps), "standby/sospensione" = lock screen.
+                string instruction = reply.Instruction?.Trim() ?? string.Empty;
+                PowerAction action =
+                    instruction.Contains("lock", StringComparison.OrdinalIgnoreCase)
+                        ? PowerAction.Lock
+                        : PowerAction.Suspend;
                 PowerActionResult res = await _powerService
-                    .ExecuteAsync(PowerAction.Suspend, triggerSource: "agentlink", ct)
+                    .ExecuteAsync(action, triggerSource: "agentlink", ct)
                     .ConfigureAwait(false);
                 return res.IsSuccess;
             });

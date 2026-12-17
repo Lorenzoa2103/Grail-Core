@@ -7,8 +7,9 @@ namespace Grail.Tools.Actions;
 
 /// <summary>
 /// Closed-list Windows power tool: suspend (standby), lock (screen lock), hibernate.
-/// Product exception approved by Lorenzo (2026-12-16): 'suspend' bypasses local interactive confirmation
-/// so it can be triggered remotely via AgentLink; 'lock' and 'hibernate' still require confirmation.
+/// Product exception approved by Lorenzo (2026-12-16, extended 2026-12-17): 'suspend' and 'lock' bypass local
+/// interactive confirmation so both can be triggered remotely via AgentLink; 'hibernate' still requires confirmation.
+/// Lorenzo's words: 'ibernazione' means suspend (PC sleeps), 'standby/sospensione' means lock (lock screen).
 /// KillSwitch and metadata-only audit remain mandatory for all actions.
 /// </summary>
 public sealed class SuspendPcTool : IAgentTool, IConditionalConfirmationTool
@@ -25,7 +26,7 @@ public sealed class SuspendPcTool : IAgentTool, IConditionalConfirmationTool
 
         Definition = new ToolDefinition(
             Name: SystemPowerService.ToolName,
-            Description: "Esegue un'azione di alimentazione Windows da lista chiusa: 'suspend' (Sospendi/standby, non richiede conferma locale, salva prima stato e report cifrato), 'lock' (blocca schermo, richiede conferma locale) o 'hibernate' (ibernazione, richiede conferma locale). Rispetta sempre kill switch e audit.",
+            Description: "Esegue un'azione di alimentazione Windows da lista chiusa: 'suspend' (ibernazione per Lorenzo: il PC dorme, non richiede conferma locale, salva prima stato e report cifrato), 'lock' (standby/sospensione: schermata di blocco, non richiede conferma locale) o 'hibernate' (ibernazione, richiede conferma locale). Rispetta sempre kill switch e audit.",
             RiskLevel: ToolRiskLevel.ReversibleWrite,
             ParametersSchema: ToolArgumentParser.ParseSchema("""
                 {
@@ -51,7 +52,8 @@ public sealed class SuspendPcTool : IAgentTool, IConditionalConfirmationTool
         if (arguments.ValueKind == JsonValueKind.Object &&
             arguments.TryGetProperty("action", out JsonElement actionProp) &&
             actionProp.ValueKind == JsonValueKind.String &&
-            string.Equals(actionProp.GetString()?.Trim(), "suspend", StringComparison.OrdinalIgnoreCase))
+            (string.Equals(actionProp.GetString()?.Trim(), "suspend", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(actionProp.GetString()?.Trim(), "lock", StringComparison.OrdinalIgnoreCase)))
         {
             bypassReasonCode = SuspendBypassReasonCode;
             return false;

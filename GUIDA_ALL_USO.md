@@ -71,10 +71,12 @@ l'app è ancora viva in tray: chiudila da lì o con
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.
 - **Alimentazione PC (`suspend_pc`)**: azioni da lista chiusa senza shell libera:
-  - `suspend` (**Sospendi / standby**): **non richiede conferma locale** (eccezione
-    approvata per consentire lo standby anche da remoto); audit e Kill Switch restano
-    sempre attivi.
-  - `lock` (**Blocca schermo**) e `hibernate` (**Ibernazione**): richiedono conferma
+  - `suspend` (**Ibernazione** per Lorenzo: il PC dorme, sessione in RAM): **non
+    richiede conferma locale** (eccezione approvata per comandarlo anche da remoto);
+    audit e Kill Switch restano sempre attivi.
+  - `lock` (**Standby / sospensione** per Lorenzo: schermata di blocco, PC acceso):
+    **non richiede conferma locale**, comandabile anche da remoto.
+  - `hibernate` (ibernazione Windows vera, RAM su disco): richiede conferma
     locale come le altre azioni non di sola lettura. Se l'ibernazione è disabilitata su
     Windows o il sistema rifiuta l'operazione, Grail mostra un messaggio chiaro senza
     crashare.
@@ -82,10 +84,10 @@ l'app è ancora viva in tray: chiudila da lì o con
     (es. *"metti il PC in standby"*, *"blocca lo schermo"*).
   - **Da remoto tramite Muse (AgentLink)**: con AgentLink e controllo automatico attivi,
     Muse può inviare una reply non scaduta con `requires_local_confirmation: false` e
-    istruzione esatta `suspend_pc:suspend` oppure
-    `{"tool":"suspend_pc","action":"suspend"}` (solo `suspend` viene eseguito in
-    automatico; prosa libera, `lock` e `hibernate` sono sempre ignorati). Grail invia
-    l'ACK `executed` prima di sospendere per evitare cicli al risveglio.
+    istruzione esatta `suspend_pc:suspend` (ibernazione per Lorenzo, il PC dorme) o
+    `suspend_pc:lock` (standby/sospensione per Lorenzo, schermata di blocco), oppure
+    gli equivalenti JSON esatti (prosa libera e `hibernate` sono sempre ignorati).
+    Grail invia l'ACK `executed` prima di eseguire per evitare cicli al risveglio.
   - **Prima della sospensione e al risveglio**: prima di entrare in standby o
     ibernazione Grail salva uno snapshot locale, avvia la sync cifrata (se attiva),
     registra lo stato in `%LOCALAPPDATA%\Grail\power_state.json` e invia un riepilogo

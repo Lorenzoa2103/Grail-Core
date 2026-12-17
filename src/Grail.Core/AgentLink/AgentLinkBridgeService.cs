@@ -58,8 +58,9 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
 
     /// <summary>
     /// Returns true ONLY when an AgentLink reply explicitly carries the approved, non-confirmed
-    /// standby command (<c>suspend_pc:suspend</c> or JSON <c>{"tool":"suspend_pc","action":"suspend"}</c>).
-    /// Rejects arbitrary prose, lock, hibernate, and any reply requiring local confirmation.
+    /// power command (<c>suspend_pc:suspend</c> = Lorenzo's "ibernazione", PC sleeps; <c>suspend_pc:lock</c> =
+    /// Lorenzo's "standby/sospensione", lock screen; or the exact JSON equivalents).
+    /// Rejects arbitrary prose, hibernate, and any reply requiring local confirmation.
     /// </summary>
     public static bool IsApprovedRemoteSuspendCommand(AgentLinkReply? reply)
     {
@@ -69,7 +70,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         }
 
         string trimmed = reply.Instruction.Trim();
-        if (string.Equals(trimmed, "suspend_pc:suspend", StringComparison.OrdinalIgnoreCase))
+        if ((string.Equals(trimmed, "suspend_pc:suspend", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "suspend_pc:lock", StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }
@@ -110,7 +112,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             }
 
             return string.Equals(tool, "suspend_pc", StringComparison.OrdinalIgnoreCase) &&
-                   string.Equals(action, "suspend", StringComparison.OrdinalIgnoreCase);
+                   (string.Equals(action, "suspend", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(action, "lock", StringComparison.OrdinalIgnoreCase));
         }
         catch (JsonException)
         {
