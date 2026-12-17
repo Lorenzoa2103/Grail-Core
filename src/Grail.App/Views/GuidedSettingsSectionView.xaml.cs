@@ -82,7 +82,8 @@ public partial class GuidedSettingsSectionView : UserControl
         SafeAutonomyService? safeAutonomyService = null,
         Grail.Core.Voice.VoiceReadyCoordinator? voiceReadyCoordinator = null,
         Grail.Core.Voice.VoiceSessionService? liveVoiceService = null,
-        Grail.Core.Vision.CopilotEyesCoordinator? copilotEyesCoordinator = null)
+        Grail.Core.Vision.CopilotEyesCoordinator? copilotEyesCoordinator = null,
+        Grail.Core.BrowserCopilot.BrowserCopilotService? browserCopilotService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -110,8 +111,10 @@ public partial class GuidedSettingsSectionView : UserControl
         SafeAutonomyPanel.Initialize(safeAutonomyService);
         VoiceReadyPanel.Initialize(voiceReadyCoordinator, liveVoiceService);
         CopilotEyesPanel.Initialize(copilotEyesCoordinator);
+        BrowserCopilotPanel.Initialize(browserCopilotService);
         VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         CopilotEyesPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
+        BrowserCopilotPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.OpenSettingsStepRequested += (_, step) =>
         {
@@ -145,6 +148,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "autonomy" or "diagnostics" or "leases" or "away" => AutonomyTab,
             "voice" or "voce" or "wake" or "mic" => VoiceReadyTab,
             "eyes" or "occhi" or "screen" or "schermo" or "vision" => CopilotEyesTab,
+            "browser" or "playwright" => BrowserCopilotTab,
             _ => GeminiTab
         };
     }
@@ -168,11 +172,15 @@ public partial class GuidedSettingsSectionView : UserControl
     public void UpdateCopilotEyesSnapshot(Grail.Core.Vision.CopilotEyesSnapshot snapshot) =>
         CopilotEyesPanel.UpdateSnapshot(snapshot);
 
+    public void UpdateBrowserCopilotSnapshot(Grail.Core.BrowserCopilot.BrowserCopilotStatusSnapshot snapshot) =>
+        BrowserCopilotPanel.UpdateSnapshot(snapshot);
+
     public void RefreshAllFields(bool prefillDetectedValues = false)
     {
         SafeAutonomyPanel.RefreshUi();
         VoiceReadyPanel.RefreshUi();
         CopilotEyesPanel.RefreshUi();
+        BrowserCopilotPanel.RefreshUi();
         if (_groqKeyStore is not null)
         {
             FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);

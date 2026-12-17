@@ -31,9 +31,65 @@ public sealed partial class McpClientService : IAsyncDisposable
     private readonly ConcurrentDictionary<string, McpServerConnection> _connections = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, McpProxyAgentTool> _activeTools = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string> _lastErrors = new(StringComparer.OrdinalIgnoreCase);
+    private McpToolCallInterceptor? _toolCallInterceptor;
     private bool _disposed;
 
     public McpClientConfigStore ConfigStore => _configStore;
+
+    public event EventHandler<string>? ConnectionStateChanged;
+
+    public void SetToolCallInterceptor(McpToolCallInterceptor? interceptor) =>
+        _toolCallInterceptor = interceptor;
+
+    public bool IsServerConnected(string serverId) =>
+        !string.IsNullOrWhiteSpace(serverId) &&
+        !IsAnyKillSwitchEngaged() &&
+        GetConfig().ClientEnabled &&
+        _connections.TryGetValue(serverId, out McpServerConnection? conn) &&
+        conn.Transport.IsConnected;
+
+    public IReadOnlyList<McpDiscoveredTool> GetServerTools(string serverId)
+    {
+        if (string.IsNullOrWhiteSpace(serverId) || !IsServerConnected(serverId))
+        {
+            return [];
+        }
+
+        return _connections.TryGetValue(serverId, out McpServerConnection? conn)
+            ? conn.Tools
+            : [];
+    }
+
+    public bool TryGetServerTool(string serverId, string remoteToolName, out McpDiscoveredTool? descriptor)
+    {
+        descriptor = null;
+        if (string.IsNullOrWhiteSpace(serverId) || string.IsNullOrWhiteSpace(remoteToolName))
+        {
+            return false;
+        }
+
+        IReadOnlyList<McpDiscoveredTool> tools = GetServerTools(serverId);
+        descriptor = tools.FirstOrDefault(t => string.Equals(t.RemoteName, remoteToolName, StringComparison.OrdinalIgnoreCase));
+        return descriptor is not null;
+    }
+
+    public Task<ToolExecutionResult> InvokeServerToolAsync(
+        string serverId,
+        string remoteToolName,
+        JsonElement arguments,
+        CancellationToken cancellationToken = default,
+        bool bypassInterceptor = false)
+    {
+        if (!TryGetServerTool(serverId, remoteToolName, out McpDiscoveredTool? descriptor) || descriptor is null)
+        {
+            return Task.FromResult(new ToolExecutionResult(
+                false,
+                string.Empty,
+                $"Strumento MCP '{remoteToolName}' non disponibile sul server '{serverId}'."));
+        }
+
+        return InvokeToolAsync(descriptor, arguments, cancellationToken, bypassInterceptor);
+    }
 
     public McpClientService(
         McpClientConfigStore configStore,
@@ -276,6 +332,7 @@ public sealed partial class McpClientService : IAsyncDisposable
             _lastErrors.TryRemove(server.Id, out _);
 
             _auditSink?.RecordAgentAudit("mcp", "mcp_connect", "OK", discovered.Count, 0, $"server={server.Id},tools={discovered.Count}");
+            ConnectionStateChanged?.Invoke(this, server.Id);
             return new McpConnectResult(true, server.Id, discovered.Count, $"Connesso: {discovered.Count} strumenti disponibili.");
         }
         catch (Exception ex)
@@ -296,16 +353,19 @@ public sealed partial class McpClientService : IAsyncDisposable
             RebuildActiveTools();
             await conn.DisposeAsync().ConfigureAwait(false);
             _auditSink?.RecordAgentAudit("mcp", "mcp_disconnect", "OK", 0, 0, $"server={SafeId(serverId)}");
+            ConnectionStateChanged?.Invoke(this, serverId);
         }
     }
 
     public async Task DisconnectAllAsync()
     {
+        List<string> disconnectedIds = [];
         List<McpServerConnection> toDispose = [];
         foreach (string id in _connections.Keys.ToList())
         {
             if (_connections.TryRemove(id, out McpServerConnection? conn))
             {
+                disconnectedIds.Add(id);
                 toDispose.Add(conn);
             }
         }
@@ -315,17 +375,32 @@ public sealed partial class McpClientService : IAsyncDisposable
         {
             try { await conn.DisposeAsync().ConfigureAwait(false); } catch { }
         }
+
+        foreach (string id in disconnectedIds)
+        {
+            ConnectionStateChanged?.Invoke(this, id);
+        }
     }
 
     internal async Task<ToolExecutionResult> InvokeToolAsync(
         McpDiscoveredTool descriptor,
         JsonElement arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool bypassInterceptor = false)
     {
         if (IsAnyKillSwitchEngaged())
         {
             _auditSink?.RecordAgentAudit("mcp", "mcp_call", "BlockedKillSwitch", 0, 0, $"tool={descriptor.RegisteredName}");
             return new ToolExecutionResult(false, string.Empty, "Azione MCP bloccata dallo Stop emergenza.");
+        }
+
+        if (!bypassInterceptor && _toolCallInterceptor is not null)
+        {
+            ToolExecutionResult? intercepted = await _toolCallInterceptor(descriptor, arguments, cancellationToken).ConfigureAwait(false);
+            if (intercepted is not null)
+            {
+                return intercepted;
+            }
         }
 
         McpClientConfig config = GetConfig();
@@ -386,6 +461,11 @@ public sealed partial class McpClientService : IAsyncDisposable
         {
             _auditSink?.RecordAgentAudit("mcp", "mcp_call", "BlockedKillSwitch", 0, 0, $"tool={descriptor.RegisteredName}");
             return new ToolExecutionResult(false, string.Empty, "Azione MCP interrotta dallo Stop emergenza.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _auditSink?.RecordAgentAudit("mcp", "mcp_call", "Cancelled", 0, 0, $"tool={descriptor.RegisteredName}");
+            throw;
         }
         catch (Exception ex)
         {
@@ -652,6 +732,11 @@ public sealed partial class McpClientService : IAsyncDisposable
         }
     }
 }
+
+public delegate Task<ToolExecutionResult?> McpToolCallInterceptor(
+    McpDiscoveredTool descriptor,
+    JsonElement arguments,
+    CancellationToken cancellationToken);
 
 public sealed class McpProxyAgentTool : IAgentTool
 {

@@ -1,4 +1,5 @@
 using Grail.Core.Antigravity;
+using Grail.Core.BrowserCopilot;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Files;
@@ -11,6 +12,7 @@ using Grail.Core.UiAutomation;
 using Grail.Core.Vision;
 using Grail.Core.Web;
 using Grail.Tools.Actions;
+using Grail.Tools.BrowserCopilot;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Files;
@@ -47,7 +49,8 @@ public static class ToolsCatalog
         WebService? webService = null,
         ScreenVisionService? screenVisionService = null,
         MaintenanceService? maintenanceService = null,
-        CopilotEyesCoordinator? copilotEyesCoordinator = null)
+        CopilotEyesCoordinator? copilotEyesCoordinator = null,
+        BrowserCopilotService? browserCopilotService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -136,6 +139,18 @@ public static class ToolsCatalog
         if (copilotEyesCoordinator is not null)
         {
             tools.Add(new GetScreenContextTool(copilotEyesCoordinator));
+        }
+
+        if (browserCopilotService is not null)
+        {
+            tools.Add(new BrowserReadPageTool(browserCopilotService));
+            tools.Add(new BrowserPlanFormFillTool(browserCopilotService));
+            tools.Add(new BrowserExecuteFormFillTool(browserCopilotService));
+            tools.Add(new BrowserNavigateTool(browserCopilotService));
+            tools.Add(new BrowserClickTool(browserCopilotService));
+            tools.Add(new BrowserNavigateBackTool(browserCopilotService));
+            tools.Add(new BrowserTabsTool(browserCopilotService));
+            tools.Add(new BrowserDownloadFileTool(browserCopilotService));
         }
 
         if (maintenanceService is not null)

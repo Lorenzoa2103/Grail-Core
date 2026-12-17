@@ -1190,6 +1190,11 @@
                      ToolTip="Monitoraggio schermo continuo su tua scelta, pausa privacy su campi sensibili e comandi sullo schermo.">
                 <views:CopilotEyesControl x:Name="CopilotEyesPanel" />
             </TabItem>
+
+            <TabItem x:Name="BrowserCopilotTab" Header="16. Browser co-pilota"
+                     ToolTip="Collega Grail al tuo browser reale tramite Playwright MCP ufficiale con estensione, anteprima campi e conferme.">
+                <views:BrowserCopilotControl x:Name="BrowserCopilotPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

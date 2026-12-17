@@ -19,6 +19,7 @@ using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Autonomy;
 using Grail.Core.Brain;
+using Grail.Core.BrowserCopilot;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
@@ -48,6 +49,7 @@ using Grail.Core.Web;
 using Grail.Tools;
 using Grail.Tools.Actions;
 using Grail.Tools.Audio;
+using Grail.Tools.BrowserCopilot;
 using Grail.Tools.Maintenance;
 using Grail.Tools.Observer;
 using Grail.Tools.Perception;
@@ -81,6 +83,7 @@ public partial class MainWindow : FluentWindow
     private readonly VoiceSessionService _voiceService;
     private readonly VoiceReadyCoordinator _voiceReadyCoordinator;
     private readonly CopilotEyesCoordinator _copilotEyesCoordinator;
+    private readonly BrowserCopilotService _browserCopilotService;
     private readonly SystemSnapshotService _snapshotService;
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
@@ -258,6 +261,23 @@ public partial class MainWindow : FluentWindow
             prepareForSleepAsync: PrepareForSleepAsync,
             notifyResumedAsync: NotifyResumedAsync);
 
+        _mcpClientService = new McpClientService(new McpClientConfigStore(), killSwitch, _sharedKillSwitch, auditSink: chatStore);
+
+        _browserCopilotService = new BrowserCopilotService(
+            new BrowserCopilotConfigStore(),
+            _mcpClientService,
+            new WindowsBrowserCopilotEnvironmentProbe(),
+            policyEngine,
+            killSwitch,
+            sharedKillSwitch: _sharedKillSwitch,
+            fileNavConfigStore: fileNavConfigStore,
+            memoryService: _memoryService,
+            copilotEyesCoordinator: _copilotEyesCoordinator,
+            auditSink: chatStore,
+            extraSecretsProvider: CollectActiveLocalSecrets);
+        _browserCopilotService.StatusChanged += (_, snapshot) =>
+            Dispatcher.BeginInvoke(() => ApplyBrowserCopilotSnapshot(snapshot));
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
@@ -270,7 +290,8 @@ public partial class MainWindow : FluentWindow
             webService,
             screenVisionService,
             maintenanceService,
-            _copilotEyesCoordinator);
+            _copilotEyesCoordinator,
+            _browserCopilotService);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -299,7 +320,6 @@ public partial class MainWindow : FluentWindow
 
         _skillService = new SkillService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
         _skillService.EnsureBuiltInSkills();
-        _mcpClientService = new McpClientService(new McpClientConfigStore(), killSwitch, _sharedKillSwitch, auditSink: chatStore);
 
         _presenceStore = new PresenceConfigStore();
 
@@ -360,7 +380,8 @@ public partial class MainWindow : FluentWindow
             mcpClientService: _mcpClientService,
             perceptionService: _perceptionService,
             safeAutonomyService: _safeAutonomyService,
-            copilotEyesCoordinator: _copilotEyesCoordinator);
+            copilotEyesCoordinator: _copilotEyesCoordinator,
+            browserCopilotService: _browserCopilotService);
 
         _observerService = new BackgroundObserverService(
             new ObserverStore(),
@@ -447,6 +468,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
         TopStatusBar.VoiceSettingsRequested += (_, _) => OpenGuidedSettingsStep("voice");
         TopStatusBar.CopilotEyesSettingsRequested += (_, _) => OpenGuidedSettingsStep("eyes");
+        TopStatusBar.BrowserCopilotSettingsRequested += (_, _) => OpenGuidedSettingsStep("browser");
 
         ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService, _brainConfigStore);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
@@ -554,7 +576,8 @@ public partial class MainWindow : FluentWindow
             _safeAutonomyService,
             _voiceReadyCoordinator,
             _voiceService,
-            _copilotEyesCoordinator);
+            _copilotEyesCoordinator,
+            _browserCopilotService);
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
@@ -616,6 +639,7 @@ public partial class MainWindow : FluentWindow
         RefreshAllTopBarStatuses();
         ApplyVoiceReadySnapshot(_voiceReadyCoordinator.InitializeIfEnabled());
         ApplyCopilotEyesSnapshot(_copilotEyesCoordinator.InitializeIfEnabled());
+        ApplyBrowserCopilotSnapshot(_browserCopilotService.GetStatusSnapshot());
         _ = CheckOnlineBackendHealthAsync();
     }
 
@@ -664,6 +688,7 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_voiceReadyCoordinator, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
+        _browserCopilotService.Dispose();
         DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
 
         base.OnClosed(e);
@@ -1574,6 +1599,12 @@ public partial class MainWindow : FluentWindow
         _floatingWidget?.UpdateCopilotEyesVisuals(snapshot);
         GuidedSettingsView.UpdateCopilotEyesSnapshot(snapshot);
         _trayIcon.UpdateCopilotEyesState(snapshot.IsMonitoringEnabled, snapshot.BadgeText);
+    }
+
+    private void ApplyBrowserCopilotSnapshot(BrowserCopilotStatusSnapshot snapshot)
+    {
+        TopStatusBar.SetBrowserCopilotState(snapshot);
+        GuidedSettingsView.UpdateBrowserCopilotSnapshot(snapshot);
     }
 
     private sealed class TrayObserverNotifier(

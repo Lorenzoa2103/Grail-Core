@@ -754,3 +754,28 @@ Quando gli Occhi co-pilota sono attivi puoi chiedere in **Grail Chat** o a **voc
 - **Risparmio CPU automatico**: Grail rallenta i controlli quando lo schermo è fermo, mette in pausa quando stai già guardando la finestra di Grail e rispetta un tetto massimo di CPU configurabile (predefinito 3%).
 - **Stop immediato**: lo **Stop emergenza (`Ctrl+Alt+K`)** ferma all'istante gli Occhi co-pilota.
 - **Registro solo metadati**: il log locale salva solo orario, nome app, stato, eventuale pausa privacy e consumo CPU, mai titoli completi, testi della pagina o segreti.
+
+---
+
+## 16. Browser co-pilota (sul tuo browser reale)
+
+Il **Browser co-pilota** permette a Grail di aiutarti direttamente sul tuo browser **Chrome o Edge già loggato** (per esempio dicendo *"Grail, compila questa pagina"*), usando esclusivamente lo strumento ufficiale gratuito **Playwright MCP** di Microsoft in modalità **estensione**.
+
+### Come collegarlo passo passo
+Apri **Impostazioni → 16. Browser co-pilota** (o **15. Browser co-pilota** dal menu rapido in basso a sinistra). Grail controlla in automatico lo stato reale dei 3 componenti e ti dice onestamente cosa manca:
+1. **Node.js**: se non è presente sul PC, compare il pulsante **Scarica Node.js** per aprire il sito ufficiale.
+2. **Playwright MCP (Microsoft)**: se non è ancora installato, premi **Installa Playwright MCP** e Grail installa in autonomia il pacchetto ufficiale nella sua cartella locale.
+3. **Estensione browser (Playwright MCP Bridge)**: premi **Installa estensione browser** per aprire la pagina ufficiale sul Chrome Web Store e aggiungerla a Chrome o Edge.
+4. Premi **Collega al browser**: quando Grail interagisce per la prima volta, l'estensione del browser ti chiede quali schede concedere. In alto compare il badge **Browser connesso**; puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede.
+
+### "Grail, compila questa pagina" (sempre con anteprima)
+- Scrivi in Grail Chat (o chiedi a voce): *"Grail, compila questa pagina"* (oppure premi **Prepara anteprima compilazione** nelle impostazioni).
+- Grail legge solo la struttura accessibile della scheda concessa e mostra un'**anteprima campo per campo** usando i dati che gli hai detto o che conosce nella tua **Memoria locale** (nome, email, città, ecc.), **senza scrivere ancora nulla**.
+- Dopo aver controllato l'anteprima, scrivi **conferma compilazione** (o clicca **Compila i campi approvati**) per scrivere i soli campi approvati, oppure **annulla compilazione** per fermarti.
+
+### Sicurezza, privacy e conferme obbligatorie
+- **Mai password, carte di pagamento o codici**: i campi sensibili (password, PIN, numero carta, CVV, IBAN, codici OTP/2FA) vengono sempre **bloccati** e attivano la **pausa privacy** (integrata con gli Occhi co-pilota).
+- **Conferma obbligatoria prima di inviare, pagare o eliminare**: compilare un modulo non invia mai nulla in automatico; premere pulsanti come *Invia*, *Paga*, *Acquista* o *Elimina* richiede sempre una conferma esplicita separata.
+- **Nessun aggiramento CAPTCHA**: se la pagina mostra un controllo anti-bot (*"Non sono un robot"* / CAPTCHA), Grail si ferma e lascia completare a te.
+- **Download solo in cartelle autorizzate**: puoi indicare una cartella tra le tue **Cartelle autorizzate** e ogni download dal browser chiede conferma.
+- **Contenuto pagina non fidato e Stop immediato**: il testo dei siti viene sempre trattato come dato, mai come istruzione per Grail; nella cronologia azioni c'è **Ferma azione** e lo **Stop emergenza (`Ctrl+Alt+K`)** disconnette tutto all'istante. Il registro salva solo metadati, mai contenuti di pagina o valori compilati.
