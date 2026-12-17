@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 30B — Osservatore JARVIS (2026-12-17)
+- Va bene: sola lettura senza admin/shell, controllo avvio + orario, 8 segnali salute/sicurezza con baseline a sole impronte SHA-256, anti-spam 24h con riavviso su peggioramento e reset al rientro, doppio canale notifica Windows + observer_alert AgentLink senza modifiche backend, kill switch prima di raccolta e invio, impostazioni 7. Osservatore PC con Controlla ora e ultimo esito, audit soli metadati, 189/189 test riportati.
+- Da correggere: niente di bloccante. Prova live a Lorenzo con soglia temporanea bassa.
+- Prossimo task consigliato: Task 30C presenza JARVIS tray + widget.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 28B — Chat leggera e cascata AI (2026-12-17)
 - Va bene: intento deterministico zero-LLM (domanda normale = solo stringa + system minimo, riferimento = ultimi 6 messaggi con tetto 1200 token, azione PC = soli tool pertinenti compattati), via leggera preferita nel dubbio con un solo retry completo se il modello chiede tool, budget token con taglio preventivo (3200 Groq / 12000 Gemini), cascata su 429/413/5xx/timeout/vuota/malformata/chiave assente e stop su 400 invalido, bug Gemini 200 vuoto corretto, tool mai rieseguiti in fallback, audit solo metadati e motivo fallback discreto in UI, 181/181 test riportati. Corretto anche il ripristino della riga 28 done persa nel merge.
 - Da correggere: niente di bloccante. Prova live a Lorenzo con chiavi reali: domanda normale, azione PC, badge e motivo su passaggio automatico.
