@@ -221,6 +221,7 @@ public sealed class WindowsBrowserCopilotEnvironmentProbe : IBrowserCopilotEnvir
     {
         var candidateRoots = new List<string>
         {
+            Path.Combine(AppContext.BaseDirectory, "runtime", "playwright-mcp", "node_modules", "@playwright", "mcp"),
             Path.Combine(_runtimeDirectory, "node_modules", "@playwright", "mcp")
         };
 

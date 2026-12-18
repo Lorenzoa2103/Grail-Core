@@ -153,6 +153,7 @@ public interface IWakeWordEngine : IDisposable
     string AvailabilityNote { get; }
     WakeWordDetectionResult ProcessAudioChunk(ReadOnlySpan<byte> pcm16kMono, double threshold);
     void Reset();
+    void StopWorker() => Reset();
 }
 
 public interface ILocalSpeechTranscriber : IDisposable

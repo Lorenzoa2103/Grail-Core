@@ -112,6 +112,7 @@ public sealed class ChatService(
     public SkillService? SkillService => _skillService;
     public McpClientService? McpClientService => _mcpClientService;
     public CopilotEyesCoordinator? CopilotEyesCoordinator => _copilotEyesCoordinator;
+    public IReadOnlyList<ProviderTokenUsageSummary> GetTokenUsageByProvider() => _store.GetTokenUsageByProvider();
     public BrowserCopilotService? BrowserCopilotService => _browserCopilotService;
     public OsCopilotService? OsCopilotService => _osCopilotService;
     public bool IsManualPlanMode { get; set; }
@@ -769,13 +770,23 @@ public sealed class ChatService(
             }
         }
 
-        // Copilot Eyes natural-language screen commands ("cosa sto guardando?", "riassumi questa pagina", "dove clicco per...?").
+        // Copilot Eyes natural-language screen commands ("cosa sto guardando?", "vedi lo schermo?", "riassumi questa pagina", "dove clicco per...?").
         string? onDemandScreenContextBlock = null;
+        ScreenCommandMatch detectedScreenCmd = new(ScreenCommandKind.None, null);
+        CopilotOnDemandContextResult? onDemandScreenResult = null;
         if (forcedMode is null && _copilotEyesCoordinator is not null)
         {
-            ScreenCommandMatch screenCmd = ScreenContextCommandDetector.Detect(savedUserMessage.Content);
-            if (screenCmd.Kind != ScreenCommandKind.None)
+            detectedScreenCmd = ScreenContextCommandDetector.Detect(savedUserMessage.Content);
+            if (detectedScreenCmd.Kind != ScreenCommandKind.None)
             {
+                if (_copilotEyesCoordinator.State == CopilotEyesState.BlockedByKillSwitch)
+                {
+                    string ksText = "Gli Occhi co-pilota sono bloccati dallo Stop emergenza attivo.";
+                    ChatMessage ksMsg = _store.AddMessage(conversation.Id, "model", ksText, "Grail · Occhi co-pilota");
+                    var ksApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", ksText, GeminiConnectionErrorKind.None, ReplyText: ksText);
+                    return new ChatTurnResult(savedUserMessage, ksMsg, ksApi);
+                }
+
                 if (_copilotEyesCoordinator.State == CopilotEyesState.PausedPrivacy)
                 {
                     string pauseText = "Pausa privacy attiva: in questo momento sullo schermo è rilevato un campo o una finestra sensibile (password, carta, codice o accesso). Non leggo il contenuto né catturo schermate finché non torni su una finestra normale.";
@@ -786,33 +797,34 @@ public sealed class ChatService(
 
                 if (!_copilotEyesCoordinator.Settings.Enabled)
                 {
-                    string offText = "Gli **Occhi co-pilota** sono spenti di default per tutelare la tua privacy.\n\nPuoi attivarli quando vuoi in **Impostazioni → 15. Occhi co-pilota** (oppure dal menu dell'icona nella barra di sistema) e poi ripetermi la domanda.";
+                    string offText = "Gli **Occhi co-pilota** sono spenti di default per tutelare la tua privacy.\n\nPuoi attivarli quando vuoi in **Impostazioni → Occhi co-pilota** (oppure dal menu dell'icona nella barra di sistema) e poi ripetermi la domanda.";
                     ChatMessage offMsg = _store.AddMessage(conversation.Id, "model", offText, "Grail · Occhi co-pilota");
                     var offApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", offText, GeminiConnectionErrorKind.None, ReplyText: offText);
                     return new ChatTurnResult(savedUserMessage, offMsg, offApi);
                 }
 
-                bool needVisibleText = screenCmd.Kind is ScreenCommandKind.SummarizePage or ScreenCommandKind.DescribeCurrentView;
-                bool allowVision = screenCmd.Kind == ScreenCommandKind.SummarizePage;
-                CopilotOnDemandContextResult onDemand = await _copilotEyesCoordinator
+                bool needVisibleText = detectedScreenCmd.Kind is ScreenCommandKind.SummarizePage or ScreenCommandKind.DescribeCurrentView;
+                bool allowVision = detectedScreenCmd.Kind == ScreenCommandKind.SummarizePage;
+                onDemandScreenResult = await _copilotEyesCoordinator
                     .ReadScreenContextOnDemandAsync(needVisibleText, allowVision, savedUserMessage.Content, cancellationToken)
                     .ConfigureAwait(false);
 
-                if (onDemand.State == CopilotEyesState.PausedPrivacy)
+                if (onDemandScreenResult.State == CopilotEyesState.PausedPrivacy)
                 {
-                    ChatMessage privMsg = _store.AddMessage(conversation.Id, "model", onDemand.Message, "Grail · Occhi co-pilota");
-                    var privApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", onDemand.Message, GeminiConnectionErrorKind.None, ReplyText: onDemand.Message);
+                    ChatMessage privMsg = _store.AddMessage(conversation.Id, "model", onDemandScreenResult.Message, "Grail · Occhi co-pilota");
+                    var privApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", onDemandScreenResult.Message, GeminiConnectionErrorKind.None, ReplyText: onDemandScreenResult.Message);
                     return new ChatTurnResult(savedUserMessage, privMsg, privApi);
                 }
 
-                if (!onDemand.IsSuccess)
+                if (!onDemandScreenResult.IsSuccess || onDemandScreenResult.Context is null)
                 {
-                    ChatMessage errEyesMsg = _store.AddMessage(conversation.Id, "model", onDemand.Message, "Grail · Occhi co-pilota");
-                    var errEyesApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", onDemand.Message, GeminiConnectionErrorKind.None, ReplyText: onDemand.Message);
+                    string honestReply = CopilotEyesCoordinator.FormatDeterministicScreenReply(detectedScreenCmd, onDemandScreenResult);
+                    ChatMessage errEyesMsg = _store.AddMessage(conversation.Id, "model", honestReply, "Grail · Occhi co-pilota");
+                    var errEyesApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", honestReply, GeminiConnectionErrorKind.None, ReplyText: honestReply);
                     return new ChatTurnResult(savedUserMessage, errEyesMsg, errEyesApi);
                 }
 
-                onDemandScreenContextBlock = CopilotEyesCoordinator.FormatScreenCommandPromptContext(screenCmd, onDemand);
+                onDemandScreenContextBlock = CopilotEyesCoordinator.FormatScreenCommandPromptContext(detectedScreenCmd, onDemandScreenResult);
             }
         }
 
@@ -994,6 +1006,10 @@ public sealed class ChatService(
             return new ChatTurnResult(savedUserMessage, null, apiResult, AgentRun: abortedSnapshot);
         }
 
+        int estimatedOutputTokens = apiResult.IsSuccess && !string.IsNullOrWhiteSpace(apiResult.ReplyText)
+            ? ChatIntentRouter.EstimateTokens(apiResult.ReplyText)
+            : 0;
+
         // Metadata-only routing audit: never stores user message text, reply text, or tool payloads.
         _store.AppendChatRoutingAuditEntry(
             conversationId: conversation.Id,
@@ -1005,7 +1021,8 @@ public sealed class ChatService(
             hadFallback: outcome.HadFallback,
             modelUsed: string.IsNullOrWhiteSpace(apiResult.Model) ? defaultModelLabel : apiResult.Model,
             isSuccess: apiResult.IsSuccess,
-            summary: outcome.AuditSummary);
+            summary: outcome.AuditSummary,
+            outputTokens: estimatedOutputTokens);
 
         ChatMessage? savedAssistantMessage = null;
         if (apiResult.IsSuccess)
@@ -1017,10 +1034,29 @@ public sealed class ChatService(
 
             if (!string.IsNullOrWhiteSpace(apiResult.ReplyText))
             {
+                string finalReplyText = apiResult.ReplyText;
+                if (_copilotEyesCoordinator is { Settings.Enabled: true } &&
+                    ScreenContextCommandDetector.LooksLikeScreenAccessDenial(finalReplyText))
+                {
+                    CopilotOnDemandContextResult? fallbackCtx = onDemandScreenResult;
+                    if (fallbackCtx is null && detectedScreenCmd.Kind == ScreenCommandKind.None)
+                    {
+                        fallbackCtx = await _copilotEyesCoordinator
+                            .ReadScreenContextOnDemandAsync(includeVisibleText: false, allowVisionIfNeeded: false, savedUserMessage.Content, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
+                    ScreenCommandMatch effectiveCmd = detectedScreenCmd.Kind != ScreenCommandKind.None
+                        ? detectedScreenCmd
+                        : new ScreenCommandMatch(ScreenCommandKind.CheckEyesStatus, null);
+                    finalReplyText = CopilotEyesCoordinator.FormatDeterministicScreenReply(effectiveCmd, fallbackCtx);
+                    apiResult = apiResult with { ReplyText = finalReplyText, Message = finalReplyText };
+                }
+
                 savedAssistantMessage = _store.AddMessage(
                     conversation.Id,
                     "model",
-                    apiResult.ReplyText,
+                    finalReplyText,
                     apiResult.Model,
                     apiResult.FallbackReason);
             }
@@ -1304,8 +1340,10 @@ public sealed class ChatService(
             {
                 guidanceParts.Add(runState.ScreenContextPromptBlock);
             }
-            else if (!emergencyQuotaMode && _copilotEyesCoordinator is not null)
+            else if (_copilotEyesCoordinator is not null)
             {
+                // Always inject compact Copilot Eyes status/context even in emergency quota mode
+                // (e.g. Gemini 3.5 Flash-Lite fallback) so the model never denies screen access.
                 string? eyesContext = _copilotEyesCoordinator.BuildAgentLoopContextBlock(currentUserMessage);
                 if (!string.IsNullOrWhiteSpace(eyesContext))
                 {

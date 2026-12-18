@@ -219,7 +219,8 @@ public sealed record AwayTaskItem(
     [property: JsonPropertyName("updated_utc")] DateTimeOffset UpdatedUtc,
     [property: JsonPropertyName("status")] AwayTaskStatus Status,
     [property: JsonPropertyName("result_summary")] string? ResultSummary = null,
-    [property: JsonPropertyName("block_reason")] string? BlockReason = null);
+    [property: JsonPropertyName("block_reason")] string? BlockReason = null,
+    [property: JsonPropertyName("scheduled_for_utc")] DateTimeOffset? ScheduledForUtc = null);
 
 public sealed record AwayTaskOperationResult(
     bool IsSuccess,
