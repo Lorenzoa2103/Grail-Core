@@ -136,3 +136,54 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 - **Attiva collegamento con Muse** implica ascolto automatico/long polling: niente secondo opt-in dimenticabile e niente stato verde se collegato ma non in ascolto.
 - Terminologia maintainer: **ibernazione** = `suspend_pc:suspend` (PC dorme), **standby/sospensione** = `suspend_pc:lock` (blocco schermo); entrambi da remoto senza conferma locale, anche se il backend mette `requires_local_confirmation=true` di default.
 - **Ibernazione Windows vera** = `hibernate`: sempre conferma locale, mai eseguita da remoto.
+
+## 2026-12-18 — Decisione: voce nativa Gemini Live, niente fallback (Task 60)
+- La voce di Grail diventa solo Gemini Live nativo audio in streaming (input e output sulla stessa sessione, barge-in), obiettivo cuffie JARVIS; prova maintainer: detto "sospendi" in sessione Gemini Voice Live, PC sospeso via strumenti Grail.
+- Rimozione completa voce attuale: Piper, SAPI TTS, trascrizione locale e wake word openWakeWord escono dal prodotto. Niente fallback: senza chiave/quota/rete la voce non parte e il motivo viene dichiarato, chat testuale resta.
+- Strumenti Grail via function calling Gemini Live con stesse policy e conferme; costi a minuti audio e chiave API dell'utente dichiarati in impostazioni e guida, con contatore e tetto sessione.
+
+
+## Fase voce nativa (2026-12-18)
+
+### Task 60 — Voce Gemini Live nativa (input e output, rimozione voce attuale)
+- [ ] 60. `todo` — Voce Gemini Live nativa (branch `task/60-voce-gemini-live`, da creare da `master` aggiornato quando il maintainer dà il via; un task alla volta).
+
+**Obiettivo in parole normali:** sostituire completamente la voce Grail attuale, input e output, con una conversazione audio nativa in streaming stile voice chat Gemini, pensata per cuffie tipo JARVIS: si parla con Grail in continuo, Grail risponde subito a voce e si interrompe se l'utente parla sopra (barge-in). **Niente fallback**: la vecchia pipeline voce viene rimossa dal prodotto, non tenuta come riserva.
+
+**Prova già fatta dal maintainer (2026-12-18):** in una sessione Gemini Voice Live ha detto "sospendi" e il PC è stato sospeso tramite gli strumenti Grail. Il Task 60 porta quella esperienza dentro Grail in modo stabile: voce Gemini Live + strumenti Grail via function calling, obiettivo cuffie JARVIS.
+
+**Da rimuovere completamente (nessun fallback, nessun surrogato silenzioso):**
+- Trascrizione locale input: `WindowsSapiTranscriber` e percorso microfono → testo → `ChatView.SendVoiceCommandAsync`.
+- Output TTS attuale: `PiperTextToSpeech` (`src/Grail.Tools/Voice/PiperTextToSpeech.cs`), `WindowsSapiTextToSpeech`, `CompositeTextToSpeech` in `src/Grail.App/MainWindow.xaml.cs`, download/installazione voce Piper e impostazioni collegate.
+- Wake word locale openWakeWord come innesco voce e relativo worker/installer, se non serve ad altro: a riposo microfono chiuso, sessione avviata da pulsante, hotkey, widget o cuffie.
+- Test, guida, dipendenze e attribuzioni relativi a Piper/trascrizione/wake word rimossi o aggiornati; niente voci morte in UI, impostazioni o checklist.
+- Se Gemini Live non è disponibile (niente chiave, quota esaurita, rete giù, modello non accessibile) Grail lo dichiara chiaro e la voce semplicemente non parte: nessun ripiego su Piper, SAPI o trascrizione. La chat testuale resta, la voce è solo Gemini Live.
+
+**Interventi:**
+1. **Client Gemini Live nativo audio:** connessione WebSocket persistente (WSS) alla Live API con modello native-audio configurabile in impostazioni (default = modello Live stabile corrente al momento dell'implementazione, verificato sulla documentazione ufficiale Google; nessun nome modello cablato in più punti). Audio in: PCM 16-bit 16 kHz mono in streaming continuo a chunk piccoli (20–40 ms); audio out: PCM 16-bit 24 kHz riprodotto in streaming appena arriva, senza aspettare la fine della frase. Sessione con ripresa automatica: gestione `GoAway`, session resumption handle, compressione contesto per superare i limiti di sessione (audio-only ~15 min senza compressione, connessione ~10 min: riverificare i limiti correnti in implementazione e dichiararli in guida).
+2. **Barge-in vero:** VAD automatico lato Gemini configurato (sensibilità inizio/fine parlato, padding, silenzio) + lato client: a evento `interrupted` stop immediato riproduzione e svuotamento coda audio in uscita, così la vecchia risposta non finisce di suonare sopra l'utente. Con cuffie JARVIS l'eco altoparlanti sparisce; con altoparlanti dichiarare onestamente il rischio auto-interruzione e valutare cancellazione eco.
+3. **Strumenti Grail via function calling Gemini Live:** catalogo strumenti tipizzati esistente esposto come funzioni Live (stato PC, finestre, file autorizzati, browser, email/calendario sola lettura, sospensione/standby con terminologia maintainer, ecc.), con stesse policy e conferme di oggi: azioni rischiose sempre con conferma, nessuna scorciatoia vocale. "Sospendi" detto in sessione deve sospendere davvero, come nella prova del maintainer. Tool call annullate da barge-in: idempotenza ed esito verificabile, mai doppia esecuzione di azioni con effetti. Mentre uno strumento lavora, Grail lo dichiara a voce in modo naturale invece di restare muto.
+4. **Contesto e memoria:** system instruction con identità Grail, lingua italiana, memoria e contesto sessione coerenti con la chat testuale; trascrizioni input/output fornite dal modello salvate nella sessione chat esistente, così voce e chat restano la stessa conversazione. A riposo niente audio inviato a Google: microfono in streaming solo a sessione voce attiva e dichiarata in UI (badge evidente, stop immediato, kill switch esistente).
+5. **UI voce:** pulsante/widget avvia-ferma conversazione, stato chiaro (in ascolto / sta parlando / interrotto / riconnessione / non disponibile con motivo), scelta voce Gemini e lingua in impostazioni, indicatore minuti sessione e costo stimato. Riferimento generico **Muse** ovunque, mai nomi personali.
+6. **Costi e chiave dichiarati:** serve la chiave API Gemini dell'utente (già prevista in Grail, salvata cifrata sul PC, mai in chat/log/URL). In impostazioni e guida: la voce Live consuma quota/credito a minuti di audio in e out (ordine di grandezza verificato 2026-12-18: circa $0,005/min audio in e $0,018/min audio out a pagamento, free tier con limiti più bassi — riverificare prezzi e limiti correnti in implementazione e scrivere data di verifica), contatore minuti/costo stimato in app e tetto sessione impostabile dall'utente. Nessuna promessa "gratis illimitato".
+7. **Privacy:** audio inviato a Google solo durante sessione attiva; niente registrazioni salvate di default; trascrizioni salvate solo nella chat locale; dichiarazione chiara in impostazioni e guida su cosa esce dal PC.
+
+**Riuso obbligatorio (regola repo 1000+ stelle, licenza compatibile, attribuzione in `THIRD_PARTY_NOTICES.md`):**
+- SDK ufficiale Google Gen AI: valutare prima `googleapis/dotnet-genai` (C#, coerente con la codebase) e in alternativa `googleapis/python-genai` (Apache-2.0, 4k+ stelle) come riferimento protocollo Live; se l'SDK .NET non copre Live nativo, client WebSocket sottile sul protocollo ufficiale documentato, motivando l'eccezione in `PROGRESS.md` — vietato reinventare VAD, codec o turn-taking già forniti da Gemini.
+- Audio Windows cattura/riproduzione streaming a bassa latenza: `naudio/NAudio` (MIT, libreria .NET affermata) invece di P/Invoke artigianali.
+- In review Muse verifica che il collegamento Live sia vero (streaming audio bidirezionale) e che Piper/trascrizione/TTS/wake word siano rimossi davvero, non nascosti.
+
+**File probabili:**
+- Nuovi: `src/Grail.Core/Voice/GeminiLiveModels.cs`, `src/Grail.Tools/Voice/GeminiLiveClient.cs` (WebSocket, sessione, resumption), `src/Grail.Tools/Voice/GeminiLiveAudioIO.cs` (NAudio cattura 16 kHz / riproduzione 24 kHz, coda barge-in), `src/Grail.Core/Voice/GeminiLiveToolBridge.cs` (function calling → strumenti tipizzati + policy), test `tests/Grail.Tests/Task60GeminiLiveTests.cs`.
+- Rimossi: `src/Grail.Tools/Voice/PiperTextToSpeech.cs`, transcriber/TTS Windows, wake word worker/installer e impostazioni collegate.
+- Modificati: `src/Grail.Core/Voice/VoiceReadyCoordinator.cs`, `VoiceReadyModels.cs`, `VoiceReadyConfigStore.cs` (o loro sostituzione con coordinatore Live), `src/Grail.App/MainWindow.xaml.cs`, `src/Grail.App/Views/VoiceReadyControl.xaml(.cs)`, widget voce, impostazioni chiave/modello/voce, dipendenze, `GUIDA_ALL_USO.md`, `THIRD_PARTY_NOTICES.md`, `TASKS.md`, `DECISIONS.md`, `PROGRESS.md`.
+
+**Criteri di accettazione:**
+- Conversazione continua in italiano senza premere a ogni turno, cuffie JARVIS; prima risposta udibile in tempi da voice chat (obiettivo < 1 s da fine frase su rete normale, misurato e riportato onestamente).
+- Barge-in: parlando sopra Grail, la sua voce si ferma subito e risponde alla nuova frase.
+- "Sospendi" e almeno un altro strumento Grail eseguiti a voce durante la sessione, con conferma se rischioso.
+- Sessione lunga oltre il limite connessione senza cadere (resumption/compressione) o motivo dichiarato.
+- Senza chiave/quota/rete: voce non parte e motivo chiaro in UI, nessun fallback Piper/SAPI/trascrizione presente nel codice o in UI.
+- A riposo: microfono chiuso, nessun audio verso Google, RAM/CPU voce Live a zero fuori sessione.
+- Build Release 0 warning, test verdi, documenti aggiornati, Task 60 in `review`, push e stop per review Muse; merge al maintainer.
+
