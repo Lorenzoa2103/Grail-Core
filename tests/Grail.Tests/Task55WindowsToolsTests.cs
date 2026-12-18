@@ -242,42 +242,29 @@ public sealed class Task55WindowsToolsTests : IDisposable
     }
 
     [Fact]
-    public void ObserverProfiles_IncludeCustomAndPresets_AndPersistAtomically()
+    public void Observer_IsAlwaysOnBalanced_NoProfilesOrCustom()
     {
+        // Task 61: osservatore sempre attivo e implicito, niente profili/custom/toggle.
         var store = new ObserverStore(
             Path.Combine(_tempDir, "observer_config.json"),
             Path.Combine(_tempDir, "observer_state.json"));
 
-        ObserverSettings silent = ObserverPresets.ApplyProfile(ObserverProfile.Silent);
-        Assert.Equal(ObserverProfile.Silent, silent.Profile);
-        Assert.Equal(120, silent.IntervalMinutes);
-        Assert.False(silent.RunOnStartup);
-
-        ObserverSettings attentive = ObserverPresets.ApplyProfile(ObserverProfile.Attentive);
-        Assert.Equal(ObserverProfile.Attentive, attentive.Profile);
-        Assert.Equal(30, attentive.IntervalMinutes);
-
-        ObserverSettings custom = new(
-            Enabled: true,
+        ObserverSettings saved = store.SaveSettings(new ObserverSettings(
+            Enabled: false,
             RunOnStartup: false,
             IntervalMinutes: 45,
-            DiskFreePercentThreshold: 12,
-            DiskFreeGbThreshold: 20,
-            RamUsedPercentThreshold: 85,
-            EventLogErrorsThreshold: 7,
-            FailedLoginsThreshold: 4,
             CooldownHours: 6,
-            NotifyWindows: true,
             NotifyAgentLink: false,
-            Profile: ObserverProfile.Custom);
+            Profile: ObserverProfile.Custom));
 
-        store.SaveSettings(custom);
-        ObserverSettings reloaded = store.LoadSettings();
-        Assert.Equal(ObserverProfile.Custom, reloaded.Profile);
-        Assert.Equal(45, reloaded.IntervalMinutes);
-        Assert.Equal(6, reloaded.CooldownHours);
-        Assert.False(reloaded.RunOnStartup);
-        Assert.False(reloaded.NotifyAgentLink);
+        Assert.True(saved.Enabled);
+        Assert.True(saved.RunOnStartup);
+        Assert.Equal(ObserverProfile.Balanced, saved.Profile);
+        Assert.Equal(ObserverDefaults.DefaultIntervalMinutes, saved.IntervalMinutes);
+        Assert.Equal(ObserverDefaults.DefaultCooldownHours, saved.CooldownHours);
+        Assert.True(saved.NotifyAgentLink);
+        Assert.Equal(saved, store.LoadSettings());
+        Assert.Equal(saved, ObserverPresets.ApplyProfile(ObserverProfile.Silent));
     }
 
     [Fact]
@@ -297,8 +284,8 @@ public sealed class Task55WindowsToolsTests : IDisposable
 
         string settingsXaml = File.ReadAllText(Path.Combine(appDir, "Views", "GuidedSettingsSectionView.xaml"));
         Assert.Contains("x:Name=\"AllowAllFoldersToggle\"", settingsXaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"ObserverProfileCombo\"", settingsXaml, StringComparison.Ordinal);
-        Assert.Contains("Personalizzato (custom)", settingsXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ObserverProfileCombo", settingsXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Personalizzato (custom)", settingsXaml, StringComparison.Ordinal);
 
         // Open window resource snapshot passes through OsCopilotService.ListWindows cleanly.
         var snap = new OsWindowSnapshot(101, 4242, "notepad", "Note.txt", "Notepad", OsWindowState.Normal, true, false, null, 0, 0, 800, 600, MemoryMb: 24.5, CpuPercent: 1.2);

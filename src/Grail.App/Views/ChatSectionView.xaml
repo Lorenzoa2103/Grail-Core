@@ -351,22 +351,7 @@
                                               Caption="Grail sta preparando la risposta..."
                                               Visibility="Collapsed" />
 
-                <Border x:Name="VoiceTranscriptBanner"
-                        Visibility="Collapsed"
-                        CornerRadius="8"
-                        Padding="10,6"
-                        Margin="0,6,0,0"
-                        Background="#1E0EA5E9"
-                        BorderBrush="#550EA5E9"
-                        BorderThickness="1">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:SymbolIcon Symbol="Mic20" FontSize="14" Foreground="#0284C7" Margin="0,0,6,0" />
-                        <TextBlock x:Name="VoiceTranscriptText"
-                                   FontSize="12"
-                                   FontStyle="Italic"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    </StackPanel>
+            </StackPanel>
                 </Border>
             </StackPanel>
 

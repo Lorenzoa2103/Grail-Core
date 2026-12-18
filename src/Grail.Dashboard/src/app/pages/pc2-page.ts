@@ -1218,6 +1218,8 @@ export class Pc2Page implements OnDestroy {
         return 'Attivi';
       case 'paused_privacy':
         return 'Pausa privacy';
+      case 'paused_auto':
+        return 'Attivi (pausa automatica)';
       case 'blocked_killswitch':
         return 'Stop emergenza';
       default:

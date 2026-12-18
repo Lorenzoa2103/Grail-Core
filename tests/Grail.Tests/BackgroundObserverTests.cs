@@ -253,14 +253,11 @@ public sealed class BackgroundObserverTests
             Assert.Empty(notifier.Notifications);
             sharedKs.SetEngaged(false);
 
-            // Disabled -> automatic check skipped, manual forceIfDisabled still runs
+            // Task 61: osservatore sempre attivo, Enabled=false viene normalizzato.
             service.UpdateSettings(ObserverSettings.Default with { Enabled = false });
-            ObserverRunResult skipped = await service.RunCheckOnceAsync("hourly", forceIfDisabled: false);
-            Assert.Equal(ObserverRunOutcome.SkippedDisabled, skipped.Outcome);
-            Assert.Equal(0, probe.CallCount);
-
-            ObserverRunResult manual = await service.RunCheckOnceAsync("manual", forceIfDisabled: true);
-            Assert.Equal(ObserverRunOutcome.AlertsRaised, manual.Outcome);
+            Assert.True(service.GetSettings().Enabled);
+            ObserverRunResult automatic = await service.RunCheckOnceAsync("hourly", forceIfDisabled: false);
+            Assert.Equal(ObserverRunOutcome.AlertsRaised, automatic.Outcome);
             Assert.Equal(1, probe.CallCount);
             Assert.Single(notifier.Notifications);
         }
@@ -271,30 +268,35 @@ public sealed class BackgroundObserverTests
     }
 
     [Fact]
-    public void Store_ClampsOutOfRangeSettings()
+    public void Store_NormalizesToAlwaysOnBalancedSettings()
     {
         string dir = CreateTempDir();
         try
         {
             var store = new ObserverStore(Path.Combine(dir, "cfg.json"), Path.Combine(dir, "state.json"));
             ObserverSettings saved = store.SaveSettings(new ObserverSettings(
-                Enabled: true,
+                Enabled: false,
+                RunOnStartup: false,
                 IntervalMinutes: 1,
                 DiskFreePercentThreshold: 99,
                 DiskFreeGbThreshold: 0,
                 RamUsedPercentThreshold: 10,
                 EventLogErrorsThreshold: 9999,
                 FailedLoginsThreshold: 0,
-                CooldownHours: 999));
+                CooldownHours: 999,
+                Profile: ObserverProfile.Custom));
 
             ObserverSettings loaded = store.LoadSettings();
-            Assert.Equal(ObserverDefaults.MinIntervalMinutes, loaded.IntervalMinutes);
-            Assert.Equal(ObserverDefaults.MaxDiskFreePercentThreshold, loaded.DiskFreePercentThreshold);
-            Assert.Equal(ObserverDefaults.MinDiskFreeGbThreshold, loaded.DiskFreeGbThreshold);
-            Assert.Equal(ObserverDefaults.MinRamUsedPercentThreshold, loaded.RamUsedPercentThreshold);
-            Assert.Equal(ObserverDefaults.MaxEventLogErrorsThreshold, loaded.EventLogErrorsThreshold);
-            Assert.Equal(ObserverDefaults.MinFailedLoginsThreshold, loaded.FailedLoginsThreshold);
-            Assert.Equal(ObserverDefaults.MaxCooldownHours, loaded.CooldownHours);
+            Assert.True(loaded.Enabled);
+            Assert.True(loaded.RunOnStartup);
+            Assert.Equal(ObserverProfile.Balanced, loaded.Profile);
+            Assert.Equal(ObserverDefaults.DefaultIntervalMinutes, loaded.IntervalMinutes);
+            Assert.Equal(ObserverDefaults.DefaultDiskFreePercentThreshold, loaded.DiskFreePercentThreshold);
+            Assert.Equal(ObserverDefaults.DefaultDiskFreeGbThreshold, loaded.DiskFreeGbThreshold);
+            Assert.Equal(ObserverDefaults.DefaultRamUsedPercentThreshold, loaded.RamUsedPercentThreshold);
+            Assert.Equal(ObserverDefaults.DefaultEventLogErrorsThreshold, loaded.EventLogErrorsThreshold);
+            Assert.Equal(ObserverDefaults.DefaultFailedLoginsThreshold, loaded.FailedLoginsThreshold);
+            Assert.Equal(ObserverDefaults.DefaultCooldownHours, loaded.CooldownHours);
             Assert.Equal(saved, loaded);
         }
         finally
@@ -328,8 +330,8 @@ public sealed class BackgroundObserverTests
         string mainXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.App", "MainWindow.xaml"));
 
         Assert.Contains("x:Name=\"ObserverTab\"", guidedXaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"ObserverEnabledToggle\"", guidedXaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"ObserverIntervalMinutesBox\"", guidedXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ObserverEnabledToggle", guidedXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ObserverIntervalMinutesBox", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"RunObserverNowButton\"", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"ObserverLastCheckText\"", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"MenuObserverDot\"", mainXaml, StringComparison.Ordinal);

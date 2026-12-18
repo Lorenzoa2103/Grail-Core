@@ -73,7 +73,7 @@ public static class SettingsNavigationCatalog
             Description: "Voce solo Gemini Live: microfono verde acceso, rosso spento.",
             IconName: "Mic20",
             IsAdvanced: false,
-            Keywords: ["voce", "microfono", "mic", "hey grail", "wake", "wakeword", "audio", "parla", "sapi"],
+            Keywords: ["voce", "microfono", "mic", "gemini live", "audio", "parla", "cuffie"],
             Aliases: ["voce", "mic", "voicechat"]),
         new(
             Key: "eyes",

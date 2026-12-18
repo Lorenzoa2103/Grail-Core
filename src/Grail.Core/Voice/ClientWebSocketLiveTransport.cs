@@ -50,7 +50,14 @@ public sealed class ClientWebSocketLiveTransport : IGeminiLiveTransport
 
             if (result.MessageType == WebSocketMessageType.Close)
             {
-                return null;
+                string detail = _socket.CloseStatusDescription ?? string.Empty;
+                if (_socket.CloseStatus is WebSocketCloseStatus.NormalClosure or null && string.IsNullOrWhiteSpace(detail))
+                {
+                    return null;
+                }
+
+                throw new InvalidOperationException(
+                    $"Connessione Gemini Live chiusa dal server ({_socket.CloseStatus}): {detail}".Trim());
             }
 
             if (result.Count > 0)

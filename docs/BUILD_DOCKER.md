@@ -60,7 +60,7 @@ Su un PC Windows 10/11 x64 senza .NET SDK e senza i dati di Grail
 
 - L'exe non è firmato digitalmente: SmartScreen avviserà finché non ci sarà
   un certificato di firma. È normale per un progetto open source giovane.
-- Gli strumenti opzionali (openWakeWord, Playwright MCP, Ollama, n8n,
+- Gli strumenti opzionali (Playwright MCP, Ollama, n8n,
   RustDesk, Tailscale) non sono dentro l'exe: si installano dai pulsanti
   **Installa** in app, restano spenti a 0 RAM finché non li attivi.
 - Le chiavi API restano solo sul PC dell'utente, protette per il suo account

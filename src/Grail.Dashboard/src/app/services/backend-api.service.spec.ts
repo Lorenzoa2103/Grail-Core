@@ -243,6 +243,22 @@ describe('BackendApiService', () => {
     expect(session.directRouteError()).toContain('irraggiungibile');
   });
 
+  it('chat direct failure is never retried via Render (no duplicate execution)', async () => {
+    session.configure({
+      backendUrl: 'https://api.example.test',
+      directBackendUrl: 'https://my-pc.tail1234.ts.net',
+      apiKey: 'test-client-secret-key',
+      deviceId: 'workstation-1',
+      persistInSessionStorage: false,
+    });
+
+    const chatP = api.sendPc2Chat('Sospendi', 15);
+    const directReq = httpMock.expectOne('https://my-pc.tail1234.ts.net/api/pc2/chat');
+    directReq.error(new ProgressEvent('error'));
+    await expect(chatP).rejects.toBeTruthy();
+    httpMock.expectNone('https://api.example.test/api/pc2/chat');
+  });
+
   it('falls back declared also on HTTP error from the direct service, with real reason', async () => {
     session.configure({
       backendUrl: 'https://api.example.test',

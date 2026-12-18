@@ -88,11 +88,11 @@ public sealed class Task52UiUxReportTests
         Assert.Contains("<ui:NavigationView x:Name=\"SettingsNavigation\"", settingsXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"SettingsSearchBox\"", settingsXaml, StringComparison.Ordinal);
 
-        // Single Report tab with clear explanation, single Capture button, and Muse summary toggle.
+        // Single Report tab with clear explanation and single Capture button; Muse summary is automatic (Task 61).
         Assert.Contains("<views:ReportSectionView x:Name=\"ReportView\"", mainXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"CaptureReportButton\"", reportXaml, StringComparison.Ordinal);
         Assert.Contains("Content=\"Acquisisci report\"", reportXaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"SendSummaryToMuseToggle\"", reportXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SendSummaryToMuseToggle", reportXaml, StringComparison.Ordinal);
         Assert.Contains("Cos'è il report e cosa contiene", reportXaml, StringComparison.Ordinal);
         Assert.Contains("Cosa NON include mai", reportXaml, StringComparison.Ordinal);
 

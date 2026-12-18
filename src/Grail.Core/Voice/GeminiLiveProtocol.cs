@@ -34,7 +34,19 @@ public static class GeminiLiveProtocol
             ["generationConfig"] = new
             {
                 responseModalities = new[] { "AUDIO" }
-            }
+            },
+            ["systemInstruction"] = new
+            {
+                parts = new[]
+                {
+                    new
+                    {
+                        text = "Sei Grail, assistente personale sul PC dell'utente. Rispondi in italiano, breve e naturale, come in una conversazione in cuffia. Usa gli strumenti disponibili quando l'utente chiede un'azione sul PC; non inventare esiti."
+                    }
+                }
+            },
+            ["inputAudioTranscription"] = new { },
+            ["outputAudioTranscription"] = new { }
         };
 
         if (tools is { Count: > 0 })
@@ -63,13 +75,10 @@ public static class GeminiLiveProtocol
         {
             realtimeInput = new
             {
-                mediaChunks = new[]
+                audio = new
                 {
-                    new
-                    {
-                        mimeType = VoiceAudioFormat.InputMimeType,
-                        data = base64
-                    }
+                    mimeType = VoiceAudioFormat.InputMimeType,
+                    data = base64
                 }
             }
         };
@@ -158,6 +167,18 @@ public static class GeminiLiveProtocol
                             }
                         }
                     }
+                }
+            }
+
+            if (serverContent.TryGetProperty("inputTranscription", out JsonElement inTrans) &&
+                inTrans.ValueKind == JsonValueKind.Object &&
+                inTrans.TryGetProperty("text", out JsonElement inTransText) &&
+                inTransText.ValueKind == JsonValueKind.String)
+            {
+                string? it = inTransText.GetString();
+                if (!string.IsNullOrWhiteSpace(it))
+                {
+                    textParts.Add(it.Trim());
                 }
             }
 

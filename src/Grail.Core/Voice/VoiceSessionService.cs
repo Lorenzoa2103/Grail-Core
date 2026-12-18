@@ -34,6 +34,8 @@ public sealed class VoiceSessionService : IAsyncDisposable
     private int _toolCallsCount;
     private int _auditFinalized;
     private bool _disposed;
+    private readonly object _audioSendChainGate = new();
+    private Task _audioSendChain = Task.CompletedTask;
 
     public VoiceSessionState State { get; private set; } = VoiceSessionState.Idle;
     public bool IsMicrophoneActive => _audioInput.IsCapturing && State == VoiceSessionState.Listening;
@@ -272,18 +274,22 @@ public sealed class VoiceSessionService : IAsyncDisposable
         }
 
         string json = GeminiLiveProtocol.BuildAudioChunkMessage(chunk.Span);
-        _ = Task.Run(async () =>
+        // Catena ordinata: i chunk PCM devono partire nell'ordine di cattura.
+        lock (_audioSendChainGate)
         {
-            try
+            _audioSendChain = _audioSendChain.ContinueWith(async _ =>
             {
-                await SendTransportMessageAsync(transport, json, cts.Token).ConfigureAwait(false);
-                Interlocked.Increment(ref _audioChunksSent);
-            }
-            catch
-            {
-                // Send errors are handled by the receive/lifecycle path.
-            }
-        });
+                try
+                {
+                    await SendTransportMessageAsync(transport, json, cts.Token).ConfigureAwait(false);
+                    Interlocked.Increment(ref _audioChunksSent);
+                }
+                catch
+                {
+                    // Send errors are handled by the receive/lifecycle path.
+                }
+            }, TaskScheduler.Default).Unwrap();
+        }
     }
 
     private async Task RunReceiveLoopAsync(

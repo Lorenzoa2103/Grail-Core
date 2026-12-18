@@ -77,7 +77,7 @@
                         <StackPanel>
                             <TextBlock Text="Trasparenza sui piani gratuiti:" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,4" />
                             <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="19" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Text="• Gemini / Groq / OpenRouter (:free): hanno limiti di richieste al minuto e giornaliere; Grail passa automaticamente al modello successivo se una quota finisce.&#x0a;• Ollama locale: nessun limite e dati in casa, dipende da RAM/GPU del tuo PC.&#x0a;• Render Free (backend remoto): può addormentarsi se inattivo e la proiezione schermo via cloud è lenta (~1 fotogramma ogni 2-3s); aggiungi Tailscale (gratis) per velocità reale.&#x0a;• Zapier (opzionale): max 100 task/mese, 2 passi, dati su server USA. In alternativa usa n8n locale (illimitato)." />
+                                       Text="• Gemini / Groq / OpenRouter (:free): hanno limiti di richieste al minuto e giornaliere; Grail passa automaticamente al modello successivo se una quota finisce.&#x0a;• Ollama locale: nessun limite e dati in casa, dipende da RAM/GPU del tuo PC.&#x0a;• Render Free (backend remoto): può addormentarsi se inattivo; la proiezione schermo va solo via Tailscale diretto (gratis), senza Tailscale usa RustDesk da telefono.&#x0a;• Zapier (opzionale): max 100 task/mese, 2 passi, dati su server USA. In alternativa usa n8n locale (illimitato)." />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -92,7 +92,7 @@
                                        FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
-                    <CheckBox x:Name="WizardOpenDepsCheck" Content="Apri subito la scheda Dipendenze per installare strumenti extra (voce, browser, RustDesk)" FontSize="12" />
+                    <CheckBox x:Name="WizardOpenDepsCheck" Content="Apri subito la scheda Dipendenze per installare strumenti extra (browser, RustDesk, Tailscale)" FontSize="12" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

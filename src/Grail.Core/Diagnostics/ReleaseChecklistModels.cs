@@ -225,7 +225,7 @@ public static class ReleaseChecklistCatalog
             Category: "Remoto",
             IsRemote: true,
             Title: "Tailscale strada diretta e fallback Render",
-            HowToTest: "Con Tailscale connesso attiva il servizio diretto su rete privata in 18. Controllo remoto (con \"Una strada attiva alla volta\"). Verifica che risulti attiva la strada diretta. Poi spegni o disconnetti Tailscale e verifica che Grail riprenda automaticamente Render/Cloudflare.",
+            HowToTest: "Nella scheda Dashboard usa il blocco Tailscale in fondo: guida MagicDNS e certificati HTTPS, verifica unica con errori separati e copia indirizzo. Verifica proiezione diretta da dashboard; poi spegni Tailscale e verifica che lo schermo dichiari di non partire (niente riserva Render) e che dati/comandi restino disponibili.",
             ExpectedResult: "Su Tailscale il server ascolta solo su rete privata (100.64.0.0/10) con chiave in header. Quando Tailscale cade, il fallback Render funziona senza errori né riavvii.",
             TargetRoute: "remote",
             TargetLabel: "Apri Controllo remoto"),

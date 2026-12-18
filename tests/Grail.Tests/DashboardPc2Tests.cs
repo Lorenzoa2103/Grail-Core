@@ -160,89 +160,19 @@ public sealed class DashboardPc2Tests
     }
 
     [Fact]
-    public async Task BackendPc2_ScreenLeaseAndEncryptedFrame_WipedOnPrivacyPauseAndStop_NeverPersisted()
+    public async Task BackendPc2_ScreenEndpoints_RemovedFromRender_Return404()
     {
+        // Task 61: proiezione schermo solo Tailscale diretto sul PC.
+        // Il backend Render non deve piu esporre lease/frame schermo.
         using var harness = CreateBackendHarness();
         using var client = harness.CreateClient();
 
-        // 1. Start screen lease -> returns lease_active=true
-        using (var leaseReq = CreateClientRequest(HttpMethod.Post, "/api/pc2/screen/lease",
-            new { device_id = "primary-pc", active = true, lease_seconds = 45 }))
-        {
-            HttpResponseMessage res = await client.SendAsync(leaseReq);
-            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-            Pc2ScreenStatusDto? status = await res.Content.ReadFromJsonAsync<Pc2ScreenStatusDto>();
-            Assert.NotNull(status);
-            Assert.True(status.LeaseActive);
-        }
+        using var leaseReq = CreateClientRequest(HttpMethod.Post, "/api/pc2/screen/lease",
+            new { device_id = "primary-pc", active = true, lease_seconds = 45 });
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(leaseReq)).StatusCode);
 
-        // 2. PC uploads encrypted frame
-        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-        byte[] rawPng = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3, 4];
-        (string nonce, string cipher, string tag) = Pc2ScreenCrypto.EncryptFrame(
-            rawPng, TestClientKey, "primary-pc", 1, nowUtc, "image/png", 640, 360);
-
-        var uploadPayload = new Pc2ScreenFrameUploadPayload(
-            "primary-pc", 1, nowUtc, false, null, "Editor", "image/png", 640, 360,
-            "abcdef012345", Pc2ScreenCrypto.CipherAlgorithm, nonce, cipher, tag);
-
-        using (var upReq = CreateClientRequest(HttpMethod.Post, "/api/pc2/screen/frame", uploadPayload))
-        {
-            HttpResponseMessage upRes = await client.SendAsync(upReq);
-            Assert.Equal(HttpStatusCode.OK, upRes.StatusCode);
-        }
-
-        // 3. Dashboard fetches encrypted frame and decrypts it
-        using (var getReq = CreateClientRequest(HttpMethod.Get, "/api/pc2/screen/frame?deviceId=primary-pc"))
-        {
-            HttpResponseMessage getRes = await client.SendAsync(getReq);
-            Assert.Equal(HttpStatusCode.OK, getRes.StatusCode);
-            Pc2ScreenFrameResponseDto? frameRes = await getRes.Content.ReadFromJsonAsync<Pc2ScreenFrameResponseDto>();
-            Assert.NotNull(frameRes);
-            Assert.True(frameRes.FrameAvailable);
-            Assert.False(frameRes.PrivacyPaused);
-            Assert.NotNull(frameRes.Frame);
-
-            byte[] plain = Pc2ScreenCrypto.DecryptFrame(
-                frameRes.Frame.NonceBase64!, frameRes.Frame.CiphertextBase64!, frameRes.Frame.TagBase64!,
-                TestClientKey, frameRes.Frame.DeviceId, frameRes.Frame.FrameSeq, frameRes.Frame.CapturedUtc,
-                frameRes.Frame.ContentType, frameRes.Frame.Width, frameRes.Frame.Height);
-            Assert.Equal(rawPng, plain);
-        }
-
-        // 4. PC sends privacy pause -> wipes previous pixels immediately
-        var pausePayload = new Pc2ScreenFrameUploadPayload(
-            "primary-pc", 2, nowUtc.AddSeconds(1), true, "Campo password attivo", null,
-            "image/png", 0, 0, null, Pc2ScreenCrypto.CipherAlgorithm, null, null, null);
-        using (var pauseReq = CreateClientRequest(HttpMethod.Post, "/api/pc2/screen/frame", pausePayload))
-        {
-            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(pauseReq)).StatusCode);
-        }
-
-        using (var getPausedReq = CreateClientRequest(HttpMethod.Get, "/api/pc2/screen/frame?deviceId=primary-pc"))
-        {
-            Pc2ScreenFrameResponseDto? pausedRes = await (await client.SendAsync(getPausedReq)).Content.ReadFromJsonAsync<Pc2ScreenFrameResponseDto>();
-            Assert.NotNull(pausedRes);
-            Assert.True(pausedRes.PrivacyPaused);
-            Assert.False(pausedRes.FrameAvailable);
-            Assert.Null(pausedRes.Frame?.CiphertextBase64);
-        }
-
-        // 5. Dashboard stops lease -> wipes RAM frame immediately
-        using (var stopReq = CreateClientRequest(HttpMethod.Post, "/api/pc2/screen/lease",
-            new { device_id = "primary-pc", active = false }))
-        {
-            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(stopReq)).StatusCode);
-        }
-
-        using (var getAfterStopReq = CreateClientRequest(HttpMethod.Get, "/api/pc2/screen/frame?deviceId=primary-pc"))
-        {
-            Pc2ScreenFrameResponseDto? afterStop = await (await client.SendAsync(getAfterStopReq)).Content.ReadFromJsonAsync<Pc2ScreenFrameResponseDto>();
-            Assert.NotNull(afterStop);
-            Assert.False(afterStop.LeaseActive);
-            Assert.False(afterStop.FrameAvailable);
-            Assert.Null(afterStop.Frame);
-        }
+        using var frameReq = CreateClientRequest(HttpMethod.Get, "/api/pc2/screen/frame?deviceId=primary-pc");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(frameReq)).StatusCode);
     }
 
     [Fact]

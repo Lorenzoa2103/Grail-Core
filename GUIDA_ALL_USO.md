@@ -1059,7 +1059,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Cartelle autorizzate — opzione `Tutte`**:
   - In *Impostazioni → Cartelle autorizzate* puoi attivare l'interruttore **Tutte (accesso ai dischi locali fissi)** (`AllowAllFolders`): Grail consente l'esplorazione su tutti i dischi locali fissi (`C:\`, `D:\`, ecc.) mantenendo comunque bloccate le cartelle di sistema/sensibili (`Windows`, `.ssh`, `.env`, token, credential store), i percorsi `..`, le condivisioni di rete UNC e i symlink fuori radice.
 - **Osservatore PC — profili e modalità `Personalizzato (custom)`**:
-  - In *Impostazioni → Osservatore PC* puoi scegliere tra i profili pronti **Bilanciato**, **Silenzioso**, **Attento** oppure **Personalizzato (custom)** (che permette di regolare liberamente avvio automatico con Windows, intervallo, ore di attesa `CooldownHours` e soglie disco/RAM).
+L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, personalizzazioni o interruttori; per fermarlo chiudi Grail.
 - **Riferimenti generici `Muse`**: uniformati i testi nell'app e nella guida verso il nome generico **Muse**.
 - **Riuso componenti open source**: controlli WPF-UI (`lepoco/wpfui`, MIT), controllo desktop `rustdesk/rustdesk` (AGPL-3.0), rete privata `tailscale/tailscale` (BSD-3-Clause), AI locale `ollama/ollama` (MIT), automazioni `n8n-io/n8n`, browser `microsoft/playwright-mcp`.
 

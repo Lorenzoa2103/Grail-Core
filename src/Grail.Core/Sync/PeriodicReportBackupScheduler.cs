@@ -96,7 +96,7 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
     public void RefreshSchedule()
     {
         ReportSyncSettings settings = _syncService.GetSettings();
-        if (!settings.Enabled || !settings.AutoBackupEnabled)
+        if (!settings.AutoBackupEnabled)
         {
             Stop();
             return;
@@ -137,19 +137,15 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ReportSyncSettings settings = _syncService.GetSettings();
-        if (!settings.Enabled || !settings.AutoBackupEnabled)
+        if (!settings.AutoBackupEnabled)
         {
             return new PeriodicBackupRunResult(
                 PeriodicBackupOutcome.SkippedDisabled,
-                "Backup automatico disattivato.");
+                "Report automatico disattivato.");
         }
 
-        if (!settings.HasRepositoryTarget || !_syncService.HasGitHubToken() || !_syncService.HasRecoveryKek())
-        {
-            return new PeriodicBackupRunResult(
-                PeriodicBackupOutcome.SkippedNotConfigured,
-                "Configurazione GitHub incompleta: inserisci repository, token e frase segreta di recupero.");
-        }
+        // Task 61: pipeline unica. GitHub spento/incompleto non deve bloccare
+        // backend/dashboard/Muse: la pipeline dichiara gli esiti parziali.
 
         if (_killSwitch.IsEngaged || (_sharedKillSwitch?.IsEngaged() == true))
         {
@@ -180,7 +176,7 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
             .PublishSnapshotAsync(_snapshotService, snapshotResult.SnapshotId, triggerSource, sendMuseSummary: true, linkedCts.Token)
             .ConfigureAwait(false);
         var syncResult = new SyncUploadOperationResult(
-            IsSuccess: publish.GitHubSucceeded && !publish.HasPartialFailure,
+            IsSuccess: !publish.HasPartialFailure && (publish.GitHubSucceeded || publish.BackendSucceeded || publish.MuseSummarySucceeded),
             UploadedCount: publish.GitHubSucceeded ? 1 : 0,
             PendingCount: publish.PendingGitHubCount,
             LastHttpStatusCode: null,

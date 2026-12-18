@@ -47,7 +47,12 @@ if (-not (Test-Path $exe)) { throw "Exe non trovato in $out" }
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
 "$hash  Grail.App.exe" | Set-Content (Join-Path $out 'SHA256.txt') -Encoding ascii
 $zip = Join-Path $out 'Grail-win-x64.zip'
-Compress-Archive -Path $exe, (Join-Path $out 'SHA256.txt') -DestinationPath $zip -Force
+$packageItems = @($exe, (Join-Path $out 'SHA256.txt'))
+$helper = Join-Path $out 'Grail.ElevatedHelper.exe'
+if (Test-Path $helper) { $packageItems += $helper }
+$runtime = Join-Path $out 'runtime'
+if (Test-Path $runtime) { $packageItems += $runtime }
+Compress-Archive -Path $packageItems -DestinationPath $zip -Force
 Write-Host "Fatto: $exe" -ForegroundColor Green
 Write-Host "SHA256: $hash"
 Write-Host "Pacchetto da condividere: $zip"

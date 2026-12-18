@@ -2063,9 +2063,10 @@ public partial class MainWindow : FluentWindow
         string eyesState = eyes.State switch
         {
             CopilotEyesState.Watching => "watching",
-            CopilotEyesState.PausedPrivacy => "paused_privacy",
             CopilotEyesState.BlockedByKillSwitch => "blocked_killswitch",
-            _ => "off"
+            CopilotEyesState.PausedPrivacy => "paused_privacy",
+            CopilotEyesState.Off => "off",
+            _ => "paused_auto"
         };
 
         string obsSummary = !obsSettings.Enabled

@@ -528,7 +528,7 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             }
 
             string argsJson = JsonSerializer.Serialize(new { reason = body?.Reason ?? "Stop emergenza da rete privata Tailscale" });
-            IResult cmdRes = await ExecuteSignedDirectCommandAsync(
+            _ = await ExecuteSignedDirectCommandAsync(
                 RemoteCommandExecutor.Pc2KillSwitchCommandName,
                 argsJson,
                 confirmed: true,
@@ -538,13 +538,16 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
 
             ClearDirectScreenFrame();
             (string deviceId, _) = _credentialsProvider();
+            bool engaged = _killSwitch.IsEngaged;
             return Results.Json(new
             {
                 device_id = deviceId,
-                kill_switch_requested = true,
+                kill_switch_requested = engaged,
                 command = (object?)null,
-                message = "Stop emergenza inviato ed eseguito direttamente via Tailscale."
-            }, JsonOptions);
+                message = engaged
+                    ? "Stop emergenza eseguito direttamente via Tailscale."
+                    : "Stop emergenza non eseguito: comando negato o fallito sul PC."
+            }, JsonOptions, statusCode: engaged ? StatusCodes.Status200OK : StatusCodes.Status409Conflict);
         });
 
         app.MapPost("/api/pc2/screen/lease", async (HttpContext ctx, CancellationToken ct) =>

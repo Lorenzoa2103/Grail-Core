@@ -227,7 +227,7 @@ export class BackendApiService {
           },
           { headers },
         ),
-      ),
+      ), false,
     );
   }
 
@@ -261,19 +261,22 @@ export class BackendApiService {
       this.session.isValidHttpUrl(directUrl)
     ) {
       try {
-        // Probe con timeout: un indirizzo Tailscale irraggiungibile non deve
-        // bloccare la dashboard, si passa subito al fallback dichiarato.
-        const result = await Promise.race([
-          call(directUrl),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new HttpErrorResponse({ status: 0 })), 6000),
-          ),
-        ]);
+        // Solo le letture con fallback dichiarato hanno il probe a 6s.
+        // Chat/comandi/schermo non vengono mai rieseguiti su un'altra strada:
+        // un timeout ambiguo duplicherebbe l'azione sul PC.
+        const result = allowCloudFallback
+          ? await Promise.race([
+              call(directUrl),
+              new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new HttpErrorResponse({ status: 0 })), 6000),
+              ),
+            ])
+          : await call(directUrl);
         this.session.setActiveRoute('direct', false);
         return result;
       } catch (err) {
         if (!allowCloudFallback) {
-          // Proiezione schermo: solo Tailscale diretto, mai fallback Render.
+          // Schermo/chat/comandi: mai rieseguire su Render dopo un tentativo diretto.
           const status = err instanceof HttpErrorResponse ? err.status : 0;
           this.session.setActiveRoute('none', false,
             status === 0

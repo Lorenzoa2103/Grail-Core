@@ -44,7 +44,7 @@ public sealed class CopilotEyesTests : IDisposable
     }
 
     [Fact]
-    public async Task CopilotEyes_DefaultsOff_SaveScreenshotsForcedFalse_AndConfigRoundTrip()
+    public async Task CopilotEyes_AlwaysOn_SaveScreenshotsForcedFalse_AndConfigRoundTrip()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var probe = new FakeScreenProbe();
@@ -53,12 +53,12 @@ public sealed class CopilotEyesTests : IDisposable
         await using var eyes = new CopilotEyesCoordinator(store, probe, ks, currentProcessId: 9999);
         CopilotEyesSnapshot snap = eyes.InitializeIfEnabled();
 
-        Assert.False(eyes.Settings.Enabled);
+        // Task 61: occhi sempre attivi e impliciti con Grail aperto.
+        Assert.True(eyes.Settings.Enabled);
         Assert.False(eyes.Settings.SaveScreenshotsToDisk);
-        Assert.Equal(CopilotEyesState.Off, snap.State);
-        Assert.False(snap.ShowAlwaysVisibleBadge);
-        Assert.Equal("Occhi spenti", snap.BadgeText);
-        Assert.Equal(0, probe.CallCount);
+        Assert.Equal(CopilotEyesState.Watching, snap.State);
+        Assert.True(snap.ShowAlwaysVisibleBadge);
+        Assert.Equal("Sta guardando lo schermo", snap.BadgeText);
 
         CopilotEyesSettings saved = store.Save(new CopilotEyesSettings(
             Enabled: true,
@@ -496,7 +496,7 @@ public sealed class CopilotEyesTests : IDisposable
 
         string eyesView = File.ReadAllText(Path.Combine(appDir, "Views", "CopilotEyesControl.xaml"));
         Assert.Contains("Pausa privacy", eyesView, StringComparison.Ordinal);
-        Assert.Contains("controls:SquashToggleSwitch", eyesView, StringComparison.Ordinal);
+        Assert.DoesNotContain("controls:SquashToggleSwitch", eyesView, StringComparison.Ordinal);
 
         string widget = File.ReadAllText(Path.Combine(appDir, "Views", "FloatingWidgetWindow.xaml"));
         Assert.Contains("OrbEyesBadge", widget, StringComparison.Ordinal);
