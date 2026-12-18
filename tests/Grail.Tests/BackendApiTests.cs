@@ -275,7 +275,7 @@ public sealed class BackendApiTests
             reportId = created.Id;
         }
 
-        // 3. Adolf reads inbox & acknowledges item
+        // 3. Muse reads inbox & acknowledges item
         using (var inboxReq = new HttpRequestMessage(HttpMethod.Get, "/agentlink/inbox"))
         {
             inboxReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestAgentLinkKey);
@@ -294,7 +294,7 @@ public sealed class BackendApiTests
             Assert.Equal(HttpStatusCode.OK, ackInboxRes.StatusCode);
         }
 
-        // 4. Adolf posts inbound guidance reply
+        // 4. Muse posts inbound guidance reply
         string replyId;
         using (var replyReq = new HttpRequestMessage(HttpMethod.Post, "/agentlink/replies"))
         {

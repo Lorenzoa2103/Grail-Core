@@ -52,7 +52,7 @@ public sealed class RemoteMuseTests
         var sw = Stopwatch.StartNew();
         Task<AgentLinkLongPollResult> pollTask = bridge.RunLongPollOnceAsync(waitSeconds: 10, triggerSource: "test");
 
-        // Wait briefly so poller is registered, then Adolf enqueues a command
+        // Wait briefly so poller is registered, then Muse enqueues a command
         await Task.Delay(80);
         using (var enqueueReq = new HttpRequestMessage(HttpMethod.Post, "/agentlink/commands"))
         {
@@ -79,7 +79,7 @@ public sealed class RemoteMuseTests
             Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), $"Long poll took too long: {sw.Elapsed}");
             Assert.Equal(1, safeTool.ExecutionCount);
 
-            // Adolf checks command result (WhatsApp brief + Dashboard detail)
+            // Muse checks command result (WhatsApp brief + Dashboard detail)
             using var getCmdReq = new HttpRequestMessage(HttpMethod.Get, $"/agentlink/commands/{enqueued.Id}");
             getCmdReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestAgentLinkKey);
             HttpResponseMessage getCmdRes = await httpClient.SendAsync(getCmdReq);

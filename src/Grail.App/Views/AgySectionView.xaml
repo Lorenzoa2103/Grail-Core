@@ -42,17 +42,18 @@
                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
                         <TextBlock Text="Tipo di richiesta:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <ComboBox x:Name="AgyModeComboBox" Width="255" MinHeight="38" Padding="10,6" SelectedIndex="0" Margin="0,0,10,0" VerticalContentAlignment="Center"
-                                  ToolTip="Usa Domanda (plan) per analisi senza modifiche ai file, oppure Codice (accept-edits) per scrivere o modificare codice.">
-                            <ComboBoxItem Content="Domanda / analisi (solo lettura, plan)" Tag="ask" />
-                            <ComboBoxItem Content="Codice (scrivi o modifica, accept-edits)" Tag="code" />
+                        <ComboBox x:Name="AgyModeComboBox" MinWidth="360" MinHeight="38" Padding="10,6" SelectedIndex="0" Margin="0,0,10,6" VerticalContentAlignment="Center"
+                                  HorizontalContentAlignment="Left"
+                                  ToolTip="Usa Domanda / analisi (solo lettura, plan) per analisi senza modifiche ai file, oppure Codice (scrivi o modifica, accept-edits) per scrivere o modificare codice.">
+                            <ComboBoxItem Content="Domanda / analisi (solo lettura, plan)" Tag="ask" MinHeight="32" Padding="10,6" VerticalContentAlignment="Center" />
+                            <ComboBoxItem Content="Codice (scrivi o modifica, accept-edits)" Tag="code" MinHeight="32" Padding="10,6" VerticalContentAlignment="Center" />
                         </ComboBox>
                         <ui:Button x:Name="RunAgyTaskButton"
                                    Content="Avvia AGY (chiede conferma)"
                                    Appearance="Primary"
                                    Icon="{ui:SymbolIcon Play20}"
                                    Padding="14,6"
-                                   Margin="0,0,8,0"
+                                   Margin="0,0,8,6"
                                    ToolTip="Chiede la tua conferma esplicita e poi avvia AGY nella cartella autorizzata."
                                    Click="RunAgyTask_Click" />
                         <ui:Button x:Name="CancelAgyTaskButton"

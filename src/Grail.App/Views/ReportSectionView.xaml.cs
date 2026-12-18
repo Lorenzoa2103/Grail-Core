@@ -18,6 +18,7 @@ public partial class ReportSectionView : UserControl
     private string? _lastError;
 
     public event EventHandler? StatusChanged;
+    public event EventHandler? BackToGitHubRequested;
     public event EventHandler<string>? OpenGuidedSettingsRequested;
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
@@ -36,6 +37,17 @@ public partial class ReportSectionView : UserControl
         _agentLinkService = agentLinkService;
         RefreshUiState();
     }
+
+    /// <summary>
+    /// Shows the contextual back button only when this tab was opened from
+    /// Strumenti / Backup GitHub, so the user can return where they came from.
+    /// Direct navigation from the sidebar keeps the tab clean.
+    /// </summary>
+    public void SetBackToGitHubVisible(bool visible) =>
+        BackToGitHubButton.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void BackToGitHub_Click(object sender, RoutedEventArgs e) =>
+        BackToGitHubRequested?.Invoke(this, EventArgs.Empty);
 
     public void SetActionsEnabled(bool enabled)
     {

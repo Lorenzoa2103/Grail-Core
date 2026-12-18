@@ -260,8 +260,8 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Sync cifrata (opt-in)**: expander dedicato. Attiva l'opt-in, imposta owner/repo/
   branch del repo report, incolla token fine-grained e passphrase di recovery,
   **Salva**, poi **Snapshot PC** e **Sincronizza ora**. Sul repo finiscono solo blob
-  cifrati AES-256-GCM; **Verifica / Ripristina ultimo** decifra in memoria con la
-  sola passphrase e controlla integrità e hash chain. Senza snapshot locale la sync
+  cifrati AES-256-GCM; **Verifica ultimo report** (tieni premuto 1s) decifra in memoria con la
+  frase segreta salvata o inserita e controlla integrità e hash chain. Senza snapshot locale la sync
   resta vuota: genera prima lo snapshot.
 - **Ponte AgentLink (opt-in)**: vedi sezione 4.
 - **Antigravity CLI `agy` (opt-in)**: scheda dedicata e invocabile da Grail Chat,
@@ -446,7 +446,7 @@ npm run build -- --configuration production
 - **AgentLink 403** — chiave client al posto di quella AgentLink.
 - **AgentLink 401 revocata** — cambia valore alla chiave in backend e app.
 - **Sync: 0 in coda, nessuno snapshot** — genera prima **Snapshot PC**, poi
-  **Sincronizza ora**, infine **Verifica / Ripristina**.
+  **Sincronizza ora**, infine **Verifica ultimo report** (tieni premuto 1s).
 - **Verifica sync: latest.json assente** — non hai ancora sincronizzato: passphrase,
   Salva, Snapshot, Sincronizza, poi Verifica.
 
@@ -557,7 +557,7 @@ Per ripartire pulito anche sui segreti esterni:
 3. **Sync cifrata (opzionale)**: attiva l'opt-in, inserisci owner/repo/branch di
    `Grail-Reports`, il **nuovo** token GitHub fine-grained e la tua passphrase di recovery
    (conservata fuori dal PC), clicca **Salva**, poi **Snapshot PC**, **Sincronizza ora**
-   e **Verifica / Ripristina ultimo**.
+   e **Verifica ultimo report** (tieni premuto 1s).
 4. **Backend online + Ponte AgentLink + Dashboard Cloudflare (opzionale)**:
    - Pubblica backend su Render Free e dashboard su Cloudflare Pages seguendo la sezione 5.1.
    - Nella scheda **Dashboard Web** di `Grail.App`, inserisci il dominio Cloudflare Pages e l'URL Render e clicca **Salva indirizzi online**.
@@ -1077,3 +1077,13 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   - In *Impostazioni → Osservatore PC* puoi scegliere tra i profili pronti **Bilanciato**, **Silenzioso**, **Attento** oppure **Personalizzato (custom)** (che permette di regolare liberamente avvio automatico con Windows, intervallo, ore di attesa `CooldownHours` e soglie disco/RAM).
 - **Riferimenti generici `Muse`**: uniformati i testi nell'app e nella guida verso il nome generico **Muse**.
 - **Riuso componenti open source**: controlli WPF-UI (`lepoco/wpfui`, MIT), controllo desktop `rustdesk/rustdesk` (AGPL-3.0), rete privata `tailscale/tailscale` (BSD-3-Clause), AI locale `ollama/ollama` (MIT), automazioni `n8n-io/n8n`, browser `microsoft/playwright-mcp` e wake word `dscripka/openWakeWord` (Apache-2.0).
+
+---
+
+## 29. Backup GitHub, AGY leggibile e nome generico Muse (Task 56)
+
+- **Tasto indietro da Report**: se apri la scheda **Report** da **Strumenti → Backup GitHub** con **Apri scheda Report**, in alto compare **← Torna a Backup GitHub**. Se invece arrivi a Report dalla barra laterale, il tasto non compare e la scheda resta pulita.
+- **Verifica ultimo report, senza equivoci**: il pulsante grigio **Verifica ultimo report (tieni premuto 1s)** in *Backup GitHub* scarica l'ultimo report cifrato da GitHub, lo decifra **solo in memoria** e controlla integrità e leggibilità. **Non ripristina lo stato del PC**, non reinstalla app o impostazioni e **non scrive il report in chiaro su disco**: è la prova che il backup si potrebbe davvero recuperare.
+- **Frase segreta salvata una volta**: dopo aver inserito la frase segreta di recupero e premuto **Salva configurazione**, resta protetta su questo PC e la verifica la usa da sola, senza chiedertela di nuovo. Scrivila nel campo dedicato solo se il report è stato cifrato con una **frase precedente** o se sei su un **altro PC**; in quel caso Grail te lo dice con un messaggio chiaro.
+- **AGY senza troncamenti**: la tendina **Tipo di richiesta** mostra per intero **Domanda / analisi (solo lettura, plan)** e **Codice (scrivi o modifica, accept-edits)**, con altezza e spaziatura corrette anche a finestra stretta.
+- **Nome generico Muse ovunque**: app, dashboard, guida e documenti della toolchain parlano di **Muse** in modo generico, perché la build finale è pensata per un utente il cui Muse è il suo. Resta solo un identificativo interno invisibile della checklist di collaudo, mantenuto per non perdere lo stato già salvato.

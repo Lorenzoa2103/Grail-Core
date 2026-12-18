@@ -293,15 +293,21 @@ public partial class GitHubSyncSectionView : UserControl
             return;
         }
 
+        // A passphrase saved in the configuration is already stored protected on this
+        // PC: do not ask for it again. The field is only an explicit override, e.g.
+        // for a report encrypted with an older passphrase or on another PC.
         string passphrase = SyncPassphrasePasswordBox.Password;
-        if (string.IsNullOrWhiteSpace(passphrase))
+        bool hasSavedPassphrase = _syncService.HasRecoveryKek();
+        if (string.IsNullOrWhiteSpace(passphrase) && !hasSavedPassphrase)
         {
-            SyncStatusText.Text = "Inserisci prima la tua frase segreta di recupero nel campo dedicato, poi premi Verifica / Ripristina ultimo.";
+            SyncStatusText.Text = "Inserisci la frase segreta di recupero e premi Salva configurazione: da quel momento la verifica non te la chiederà più. In alternativa scrivila nel campo dedicato solo per questa verifica.";
             return;
         }
 
         RestoreVerifyButton.IsEnabled = false;
-        SyncStatusText.Text = "Download e verifica dell'ultimo report da GitHub in corso...";
+        SyncStatusText.Text = string.IsNullOrWhiteSpace(passphrase)
+            ? "Download e verifica dell'ultimo report da GitHub con la frase segreta salvata su questo PC..."
+            : "Download e verifica dell'ultimo report da GitHub con la frase segreta inserita...";
         try
         {
             ReportRestoreResult result = await _syncService.RestoreAndVerifyLatestAsync(
@@ -313,8 +319,9 @@ public partial class GitHubSyncSectionView : UserControl
             {
                 ClearError();
                 SyncStatusText.Text =
-                    $"Verifica riuscita: report #{result.Manifest.Sequence} integro e leggibile " +
-                    $"({result.Snapshot.InstalledApps.Count} app, {result.Snapshot.Services.Count} servizi, {result.Snapshot.Disks.Count} dischi).";
+                    $"Verifica riuscita: report #{result.Manifest.Sequence} integro e leggibile in memoria " +
+                    $"({result.Snapshot.InstalledApps.Count} app, {result.Snapshot.Services.Count} servizi, {result.Snapshot.Disks.Count} dischi). " +
+                    "Nessun file in chiaro scritto su disco e nessuno stato del PC ripristinato.";
             }
             else
             {

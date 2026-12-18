@@ -148,8 +148,8 @@ public static class SettingsNavigationCatalog
             Description: "Canale protetto per scambiare riepiloghi e indicazioni con Muse.",
             IconName: "PlugConnected20",
             IsAdvanced: true,
-            Keywords: ["muse", "adolf", "agentlink", "server", "render", "chiave", "ponte", "collegamento", "polling", "indicazioni"],
-            Aliases: ["muse", "adolf", "bridge"]),
+            Keywords: ["muse", "agentlink", "server", "render", "chiave", "ponte", "collegamento", "polling", "indicazioni"],
+            Aliases: ["muse", "bridge"]),
         new(
             Key: "wol",
             Group: GroupAdvanced,

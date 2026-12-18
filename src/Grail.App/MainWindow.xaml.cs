@@ -635,11 +635,16 @@ public partial class MainWindow : FluentWindow
         ReportView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ReportView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
         ReportView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
+        ReportView.BackToGitHubRequested += (_, _) => SelectSection("github");
 
         GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler);
         GitHubSyncView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         GitHubSyncView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
-        GitHubSyncView.OpenReportSectionRequested += (_, _) => SelectSection("report");
+        GitHubSyncView.OpenReportSectionRequested += (_, _) =>
+        {
+            SelectSection("report");
+            ReportView.SetBackToGitHubVisible(true);
+        };
         GitHubSyncView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         AgyView.Initialize(_antigravityCliService, killSwitch);
@@ -1394,6 +1399,9 @@ public partial class MainWindow : FluentWindow
 
     private void SelectSection(string sectionKey)
     {
+        // The Report back button is contextual: only the Backup GitHub path turns it
+        // on, after this selection. Every other navigation starts without it.
+        ReportView.SetBackToGitHubVisible(false);
         ChatView.Visibility = sectionKey == "chat" ? Visibility.Visible : Visibility.Collapsed;
         ReportView.Visibility = sectionKey == "report" ? Visibility.Visible : Visibility.Collapsed;
         GitHubSyncView.Visibility = sectionKey == "github" ? Visibility.Visible : Visibility.Collapsed;

@@ -5,6 +5,17 @@
              xmlns:controls="clr-namespace:Grail.App.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="920" HorizontalAlignment="Left" Margin="0,0,6,18">
+            <!-- Ritorno contestuale: visibile solo arrivando da Strumenti / Backup GitHub -->
+            <ui:Button x:Name="BackToGitHubButton"
+                       Content="← Torna a Backup GitHub"
+                       Appearance="Secondary"
+                       Padding="12,6"
+                       Margin="0,0,0,12"
+                       HorizontalAlignment="Left"
+                       Visibility="Collapsed"
+                       ToolTip="Torna alla sezione Strumenti / Backup GitHub da cui hai aperto questa scheda."
+                       Click="BackToGitHub_Click" />
+
             <!-- Intestazione -->
             <TextBlock Text="Report del PC"
                        FontSize="22"
