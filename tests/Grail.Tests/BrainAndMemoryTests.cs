@@ -343,7 +343,8 @@ public sealed class BrainAndMemoryTests : IDisposable
         Assert.Contains("Ollama locale", settingsXaml, StringComparison.Ordinal);
         Assert.Contains("MemoryTab", settingsXaml, StringComparison.Ordinal);
         Assert.Contains("PersonaNameBox", settingsXaml, StringComparison.Ordinal);
-        Assert.Contains("MenuMemoryDot", mainXaml, StringComparison.Ordinal);
+        // Task 69: pallino di stato nella lista Impostazioni, non nel vecchio menu rapido.
+        Assert.DoesNotContain("MenuMemoryDot", mainXaml, StringComparison.Ordinal);
     }
 
     private (ChatService Service, SqliteChatStore ChatStore, BrainConfigStore BrainStore, MemoryService Memory) CreateFullService(

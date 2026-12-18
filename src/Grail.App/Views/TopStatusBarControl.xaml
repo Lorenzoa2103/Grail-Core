@@ -28,7 +28,7 @@
                            Padding="0"
                            Margin="0,0,6,0"
                            Cursor="Hand"
-                           ToolTip="Apri il menu rapido Impostazioni e tema (chiaro/scuro)."
+                           ToolTip="Impostazioni — tutte le voci in ordine, con ricerca, pin e tema."
                            Click="QuickSettingsButton_Click" />
                 <ui:Button x:Name="HelpGuideButton"
                            Appearance="Secondary"

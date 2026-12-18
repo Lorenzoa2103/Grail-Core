@@ -59,7 +59,8 @@ public sealed class NewUiCoreSupportTests
 
         ReportSyncSettings defaults = configStore.LoadSettings();
         Assert.False(defaults.Enabled);
-        Assert.False(defaults.AutoBackupEnabled);
+        // Task 68: backup attivo di default (mai configurato resta guidato).
+        Assert.True(defaults.AutoBackupEnabled);
         Assert.Equal(ReportSyncSettings.DefaultAutoBackupIntervalHours, defaults.AutoBackupIntervalHours);
 
         configStore.SaveSettings(new ReportSyncSettings(

@@ -71,15 +71,18 @@ internal sealed record EncryptedReportInnerPayload(
     [property: JsonPropertyName("snapshot_payload_base64")] string SnapshotPayloadBase64);
 
 /// <summary>
-/// Non-sensitive local sync configuration (opt-in disabled by default, no secrets).
+/// Non-sensitive local sync configuration (backup attivo di default, no secrets).
 /// </summary>
 public sealed record ReportSyncSettings(
     [property: JsonPropertyName("enabled")] bool Enabled,
     [property: JsonPropertyName("owner")] string Owner,
     [property: JsonPropertyName("repository")] string Repository,
     [property: JsonPropertyName("branch")] string Branch,
-    [property: JsonPropertyName("auto_backup_enabled")] bool AutoBackupEnabled = false,
-    [property: JsonPropertyName("auto_backup_interval_hours")] int AutoBackupIntervalHours = ReportSyncSettings.DefaultAutoBackupIntervalHours)
+    // Task 68: il backup nasce attivo di default; resta spento solo dopo
+    // uno spegnimento manuale esplicito (AutoBackupManuallyDisabled).
+    [property: JsonPropertyName("auto_backup_enabled")] bool AutoBackupEnabled = true,
+    [property: JsonPropertyName("auto_backup_interval_hours")] int AutoBackupIntervalHours = ReportSyncSettings.DefaultAutoBackupIntervalHours,
+    [property: JsonPropertyName("auto_backup_manually_disabled")] bool AutoBackupManuallyDisabled = false)
 {
     public const int DefaultAutoBackupIntervalHours = 24;
     public const int MinAutoBackupIntervalHours = 1;
@@ -90,8 +93,9 @@ public sealed record ReportSyncSettings(
         Owner: string.Empty,
         Repository: string.Empty,
         Branch: "main",
-        AutoBackupEnabled: false,
-        AutoBackupIntervalHours: DefaultAutoBackupIntervalHours);
+        AutoBackupEnabled: true,
+        AutoBackupIntervalHours: DefaultAutoBackupIntervalHours,
+        AutoBackupManuallyDisabled: false);
 
     public static int NormalizeAutoBackupIntervalHours(int hours) =>
         hours < MinAutoBackupIntervalHours || hours > MaxAutoBackupIntervalHours

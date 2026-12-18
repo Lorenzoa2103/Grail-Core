@@ -249,10 +249,63 @@ public sealed class BrowserCopilotService : IDisposable
         return ok;
     }
 
-    public async Task<BrowserActionResult> ConnectAsync(
-        bool allowUnverifiedExtension = false,
+    /// <summary>
+    /// Stato del token estensione senza mai esporne il valore. Il salvataggio
+    /// protetto permanente è del collegamento estensione (Task 67): qui si
+    /// aggancia solo la variabile ufficiale Playwright MCP, se presente.
+    /// </summary>
+    public BrowserExtensionTokenStatus GetExtensionTokenStatus()
+    {
+        bool configured = !string.IsNullOrWhiteSpace(
+            Environment.GetEnvironmentVariable(BrowserCopilotDefaults.OfficialExtensionTokenEnvVar));
+        return new BrowserExtensionTokenStatus(
+            configured,
+            configured
+                ? "Token estensione presente per questa sessione (valore mai mostrato)."
+                : "Nessun token estensione salvato: incollalo una volta nella scheda Browser in Strumenti oppure approva la scheda dall'estensione.");
+    }
+
+    /// <summary>
+    /// Task 68: se il browser era già configurato/collegato (Enabled salvato),
+    /// all'apertura di Grail si ricollega da solo senza clic. Mai configurato
+    /// resta spento e guidato; un errore (Chrome chiuso, estensione o token
+    /// non pronti) viene dichiarato nello stato senza bloccare l'app.
+    /// </summary>
+    public async Task<BrowserActionResult> AutoConnectIfConfiguredAsync(
         CancellationToken cancellationToken = default)
     {
+        if (IsConnected)
+        {
+            return new BrowserActionResult(true, BrowserCopilotOutcome.Ok, "Browser già collegato.");
+        }
+
+        if (!GetSettings().Enabled)
+        {
+            return new BrowserActionResult(
+                false,
+                BrowserCopilotOutcome.NotReady,
+                "Browser mai collegato: premi Collega al browser nella scheda Browser in Strumenti.");
+        }
+
+        return await ConnectAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<BrowserActionResult> ConnectAsync(
+        bool allowUnverifiedExtension = false,
+        CancellationToken cancellationToken = default,
+        string? extensionToken = null)
+    {
+        // Token incollato dall'utente: usato solo per questa sessione tramite
+        // la variabile ufficiale del processo figlio Playwright MCP. Mai in
+        // URL, log, audit o configurazione in chiaro; il salvataggio protetto
+        // permanente resta agganciato al collegamento estensione (Task 67).
+        if (!string.IsNullOrWhiteSpace(extensionToken))
+        {
+            Environment.SetEnvironmentVariable(
+                BrowserCopilotDefaults.OfficialExtensionTokenEnvVar,
+                extensionToken.Trim());
+        }
+
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (IsAnyKillSwitchEngaged())
@@ -349,8 +402,18 @@ public sealed class BrowserCopilotService : IDisposable
         }
     }
 
-    public async Task DisconnectAsync()
+    /// <param name="manual">
+    /// True solo per il Disconnetti esplicito dell'utente: la scelta viene
+    /// salvata (Enabled=false) e rispettata ai riavvii. Stop emergenza e
+    /// chiusura app non cancellano la configurazione salvata.
+    /// </param>
+    public async Task DisconnectAsync(bool manual = false)
     {
+        if (manual)
+        {
+            SaveSettings(GetSettings() with { Enabled = false });
+        }
+
         CancelActiveAction();
         await _mcpClientService.DisconnectServerAsync(BrowserCopilotDefaults.ServerId).ConfigureAwait(false);
         lock (_stateLock)

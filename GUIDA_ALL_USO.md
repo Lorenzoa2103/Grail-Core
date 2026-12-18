@@ -1115,3 +1115,31 @@ L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, 
 - **Indirizzo Tailscale senza https**: incolla l'indirizzo copiato dal blocco Tailscale in fondo alla scheda Dashboard di Grail anche senza `https://`: la dashboard lo completa da sola.
 - **Schermo solo diretto**: niente interruttore strada e niente fotogrammi via Render. Se Tailscale non risponde, la proiezione si ferma con motivo e rimedio; dati/comandi possono usare Render, per controllare il PC usa RustDesk.
 - **Apri Fotocamera**: comando rapido in dashboard con conferma; apre l'app Fotocamera di Windows sul PC, nessuna foto scattata o inviata da Grail.
+
+## Apri Grail e non ci pensi più (Task 68) e Impostazioni con pin (Task 69)
+
+- **Tutto riparte da solo**: se hai già configurato browser, Muse,
+  RustDesk, proiezione schermo dashboard e backup, all'apertura di Grail
+  risultano attivi in automatico, senza riaccenderli a mano ogni volta.
+  Intervieni solo se vuoi spegnere qualcosa: lo spegnimento manuale viene
+  ricordato e rispettato ai riavvii. Se qualcosa non può partire (Chrome
+  chiuso, RustDesk non installato, Tailscale non pronto) Grail dichiara il
+  motivo nella sua scheda, senza bloccare il resto dell'app. Le funzioni mai
+  configurate restano spente e guidate.
+- **Browser in Strumenti**: in **Strumenti → Browser** trovi la scheda
+  semplificata con **Collega al browser**, **Disconnetti**, campo token
+  dell'estensione Chrome (se l'estensione lo chiede; incollalo solo dentro
+  Grail, non viene mai mostrato) e stato del collegamento. La scheda
+  completa resta in **Impostazioni → Browser**.
+- **Cartelle autorizzate**: al primissimo avvio sono **Tutte** di default
+  (sola lettura, percorsi sensibili sempre bloccati). Puoi togliere il
+  toggle **Tutte** in **Impostazioni → Cartelle autorizzate** in qualsiasi
+  momento: la scelta viene salvata e rispettata.
+- **Impostazioni tutte in ordine**: cliccando **Impostazioni** vedi subito
+  tutte le voci in ordine, come con "apri tutte", con ricerca in alto e tema
+  (Sistema/Chiaro/Scuro) in testa alla pagina. A destra di ogni voce ci sono
+  il pallino di stato (verde = attivo/configurato) e il **pin**: cliccalo
+  per fissare la voce in alto nel blocco **Fissate**, cliccalo di nuovo per
+  sfissarla e farla tornare al suo posto in ordine. Fissaggi e vista
+  vengono salvati in automatico e restano uguali a ogni riavvio, senza
+  pulsante Salva.
