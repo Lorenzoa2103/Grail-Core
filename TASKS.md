@@ -390,3 +390,17 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 7. Aggiornare guida, primo avvio, sidebar Strumenti e test su ripartenza automatica da configurazione salvata, disconnessione/spegnimento manuale e stati di errore separati, senza segreti reali nei test.
 
 **Criteri di accettazione:** aprendo Grail con browser, proiezione dashboard, Muse e RustDesk già configurati, tutto riparte attivo da solo: browser collegato dalla scheda semplificata in Strumenti, proiezione schermo dashboard attiva, Muse verde in ascolto, RustDesk attivo di default e pronto da telefono; l'utente interviene solo se vuole disconnettere o spegnere qualcosa, oppure se un errore dichiarato richiede un passo preciso.
+
+### Task 69 — Impostazioni tutte in ordine con pin di fissaggio salvato
+- [ ] 69. `todo`
+
+**Segnalazione maintainer:** cliccando su Impostazioni si vedono accesso rapido, un elenco di impostazioni e altre impostazioni. Al primo avvio di Grail devono essere mostrate tutte le impostazioni in ordine, esattamente come cliccando «apri tutte», e questa vista deve restare salvata.
+
+**Interventi:**
+1. **Tutte le impostazioni in ordine al primo avvio:** aprendo Impostazioni, mostrare di default l'elenco completo delle impostazioni in ordine, come con «apri tutte», senza nasconderne una parte dietro accesso rapido/altre impostazioni. La scelta e l'ordinamento devono essere salvati e ritrovati uguali ai riavvii successivi.
+2. **Pin di fissaggio a destra di ogni impostazione:** a destra di ogni voce impostazione, senza togliere il pallino verde di stato, aggiungere anche il pin di fissaggio, con stato visivo chiaro fissata/non fissata e tooltip comprensibile.
+3. **Impostazioni fissate in alto:** cliccando il pin, l'impostazione viene fissata in alto nell'elenco, in una sezione o blocco fissate ben distinguibile; cliccando di nuovo il pin viene sfissata e torna nella sua posizione in ordine. Le altre impostazioni restano visibili sotto in ordine.
+4. **Configurazione salvata in automatico per sempre:** ogni fissaggio/sfissaggio viene salvato subito in automatico nella configurazione locale, senza pulsante Salva separato, e resta valido a ogni riavvio di Grail finché l'utente non lo cambia.
+5. Ricerca impostazioni, pallino verde e navigazione devono continuare a funzionare con le voci fissate; aggiornare guida e test su primo avvio elenco completo, fissaggio in alto, sfissaggio e persistenza dopo riavvio.
+
+**Criteri di accettazione:** al primo avvio Impostazioni mostra tutte le voci in ordine come «apri tutte»; ogni voce ha pallino verde e pin a destra; fissando una voce col pin va in alto e resta fissata in automatico per sempre, anche dopo riavvio, finché non viene sfissata.
