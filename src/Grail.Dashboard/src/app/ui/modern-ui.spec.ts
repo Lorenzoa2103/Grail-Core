@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { App } from '../app';
 import { routes } from '../app.routes';
 import { ThemeService } from '../services/theme.service';
+import { GrailOrbComponent } from './grail-orb.component';
 import { HoldToConfirmButtonComponent } from './hold-to-confirm-button.component';
 import { SkeletonCardComponent } from './skeleton-card.component';
 import { SquashToggleComponent } from './squash-toggle.component';
@@ -112,6 +113,40 @@ describe('Modern UI components (Task 25)', () => {
     fixture.detectChanges();
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(localStorage.length).toBe(0);
+
+    expect(el.querySelector('app-grail-orb')).not.toBeNull();
+    const quickThemeBtn = el.querySelector('button[aria-label="Passa al tema scuro"]') as HTMLButtonElement;
+    expect(quickThemeBtn).not.toBeNull();
+    quickThemeBtn.click();
+    fixture.detectChanges();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('GrailOrbComponent stays static at rest and animates only when busy', () => {
+    const fixture = TestBed.createComponent(GrailOrbComponent);
+    fixture.componentRef.setInput('size', 'md');
+    fixture.componentRef.setInput('state', 'idle');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const shell = el.querySelector('[data-orb-state]') as HTMLElement;
+    expect(shell.getAttribute('data-orb-state')).toBe('idle');
+    expect(shell.classList.contains('grail-orb-busy')).toBe(false);
+    expect(shell.classList.contains('grail-orb-online')).toBe(false);
+
+    fixture.componentRef.setInput('state', 'busy');
+    fixture.detectChanges();
+    expect(shell.classList.contains('grail-orb-busy')).toBe(true);
+
+    fixture.componentRef.setInput('state', 'privacy');
+    fixture.detectChanges();
+    expect(shell.getAttribute('data-orb-state')).toBe('privacy');
+    expect(shell.classList.contains('grail-orb-busy')).toBe(false);
+
+    fixture.componentInstance.imageFailed.set(true);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('G');
   });
 });
 

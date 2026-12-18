@@ -1,189 +1,303 @@
-<div class="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 p-4 sm:p-5">
-  <header class="grail-card relative flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
-    <div class="flex items-center gap-3">
-      <span
-        class="h-3 w-3 rounded-full transition-all duration-200"
-        [class.bg-emerald-500]="session.isConfigured()"
-        [class.shadow-[0_0_10px_rgba(34,197,94,0.75)]]="session.isConfigured()"
-        [class.bg-slate-400]="!session.isConfigured()"
-      ></span>
-      <div>
-        <h1 class="m-0 text-lg font-bold tracking-tight text-[var(--fg-primary)]">Grail</h1>
-        <span class="block text-xs text-[var(--fg-secondary)]">PC2 Remoto · Dati protetti</span>
-      </div>
-    </div>
+<a
+  href="#main-content"
+  class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--accent)] focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--accent-fg)]"
+>
+  Salta al contenuto principale
+</a>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <nav class="nav-tabs flex flex-wrap items-center gap-1" aria-label="Sezioni dashboard">
-        <a
-          routerLink="/pc2"
-          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
-          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
-        >PC2 Remoto</a>
-        <a
-          routerLink="/status"
-          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
-          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
-        >Stato PC</a>
-        <a
-          routerLink="/reports"
-          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
-          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
-        >Report</a>
-        <a
-          routerLink="/diff"
-          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
-          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
-        >Diff</a>
-        <a
-          routerLink="/audit"
-          routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]"
-          class="rounded-lg border border-transparent px-3.5 py-1.5 text-sm font-medium text-[var(--fg-secondary)] no-underline transition-all duration-150 hover:bg-[var(--surface-alt)] hover:text-[var(--fg-primary)]"
-        >Audit</a>
-      </nav>
+<div class="mx-auto flex min-h-screen max-w-7xl flex-col gap-3.5 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
+  <header class="grail-card sticky top-2 z-20 flex flex-col gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex items-center justify-between gap-3">
+      <a routerLink="/pc2" class="flex items-center gap-2.5 no-underline">
+        <app-grail-orb size="sm" [state]="headerOrbState()" />
+        <div class="leading-tight">
+          <h1 class="m-0 text-base font-bold tracking-tight text-[var(--fg-primary)] sm:text-lg">Grail</h1>
+          <span class="block text-[11px] font-medium text-[var(--fg-secondary)]">
+            {{ session.isConfigured() ? 'PC2 Remoto · Protetto' : 'PC2 Remoto · In attesa di accesso' }}
+          </span>
+        </div>
+      </a>
 
-      <!-- Pulsante Impostazioni origin-aware -->
-      <div class="relative">
+      <!-- Azioni rapide mobile (tema + impostazioni) -->
+      <div class="flex items-center gap-1.5 lg:hidden">
         <button
           type="button"
-          class="grail-btn px-3 py-1.5 text-sm"
+          class="grail-btn grail-btn-ghost px-2.5"
+          [attr.aria-label]="theme.isDark() ? 'Passa al tema chiaro' : 'Passa al tema scuro'"
+          (click)="toggleQuickTheme()"
+        >
+          <ng-icon [name]="theme.isDark() ? 'lucideSun' : 'lucideMoon'" size="17" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="grail-btn px-2.5"
           aria-label="Apri impostazioni rapide"
           [attr.aria-expanded]="settingsMenuOpen()"
           (click)="toggleSettingsMenu()"
         >
-          <span aria-hidden="true">⚙</span>
-          <span class="hidden sm:inline">Impostazioni</span>
+          <ng-icon name="lucideSettings" size="17" aria-hidden="true" />
         </button>
-
-        @if (settingsMenuOpen()) {
-          <div
-            class="fixed inset-0 z-30"
-            aria-hidden="true"
-            (click)="closeSettingsMenu()"
-          ></div>
-          <div
-            class="origin-menu-panel grail-card absolute right-0 top-11 z-40 w-72 p-3.5 shadow-xl"
-            style="background: var(--surface-solid)"
-            role="dialog"
-            aria-label="Impostazioni rapide dashboard"
-          >
-            <div class="mb-2.5 flex items-center justify-between">
-              <span class="text-sm font-semibold text-[var(--fg-primary)]">Aspetto e sessione</span>
-              <button
-                type="button"
-                class="rounded-md px-1.5 py-0.5 text-xs text-[var(--fg-secondary)] hover:bg-[var(--surface-alt)]"
-                (click)="closeSettingsMenu()"
-              >✕</button>
-            </div>
-
-            <div class="mb-3">
-              <span class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-secondary)]">
-                Tema
-              </span>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  class="grail-btn py-1.5 text-xs"
-                  [class.grail-btn-primary]="theme.mode() === 'system'"
-                  (click)="theme.setMode('system')"
-                >Sistema</button>
-                <button
-                  type="button"
-                  class="grail-btn py-1.5 text-xs"
-                  [class.grail-btn-primary]="theme.mode() === 'light'"
-                  (click)="theme.setMode('light')"
-                >Chiaro</button>
-                <button
-                  type="button"
-                  class="grail-btn py-1.5 text-xs"
-                  [class.grail-btn-primary]="theme.mode() === 'dark'"
-                  (click)="theme.setMode('dark')"
-                >Scuro</button>
-              </div>
-            </div>
-
-            <div class="my-2.5 h-px bg-[var(--border)]" brnSeparator decorative></div>
-
-            <app-squash-toggle
-              [checked]="persistSessionInput()"
-              (checkedChange)="persistSessionInput.set($event)"
-              label="Ricorda accesso in questa scheda"
-              hint="Se disattivato la chiave resta solo fino al ricaricamento della pagina."
-            />
-          </div>
-        }
       </div>
     </div>
-  </header>
 
-  <section class="grail-card p-4 sm:p-5" aria-label="Collegamento al server">
-    <form class="flex flex-wrap items-end gap-3" (ngSubmit)="applyAndVerify()">
-      <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
-        <span>Indirizzo server</span>
-        <input
-          class="grail-input"
-          type="url"
-          name="backendUrl"
-          [ngModel]="urlInput()"
-          (ngModelChange)="urlInput.set($event)"
-          placeholder="http://localhost:5080 oppure https://tuo-server.onrender.com"
-          autocomplete="off"
-        />
-      </label>
+    <div class="flex items-center justify-between gap-2 lg:justify-end">
+      <nav
+        class="nav-tabs flex w-full items-center gap-1 overflow-x-auto pb-0.5 lg:w-auto lg:overflow-visible lg:pb-0"
+        aria-label="Sezioni dashboard"
+      >
+        <a
+          routerLink="/pc2"
+          routerLinkActive="grail-nav-link-active"
+          class="grail-nav-link"
+        >
+          <ng-icon name="lucideMonitor" size="15" aria-hidden="true" />PC2 Remoto</a>
+        <a
+          routerLink="/status"
+          routerLinkActive="grail-nav-link-active"
+          class="grail-nav-link"
+        >
+          <ng-icon name="lucideActivity" size="15" aria-hidden="true" />Stato PC</a>
+        <a
+          routerLink="/reports"
+          routerLinkActive="grail-nav-link-active"
+          class="grail-nav-link"
+        >
+          <ng-icon name="lucideFileText" size="15" aria-hidden="true" />Report</a>
+        <a
+          routerLink="/diff"
+          routerLinkActive="grail-nav-link-active"
+          class="grail-nav-link"
+        >
+          <ng-icon name="lucideGitCompareArrows" size="15" aria-hidden="true" />Diff</a>
+        <a
+          routerLink="/audit"
+          routerLinkActive="grail-nav-link-active"
+          class="grail-nav-link"
+        >
+          <ng-icon name="lucideScrollText" size="15" aria-hidden="true" />Audit</a>
+      </nav>
 
-      <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
-        <span>Chiave di accesso dashboard</span>
-        <input
-          class="grail-input"
-          type="password"
-          name="apiKey"
-          [ngModel]="apiKeyInput()"
-          (ngModelChange)="apiKeyInput.set($event)"
-          placeholder="Inserisci la tua chiave una sola volta per questa sessione"
-          autocomplete="off"
-        />
-      </label>
+      <!-- Azioni rapide desktop -->
+      <div class="hidden items-center gap-1.5 lg:flex">
+        <button
+          type="button"
+          class="grail-btn grail-btn-ghost px-2.5"
+          [attr.aria-label]="theme.isDark() ? 'Passa al tema chiaro' : 'Passa al tema scuro'"
+          [attr.title]="theme.isDark() ? 'Passa al tema chiaro' : 'Passa al tema scuro'"
+          (click)="toggleQuickTheme()"
+        >
+          <ng-icon [name]="theme.isDark() ? 'lucideSun' : 'lucideMoon'" size="17" aria-hidden="true" />
+        </button>
 
-      <label class="flex w-40 flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
-        <span>Nome PC (facoltativo)</span>
-        <input
-          class="grail-input"
-          type="text"
-          name="deviceId"
-          [ngModel]="deviceIdInput()"
-          (ngModelChange)="deviceIdInput.set($event)"
-          placeholder="primary-pc"
-          autocomplete="off"
-        />
-      </label>
+        <button
+          type="button"
+          class="grail-btn px-3 text-sm"
+          aria-label="Apri impostazioni rapide"
+          [attr.aria-expanded]="settingsMenuOpen()"
+          (click)="toggleSettingsMenu()"
+        >
+          <ng-icon name="lucideSettings" size="16" aria-hidden="true" />
+          <span>Impostazioni</span>
+        </button>
+      </div>
+    </div>
 
-      <div class="pb-1.5">
+    <!-- Popover Impostazioni origin-aware -->
+    @if (settingsMenuOpen()) {
+      <div
+        class="fixed inset-0 z-30"
+        aria-hidden="true"
+        (click)="closeSettingsMenu()"
+      ></div>
+      <div
+        class="origin-menu-panel grail-card absolute right-3 top-14 z-40 w-72 p-4 shadow-2xl sm:right-5"
+        style="background: var(--surface-elevated)"
+        role="dialog"
+        aria-label="Impostazioni rapide dashboard"
+      >
+        <div class="mb-3 flex items-center justify-between">
+          <span class="text-sm font-semibold text-[var(--fg-primary)]">Aspetto e sessione</span>
+          <button
+            type="button"
+            class="grail-btn grail-btn-ghost min-h-0 rounded-lg p-1 text-[var(--fg-secondary)]"
+            aria-label="Chiudi impostazioni rapide"
+            (click)="closeSettingsMenu()"
+          >
+            <ng-icon name="lucideX" size="15" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="mb-3">
+          <span class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-secondary)]">
+            Tema
+          </span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              class="grail-btn min-h-8 py-1 text-xs"
+              [class.grail-btn-primary]="theme.mode() === 'system'"
+              (click)="theme.setMode('system')"
+            >Sistema</button>
+            <button
+              type="button"
+              class="grail-btn min-h-8 py-1 text-xs"
+              [class.grail-btn-primary]="theme.mode() === 'light'"
+              (click)="theme.setMode('light')"
+            >Chiaro</button>
+            <button
+              type="button"
+              class="grail-btn min-h-8 py-1 text-xs"
+              [class.grail-btn-primary]="theme.mode() === 'dark'"
+              (click)="theme.setMode('dark')"
+            >Scuro</button>
+          </div>
+        </div>
+
+        <div class="my-3 h-px bg-[var(--border)]" brnSeparator decorative></div>
+
         <app-squash-toggle
           [checked]="persistSessionInput()"
           (checkedChange)="persistSessionInput.set($event)"
-          label="Ricorda nella sessione"
-          hint="Se disattivato la chiave viene dimenticata al ricaricamento della pagina."
+          label="Ricorda accesso in questa scheda"
+          hint="Se disattivato la chiave resta solo fino al ricaricamento della pagina."
         />
       </div>
+    }
+  </header>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button class="grail-btn grail-btn-primary" type="submit" [disabled]="checking()">
-          {{ checking() ? 'Collegamento...' : 'Connetti' }}
-        </button>
-        <button
-          class="grail-btn"
-          type="button"
-          title="Scollega subito la dashboard e rimuove chiave e frase segreta dal browser."
-          (click)="disconnect()"
-        >
-          Disconnetti ora
-        </button>
+  <!-- Pannello collegamento: compatto quando connesso, aperto quando serve accedere -->
+  <section class="grail-card px-4 py-3 sm:px-5 sm:py-3.5" aria-label="Collegamento al server">
+    @if (session.isConfigured() && !connectionPanelOpen()) {
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <span class="badge badge-ok">
+            <span class="grail-dot" aria-hidden="true"></span>
+            Collegato
+          </span>
+          <span class="font-medium text-[var(--fg-primary)]">
+            {{ session.deviceId() || 'PC principale' }}
+          </span>
+          <span class="hidden text-[var(--fg-secondary)] sm:inline">
+            · Chiave protetta solo in questa sessione
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            class="grail-btn min-h-8 px-2.5 py-1 text-xs"
+            type="button"
+            (click)="toggleConnectionPanel()"
+          >
+            <ng-icon name="lucideChevronDown" size="14" aria-hidden="true" />
+            <span>Cambia accesso</span>
+          </button>
+          <button
+            class="grail-btn min-h-8 px-2.5 py-1 text-xs"
+            type="button"
+            title="Scollega subito la dashboard e rimuove chiave e frase segreta dal browser."
+            (click)="disconnect()"
+          >
+            <ng-icon name="lucideLogOut" size="14" aria-hidden="true" />
+            <span>Disconnetti ora</span>
+          </button>
+        </div>
       </div>
-    </form>
+    } @else {
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="grail-icon-pill">
+            <ng-icon name="lucideKeyRound" size="15" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Accesso al tuo PC</h2>
+            <p class="m-0 text-xs text-[var(--fg-secondary)]">
+              La chiave viene inserita solo qui e non finisce mai nell'indirizzo della pagina.
+            </p>
+          </div>
+        </div>
+
+        @if (session.isConfigured()) {
+          <button
+            class="grail-btn grail-btn-ghost min-h-8 px-2.5 py-1 text-xs"
+            type="button"
+            (click)="toggleConnectionPanel()"
+          >
+            <ng-icon name="lucideChevronUp" size="14" aria-hidden="true" />
+            <span>Riduci</span>
+          </button>
+        }
+      </div>
+
+      <form class="grid gap-3 md:grid-cols-12 md:items-end" (ngSubmit)="applyAndVerify()">
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
+          <span>Indirizzo server</span>
+          <input
+            class="grail-input"
+            type="url"
+            name="backendUrl"
+            [ngModel]="urlInput()"
+            (ngModelChange)="urlInput.set($event)"
+            placeholder="https://tuo-server.onrender.com"
+            autocomplete="off"
+          />
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
+          <span>Chiave di accesso dashboard</span>
+          <input
+            class="grail-input"
+            type="password"
+            name="apiKey"
+            [ngModel]="apiKeyInput()"
+            (ngModelChange)="apiKeyInput.set($event)"
+            placeholder="Inserisci la tua chiave"
+            autocomplete="off"
+          />
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
+          <span>Nome PC (facoltativo)</span>
+          <input
+            class="grail-input"
+            type="text"
+            name="deviceId"
+            [ngModel]="deviceIdInput()"
+            (ngModelChange)="deviceIdInput.set($event)"
+            placeholder="primary-pc"
+            autocomplete="off"
+          />
+        </label>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 md:col-span-12">
+          <app-squash-toggle
+            [checked]="persistSessionInput()"
+            (checkedChange)="persistSessionInput.set($event)"
+            label="Ricorda nella sessione"
+            hint="Se disattivato la chiave viene dimenticata al ricaricamento della pagina."
+          />
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button class="grail-btn grail-btn-primary" type="submit" [disabled]="checking()">
+              {{ checking() ? 'Collegamento...' : 'Connetti' }}
+            </button>
+            <button
+              class="grail-btn"
+              type="button"
+              title="Scollega subito la dashboard e rimuove chiave e frase segreta dal browser."
+              (click)="disconnect()"
+            >
+              <ng-icon name="lucideLogOut" size="15" aria-hidden="true" />
+              <span>Disconnetti ora</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    }
 
     @if (connectionBanner(); as banner) {
       <div
         class="alert mt-3"
+        role="status"
         [class.alert-ok]="banner.kind === 'ok'"
         [class.alert-warn]="banner.kind === 'warn'"
         [class.alert-danger]="banner.kind === 'danger'"
@@ -193,11 +307,12 @@
     }
   </section>
 
-  <main class="page-enter flex-1">
+  <main id="main-content" class="page-enter flex-1">
     <router-outlet />
   </main>
 
-  <footer class="py-2 text-center text-xs text-[var(--fg-secondary)]">
-    <span>Grail Dashboard · I tuoi report vengono aperti e letti solo sul tuo dispositivo</span>
+  <footer class="flex flex-wrap items-center justify-center gap-2 py-2 text-center text-xs text-[var(--fg-secondary)]">
+    <ng-icon name="lucideShieldCheck" size="14" class="text-[var(--accent)]" aria-hidden="true" />
+    <span>Grail Dashboard · I tuoi report e lo schermo vengono aperti solo sul tuo dispositivo</span>
   </footer>
 </div>

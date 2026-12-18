@@ -40,3 +40,10 @@ Output statico pronto per Cloudflare Pages in `dist/grail-dashboard/browser` (in
   - `NODE_VERSION` = `22` (anche dichiarato in `.node-version`)
   - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com`
 - **Backend CORS (Render Free)**: imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, nessun wildcard).
+
+## Librerie UI e design riusate (licenze open source)
+
+- **Tailwind CSS v4** (`tailwindlabs/tailwindcss`, MIT) — utility CSS e varianti tema chiaro/scuro.
+- **Spartan UI Brain** (`@spartan-ng/brain`, `spartan-ng/spartan`, MIT) — primitive accessibili Angular (switch, separatori).
+- **Lucide Icons** via **ng-icons** (`@ng-icons/lucide`, `lucide-icons/lucide`, ISC; `@ng-icons/core`, `ng-icons/ng-icons`, MIT) — icone SVG coerenti e leggere.
+- **tw-animate-css** (`Wombosvideo/tw-animate-css`, MIT) — utility di animazione leggere per Tailwind CSS v4 (compagno ufficiale dell'ecosistema shadcn/spartan).

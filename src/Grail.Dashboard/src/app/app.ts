@@ -1,10 +1,28 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideActivity,
+  lucideChevronDown,
+  lucideChevronUp,
+  lucideFileText,
+  lucideGitCompareArrows,
+  lucideKeyRound,
+  lucideLogOut,
+  lucideMonitor,
+  lucideMoon,
+  lucideScrollText,
+  lucideSettings,
+  lucideShieldCheck,
+  lucideSun,
+  lucideX,
+} from '@ng-icons/lucide';
 import { BrnSeparatorImports } from '@spartan-ng/brain/separator';
 import { BackendApiService } from './services/backend-api.service';
 import { SessionConfigService } from './services/session-config.service';
 import { ThemeService } from './services/theme.service';
+import { GrailOrbComponent, GrailOrbState } from './ui/grail-orb.component';
 import { SquashToggleComponent } from './ui/squash-toggle.component';
 
 @Component({
@@ -15,8 +33,28 @@ import { SquashToggleComponent } from './ui/squash-toggle.component';
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    NgIcon,
     BrnSeparatorImports,
+    GrailOrbComponent,
     SquashToggleComponent,
+  ],
+  viewProviders: [
+    provideIcons({
+      lucideActivity,
+      lucideChevronDown,
+      lucideChevronUp,
+      lucideFileText,
+      lucideGitCompareArrows,
+      lucideKeyRound,
+      lucideLogOut,
+      lucideMonitor,
+      lucideMoon,
+      lucideScrollText,
+      lucideSettings,
+      lucideShieldCheck,
+      lucideSun,
+      lucideX,
+    }),
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -34,6 +72,13 @@ export class App {
   readonly connectionBanner = signal<{ kind: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   readonly checking = signal(false);
   readonly settingsMenuOpen = signal(false);
+  readonly connectionPanelOpen = signal(!this.session.isConfigured());
+
+  readonly headerOrbState = computed<GrailOrbState>(() => {
+    if (this.checking()) return 'busy';
+    if (this.session.isConfigured()) return 'online';
+    return 'idle';
+  });
 
   constructor() {
     effect(() => {
@@ -44,6 +89,7 @@ export class App {
     });
 
     if (this.session.stripForbiddenUrlSecrets()) {
+      this.connectionPanelOpen.set(true);
       this.connectionBanner.set({
         kind: 'warn',
         text: "Per sicurezza abbiamo rimosso i dati riservati dall'indirizzo web: inserisci la chiave solo nel campo qui sopra.",
@@ -57,6 +103,14 @@ export class App {
 
   closeSettingsMenu(): void {
     this.settingsMenuOpen.set(false);
+  }
+
+  toggleConnectionPanel(): void {
+    this.connectionPanelOpen.update((v) => !v);
+  }
+
+  toggleQuickTheme(): void {
+    this.theme.setMode(this.theme.isDark() ? 'light' : 'dark');
   }
 
   async applyAndVerify(): Promise<void> {
@@ -86,12 +140,14 @@ export class App {
 
       // Verifica immediata della chiave con una chiamata leggera.
       await this.api.listReports(1);
+      this.connectionPanelOpen.set(false);
       this.connectionBanner.set({
         kind: 'ok',
         text: `Collegato a ${health.service} (v${health.version}). Chiave ricordata ${this.session.persistInSessionStorage() ? 'solo finché resta aperta questa scheda del browser' : 'solo fino al ricaricamento della pagina'}.`,
       });
     } catch (err) {
       const normalized = this.api.normalizeError(err);
+      this.connectionPanelOpen.set(true);
       this.connectionBanner.set({
         kind: normalized.kind === 'rate_limited' ? 'warn' : 'danger',
         text: `${normalized.message}`,
@@ -110,6 +166,7 @@ export class App {
     this.apiKeyInput.set('');
     this.deviceIdInput.set('');
     this.persistSessionInput.set(this.session.persistInSessionStorage());
+    this.connectionPanelOpen.set(true);
     this.connectionBanner.set({
       kind: 'ok',
       text: 'Disconnesso subito: chiave di accesso, frase segreta e proiezione schermo rimosse.',
