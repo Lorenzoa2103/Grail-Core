@@ -537,6 +537,9 @@ public sealed class OsCopilotTests
         Assert.NotNull(cameraEntry);
         Assert.True(cameraEntry!.RequireConfirmationToOpen);
         Assert.Equal("microsoft.windows.camera:", cameraEntry.LaunchUri);
+        Assert.True(OsAppCatalog.TryResolve("camera", out OsAppEntry? cameraAliasEntry));
+        Assert.Equal("fotocamera", cameraAliasEntry!.Key);
+        Assert.Contains("fotocamera", OsAppCatalog.FormatAllowedKeys(), StringComparison.Ordinal);
         using JsonDocument cameraArgs = JsonDocument.Parse("""{"app_name":"fotocamera"}""");
         Assert.False((await env.Policy.EvaluateAsync("os_open_app", openAppTool, cameraArgs.RootElement)).IsPermitted);
     }

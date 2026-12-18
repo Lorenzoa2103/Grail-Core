@@ -1136,7 +1136,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 
 - **Indirizzo Tailscale senza https**: nella barra di connessione incolla l'indirizzo copiato dall'app Tailscale anche senza `https://` (es. `mio-pc.tailXXXX.ts.net`): Grail lo completa da solo.
 - **Interruttore strada**: nella scheda **Schermo del PC** scegli **Tailscale diretto** oppure **Cifrato via Render**. Lo stato dice sempre quale strada è attiva; se scegli Tailscale ma non risponde, la dashboard dichiara il fallback a cifrato via Render invece di farlo in silenzio.
-- **Apri Fotocamera**: comando rapido in dashboard. Grail chiede conferma in dashboard perché usa la webcam, poi apre l'app Fotocamera di Windows sul PC con il suo protocollo ufficiale. Nessuna foto viene scattata o inviata da Grail.
+- **Apri Fotocamera**: comando rapido in dashboard. Grail chiede conferma in dashboard perché usa la webcam, poi apre l'app Fotocamera di Windows sul PC con il suo protocollo ufficiale. Nessuna foto viene scattata o inviata da Grail. La lista delle app consentite vive nell'exe Grail sul PC: dopo un aggiornamento dashboard con nuovi comandi, ricostruisci e riavvia anche l'exe, altrimenti può rispondere `BlockedNotInAllowlist`. Non è una decisione del backend o di Gemini.
 
 
 ## Fix-4: avvio e Tailscale

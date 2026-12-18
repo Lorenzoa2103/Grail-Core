@@ -19,7 +19,10 @@ public sealed class StartAppTool : IAgentTool
             ["explorer"] = "explorer.exe",
             ["taskmgr"] = "taskmgr.exe",
             ["mstsc"] = "mstsc.exe",
-            ["snippingtool"] = "snippingtool.exe"
+            ["snippingtool"] = "snippingtool.exe",
+            // Fotocamera Windows: unico protocollo URI consentito, conferma via policy (webcam).
+            ["fotocamera"] = "microsoft.windows.camera:",
+            ["camera"] = "microsoft.windows.camera:"
         };
 
     private readonly IReadOnlyDictionary<string, string> _allowlist;
@@ -45,7 +48,7 @@ public sealed class StartAppTool : IAgentTool
                   "properties": {
                     "app_name": {
                       "type": "string",
-                      "description": "Nome breve dell'app in allowlist (es. notepad, calc, mspaint, explorer, taskmgr, mstsc, snippingtool)."
+                      "description": "Nome breve dell'app in allowlist (es. notepad, calc, mspaint, explorer, taskmgr, mstsc, snippingtool, fotocamera, camera)."
                     }
                   },
                   "required": ["app_name"]
@@ -69,10 +72,23 @@ public sealed class StartAppTool : IAgentTool
                 $"Applicazione '{appName}' non presente nella allowlist. App consentite: {allowed}."));
         }
 
+        bool isAllowlistedCameraProtocol = string.Equals(
+            executable, "microsoft.windows.camera:", StringComparison.Ordinal);
+        if (!isAllowlistedCameraProtocol &&
+            (executable.Contains("://", StringComparison.Ordinal) ||
+             executable.EndsWith(":", StringComparison.Ordinal)))
+        {
+            return Task.FromResult(new ToolExecutionResult(
+                false,
+                string.Empty,
+                "Protocollo URI non presente nella allowlist."));
+        }
+
         var startInfo = new ProcessStartInfo
         {
             FileName = executable,
-            UseShellExecute = false
+            // ShellExecute solo per il protocollo ufficiale Fotocamera; mai per eseguibili.
+            UseShellExecute = isAllowlistedCameraProtocol
         };
 
         try

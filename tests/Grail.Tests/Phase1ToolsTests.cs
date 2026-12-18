@@ -42,6 +42,17 @@ public sealed class Phase1ToolsTests
         Assert.False(capturedStartInfo.UseShellExecute);
         Assert.Equal("notepad.exe", capturedStartInfo.FileName);
         Assert.Contains("\"pid\":4242", ok.Output, StringComparison.Ordinal);
+
+        foreach (string alias in new[] { "fotocamera", "camera" })
+        {
+            capturedStartInfo = null;
+            using JsonDocument cameraArgs = JsonDocument.Parse($$"""{"app_name":"{{alias}}"}""");
+            ToolExecutionResult camera = await tool.ExecuteAsync(cameraArgs.RootElement);
+            Assert.True(camera.IsSuccess, camera.ErrorMessage);
+            Assert.NotNull(capturedStartInfo);
+            Assert.Equal("microsoft.windows.camera:", capturedStartInfo.FileName);
+            Assert.True(capturedStartInfo.UseShellExecute);
+        }
     }
 
     [Fact]
