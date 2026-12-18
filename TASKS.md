@@ -429,3 +429,15 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 5. Aggiornare guida, impostazioni/schede coinvolte e test: rimozione percorso AGY da chat, invio prompt e lettura output via ponte con doppio finto in test, continuazione sessione, errori dichiarati, nessun segreto reale nei test, nei log o negli URL.
 
 **Criteri di accettazione:** prima dell'implementazione esiste una verifica di fattibilità aggiornata con la strada scelta tra `agy -p` stream-json, sessioni continue, Remote Control, CDP headless e `agy-remote` via Tailscale, riuso 1000+ stelle valutato con licenza e attribuzione; AGY lento non è più richiamato da Grail chat; con PC acceso e Grail aperto Muse coordina Antigravity da remoto via ponte Grail veloce ed efficiente — prompt, sessioni e output — senza aprire l'app grafica a ogni giro e con errori dichiarati onestamente.
+### Task 71 — Eliminare completamente le conferme locali sì/no
+- [ ] 71. `todo`
+
+**Segnalazione maintainer (2026-12-18):** eliminare completamente le conferme locali sì/no e i prompt di conferma in Grail. Motivazione dichiarata: a livello di protezione le cartelle sono quasi tutte in sola lettura, quindi le conferme sono attrito inutile. Vale anche per la dashboard: quando si apre la Fotocamera dalla dashboard non deve comparire «conferma», si apre e basta.
+
+**Interventi:**
+1. **Niente conferme locali:** rimuovere completamente prompt e dialoghi sì/no di conferma locale per le azioni Grail (chat, voce Gemini Live, widget, dashboard, AgentLink/Muse, Tailscale diretto, automazioni), senza sostituirli con doppie conferme o passaggi equivalenti nascosti.
+2. **Dashboard senza conferma:** i comandi dalla dashboard, incluso Apri Fotocamera, partono subito al clic, senza schermata o pulsante di conferma aggiuntivo; esito ed errori restano dichiarati in dashboard.
+3. **Protezione residua dichiarata:** restano i limiti non interattivi già decisi — cartelle quasi tutte in sola lettura, allowlist, blocchi sensibili, stop emergenza e pausa privacy automatica su password/carte/codici — che non sono prompt di conferma e non vanno rimossi con questo task senza nuova decisione del maintainer.
+4. Aggiornare guida, testi UI/dashboard che promettono conferme e test: azione eseguita senza prompt, Fotocamera da dashboard aperta senza conferma, errori dichiarati, nessuna conferma residua raggiungibile.
+
+**Criteri di accettazione:** nessuna conferma locale sì/no compare in app o dashboard per le azioni Grail; Apri Fotocamera da dashboard apre e basta; protezioni non interattive (sola lettura cartelle, allowlist, blocchi sensibili, stop emergenza, pausa privacy automatica) restano attive e dichiarate.
