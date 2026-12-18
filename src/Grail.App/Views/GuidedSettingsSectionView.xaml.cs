@@ -43,6 +43,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private BrainConfigStore? _brainConfigStore;
     private MemoryService? _memoryService;
     private readonly EmailCalendarConfigStore _integrationsStore = new();
+    private EmailCalendarService? _emailCalendarService;
     private bool _loadingIntegrations;
     private bool _suppressImmediateSave;
     private bool _settingsPaneAutoCollapsed;
@@ -101,7 +102,8 @@ public partial class GuidedSettingsSectionView : UserControl
         Grail.Core.Integrations.TailscaleService? tailscaleService = null,
         Grail.Core.Integrations.TailscaleRouteCoordinator? routeCoordinator = null,
         OllamaService? ollamaService = null,
-        FirstRunConfigStore? firstRunStore = null)
+        FirstRunConfigStore? firstRunStore = null,
+        EmailCalendarService? emailCalendarService = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -119,6 +121,8 @@ public partial class GuidedSettingsSectionView : UserControl
         _memoryService = memoryService;
         _ollamaService = ollamaService;
         _firstRunStore = firstRunStore ?? new FirstRunConfigStore();
+        _emailCalendarService = emailCalendarService;
+        LoadIntegrationsUi();
         if (_observerService is not null)
         {
             _observerService.CheckCompleted += (_, result) =>
@@ -1793,26 +1797,114 @@ public partial class GuidedSettingsSectionView : UserControl
         _loadingIntegrations = true;
         try
         {
-            EmailCalendarSettings cfg = _integrationsStore.Load();
+            EmailCalendarSettings cfg = _emailCalendarService?.Settings ?? _integrationsStore.Load();
             EmailIntegrationToggle.IsChecked = cfg.EmailEnabled;
             CalendarIntegrationToggle.IsChecked = cfg.CalendarEnabled;
+            ImapHostBox.Text = cfg.ImapHost;
+            ImapPortBox.Text = cfg.ImapPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            ImapUsernameBox.Text = cfg.ImapUsername;
+            ImapPasswordBox.Clear();
+            CalendarIcsUrlBox.Clear();
+            if (_emailCalendarService is not null)
+            {
+                EmailCalendarStatus status = _emailCalendarService.GetStatus();
+                IntegrationsFeedbackText.Text = status.EmailMessage + " " + status.CalendarMessage;
+            }
         }
-        finally
-        {
-            _loadingIntegrations = false;
-        }
+        finally { _loadingIntegrations = false; }
     }
 
     private void IntegrationsToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingIntegrations) return;
-        EmailCalendarSettings updated = _integrationsStore.Load() with
+        SaveIntegrations(quiet: true);
+    }
+
+    private void ImapPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string host })
         {
-            EmailEnabled = EmailIntegrationToggle.IsChecked == true,
-            CalendarEnabled = CalendarIntegrationToggle.IsChecked == true
-        };
-        _integrationsStore.Save(updated);
-        IntegrationsFeedbackText.Text = "Preferenze salvate (solo predisposizione: nessuna credenziale raccolta).";
+            ImapHostBox.Text = host;
+            ImapPortBox.Text = "993";
+            EmailIntegrationToggle.IsChecked = true;
+            IntegrationsFeedbackText.Text = "Server impostato. Aggiungi indirizzo, password app e premi Salva collegamento.";
+        }
+    }
+
+    private bool SaveIntegrations(bool quiet = false)
+    {
+        if (_emailCalendarService is null)
+        {
+            IntegrationsFeedbackText.Text = "Servizio email/calendario non ancora inizializzato.";
+            return false;
+        }
+        int port = int.TryParse(ImapPortBox.Text, out int parsed) ? parsed : 993;
+        var settings = new EmailCalendarSettings(
+            EmailEnabled: EmailIntegrationToggle.IsChecked == true,
+            CalendarEnabled: CalendarIntegrationToggle.IsChecked == true,
+            ReadOnlyMode: true,
+            ImapHost: ImapHostBox.Text ?? string.Empty,
+            ImapPort: port,
+            ImapUsername: ImapUsernameBox.Text ?? string.Empty);
+        EmailCalendarSecrets current = _emailCalendarService.Secrets;
+        string password = ImapPasswordBox.Password;
+        string icsUrl = CalendarIcsUrlBox.Password;
+        var secrets = new EmailCalendarSecrets(
+            ImapPassword: string.IsNullOrWhiteSpace(password) ? current.ImapPassword : password.Trim(),
+            CalendarIcsUrl: string.IsNullOrWhiteSpace(icsUrl) ? current.CalendarIcsUrl : icsUrl.Trim());
+        if (settings.EmailEnabled && secrets.HasImapPassword &&
+            !EmailCalendarGuards.TryValidateImap(settings.ImapHost, settings.ImapPort, settings.ImapUsername, out string? emailError))
+        {
+            IntegrationsFeedbackText.Text = emailError;
+            return false;
+        }
+        if (settings.CalendarEnabled && secrets.HasCalendarIcsUrl &&
+            !EmailCalendarGuards.TryValidateCalendarIcsUrl(secrets.CalendarIcsUrl, out _, out string? calendarError))
+        {
+            IntegrationsFeedbackText.Text = calendarError;
+            return false;
+        }
+        _emailCalendarService.SaveSettings(settings);
+        _emailCalendarService.SaveSecrets(secrets);
+        ImapPasswordBox.Clear();
+        CalendarIcsUrlBox.Clear();
+        EmailCalendarStatus status = _emailCalendarService.GetStatus();
+        IntegrationsFeedbackText.Text = (quiet ? "Impostazione applicata subito. " : "Collegamento salvato. ") +
+            status.EmailMessage + " " + status.CalendarMessage;
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private void SaveIntegrations_Click(object sender, RoutedEventArgs e) => SaveIntegrations();
+
+    private async void TestEmail_Click(object sender, RoutedEventArgs e)
+    {
+        if (_emailCalendarService is null || !SaveIntegrations(quiet: true)) return;
+        IntegrationsFeedbackText.Text = "Provo a leggere le ultime email…";
+        var result = await _emailCalendarService.ListRecentEmailAsync(5);
+        IntegrationsFeedbackText.Text = result.IsAvailable && result.Data is not null
+            ? $"{result.Message} Prima: {(result.Data.Count > 0 ? result.Data[0].Subject : "nessuna")}."
+            : result.Message;
+    }
+
+    private async void TestCalendar_Click(object sender, RoutedEventArgs e)
+    {
+        if (_emailCalendarService is null || !SaveIntegrations(quiet: true)) return;
+        IntegrationsFeedbackText.Text = "Provo a leggere i prossimi eventi…";
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var result = await _emailCalendarService.ListUpcomingCalendarAsync(now, now.AddDays(14));
+        IntegrationsFeedbackText.Text = result.IsAvailable && result.Data is not null
+            ? $"{result.Message} Eventi nei prossimi 14 giorni: {result.Data.Count}."
+            : result.Message;
+    }
+
+    private void ClearIntegrationSecrets_Click(object sender, RoutedEventArgs e)
+    {
+        _emailCalendarService?.ClearSecrets();
+        ImapPasswordBox.Clear();
+        CalendarIcsUrlBox.Clear();
+        IntegrationsFeedbackText.Text = "Password app e indirizzo ICS rimossi da questo PC.";
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ShowAdvancedSettingsToggle_Changed(object sender, RoutedEventArgs e)

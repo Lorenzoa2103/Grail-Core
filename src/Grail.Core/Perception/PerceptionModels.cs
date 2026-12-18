@@ -113,10 +113,10 @@ public static class PerceptionSourceCatalog
         new(
             PerceptionSourceKind.Calendar,
             "Calendario imminente",
-            "Predisposto per avvisarti prima degli impegni (nessun account collegato ora).",
+            "Ti avvisa prima degli impegni del calendario ICS collegato in Email e calendario.",
             "Solo numero di impegni in arrivo e orario del prossimo quando collegato.",
             "Descrizione completa degli eventi, allegati, partecipanti o email.",
-            IsPreparedOnly: true),
+            IsPreparedOnly: false),
         new(
             PerceptionSourceKind.GrowingFolders,
             "Cartelle che si riempiono",

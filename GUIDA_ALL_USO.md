@@ -592,8 +592,12 @@ In Grail Chat puoi scrivere direttamente:
 - `/health` — controlla 7 aree del PC: risorse (CPU/RAM), dischi, sicurezza/antivirus, processi, avvio automatico, energia e temperatura. Se un dato richiede permessi di amministratore o non è leggibile (es. temperatura), Grail lo dichiara chiaramente senza inventare zeri.
 - `/clean` — cerca file temporanei utente vecchi che puoi spostare in quarantena ripristinabile (con anteprima e conferma prima di spostarli).
 
-### Email e calendario (solo predisposizione)
-- In **Impostazioni → 10. Email e calendario** trovi due interruttori spenti di default per una futura versione. In questa versione **non** viene raccolta né salvata alcuna password o credenziale.
+### Email e calendario veri, in sola lettura
+- In **Impostazioni → Email e calendario** puoi collegare davvero email e calendario, spenti di default. Email via **IMAP** con MailKit: scegli il preset Gmail/Outlook/iCloud o scrivi il server, aggiungi indirizzo e **password app**, poi **Salva collegamento** e **Prova email**. Grail legge solo mittente, oggetto, data e stato non letto: non invia, non elimina, non archivia.
+- Calendario via **indirizzo privato ICS** con Ical.NET, ricorrenze incluse: in Google Calendar copia l'**indirizzo segreto in formato iCal**, in Outlook/iCloud copia il collegamento ICS di condivisione, poi **Salva collegamento** e **Prova calendario**. Grail non crea e non modifica eventi.
+- Password app e indirizzo ICS privato sono segreti: restano cifrati su questo PC con **DPAPI**, non compaiono in chiaro dopo il salvataggio e **non vanno mai incollati in chat**. Con **Rimuovi segreti salvati** li cancelli dal PC.
+- In sidebar, **Strumenti → Briefing e promemoria** genera il briefing con calendario ed email collegati, mostra lo stato onesto se non sono configurati e gestisce i promemoria locali (aggiungi, fatto, elimina). Il briefing automatico del mattino si imposta in **Percezione e avvisi**.
+- Il collaudo guidato non è più tra le sezioni normali: sta in **Impostazioni → Accedi agli strumenti sviluppatore** (visibile con le opzioni avanzate o cercando «collaudo»).
 
 ---
 
@@ -637,7 +641,7 @@ Grail raccoglie **solo metadati e numeri riassuntivi** — mai contenuti di file
 - **Finestra attiva**: legge solo il nome del programma in primo piano (es. `msedge`, `devenv`), mai il titolo della finestra o i testi.
 - **Repository Git autorizzati**: controlla ramo attivo e numero di file modificati nelle sole cartelle autorizzate, mai contenuti o diff.
 - **Risorse del PC**: controlla percentuale RAM, spazio libero sui dischi fissi e ore di accensione.
-- **Calendario imminente (predisposto)**: pronto per una futura versione; ora non chiede né salva alcuna credenziale.
+- **Calendario imminente**: usa il calendario ICS collegato in **Email e calendario**; mostra solo numero di impegni e orario del prossimo.
 - **Cartelle che si riempiono**: misura la dimensione totale delle cartelle autorizzate per segnalare crescite rapide, mai nomi o contenuti dei file.
 - **Batteria ed energia**: controlla percentuale batteria, alimentatore collegato e risparmio energetico.
 
@@ -896,7 +900,7 @@ In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore ve
 ### 2. Toggle immediati, flussi autorizzati ed esempi in italiano
 - **Nessun pulsante "Salva configurazione"**: accensione/spegnimento, scelta del motore (`n8n locale` / `Zapier cloud`), avvio automatico n8n e porta locale (alla pressione di Invio o uscita dal campo) hanno effetto **subito**.
 - **Elenco chiuso (allowlist)**: Grail può avviare solo i flussi aggiunti esplicitamente in **Flussi autorizzati**.
-- **Esempi guidati pronti**: nella scheda trovi 3 esempi semplici in italiano (*Salva nota o riepilogo*, *Invia notifica o promemoria*, *Smista e archivia email o allegati*). Con **Copia JSON n8n** copi un workflow n8n reale già pronto con nodo Webhook protetto e risposta: aprilo nell'editor n8n e premi **Ctrl+V**.
+- **Flussi preconfigurati pronti, senza scriverli**: trovi 8 flussi in italiano (*Briefing del mattino*, *Email importante*, *Calendario di domani*, *Salva nota o riepilogo*, *Invia notifica o promemoria*, *Smista e archivia email o allegati*, *Backup finito*, *Report settimanale*). Premi **Aggiungi** per metterlo subito nell'elenco, poi **Copia JSON n8n** e incolla nell'editor n8n con **Ctrl+V**: webhook protetto già pronto.
 
 ### 3. Sicurezza e audit invariati su entrambi i motori
 - **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o WhatsApp se invocati da Muse); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.

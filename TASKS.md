@@ -184,11 +184,12 @@ Interventi: tasto indietro aprendo scheda Report da Strumenti/Backup GitHub; ver
 File probabili: GitHubSyncSectionView, ReportSectionView, AgySectionView, documenti repo.
 
 ### Task 57 — Voce, occhi widget e browser co-pilota
-- [ ] 57. `review` — Voce, occhi widget e browser co-pilota (branch `task/57-voce-occhi-browser`).
+- [x] 57. `done` — Voce, occhi widget e browser co-pilota (branch `task/57-voce-occhi-browser`).
 Interventi: DSN Sentry spiegato in impostazioni, cos'è, dove prenderlo, come inserirlo, gratuito e opzionale; widget chat come finestra nascosta per occhi co-pilota, "cosa sto guardando" risponde col contesto dell'altra app senza dover cliccare via rapidamente; voce Grail moderna e recente, valutare e riusare modelli gratuiti recenti invece di voce robotica, dichiarazione onesta se serve download; browser co-pilota Playwright senza autorizzazione bloccante d'ora in poi, strumenti sempre riconosciuti se Playwright presente, nessun limite agentico di secondi quando si opera sul browser, compilazione form Chrome funzionante end-to-end.
 File probabili: DependenciesControl Sentry, CopilotEyesCoordinator, FloatingWidgetWindow, VoiceReadyCoordinator e TTS, BrowserCopilotService, AgentRunState timeout.
 
 ### Task 58 — Email, calendario, briefing e flussi n8n
+- [ ] 58. `review` — Email, calendario, briefing e flussi n8n (branch `task/58-email-calendario-flussi`).
 Interventi: email e calendario implementati davvero, non più segnati come futuro; briefing mattutino e promemoria come strumento in sidebar; flussi n8n preconfigurati pronti da aggiungere senza scriverli, esempi importabili in un clic; collaudo spostato in sezione "Accedi agli strumenti sviluppatore" nella build finale.
 File probabili: EmailCalendar settings e provider, sidebar MainWindow, DelegatedWorker esempi n8n, ReleaseChecklistControl.
 

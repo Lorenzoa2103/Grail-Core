@@ -19,6 +19,7 @@ using Grail.Tools.BrowserCopilot;
 using Grail.Tools.DelegatedWorker;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
+using Grail.Tools.Integrations;
 using Grail.Tools.Files;
 using Grail.Tools.Maintenance;
 using Grail.Tools.OsCopilot;
@@ -59,7 +60,8 @@ public static class ToolsCatalog
         BrowserCopilotService? browserCopilotService = null,
         OsCopilotService? osCopilotService = null,
         DelegatedWorkerService? delegatedWorkerService = null,
-        RustDeskService? rustDeskService = null)
+        RustDeskService? rustDeskService = null,
+        EmailCalendarService? emailCalendarService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -196,6 +198,13 @@ public static class ToolsCatalog
         {
             tools.Add(new RustDeskStatusTool(rustDeskService));
             tools.Add(new RustDeskControlTool(rustDeskService));
+        }
+
+        if (emailCalendarService is not null)
+        {
+            tools.Add(new EmailListRecentTool(emailCalendarService));
+            tools.Add(new CalendarListUpcomingTool(emailCalendarService));
+            tools.Add(new DailyBriefingDataTool(emailCalendarService));
         }
 
         return new ToolRegistry(tools);

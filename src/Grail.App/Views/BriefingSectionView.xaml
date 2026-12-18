@@ -1,0 +1,63 @@
+<UserControl x:Class="Grail.App.Views.BriefingSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,8,4,8">
+        <StackPanel MaxWidth="820">
+            <TextBlock Text="Briefing e promemoria" FontSize="20" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+            <TextBlock Text="La giornata in una schermata: promemoria, calendario ed email reali se li hai collegati. Grail legge soltanto: non invia email e non modifica il calendario."
+                       FontSize="12.5" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,14" />
+            <WrapPanel Margin="0,0,0,12">
+                <ui:Button x:Name="GenerateBriefingButton" Content="Genera briefing ora" Appearance="Primary"
+                           Padding="14,7" Margin="0,0,8,6" Click="GenerateBriefing_Click" />
+                <ui:Button Content="Collega email e calendario" Appearance="Secondary"
+                           Padding="14,7" Margin="0,0,8,6" Click="OpenIntegrations_Click" />
+            </WrapPanel>
+            <TextBlock x:Name="StatusText" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource GrailAccentBrush}" Margin="0,0,0,10" />
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Briefing di oggi" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+                    <TextBox x:Name="BriefingOutputBox" IsReadOnly="True" TextWrapping="Wrap" MinHeight="110"
+                             AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="10,8"
+                             Text="Premi Genera briefing ora. Il briefing automatico del mattino si imposta in Percezione e avvisi." />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource GrailCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Promemoria" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewReminderTitleBox" Grid.Column="0" Padding="10,6" Margin="0,0,6,0"
+                                 ToolTip="Cosa devo ricordarti?" />
+                        <TextBox x:Name="NewReminderMinutesBox" Grid.Column="1" Padding="10,6" Margin="0,0,6,0" Text="30"
+                                 ToolTip="Tra quanti minuti" />
+                        <ui:Button Grid.Column="2" Content="Aggiungi" Appearance="Secondary" Padding="12,6"
+                                   Click="AddReminder_Click" />
+                    </Grid>
+                    <ListBox x:Name="RemindersListBox" MinHeight="72" MaxHeight="220">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <WrapPanel DockPanel.Dock="Right">
+                                        <ui:Button Content="Fatto" Appearance="Secondary" Padding="9,3" Margin="0,0,6,0"
+                                                   Tag="{Binding Id}" Click="CompleteReminder_Click" />
+                                        <ui:Button Content="Elimina" Appearance="Secondary" Padding="9,3"
+                                                   Tag="{Binding Id}" Click="DeleteReminder_Click" />
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding DisplayLabel}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -110,8 +110,14 @@
                                        Content="Strumenti"
                                        Icon="{ui:SymbolIcon Wrench24}"
                                        IsExpanded="False"
-                                       ToolTip="Strumenti avanzati: Backup GitHub, AGY, Muse e RustDesk.">
+                                       ToolTip="Strumenti: Briefing e promemoria, Backup GitHub, AGY, Muse e RustDesk.">
                     <ui:NavigationViewItem.MenuItems>
+                        <ui:NavigationViewItem x:Name="NavBriefingItem"
+                                               Content="Briefing e promemoria"
+                                               Icon="{ui:SymbolIcon Calendar24}"
+                                               Tag="briefing"
+                                               ToolTip="Briefing mattutino, promemoria, email e calendario in sola lettura."
+                                               Click="NavItem_Click" />
                         <ui:NavigationViewItem x:Name="NavGitHubItem"
                                                Content="Backup GitHub"
                                                Icon="{ui:SymbolIcon CloudSync24}"
@@ -153,6 +159,7 @@
                     </Grid.RenderTransform>
                     <views:ChatSectionView x:Name="ChatView" Visibility="Visible" />
                     <views:ReportSectionView x:Name="ReportView" Visibility="Collapsed" />
+                    <views:BriefingSectionView x:Name="BriefingView" Visibility="Collapsed" />
                     <views:GitHubSyncSectionView x:Name="GitHubSyncView" Visibility="Collapsed" />
                     <views:AgySectionView x:Name="AgyView" Visibility="Collapsed" />
                     <views:AgentLinkSectionView x:Name="AgentLinkView" Visibility="Collapsed" />
@@ -225,7 +232,7 @@
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="checklist" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="ClipboardCheckmark20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Collaudo" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Accedi agli strumenti sviluppatore" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
