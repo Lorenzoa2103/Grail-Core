@@ -266,7 +266,17 @@ public sealed record Pc2TelemetryDto(
     [property: JsonPropertyName("tailscale_connected")] bool TailscaleConnected,
     [property: JsonPropertyName("tailscale_state")] string TailscaleState,
     [property: JsonPropertyName("tailscale_summary")] string TailscaleSummary,
-    [property: JsonPropertyName("updated_utc")] DateTimeOffset UpdatedUtc);
+    [property: JsonPropertyName("updated_utc")] DateTimeOffset UpdatedUtc,
+    [property: JsonPropertyName("rustdesk_installed")] bool RustDeskInstalled = false,
+    [property: JsonPropertyName("rustdesk_running")] bool RustDeskRunning = false,
+    [property: JsonPropertyName("rustdesk_state")] string? RustDeskState = null,
+    [property: JsonPropertyName("rustdesk_id")] string? RustDeskId = null,
+    [property: JsonPropertyName("rustdesk_server_mode")] string? RustDeskServerMode = null,
+    [property: JsonPropertyName("rustdesk_summary")] string? RustDeskSummary = null,
+    [property: JsonPropertyName("remote_route_active")] string? RemoteRouteActive = null,
+    [property: JsonPropertyName("tailscale_direct_active")] bool TailscaleDirectActive = false,
+    [property: JsonPropertyName("tailscale_direct_url")] string? TailscaleDirectUrl = null,
+    [property: JsonPropertyName("tailscale_dns_name")] string? TailscaleDnsName = null);
 
 public sealed record Pc2ChatRequest(
     [property: JsonPropertyName("device_id")] string? DeviceId,

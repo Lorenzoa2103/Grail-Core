@@ -121,6 +121,16 @@ export interface Pc2TelemetryDto {
   tailscale_state: string;
   tailscale_summary: string;
   updated_utc: string;
+  rustdesk_installed?: boolean;
+  rustdesk_running?: boolean;
+  rustdesk_state?: string | null;
+  rustdesk_id?: string | null;
+  rustdesk_server_mode?: 'public' | 'custom' | string | null;
+  rustdesk_summary?: string | null;
+  remote_route_active?: 'tailscale_direct' | 'render_cloud' | 'none' | string | null;
+  tailscale_direct_active?: boolean;
+  tailscale_direct_url?: string | null;
+  tailscale_dns_name?: string | null;
 }
 
 export interface Pc2OverviewDto {

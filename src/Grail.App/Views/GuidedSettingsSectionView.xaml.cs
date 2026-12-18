@@ -84,7 +84,10 @@ public partial class GuidedSettingsSectionView : UserControl
         Grail.Core.Voice.VoiceSessionService? liveVoiceService = null,
         Grail.Core.Vision.CopilotEyesCoordinator? copilotEyesCoordinator = null,
         Grail.Core.BrowserCopilot.BrowserCopilotService? browserCopilotService = null,
-        Grail.Core.DelegatedWorker.DelegatedWorkerService? delegatedWorkerService = null)
+        Grail.Core.DelegatedWorker.DelegatedWorkerService? delegatedWorkerService = null,
+        Grail.Core.Integrations.RustDeskService? rustDeskService = null,
+        Grail.Core.Integrations.TailscaleService? tailscaleService = null,
+        Grail.Core.Integrations.TailscaleRouteCoordinator? routeCoordinator = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -114,10 +117,12 @@ public partial class GuidedSettingsSectionView : UserControl
         CopilotEyesPanel.Initialize(copilotEyesCoordinator);
         BrowserCopilotPanel.Initialize(browserCopilotService);
         DelegatedWorkerPanel.Initialize(delegatedWorkerService);
+        RemoteAccessPanel.Initialize(rustDeskService, tailscaleService, routeCoordinator);
         VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         CopilotEyesPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         BrowserCopilotPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         DelegatedWorkerPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
+        RemoteAccessPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         SafeAutonomyPanel.OpenSettingsStepRequested += (_, step) =>
         {
@@ -153,6 +158,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "eyes" or "occhi" or "screen" or "schermo" or "vision" => CopilotEyesTab,
             "browser" or "playwright" => BrowserCopilotTab,
             "worker" or "n8n" or "zapier" or "automation" or "automazioni" or "operaio" => DelegatedWorkerTab,
+            "remote" or "rustdesk" or "tailscale" or "remoto" or "desktop" => RemoteAccessTab,
             _ => GeminiTab
         };
     }
@@ -186,6 +192,7 @@ public partial class GuidedSettingsSectionView : UserControl
         CopilotEyesPanel.RefreshUi();
         BrowserCopilotPanel.RefreshUi();
         DelegatedWorkerPanel.RefreshUi();
+        RemoteAccessPanel.RefreshUi();
         if (_groqKeyStore is not null)
         {
             FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);

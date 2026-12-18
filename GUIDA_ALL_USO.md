@@ -902,3 +902,28 @@ In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore ve
 - **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o WhatsApp se invocati da Adolf Muser); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
 - **Protezione anti-fuga segreti**: prima di inviare un payload, Grail verifica che non contenga chiavi API o segreti salvati nell'app e blocca l'invio in caso di rilevamento.
 - **Audit soli metadati**: nella tabella SQLite `delegated_worker_audit_log` vengono salvati solo metadati (operazione, motore, hash del flusso, esito, codice HTTP, durata, byte inviati/ricevuti). **Mai** testi, payload, risposte, URL Zapier o segreti.
+
+
+---
+
+## 22. Controllo remoto vero: RustDesk e adattamento Tailscale (Task 47)
+
+In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratuiti per usare il PC da remoto senza appesantire il computer quando non li usi (**spenti = 0 RAM e 0 CPU**). Tutti gli interruttori hanno effetto **immediato**.
+
+### 1. Controllo desktop vero con RustDesk
+- **Cos'è**: [RustDesk](https://github.com/rustdesk/rustdesk) (open source AGPL-3.0, gratuito) è uno strumento esterno di controllo desktop tipo TeamViewer, fluido anche dal telefono con tastiera mobile e tasti speciali. Grail lo esegue come programma separato (nessun surrogato fatto in casa).
+- **Come si usa**:
+  1. Premi **Installa RustDesk (automatico)** (usa `winget` ufficiale, oppure apre `https://rustdesk.com/download`).
+  2. Attiva l'interruttore **Attiva controllo desktop RustDesk**. Quando lo spegni, Grail chiude il processo utente per non occupare RAM/CPU (se avevi installato il servizio di sistema Windows di RustDesk, Grail ti avvisa onestamente che serve un amministratore per fermarlo).
+  3. Copia l'**ID RustDesk** mostrato in Grail (o nella card *Controllo desktop (RustDesk)* della Dashboard Web) e inseriscilo nell'app gratuita **RustDesk** sul tuo telefono. Il controllo avviene sempre dall'app RustDesk sul telefono; la **proiezione schermo** attuale in dashboard resta disponibile.
+- **Password permanente protetta**: puoi generare o inserire una password permanente per accedere senza essere davanti al PC. Viene salvata **cifrata con Windows DPAPI** solo su questo PC e **non viene mai inviata alla dashboard né nei log**. Se il servizio Windows di RustDesk richiede privilegi elevati per `rustdesk.exe --password`, Grail ti avvisa e ti permette di copiarla e incollarla in *RustDesk → Impostazioni → Sicurezza*.
+- **Server proprio opzionale (nota onesta)**: di serie RustDesk usa i **server pubblici gratuiti** del progetto (connessione comunque cifrata end-to-end). Se vuoi evitare server di terzi, attiva **Usa un server RustDesk proprio** e inserisci *ID Server (hbbs)*, *Relay Server (hbbr)* e *Chiave pubblica* del tuo server leggero (es. su una macchina sempre accesa o crediti Google Cloud). Ricorda di inserire gli stessi dati anche nell'app sul telefono.
+- **Stop emergenza**: attivando lo **Stop emergenza** (Kill Switch), Grail ferma subito RustDesk e impedisce di riavviarlo finché non lo sblocchi localmente.
+
+### 2. Connessione diretta privata con Tailscale (fallback trasparente Render/Cloudflare)
+- **Cos'è**: quando **Tailscale** è connesso e attivi **Attiva servizio diretto su rete privata Tailscale**, Grail avvia un piccolo server locale (Kestrel ASP.NET Core) in ascolto **esclusivamente** sull'indirizzo privato Tailscale del PC (`100.64.0.0/10`) — mai su `0.0.0.0`, mai sul Wi-Fi di casa, mai su internet.
+- **Una strada attiva alla volta**: con **Una strada alla volta** attivo (predefinito), quando la strada diretta Tailscale è pronta Grail mette in pausa il long polling verso Render per risparmiare risorse. Se Tailscale si scollega o disattivi l'interruttore, il server locale si chiude subito (**0 RAM**) e Grail riprende automaticamente **Render e Cloudflare** come fallback (che restano sempre necessari anche a PC spento per report e stato).
+- **Adolf Muser (Muse) e Dashboard**: Adolf Muser nella tua stessa tailnet può inviare comandi diretti a `http://<nome-pc>.tailXXXX.ts.net:18470/agentlink/commands` usando l'header **`X-Api-Key`** (la chiave nell'URL viene **sempre rifiutata** con errore `400`). In Dashboard Web puoi inserire opzionalmente l'**URL diretto Tailscale** nel pannello di connessione: se raggiungibile lo usa in automatico, altrimenti passa trasparente a Render.
+  - *Nota browser HTTPS (Cloudflare Pages)*: se apri la dashboard da `https://*.pages.dev`, i browser bloccano chiamate `http://` verso `100.x.y.z`. Per la strada diretta da browser HTTPS attiva **Consenti loopback locale per 'tailscale serve'** ed esegui `tailscale serve --https=443 http://127.0.0.1:18470`, poi inserisci `https://<nome-pc>.tailXXXX.ts.net` nella dashboard.
+- **Stessa sicurezza su entrambe le strade**: ogni comando via Tailscale passa esattamente dallo stesso `RemoteCommandExecutor`, `PolicyEngine`, livelli di conferma, anti-replay, Kill Switch e audit log di Render.
+- **Nota onesta sulla proiezione schermo**: senza Tailscale la proiezione schermo in dashboard via cloud è **limitata e lenta** (~1 fotogramma ogni 2-3 secondi). Per controllare bene il PC da telefono usa **RustDesk** o attiva **Tailscale**.

@@ -1,6 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 const SESSION_KEY_BACKEND_URL = 'grail_dashboard_backend_url';
+const SESSION_KEY_DIRECT_URL = 'grail_dashboard_direct_backend_url';
 const SESSION_KEY_API_KEY = 'grail_dashboard_api_key';
 const SESSION_KEY_DEVICE_ID = 'grail_dashboard_device_id';
 const SESSION_KEY_PERSIST_SESSION = 'grail_dashboard_persist_session';
@@ -33,6 +34,8 @@ export interface RuntimeDashboardConfig {
 export class SessionConfigService {
   readonly defaultBackendUrl = signal<string>('');
   readonly backendUrl = signal<string>(this.readSessionValue(SESSION_KEY_BACKEND_URL) ?? '');
+  readonly directBackendUrl = signal<string>(this.readSessionValue(SESSION_KEY_DIRECT_URL) ?? '');
+  readonly activeRoute = signal<'direct' | 'cloud' | 'none'>('none');
   readonly apiKey = signal<string>(this.readSessionValue(SESSION_KEY_API_KEY) ?? '');
   readonly deviceId = signal<string>(this.readSessionValue(SESSION_KEY_DEVICE_ID) ?? '');
   readonly persistInSessionStorage = signal<boolean>(
@@ -43,8 +46,9 @@ export class SessionConfigService {
   readonly recoveryPassphrase = signal<string>('');
 
   readonly hasBackendUrl = computed(() => this.isValidHttpUrl(this.backendUrl()));
+  readonly hasDirectBackendUrl = computed(() => this.isValidHttpUrl(this.directBackendUrl()));
   readonly isConfigured = computed(
-    () => this.hasBackendUrl() && this.apiKey().trim().length > 0,
+    () => (this.hasBackendUrl() || this.hasDirectBackendUrl()) && this.apiKey().trim().length > 0,
   );
   readonly hasPassphrase = computed(() => this.recoveryPassphrase().length > 0);
 
@@ -126,6 +130,7 @@ export class SessionConfigService {
 
   configure(options: {
     backendUrl: string;
+    directBackendUrl?: string;
     apiKey: string;
     deviceId?: string;
     persistInSessionStorage: boolean;
@@ -138,10 +143,20 @@ export class SessionConfigService {
       };
     }
 
+    const normalizedDirect = this.normalizeUrl(options.directBackendUrl ?? '');
+    if (normalizedDirect && !this.isValidHttpUrl(normalizedDirect)) {
+      return {
+        ok: false,
+        error: 'Inserisci un URL diretto Tailscale valido (http:// o https://, senza credenziali o parametri query).',
+      };
+    }
+
     const trimmedKey = options.apiKey.trim();
     const trimmedDevice = (options.deviceId ?? '').trim();
 
     this.backendUrl.set(normalizedUrl);
+    this.directBackendUrl.set(normalizedDirect);
+    this.activeRoute.set('none');
     this.apiKey.set(trimmedKey);
     this.deviceId.set(trimmedDevice);
     this.persistInSessionStorage.set(options.persistInSessionStorage);
@@ -149,6 +164,11 @@ export class SessionConfigService {
     if (options.persistInSessionStorage) {
       this.writeSessionValue(SESSION_KEY_PERSIST_SESSION, '1');
       this.writeSessionValue(SESSION_KEY_BACKEND_URL, normalizedUrl);
+      if (normalizedDirect) {
+        this.writeSessionValue(SESSION_KEY_DIRECT_URL, normalizedDirect);
+      } else {
+        this.removeSessionValue(SESSION_KEY_DIRECT_URL);
+      }
       this.writeSessionValue(SESSION_KEY_API_KEY, trimmedKey);
       this.writeSessionValue(SESSION_KEY_DEVICE_ID, trimmedDevice);
     } else {
@@ -157,6 +177,10 @@ export class SessionConfigService {
     }
 
     return { ok: true };
+  }
+
+  setActiveRoute(route: 'direct' | 'cloud' | 'none'): void {
+    this.activeRoute.set(route);
   }
 
   setRecoveryPassphrase(passphrase: string): void {
@@ -169,6 +193,8 @@ export class SessionConfigService {
 
   clearAll(): void {
     this.backendUrl.set(this.defaultBackendUrl());
+    this.directBackendUrl.set('');
+    this.activeRoute.set('none');
     this.apiKey.set('');
     this.deviceId.set('');
     this.recoveryPassphrase.set('');
@@ -249,10 +275,21 @@ export class SessionConfigService {
     }
   }
 
+  private removeSessionValue(key: string): void {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
   private clearSessionStorageOnly(): void {
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem(SESSION_KEY_BACKEND_URL);
+        sessionStorage.removeItem(SESSION_KEY_DIRECT_URL);
         sessionStorage.removeItem(SESSION_KEY_API_KEY);
         sessionStorage.removeItem(SESSION_KEY_DEVICE_ID);
         sessionStorage.removeItem(SESSION_KEY_PERSIST_SESSION);

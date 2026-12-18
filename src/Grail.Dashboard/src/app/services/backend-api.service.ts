@@ -140,7 +140,6 @@ export class BackendApiService {
   }
 
   async getPc2Overview(limit = 20): Promise<Pc2OverviewDto> {
-    const baseUrl = this.requireBackendUrl();
     const headers = this.requireAuthHeaders();
     let params = new HttpParams().set('limit', String(limit));
     const deviceId = this.session.deviceId().trim();
@@ -148,38 +147,32 @@ export class BackendApiService {
       params = params.set('deviceId', deviceId);
     }
 
-    try {
-      return await firstValueFrom(
+    return this.executeWithDirectFallback<Pc2OverviewDto>((baseUrl) =>
+      firstValueFrom(
         this.http.get<Pc2OverviewDto>(`${baseUrl}/api/pc2/overview`, {
           headers,
           params,
         }),
-      );
-    } catch (err) {
-      throw this.normalizeError(err);
-    }
+      ),
+    );
   }
 
   async setPc2ScreenLease(active: boolean, leaseSeconds = 45): Promise<Pc2ScreenStatusDto> {
-    const baseUrl = this.requireBackendUrl();
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    try {
-      return await firstValueFrom(
+    return this.executeWithDirectFallback<Pc2ScreenStatusDto>((baseUrl) =>
+      firstValueFrom(
         this.http.post<Pc2ScreenStatusDto>(
           `${baseUrl}/api/pc2/screen/lease`,
           { device_id: deviceId, active, lease_seconds: leaseSeconds },
           { headers },
         ),
-      );
-    } catch (err) {
-      throw this.normalizeError(err);
-    }
+      ),
+    );
   }
 
   async getPc2ScreenFrame(): Promise<Pc2ScreenFrameResponseDto> {
-    const baseUrl = this.requireBackendUrl();
     const headers = this.requireAuthHeaders();
     let params = new HttpParams();
     const deviceId = this.session.deviceId().trim();
@@ -187,34 +180,29 @@ export class BackendApiService {
       params = params.set('deviceId', deviceId);
     }
 
-    try {
-      return await firstValueFrom(
+    return this.executeWithDirectFallback<Pc2ScreenFrameResponseDto>((baseUrl) =>
+      firstValueFrom(
         this.http.get<Pc2ScreenFrameResponseDto>(`${baseUrl}/api/pc2/screen/frame`, {
           headers,
           params,
         }),
-      );
-    } catch (err) {
-      throw this.normalizeError(err);
-    }
+      ),
+    );
   }
 
   async sendPc2Chat(message: string, waitSeconds = 20): Promise<RemoteCommandRecordDto> {
-    const baseUrl = this.requireBackendUrl();
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    try {
-      return await firstValueFrom(
+    return this.executeWithDirectFallback<RemoteCommandRecordDto>((baseUrl) =>
+      firstValueFrom(
         this.http.post<RemoteCommandRecordDto>(
           `${baseUrl}/api/pc2/chat`,
           { device_id: deviceId, message, wait_seconds: waitSeconds },
           { headers },
         ),
-      );
-    } catch (err) {
-      throw this.normalizeError(err);
-    }
+      ),
+    );
   }
 
   async sendPc2Command(
@@ -223,12 +211,11 @@ export class BackendApiService {
     dashboardConfirmed = false,
     waitSeconds = 15,
   ): Promise<RemoteCommandRecordDto> {
-    const baseUrl = this.requireBackendUrl();
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    try {
-      return await firstValueFrom(
+    return this.executeWithDirectFallback<RemoteCommandRecordDto>((baseUrl) =>
+      firstValueFrom(
         this.http.post<RemoteCommandRecordDto>(
           `${baseUrl}/api/pc2/commands`,
           {
@@ -240,25 +227,53 @@ export class BackendApiService {
           },
           { headers },
         ),
-      );
-    } catch (err) {
-      throw this.normalizeError(err);
-    }
+      ),
+    );
   }
 
   async engagePc2KillSwitch(reason = 'Stop emergenza dalla Dashboard PC2'): Promise<Pc2KillSwitchResponseDto> {
-    const baseUrl = this.requireBackendUrl();
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    try {
-      return await firstValueFrom(
+    return this.executeWithDirectFallback<Pc2KillSwitchResponseDto>((baseUrl) =>
+      firstValueFrom(
         this.http.post<Pc2KillSwitchResponseDto>(
           `${baseUrl}/api/pc2/killswitch`,
           { device_id: deviceId, reason },
           { headers },
         ),
-      );
+      ),
+    );
+  }
+
+  /**
+   * Tries the optional private Tailscale direct URL first when configured.
+   * On network/CORS/timeout failure (status === 0), transparently falls back to the Render cloud URL.
+   * Auth/policy/validation errors (4xx/5xx) are NOT swallowed and propagate immediately.
+   */
+  private async executeWithDirectFallback<T>(call: (baseUrl: string) => Promise<T>): Promise<T> {
+    const directUrl = this.session.directBackendUrl().trim();
+    const cloudUrl = this.session.backendUrl().trim();
+
+    if (directUrl && this.session.isValidHttpUrl(directUrl)) {
+      try {
+        const result = await call(directUrl);
+        this.session.setActiveRoute('direct');
+        return result;
+      } catch (err) {
+        const isNetworkFailure = !(err instanceof HttpErrorResponse) || err.status === 0;
+        if (!isNetworkFailure || !cloudUrl || !this.session.isValidHttpUrl(cloudUrl)) {
+          throw this.normalizeError(err);
+        }
+        // Transparent fallback to Render cloud backend.
+      }
+    }
+
+    const baseUrl = this.requireBackendUrl();
+    try {
+      const result = await call(baseUrl);
+      this.session.setActiveRoute('cloud');
+      return result;
     } catch (err) {
       throw this.normalizeError(err);
     }
