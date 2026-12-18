@@ -242,6 +242,8 @@ export class SessionConfigService {
   setRoutePreference(preference: DashboardRoutePreference): void {
     this.routePreference.set(preference);
     this.routeFallbackUsed.set(false);
+    this.directRouteError.set('');
+    this.activeRoute.set('none');
     if (this.persistInSessionStorage()) {
       this.writeSessionValue(SESSION_KEY_ROUTE_PREFERENCE, preference);
     }

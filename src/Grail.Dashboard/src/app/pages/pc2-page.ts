@@ -948,7 +948,11 @@ export class Pc2Page implements OnDestroy {
   readonly screenBadgeLabel = computed(() => {
     if (this.screenKillSwitchActive() || this.killSwitchTriggered()) return 'Stop emergenza';
     if (this.screenPrivacyPaused()) return 'Oscurato per privacy';
-    if (this.screenWatching() && this.screenImageUrl()) return 'In diretta (cifrato)';
+    if (this.screenWatching() && this.screenImageUrl()) {
+      return this.session.activeRoute() === 'direct'
+        ? 'In diretta (Tailscale)'
+        : 'In diretta (cifrato)';
+    }
     if (this.screenWatching()) return 'In attesa dal PC';
     return 'Spento';
   });
@@ -1010,12 +1014,10 @@ export class Pc2Page implements OnDestroy {
       this.lastDecryptedSeq = -1;
       await this.pollScreenFrameOnce();
 
-      this.stopLocalScreenTimers(false);
-      this.screenPollTimer = setInterval(() => {
-        if (this.screenWatching() && this.session.isConfigured()) {
-          void this.pollScreenFrameOnce();
-        }
-      }, 2500);
+      this.armScreenPollTimer();
+      if (this.screenLeaseTimer !== null) {
+        clearInterval(this.screenLeaseTimer);
+      }
       this.screenLeaseTimer = setInterval(() => {
         if (this.screenWatching() && this.session.isConfigured()) {
           void this.api.setPc2ScreenLease(true, 45).catch(() => {});
@@ -1088,6 +1090,9 @@ export class Pc2Page implements OnDestroy {
       const nextUrl = URL.createObjectURL(blob);
       this.replaceScreenImageUrl(nextUrl);
       this.lastDecryptedSeq = res.frame.frame_seq;
+      // Strada cambiata a proiezione avviata (es. fallback o diretto tornato):
+      // riarma il timer con l'intervallo della strada reale.
+      this.armScreenPollTimer();
       this.screenWindowTitle.set(res.frame.active_window_title);
       this.screenLastUpdatedUtc.set(res.frame.captured_utc);
       this.screenError.set(null);
@@ -1207,6 +1212,11 @@ export class Pc2Page implements OnDestroy {
   setRoutePreference(preference: 'tailscale' | 'cloud'): void {
     this.session.setRoutePreference(preference);
     void this.refreshOverview();
+    // A proiezione avviata la lease vive sulla vecchia strada: senza riavvio
+    // i fotogrammi restano cifrati via Render anche scegliendo Tailscale.
+    if (this.screenWatching()) {
+      void this.startScreenProjection();
+    }
   }
 
   routeStatusLabel(): string {
@@ -1412,6 +1422,23 @@ export class Pc2Page implements OnDestroy {
     this.screenImageUrl.set(null);
     this.screenWindowTitle.set(null);
     this.lastDecryptedSeq = -1;
+  }
+
+  /** Intervallo fotogrammi per strada: diretto Tailscale veloce, cloud lento. */
+  screenPollIntervalMs(): number {
+    return this.session.activeRoute() === 'direct' ? 700 : 2500;
+  }
+
+  private armScreenPollTimer(): void {
+    if (this.screenPollTimer !== null) {
+      clearInterval(this.screenPollTimer);
+      this.screenPollTimer = null;
+    }
+    this.screenPollTimer = setInterval(() => {
+      if (this.screenWatching() && this.session.isConfigured()) {
+        void this.pollScreenFrameOnce();
+      }
+    }, this.screenPollIntervalMs());
   }
 
   private stopLocalScreenTimers(clearImage: boolean): void {
