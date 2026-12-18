@@ -345,3 +345,17 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 6. Se Lorenzo conferma: aggiornare guida, test dashboard/backend/app, criteri live da telefono con cuffiette; se non conferma, task resta fermo in `todo`.
 
 **Criteri di accettazione (solo dopo conferma esplicita di Lorenzo):** da dashboard su telefono con cuffiette, microfono verde avvia Gemini Live senza configurazioni ripetute, conversazione audio fluida, comandi Grail eseguiti con stessa policy, microfono rosso chiude subito la sessione, chiave Gemini mai esposta nel browser.
+
+### Task 66 — Email non funzionano e configurazione calendario poco chiara
+- [ ] 66. `todo`
+
+**Segnalazione:** le email non funzionano: in Grail, con server IMAP Gmail `imap.gmail.com`, porta 993 e indirizzo email inserito, **Prova email** restituisce «Email IMAP non raggiungibile o accesso rifiutato (AuthenticationException). Controlla server, utente e password app». Anche il calendario non è chiaro da configurare: il campo **Indirizzo privato ICS** è presente, ma l'utente non sa dove prendere l'indirizzo né se è già salvato.
+
+**Interventi:**
+1. **Guida passo passo Gmail/password app dentro Grail:** spiegare in parole normali, accanto ai campi email, che per Gmail non va la password normale dell'account ma una **password app** Google; passi brevi per crearla (account Google, sicurezza, verifica in due passaggi attiva, password per le app), dove incollarla in Grail, pulsante/link per aprire la pagina Google giusta e nota che la password app va inserita solo dentro Grail, mai in chat.
+2. **Errori email chiari e separati:** distinguere password app mancante/sbagliata, verifica in due passaggi o password app non attiva, IMAP non abilitato, server/porta sbagliati, rete non raggiungibile e accesso rifiutato da Google; vietato il solo generico `AuthenticationException` senza rimedio. Se la password app risulta già salvata, dichiararlo senza mostrarla e permettere di sostituirla o rimuoverla.
+3. **Guida passo passo Google Calendar ICS dentro Grail:** spiegare dove trovare l'**indirizzo segreto in formato iCal** (Google Calendar, impostazioni del calendario scelto, integra calendario, indirizzo segreto iCal), differenza tra indirizzo pubblico e segreto, pulsante/link per aprire Google Calendar, avviso a non condividere l'indirizzo segreto e stato chiaro se un indirizzo ICS è già salvato senza mostrarlo.
+4. **Verifica guidata separata:** **Prova email** e **Prova calendario** devono dare esiti separati e comprensibili: email ok con numero messaggi/non lette o errore col passo mancante; calendario ok con prossimi eventi o errore col passo mancante. Salvataggio segreti cifrati sul PC e rimozione segreti restano come già previsto, senza mai chiedere password app o indirizzo ICS in chat, URL o log.
+5. Aggiornare guida, primo avvio/impostazioni collegate e test su messaggi di errore email/calendario e stato segreti salvati, senza usare credenziali reali nei test.
+
+**Criteri di accettazione:** utente normale configura Gmail con password app e Google Calendar con indirizzo segreto iCal seguendo solo le indicazioni in Grail; **Prova email** e **Prova calendario** riescono oppure dichiarano il motivo vero e il passo da correggere, senza errori generici e senza esporre segreti.
