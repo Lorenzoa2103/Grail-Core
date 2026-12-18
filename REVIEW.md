@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Muse. Una voce per revisione, la più recente in alto.
 
+## Revisione task 51 — Build finale exe Docker (2026-12-18)
+- Va bene: Dockerfile e script build exe single-file, guida Docker, README open source, primo avvio guidato, checklist prove 19 e 20. Lorenzo ha lanciato la build e conferma exe terminato e funzionante, prova 19 passata; PR #61 mergiata da Lorenzo.
+- Da correggere: niente di bloccante. Resta prova exe su PC pulito o VM, prova 20, prima del rilascio pubblico.
+- Prossimo task consigliato: prova PC pulito, poi rilascio open source con release GitHub.
+- Verdetto: approvato.
+
 ## Revisione task 59 — Collaudo completo Windows (2026-12-18)
 - Va bene: build Release 0 warning e 0 errori, 353/353 test .NET, 27/27 test dashboard e build Angular 0 warning riportati; fix minimali motivati, verifiche Task 53-58, nome generico Muse e riuso librerie confermati.
 - Da correggere: niente di bloccante. Resta prova live exe Docker e PC pulito nella build finale.
