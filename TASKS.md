@@ -179,11 +179,12 @@ Interventi: selezioni troncate in basso corrette ovunque, tema app e manutenzion
 File probabili: WindowsSectionView, MaintenanceService, DependenciesControl, RemoteAccessControl, cartelle autorizzate, Observer settings.
 
 ### Task 56 — Backup GitHub, AGY e nomi generici
-- [ ] 56. `review` — Backup GitHub, AGY e nomi generici (branch `task/56-backup-agy-nomi`).
+- [x] 56. `done` — Backup GitHub, AGY e nomi generici (branch `task/56-backup-agy-nomi`).
 Interventi: tasto indietro aprendo scheda Report da Strumenti/Backup GitHub; verifica/ripristina ultimo report spiegato chiaro, cosa scrive su disco e cosa ripristina, frase segreta di recupero inserita una volta e non richiesta di nuovo dopo salvataggio configurazione, sfondo grigio e hold-to-confirm 1 secondo; troncamento grafico domanda analisi AGY corretto come sezione Windows; sostituire ogni riferimento personale all'assistente con Muse generico in app, dashboard, guida, TASKS, DECISIONS, HANDOFF e toolchain.
 File probabili: GitHubSyncSectionView, ReportSectionView, AgySectionView, documenti repo.
 
 ### Task 57 — Voce, occhi widget e browser co-pilota
+- [ ] 57. `review` — Voce, occhi widget e browser co-pilota (branch `task/57-voce-occhi-browser`).
 Interventi: DSN Sentry spiegato in impostazioni, cos'è, dove prenderlo, come inserirlo, gratuito e opzionale; widget chat come finestra nascosta per occhi co-pilota, "cosa sto guardando" risponde col contesto dell'altra app senza dover cliccare via rapidamente; voce Grail moderna e recente, valutare e riusare modelli gratuiti recenti invece di voce robotica, dichiarazione onesta se serve download; browser co-pilota Playwright senza autorizzazione bloccante d'ora in poi, strumenti sempre riconosciuti se Playwright presente, nessun limite agentico di secondi quando si opera sul browser, compilazione form Chrome funzionante end-to-end.
 File probabili: DependenciesControl Sentry, CopilotEyesCoordinator, FloatingWidgetWindow, VoiceReadyCoordinator e TTS, BrowserCopilotService, AgentRunState timeout.
 

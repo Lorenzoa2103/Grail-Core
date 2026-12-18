@@ -358,6 +358,19 @@ public partial class DependenciesControl : UserControl
         LoadSentryUi();
     }
 
+    private void OpenSentry_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://sentry.io/signup/") { UseShellExecute = true });
+            SetBanner("Sentry aperto nel browser: crea il progetto .NET gratuito, copia il DSN e incollalo qui.");
+        }
+        catch
+        {
+            SetBanner("Non riesco ad aprire il browser: vai su sentry.io, crea un progetto .NET gratuito e copia il DSN.");
+        }
+    }
+
     private void SaveSentryDsn_Click(object sender, RoutedEventArgs e)
     {
         string raw = SentryDsnBox.Text.Trim();

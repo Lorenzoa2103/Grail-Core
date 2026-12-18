@@ -106,7 +106,7 @@
             <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
                     <TextBlock Text="Sentry — Segnalazione crash anonima (opzionale)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <TextBlock Text="Spento di default. Se lo attivi e inserisci un DSN HTTPS (o la variabile d'ambiente GRAIL_SENTRY_DSN), Grail invia solo gli errori tecnici dell'app tramite l'SDK ufficiale Sentry senza dati personali (SendDefaultPii = false, nessun nome PC, IP, utente, file o chiave API). Vale subito."
+                    <TextBlock Text="Cos'è il DSN? È l'indirizzo del tuo progetto Sentry: dice a Grail dove mandare le segnalazioni di crash. È gratuito e opzionale, spento di default. Come prenderlo: 1) apri sentry.io e crea un account gratuito; 2) crea un progetto di tipo .NET; 3) Sentry ti mostra il DSN, una riga che inizia con https://; 4) incollalo qui sotto, premi Salva DSN e accendi l'interruttore. Grail invia solo errori tecnici dell'app, senza dati personali, nome PC, IP, utente, file o chiavi API. Vale subito."
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
                     <controls:SquashToggleSwitch x:Name="SentryEnabledToggle" Content="Invia segnalazioni crash anonime a Sentry"
                                                  Margin="0,0,0,8" Checked="SentryToggle_Changed" Unchecked="SentryToggle_Changed" />
@@ -118,7 +118,7 @@
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="SentryDsnBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                  ToolTip="Opzionale: incolla il DSN HTTPS del tuo progetto Sentry gratuito." />
-                        <ui:Button Grid.Column="2" Content="Salva DSN" Appearance="Secondary" Padding="12,6" Click="SaveSentryDsn_Click" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"><ui:Button Content="Apri Sentry gratuito" Appearance="Secondary" Padding="12,6" Margin="0,0,8,0" Click="OpenSentry_Click" /><ui:Button Content="Salva DSN" Appearance="Secondary" Padding="12,6" Click="SaveSentryDsn_Click" /></StackPanel>
                     </Grid>
                     <TextBlock x:Name="SentryStatusText" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>

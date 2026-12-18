@@ -1087,3 +1087,11 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Frase segreta salvata una volta**: dopo aver inserito la frase segreta di recupero e premuto **Salva configurazione**, resta protetta su questo PC e la verifica la usa da sola, senza chiedertela di nuovo. Scrivila nel campo dedicato solo se il report è stato cifrato con una **frase precedente** o se sei su un **altro PC**; in quel caso Grail te lo dice con un messaggio chiaro.
 - **AGY senza troncamenti**: la tendina **Tipo di richiesta** mostra per intero **Domanda / analisi (solo lettura, plan)** e **Codice (scrivi o modifica, accept-edits)**, con altezza e spaziatura corrette anche a finestra stretta.
 - **Nome generico Muse ovunque**: app, dashboard, guida e documenti della toolchain parlano di **Muse** in modo generico, perché la build finale è pensata per un utente il cui Muse è il suo. Resta solo un identificativo interno invisibile della checklist di collaudo, mantenuto per non perdere lo stato già salvato.
+
+
+## Voce moderna, occhi dal widget e browser senza blocchi (Task 57)
+
+- **Sentry DSN**: in Dipendenze trovi spiegato cos'è, il pulsante per aprire Sentry gratuito e i passi per creare il progetto .NET e incollare il DSN. È opzionale e gratuito.
+- **Occhi dal widget**: apri la mini-chat sopra Chrome o un'altra app e chiedi «cosa sto guardando?»: Grail guarda l'app sotto il widget, senza dover cliccare via in fretta. Pausa privacy automatica sui campi sensibili.
+- **Voce Piper**: per la voce moderna scarica Piper e una voce italiana `.onnx` in `%LOCALAPPDATA%\Grail\piper` (oppure `runtime\piper` accanto all'exe). Senza Piper, Grail usa la voce Windows integrata.
+- **Browser co-pilota**: «compila questa pagina» compila subito i campi sicuri con Playwright, senza autorizzazione bloccante e senza limite di secondi. Non invia mai il modulo: invia, paga, elimina e download chiedono ancora conferma. Password, carte, codici e CAPTCHA restano bloccati.

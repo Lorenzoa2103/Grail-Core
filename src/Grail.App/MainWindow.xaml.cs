@@ -566,7 +566,7 @@ public partial class MainWindow : FluentWindow
             new WindowsMicrophoneInput(),
             wakeEngine,
             new WindowsSapiTranscriber(),
-            new WindowsSapiTextToSpeech(),
+            new CompositeTextToSpeech(new PiperTextToSpeech(), new WindowsSapiTextToSpeech()),
             killSwitch,
             commandExecutor: (transcript, ct) => Dispatcher.InvokeAsync(() => ChatView.SendVoiceCommandAsync(transcript, ct)).Task.Unwrap(),
             sharedKillSwitch: _sharedKillSwitch,

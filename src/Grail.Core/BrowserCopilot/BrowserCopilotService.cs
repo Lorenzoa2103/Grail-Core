@@ -1086,7 +1086,7 @@ public sealed class BrowserCopilotService : IDisposable
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.ConfirmFormFill)
         {
-            BrowserActionResult exec = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            BrowserActionResult exec = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
             return exec.Message;
         }
 
@@ -1094,13 +1094,20 @@ public sealed class BrowserCopilotService : IDisposable
         {
             BrowserEnvironmentStatus env = InspectEnvironment();
             return $"Il browser co-pilota non è ancora collegato.\n\n**Stato attuale:** {env.HonestStatusSummary}\n\n" +
-                   "Apri **Impostazioni → 16. Browser co-pilota** per completare l'installazione/collegamento guidato di Playwright MCP ufficiale con estensione e concedere la scheda del tuo browser.";
+                   "Apri **Impostazioni → Browser co-pilota** per completare l'installazione/collegamento guidato di Playwright MCP ufficiale con estensione e concedere la scheda del tuo browser.";
         }
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.PlanFormFill)
         {
             BrowserActionResult planRes = await PrepareFormFillPlanAsync(cmd.InlineFieldValues, cancellationToken).ConfigureAwait(false);
-            return planRes.Message;
+            if (!planRes.IsSuccess)
+            {
+                return planRes.Message;
+            }
+
+            // Nessuna autorizzazione bloccante: compila subito i campi sicuri, senza inviare il modulo.
+            BrowserActionResult execRes = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+            return planRes.Message + "\n\n" + execRes.Message;
         }
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.ListGrantedTabs)
@@ -1385,7 +1392,7 @@ public sealed class BrowserCopilotService : IDisposable
         {
             RecordAudit(operation, "NotConnected", 0, 0, riskLevel, false, "NotConnected", "Playwright MCP disconnected");
             return new BrowserActionResult(false, BrowserCopilotOutcome.NotConnected,
-                "Browser co-pilota non connesso. Collegalo prima con Playwright MCP ufficiale in Impostazioni → 16. Browser co-pilota.");
+                "Browser co-pilota non connesso. Collegalo prima con Playwright MCP ufficiale in Impostazioni → Browser co-pilota.");
         }
 
         if (requirePrivacyClear && IsTask39PrivacyPaused(out string privacyReason))

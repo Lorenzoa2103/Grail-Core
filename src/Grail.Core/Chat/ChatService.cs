@@ -898,6 +898,7 @@ public sealed class ChatService(
         BrainSettings brainSettings = GetBrainSettings();
         AgentSettings agentSettings = GetAgentSettings();
         int maxSteps = Math.Clamp(options?.MaxStepsOverride ?? agentSettings.MaxSteps, AgentDefaults.MinMaxSteps, AgentDefaults.MaxMaxSteps);
+        bool isBrowserWork = (classification.Categories & ChatToolCategory.Web) != 0;
         TimeSpan totalTimeout = options?.TotalTimeoutOverride is { TotalMilliseconds: > 0 } customTimeout
             ? customTimeout
             : agentSettings.TotalTimeout;
@@ -932,7 +933,8 @@ public sealed class ChatService(
         };
 
         using var userCancelCts = new CancellationTokenSource();
-        using var timeoutCts = new CancellationTokenSource(totalTimeout);
+        // Nessun limite agentico di secondi sul browser: stop utente e kill switch restano attivi.
+        using var timeoutCts = isBrowserWork ? new CancellationTokenSource() : new CancellationTokenSource(totalTimeout);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             _policyEngine.KillSwitch.Token,

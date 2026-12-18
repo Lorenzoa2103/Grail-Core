@@ -719,7 +719,7 @@ public static partial class ChatIntentRouter
     private static partial Regex UiAutomationRegex();
 
     [GeneratedRegex(
-        @"\b(cerca\s+su\s+(internet|web|google)|ricerca\s+web|online|sito\s+web|apri\s+(il\s+)?(link|sito|url|browser)|leggi\s+(la\s+)?pagina|web_search|web_fetch|open_url)\b|https?://[^\s]+",
+        @"\b(cerca\s+su\s+(internet|web|google)|ricerca\s+web|online|sito\s+web|apri\s+(il\s+)?(link|sito|url|browser)|leggi\s+(la\s+)?pagina|compila\w*|modulo|form|chrome|playwright|browser|scheda|web_search|web_fetch|open_url|browser_read_page|browser_plan_form_fill|browser_execute_form_fill|browser_navigate|browser_click|browser_tabs)\b|https?://[^\s]+",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WebRegex();
 
