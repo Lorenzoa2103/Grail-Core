@@ -53,6 +53,7 @@ public sealed class CompositeWakeWordEngine : IWakeWordEngine
     }
 
     public void Reset() => _active.Reset();
+    public void StopWorker() => _active.StopWorker();
 
     public void Dispose()
     {

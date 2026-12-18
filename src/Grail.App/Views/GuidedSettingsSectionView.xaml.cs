@@ -43,6 +43,9 @@ public partial class GuidedSettingsSectionView : UserControl
     private MemoryService? _memoryService;
     private readonly EmailCalendarConfigStore _integrationsStore = new();
     private bool _loadingIntegrations;
+    private bool _suppressImmediateSave;
+    private OllamaService? _ollamaService;
+    private FirstRunConfigStore? _firstRunStore;
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -54,6 +57,7 @@ public partial class GuidedSettingsSectionView : UserControl
     public event EventHandler? SettingsChanged;
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
     public event EventHandler<string>? OpenMainSectionRequested;
+    public event EventHandler? OpenOnboardingRequested;
 
     public GuidedSettingsSectionView()
     {
@@ -87,7 +91,9 @@ public partial class GuidedSettingsSectionView : UserControl
         Grail.Core.DelegatedWorker.DelegatedWorkerService? delegatedWorkerService = null,
         Grail.Core.Integrations.RustDeskService? rustDeskService = null,
         Grail.Core.Integrations.TailscaleService? tailscaleService = null,
-        Grail.Core.Integrations.TailscaleRouteCoordinator? routeCoordinator = null)
+        Grail.Core.Integrations.TailscaleRouteCoordinator? routeCoordinator = null,
+        OllamaService? ollamaService = null,
+        FirstRunConfigStore? firstRunStore = null)
     {
         _keyStore = keyStore;
         _groqKeyStore = groqKeyStore;
@@ -103,6 +109,8 @@ public partial class GuidedSettingsSectionView : UserControl
         _presenceStore = presenceStore;
         _brainConfigStore = brainConfigStore;
         _memoryService = memoryService;
+        _ollamaService = ollamaService;
+        _firstRunStore = firstRunStore ?? new FirstRunConfigStore();
         if (_observerService is not null)
         {
             _observerService.CheckCompleted += (_, result) =>
@@ -118,6 +126,17 @@ public partial class GuidedSettingsSectionView : UserControl
         BrowserCopilotPanel.Initialize(browserCopilotService);
         DelegatedWorkerPanel.Initialize(delegatedWorkerService);
         RemoteAccessPanel.Initialize(rustDeskService, tailscaleService, routeCoordinator);
+        if (browserCopilotService is not null && _ollamaService is not null && delegatedWorkerService is not null && rustDeskService is not null && tailscaleService is not null)
+        {
+            DependenciesPanel.Initialize(browserCopilotService, _ollamaService, delegatedWorkerService, rustDeskService, tailscaleService);
+            DependenciesPanel.OpenOnboardingRequested += (_, _) => OpenOnboardingRequested?.Invoke(this, EventArgs.Empty);
+            DependenciesPanel.DependencyChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        bool showAdv = _firstRunStore.Load().AdvancedSettingsVisible;
+        _suppressImmediateSave = true;
+        ShowAdvancedSettingsToggle.IsChecked = showAdv;
+        _suppressImmediateSave = false;
+        ApplyAdvancedTabsVisibility(showAdv);
         VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         CopilotEyesPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         BrowserCopilotPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -159,8 +178,13 @@ public partial class GuidedSettingsSectionView : UserControl
             "browser" or "playwright" => BrowserCopilotTab,
             "worker" or "n8n" or "zapier" or "automation" or "automazioni" or "operaio" => DelegatedWorkerTab,
             "remote" or "rustdesk" or "tailscale" or "remoto" or "desktop" => RemoteAccessTab,
+            "deps" or "dependencies" or "dipendenze" or "sentry" or "ollama" => DependenciesTab,
             _ => GeminiTab
         };
+        if (WizardTabs.SelectedItem is TabItem selected && selected.Visibility != Visibility.Visible)
+        {
+            selected.Visibility = Visibility.Visible;
+        }
     }
 
     public void PrefillBackendUrlIfEmpty(string backendUrl)
@@ -186,6 +210,19 @@ public partial class GuidedSettingsSectionView : UserControl
         BrowserCopilotPanel.UpdateSnapshot(snapshot);
 
     public void RefreshAllFields(bool prefillDetectedValues = false)
+    {
+        _suppressImmediateSave = true;
+        try
+        {
+            RefreshAllFieldsCore(prefillDetectedValues);
+        }
+        finally
+        {
+            _suppressImmediateSave = false;
+        }
+    }
+
+    private void RefreshAllFieldsCore(bool prefillDetectedValues)
     {
         SafeAutonomyPanel.RefreshUi();
         VoiceReadyPanel.RefreshUi();
@@ -265,6 +302,7 @@ public partial class GuidedSettingsSectionView : UserControl
         RefreshObserverInfo();
         RefreshPresenceInfo();
         RefreshBrainAndMemoryInfo();
+        RefreshTokenUsageDisplay();
     }
 
     // --- 1A) Groq API ---
@@ -1644,6 +1682,134 @@ public partial class GuidedSettingsSectionView : UserControl
         };
         _integrationsStore.Save(updated);
         IntegrationsFeedbackText.Text = "Preferenze salvate (solo predisposizione: nessuna credenziale raccolta).";
+    }
+
+    private void ShowAdvancedSettingsToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        bool visible = ShowAdvancedSettingsToggle.IsChecked == true;
+        ApplyAdvancedTabsVisibility(visible);
+        if (_firstRunStore is not null)
+        {
+            FirstRunState cur = _firstRunStore.Load();
+            _firstRunStore.Save(cur with { AdvancedSettingsVisible = visible });
+        }
+    }
+
+    private void ApplyAdvancedTabsVisibility(bool showAdvanced)
+    {
+        Visibility v = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
+        TabItem[] advanced = [AgyTab, AgentLinkTab, WolTab, ObserverTab, IntegrationsTab, SkillsMcpTab, PerceptionTab, AutonomyTab, DelegatedWorkerTab];
+        foreach (TabItem tab in advanced)
+        {
+            tab.Visibility = v;
+        }
+        if (!showAdvanced && WizardTabs.SelectedItem is TabItem cur && cur.Visibility != Visibility.Visible)
+        {
+            WizardTabs.SelectedItem = GeminiTab;
+        }
+    }
+
+    private void RefreshTokenUsage_Click(object sender, RoutedEventArgs e) => RefreshTokenUsageDisplay();
+
+    private void RefreshTokenUsageDisplay()
+    {
+        if (_chatService is null) return;
+        var rows = _chatService.GetTokenUsageByProvider();
+        if (rows.Count == 0)
+        {
+            TokenUsageSummaryText.Text = "Nessun utilizzo registrato finora.";
+            return;
+        }
+
+        var lines = rows.Select(r =>
+            $"• {r.Provider}: oggi ~{r.TodayTotalTokens:N0} token ({r.TodayCalls} risp.) · totale ~{r.AllTimeTotalTokens:N0} token ({r.TotalCalls} risp., in {r.TotalInputTokens:N0} / out {r.TotalOutputTokens:N0})");
+        TokenUsageSummaryText.Text = string.Join(Environment.NewLine, lines);
+    }
+
+    private async void OllamaDownloadAdd_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ollamaService is null) return;
+        OllamaDownloadAddButton.IsEnabled = false;
+        try
+        {
+            string? preferred = CustomModelBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(preferred) || !CustomBaseUrlBox.Text.Contains("11434", StringComparison.OrdinalIgnoreCase))
+            {
+                preferred = null;
+            }
+            var progress = new Progress<string>(msg => Dispatcher.Invoke(() => CustomProviderFeedbackText.Text = msg));
+            OllamaOperationResult res = await _ollamaService.DownloadAndAddAsync(preferred, progress);
+            CustomProviderFeedbackText.Text = res.Message;
+            if (res.IsSuccess)
+            {
+                RefreshAllFields();
+                SettingsChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        finally
+        {
+            OllamaDownloadAddButton.IsEnabled = true;
+        }
+    }
+
+    private void ImmediateBrainToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave || _brainConfigStore is null) return;
+        BrainSettings cur = _brainConfigStore.LoadSettings();
+        _brainConfigStore.SaveSettings(cur with
+        {
+            EmergencyQuotaMode = EmergencyQuotaToggle.IsChecked == true,
+            AllowCustomInAutoCascade = CustomInCascadeToggle.IsChecked == true
+        });
+        BrainSelectionFeedbackText.Text = "Impostazione applicata subito.";
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ImmediateCustomToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave || _brainConfigStore is null) return;
+        BrainSettings cur = _brainConfigStore.LoadSettings();
+        CustomProviderSettings cp = cur.CustomProvider ?? new CustomProviderSettings();
+        _brainConfigStore.SaveSettings(cur with { CustomProvider = cp with { Enabled = CustomEnabledToggle.IsChecked == true } });
+        CustomProviderFeedbackText.Text = CustomEnabledToggle.IsChecked == true ? "Provider personalizzato attivato." : "Provider personalizzato disattivato.";
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ImmediateGitHubToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        SaveGitHubConfig_Click(sender, e);
+    }
+
+    private void ImmediateAgyToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        SaveAgyConfig_Click(sender, e);
+    }
+
+    private void ImmediateAgentLinkToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        SaveAgentLinkConfig_Click(sender, e);
+    }
+
+    private void ImmediateObserverToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        SaveObserverSettings_Click(sender, e);
+    }
+
+    private void ImmediatePresenceToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        SavePresenceSettings_Click(sender, e);
+    }
+
+    private void ImmediateMemoryToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave) return;
+        SaveMemorySettings_Click(sender, e);
     }
 
     private sealed record MemoryFactViewItem(string Id, string Category, string Content, string HeaderLabel);

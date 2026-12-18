@@ -899,6 +899,7 @@ public sealed class VoiceReadyCoordinator : IAsyncDisposable
         _commandBuffer.SetLength(0);
         _commandHasSpeech = false;
         SafeStopAudio();
+        try { _wakeWordEngine.StopWorker(); } catch { }
     }
 
     private void DisposeSilenceTimerLocked()

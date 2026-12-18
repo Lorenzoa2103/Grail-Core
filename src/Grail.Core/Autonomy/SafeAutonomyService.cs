@@ -542,7 +542,8 @@ public sealed partial class SafeAutonomyService(
         string title,
         string instruction,
         string? requestedToolName = null,
-        string? targetPath = null)
+        string? targetPath = null,
+        DateTimeOffset? scheduledForUtc = null)
     {
         string cleanTitle = (title ?? string.Empty).Trim();
         string cleanInstruction = (instruction ?? string.Empty).Trim();
@@ -594,7 +595,8 @@ public sealed partial class SafeAutonomyService(
             UpdatedUtc: now,
             Status: forbidden ? AwayTaskStatus.Blocked : AwayTaskStatus.Pending,
             ResultSummary: forbidden ? "Bloccata prima dell'esecuzione." : null,
-            BlockReason: forbiddenReason);
+            BlockReason: forbiddenReason,
+            ScheduledForUtc: scheduledForUtc);
 
         tasks.Add(item);
         _store.SaveAwayQueue(state, tasks);
@@ -917,6 +919,14 @@ public sealed partial class SafeAutonomyService(
                 Applied: true,
                 UserReply: FormatDiagnosticsForChat(report),
                 BadgeLabel: "Grail · Diagnosi");
+        }
+
+        // 3b) Implicit scheduled / away-queue requests from chat or voice
+        //     (e.g. "Hey Grail, tra un'ora controlla lo stato del PC", "quando non ci sono fai...").
+        ConversationalConfigResult? implicitAway = TryHandleImplicitAwaySchedule(raw);
+        if (implicitAway is not null)
+        {
+            return implicitAway;
         }
 
         // 4) Match state-changing conversational config intents (always preview + confirm!).
@@ -1722,6 +1732,112 @@ public sealed partial class SafeAutonomyService(
 
     [GeneratedRegex(@"^(?:per\s+(?<amount>\d+)\s*(?<unit>minuti|minuto|min|ore|ora|h)\s+(?:puoi\s+)?(?:modificare|scrivere\s+(?:in|su))\s+(?<folder>.+)|(?:concedi\s+)?permesso\s+(?:di\s+)?(?<amount>\d+)\s*(?<unit>minuti|minuto|min|ore|ora|h)\s+(?:su|in)\s+(?<folder>.+))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GrantLeaseRegex();
+
+    private ConversationalConfigResult? TryHandleImplicitAwaySchedule(string raw)
+    {
+        if (IsKillSwitchEngaged())
+        {
+            return null;
+        }
+
+        string cleaned = LeadingWakePrefixRegex().Replace(raw, string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            return null;
+        }
+
+        string? actionText = null;
+        DateTimeOffset? scheduledFor = null;
+        string? whenLabel = null;
+        DateTimeOffset now = UtcNow;
+
+        Match halfHour = ImplicitAwayHalfHourRegex().Match(cleaned);
+        Match oneHour = ImplicitAwayOneHourRegex().Match(cleaned);
+        Match rel = ImplicitAwayRelativeRegex().Match(cleaned);
+        Match whenAway = ImplicitAwayPhraseRegex().Match(cleaned);
+
+        if (halfHour.Success)
+        {
+            actionText = halfHour.Groups["action"].Value.Trim().TrimEnd('.', '!', '?');
+            scheduledFor = now.AddMinutes(30);
+            whenLabel = "tra 30 minuti";
+        }
+        else if (oneHour.Success)
+        {
+            actionText = oneHour.Groups["action"].Value.Trim().TrimEnd('.', '!', '?');
+            scheduledFor = now.AddHours(1);
+            whenLabel = "tra 1 ora";
+        }
+        else if (rel.Success && int.TryParse(rel.Groups["amount"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int amt) && amt > 0)
+        {
+            string unit = rel.Groups["unit"].Value.ToLowerInvariant();
+            int minutes = unit.StartsWith("or", StringComparison.Ordinal) || unit.StartsWith("h", StringComparison.Ordinal)
+                ? Math.Min(amt * 60, 24 * 60)
+                : Math.Min(amt, 24 * 60);
+            actionText = rel.Groups["action"].Value.Trim().TrimEnd('.', '!', '?');
+            scheduledFor = now.AddMinutes(minutes);
+            whenLabel = $"tra {FormatDuration(minutes)}";
+        }
+        else if (whenAway.Success)
+        {
+            actionText = whenAway.Groups["action"].Value.Trim().TrimEnd('.', '!', '?');
+            whenLabel = "in tua assenza";
+        }
+
+        if (string.IsNullOrWhiteSpace(actionText) || actionText.Length < 4)
+        {
+            return null;
+        }
+
+        // Ignore reminder phrases handled separately by PerceptionService.
+        if (actionText.StartsWith("ricordami", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        AwayTaskOperationResult result = EnqueueAwayTask(
+            title: actionText.Length <= 80 ? actionText : actionText[..80] + "…",
+            instruction: actionText,
+            scheduledForUtc: scheduledFor);
+
+        if (!result.IsSuccess)
+        {
+            return new ConversationalConfigResult(true, Applied: false, RefusedForSecret: ContainsSecret(actionText), UserReply: result.Message, BadgeLabel: "Grail · Coda");
+        }
+
+        if (result.Task?.Status == AwayTaskStatus.Blocked)
+        {
+            return new ConversationalConfigResult(
+                true,
+                Applied: false,
+                UserReply: $"Per sicurezza non posso eseguire «{actionText}» in automatico ({result.Task.BlockReason}). Invii, pagamenti ed eliminazioni richiedono sempre la tua conferma diretta.",
+                BadgeLabel: "Grail · Coda");
+        }
+
+        string timeHint = scheduledFor.HasValue
+            ? $" ({whenLabel}, alle {scheduledFor.Value.ToLocalTime():HH:mm})"
+            : $" ({whenLabel})";
+        return new ConversationalConfigResult(
+            true,
+            Applied: true,
+            UserReply: $"Fatto: ho messo in coda **«{actionText}»**{timeHint}. Se richiede azioni rischiose ti chiederò conferma; puoi vederla o annullarla in **Impostazioni → Autonomia sicura**.",
+            BadgeLabel: "Grail · Coda");
+    }
+
+    [GeneratedRegex(@"^(?:hey\s+grail|ehi\s+grail|ciao\s+grail|grail)[\s,:\-]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LeadingWakePrefixRegex();
+
+    [GeneratedRegex(@"^(?:tra|fra)\s+mezz['’]?ora[\s,]+(?<action>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ImplicitAwayHalfHourRegex();
+
+    [GeneratedRegex(@"^(?:tra|fra)\s+un['’]?ora[\s,]+(?<action>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ImplicitAwayOneHourRegex();
+
+    [GeneratedRegex(@"^(?:tra|fra)\s+(?<amount>\d{1,3})\s*(?<unit>minuti|minuto|min|ore|ora|h)[\s,]+(?<action>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ImplicitAwayRelativeRegex();
+
+    [GeneratedRegex(@"^(?:quando\s+non\s+ci\s+sono|mentre\s+sono\s+via|in\s+mia\s+assenza|appena\s+esco|pi[ùu]\s+tardi\s+quando\s+esco)[\s,]+(?<action>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ImplicitAwayPhraseRegex();
 
     [GeneratedRegex(@"\s+senza\s+chiedere(\s+conferma)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TrailingNoAskRegex();

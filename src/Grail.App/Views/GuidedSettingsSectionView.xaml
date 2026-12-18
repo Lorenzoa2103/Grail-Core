@@ -10,12 +10,21 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="Impostazioni guidate" FontSize="20" FontWeight="Bold"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Configura passo passo ogni funzione di Grail. I campi disponibili sul tuo PC vengono compilati automaticamente quando possibile."
-                       FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-        </StackPanel>
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <controls:SquashToggleSwitch x:Name="ShowAdvancedSettingsToggle"
+                                         DockPanel.Dock="Right"
+                                         Content="Mostra opzioni avanzate"
+                                         VerticalAlignment="Center"
+                                         ToolTip="Mostra o nasconde le schede tecniche (AGY, Muse, Osservatore, Skill/MCP, Percezione, Autonomia, n8n/Zapier). Nessuna funzione viene rimossa."
+                                         Checked="ShowAdvancedSettingsToggle_Changed"
+                                         Unchecked="ShowAdvancedSettingsToggle_Changed" />
+            <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="Impostazioni guidate" FontSize="20" FontWeight="Bold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Text="Ogni interruttore vale subito. I campi disponibili sul tuo PC vengono compilati automaticamente quando possibile."
+                           FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+        </DockPanel>
 
         <TabControl x:Name="WizardTabs" Grid.Row="1">
             <!-- 1) Modelli AI (Groq e Gemini) -->
@@ -61,7 +70,9 @@
                                 </Grid>
                                 <controls:SquashToggleSwitch x:Name="EmergencyQuotaToggle"
                                                              Content="Modalità emergenza quota (riduce contesto e tool sulle domande normali)"
-                                                             ToolTip="Normalmente spenta: Grail usa il contesto completo. Attivala solo per risparmiare al massimo i token." />
+                                                             ToolTip="Normalmente spenta: Grail usa il contesto completo. Attivala solo per risparmiare al massimo i token. Vale subito."
+                                                             Checked="ImmediateBrainToggle_Changed"
+                                                             Unchecked="ImmediateBrainToggle_Changed" />
                                 <TextBlock x:Name="BrainSelectionFeedbackText" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
@@ -222,8 +233,10 @@
                                 </WrapPanel>
 
                                 <WrapPanel Margin="0,0,0,8">
-                                    <controls:SquashToggleSwitch x:Name="CustomEnabledToggle" Content="Attiva provider personalizzato" Margin="0,0,16,0" />
-                                    <controls:SquashToggleSwitch x:Name="CustomInCascadeToggle" Content="Includi in coda alla cascata Auto" />
+                                    <controls:SquashToggleSwitch x:Name="CustomEnabledToggle" Content="Attiva provider personalizzato" Margin="0,0,16,0"
+                                                                 Checked="ImmediateCustomToggle_Changed" Unchecked="ImmediateCustomToggle_Changed" />
+                                    <controls:SquashToggleSwitch x:Name="CustomInCascadeToggle" Content="Includi in coda alla cascata Auto"
+                                                                 Checked="ImmediateBrainToggle_Changed" Unchecked="ImmediateBrainToggle_Changed" />
                                 </WrapPanel>
 
                                 <Grid Margin="0,0,0,8">
@@ -260,10 +273,37 @@
 
                                 <WrapPanel Margin="0,0,0,6">
                                     <ui:Button Content="Salva provider custom" Appearance="Primary" Padding="14,6" Margin="0,0,8,4" Click="SaveCustomProvider_Click" />
+                                    <ui:Button x:Name="OllamaDownloadAddButton" Content="Scarica e aggiungi Ollama" Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
+                                               ToolTip="Installa Ollama ufficiale (se assente), scarica il modello consigliato per la tua RAM e lo configura senza API key."
+                                               Click="OllamaDownloadAdd_Click" />
                                     <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearCustomProviderKey_Click" />
                                     <ui:Button x:Name="TestCustomProviderButton" Content="Test connessione" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestCustomProvider_Click" />
                                 </WrapPanel>
                                 <TextBlock x:Name="CustomProviderFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Consumo token stimato per provider -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <ui:Button DockPanel.Dock="Right" Content="Aggiorna" Appearance="Secondary" Padding="8,3" FontSize="11.5"
+                                               Click="RefreshTokenUsage_Click" />
+                                    <TextBlock Text="Consumo token stimato per provider (solo conteggi locali)" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock x:Name="TokenUsageSummaryText" Text="Nessun utilizzo registrato finora." FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Limiti piani gratuiti (nota onesta) -->
+                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Limiti piani gratuiti (nota trasparente)" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="18"
+                                           Text="• Gemini Free Tier: limiti al minuto e giornalieri imposti da Google (la cascata passa da 3.8 Flash a 3.5 Flash-Lite).&#x0a;• Groq Free Tier: molto veloce ma con tetti stretti di token al minuto/giorno.&#x0a;• OpenRouter (:free): modelli gratuiti condivisi, possono avere code o limiti temporanei.&#x0a;• Ollama locale: gratuito e senza limiti né API key; velocità e qualità dipendono da RAM e GPU del tuo PC.&#x0a;• Servizi remoti opzionali: Render Free può addormentarsi se inattivo e la proiezione schermo via cloud è lenta senza Tailscale; Zapier free ha max 100 task/mese e 2 passi (dati su server USA)." />
                             </StackPanel>
                         </Border>
 
@@ -346,7 +386,8 @@
                         </WrapPanel>
 
                         <controls:SquashToggleSwitch x:Name="GitHubEnabledCheckBox" Content="Attiva backup protetto su GitHub"
-                                                     FontWeight="SemiBold" Margin="0,0,0,12" />
+                                                     FontWeight="SemiBold" Margin="0,0,0,12"
+                                                     Checked="ImmediateGitHubToggle_Changed" Unchecked="ImmediateGitHubToggle_Changed" />
 
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
@@ -408,7 +449,8 @@
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
                         <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva AGY (chiede sempre conferma prima di avviarsi)"
-                                                     FontWeight="SemiBold" Margin="0,0,0,12" />
+                                                     FontWeight="SemiBold" Margin="0,0,0,12"
+                                                     Checked="ImmediateAgyToggle_Changed" Unchecked="ImmediateAgyToggle_Changed" />
 
                         <TextBlock Text="Percorso del programma AGY (rilevato automaticamente quando trovato):" FontSize="11.5"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
@@ -514,9 +556,11 @@
 
                         <WrapPanel Margin="0,0,0,12">
                             <controls:SquashToggleSwitch x:Name="AgentLinkEnabledCheckBox" Content="Attiva collegamento con Muse"
-                                                         FontWeight="SemiBold" Margin="0,0,20,6" />
+                                                         FontWeight="SemiBold" Margin="0,0,20,6"
+                                                         Checked="ImmediateAgentLinkToggle_Changed" Unchecked="ImmediateAgentLinkToggle_Changed" />
                             <controls:SquashToggleSwitch x:Name="AgentLinkAutoPollCheckBox" Content="Controlla automaticamente nuove indicazioni"
-                                                         Margin="0,0,0,6" />
+                                                         Margin="0,0,0,6"
+                                                         Checked="ImmediateAgentLinkToggle_Changed" Unchecked="ImmediateAgentLinkToggle_Changed" />
                         </WrapPanel>
 
                         <Grid Margin="0,0,0,10">
@@ -805,13 +849,16 @@
 
                                 <controls:SquashToggleSwitch x:Name="ObserverEnabledToggle"
                                                              Content="Attiva osservatore automatico (all'avvio e periodico)"
-                                                             Margin="0,0,0,8" />
+                                                             Margin="0,0,0,8"
+                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
                                 <controls:SquashToggleSwitch x:Name="ObserverNotifyWindowsToggle"
                                                              Content="Mostra notifica Windows sul PC"
-                                                             Margin="0,0,0,8" />
+                                                             Margin="0,0,0,8"
+                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
                                 <controls:SquashToggleSwitch x:Name="ObserverNotifyAgentLinkToggle"
                                                              Content="Invia riepilogo essenziale a Muse (solo se il collegamento è attivo)"
-                                                             Margin="0,0,0,4" />
+                                                             Margin="0,0,0,4"
+                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
                                 <TextBlock Text="I riepiloghi inviati a Muse contengono solo valori aggregati e conteggi: mai nomi di file personali, messaggi completi del registro o segreti."
                                            FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
@@ -917,10 +964,12 @@
 
                                 <controls:SquashToggleSwitch x:Name="PresenceWidgetEnabledToggle"
                                                              Content="Mostra il widget volante (orbe) sul desktop"
-                                                             Margin="0,0,0,8" />
+                                                             Margin="0,0,0,8"
+                                                             Checked="ImmediatePresenceToggle_Changed" Unchecked="ImmediatePresenceToggle_Changed" />
                                 <controls:SquashToggleSwitch x:Name="PresenceWidgetTopmostToggle"
                                                              Content="Mantieni sempre in primo piano sopra le altre finestre"
-                                                             Margin="0,0,0,12" />
+                                                             Margin="0,0,0,12"
+                                                             Checked="ImmediatePresenceToggle_Changed" Unchecked="ImmediatePresenceToggle_Changed" />
 
                                 <DockPanel Margin="0,0,0,4">
                                     <TextBlock x:Name="PresenceOrbSizeValueText"
@@ -1013,8 +1062,10 @@
                         <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock Text="Privacy e consenso" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                                <controls:SquashToggleSwitch x:Name="MemoryEnabledToggle" Content="Attiva memoria locale" Margin="0,0,0,6" />
-                                <controls:SquashToggleSwitch x:Name="MemoryLearnHabitsToggle" Content="Impara abitudini in modo prudente (solo conteggi aggregati)" Margin="0,0,0,6" />
+                                <controls:SquashToggleSwitch x:Name="MemoryEnabledToggle" Content="Attiva memoria locale" Margin="0,0,0,6"
+                                                             Checked="ImmediateMemoryToggle_Changed" Unchecked="ImmediateMemoryToggle_Changed" />
+                                <controls:SquashToggleSwitch x:Name="MemoryLearnHabitsToggle" Content="Impara abitudini in modo prudente (solo conteggi aggregati)" Margin="0,0,0,6"
+                                                             Checked="ImmediateMemoryToggle_Changed" Unchecked="ImmediateMemoryToggle_Changed" />
                                 <TextBlock Text="Consenti l'invio del contesto di memoria ai provider:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,4" />
                                 <WrapPanel Margin="0,0,0,8">
                                     <CheckBox x:Name="MemShareGeminiCheck" Content="Gemini" Margin="0,0,14,0" />
@@ -1022,7 +1073,8 @@
                                     <CheckBox x:Name="MemShareOpenRouterCheck" Content="OpenRouter" Margin="0,0,14,0" />
                                     <CheckBox x:Name="MemShareCustomCheck" Content="Custom" />
                                 </WrapPanel>
-                                <controls:SquashToggleSwitch x:Name="MemoryExportOptInToggle" Content="Consenti riepilogo memoria nei report / AgentLink (solo se attivi questa opzione, spenta di default)" Margin="0,0,0,8" />
+                                <controls:SquashToggleSwitch x:Name="MemoryExportOptInToggle" Content="Consenti riepilogo memoria nei report / AgentLink (solo se attivi questa opzione, spenta di default)" Margin="0,0,0,8"
+                                                             Checked="ImmediateMemoryToggle_Changed" Unchecked="ImmediateMemoryToggle_Changed" />
                                 <ui:Button Content="Salva impostazioni memoria" Appearance="Primary" Padding="14,6" HorizontalAlignment="Left" Click="SaveMemorySettings_Click" />
                             </StackPanel>
                         </Border>
@@ -1204,6 +1256,11 @@
             <TabItem x:Name="RemoteAccessTab" Header="18. Controllo remoto"
                      ToolTip="RustDesk ufficiale per controllo desktop fluido dal telefono e connessione diretta privata via Tailscale (fallback automatico Render/Cloudflare).">
                 <views:RemoteAccessControl x:Name="RemoteAccessPanel" />
+            </TabItem>
+
+            <TabItem x:Name="DependenciesTab" Header="Dipendenze e avvio"
+                     ToolTip="Installazione automatica strumenti esterni (openWakeWord, Playwright MCP, Ollama, n8n, RustDesk, Tailscale), Sentry anonimo opzionale e primo avvio guidato.">
+                <views:DependenciesControl x:Name="DependenciesPanel" />
             </TabItem>
         </TabControl>
     </Grid>

@@ -94,6 +94,19 @@ public sealed record VoiceSessionAuditEntry(
     int AudioChunksReceived,
     int ToolCallsCount);
 
+public sealed record ProviderTokenUsageSummary(
+    string Provider,
+    long TodayInputTokens,
+    long TodayOutputTokens,
+    int TodayCalls,
+    long TotalInputTokens,
+    long TotalOutputTokens,
+    int TotalCalls)
+{
+    public long TodayTotalTokens => TodayInputTokens + TodayOutputTokens;
+    public long AllTimeTotalTokens => TotalInputTokens + TotalOutputTokens;
+}
+
 public sealed record SnapshotAuditEntry(
     long Id,
     string SnapshotId,
@@ -408,23 +421,25 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         bool hadFallback,
         string modelUsed,
         bool isSuccess,
-        string summary)
+        string summary,
+        int outputTokens = 0)
     {
         string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
         using SqliteConnection connection = OpenConnection();
         using SqliteCommand cmd = connection.CreateCommand();
         cmd.CommandText = """
             INSERT INTO chat_routing_audit_log (
-                timestamp_utc, conversation_id, intent, estimated_tokens, tools_count,
+                timestamp_utc, conversation_id, intent, estimated_tokens, output_tokens, tools_count,
                 history_count, was_escalated, had_fallback, model_used, is_success, summary)
             VALUES (
-                $ts, $convId, $intent, $tokens, $tools,
+                $ts, $convId, $intent, $tokens, $outTokens, $tools,
                 $history, $escalated, $fallback, $model, $ok, $summary);
             """;
         cmd.Parameters.AddWithValue("$ts", nowIso);
         cmd.Parameters.AddWithValue("$convId", (object?)conversationId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$intent", intent);
         cmd.Parameters.AddWithValue("$tokens", Math.Max(0, estimatedTokens));
+        cmd.Parameters.AddWithValue("$outTokens", Math.Max(0, outputTokens));
         cmd.Parameters.AddWithValue("$tools", Math.Max(0, toolsCount));
         cmd.Parameters.AddWithValue("$history", Math.Max(0, historyCount));
         cmd.Parameters.AddWithValue("$escalated", wasEscalated ? 1 : 0);
@@ -433,6 +448,61 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         cmd.Parameters.AddWithValue("$ok", isSuccess ? 1 : 0);
         cmd.Parameters.AddWithValue("$summary", summary);
         cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<ProviderTokenUsageSummary> GetTokenUsageByProvider(DateTimeOffset? nowUtc = null)
+    {
+        DateTimeOffset now = nowUtc ?? DateTimeOffset.UtcNow;
+        DateTimeOffset startOfDayUtc = new(now.UtcDateTime.Date, TimeSpan.Zero);
+        var buckets = new Dictionary<string, (long tIn, long tOut, int tCalls, long aIn, long aOut, int aCalls)>(StringComparer.Ordinal);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT timestamp_utc, model_used, estimated_tokens, output_tokens
+            FROM chat_routing_audit_log
+            WHERE is_success = 1;
+            """;
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            string tsRaw = reader.GetString(0);
+            string model = reader.GetString(1);
+            long inTok = Math.Max(0, reader.GetInt64(2));
+            long outTok = reader.IsDBNull(3) ? 0 : Math.Max(0, reader.GetInt64(3));
+            string provider = ClassifyProviderLabel(model);
+            bool isToday = DateTimeOffset.TryParse(tsRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset ts)
+                && ts >= startOfDayUtc;
+
+            buckets.TryGetValue(provider, out var cur);
+            cur.aIn += inTok;
+            cur.aOut += outTok;
+            cur.aCalls++;
+            if (isToday)
+            {
+                cur.tIn += inTok;
+                cur.tOut += outTok;
+                cur.tCalls++;
+            }
+            buckets[provider] = cur;
+        }
+
+        return buckets
+            .Select(kv => new ProviderTokenUsageSummary(kv.Key, kv.Value.tIn, kv.Value.tOut, kv.Value.tCalls, kv.Value.aIn, kv.Value.aOut, kv.Value.aCalls))
+            .OrderByDescending(x => x.AllTimeTotalTokens)
+            .ToList();
+    }
+
+    public static string ClassifyProviderLabel(string? modelUsed)
+    {
+        if (string.IsNullOrWhiteSpace(modelUsed)) return "Altro";
+        string m = modelUsed.Trim();
+        if (m.StartsWith("Groq", StringComparison.OrdinalIgnoreCase) || m.Contains("groq", StringComparison.OrdinalIgnoreCase)) return "Groq";
+        if (m.StartsWith("OpenRouter", StringComparison.OrdinalIgnoreCase) || m.Contains("openrouter", StringComparison.OrdinalIgnoreCase) || m.Contains(":free", StringComparison.OrdinalIgnoreCase)) return "OpenRouter";
+        if (m.StartsWith("Ollama", StringComparison.OrdinalIgnoreCase) || m.Contains("ollama", StringComparison.OrdinalIgnoreCase)) return "Ollama (locale)";
+        if (m.Contains("gemini", StringComparison.OrdinalIgnoreCase)) return "Gemini";
+        return "Custom / Altro";
     }
 
     public IReadOnlyList<ChatRoutingAuditEntry> GetRecentChatRoutingAuditEntries(int limit = 20)
@@ -2646,6 +2716,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
                 conversation_id TEXT NULL,
                 intent TEXT NOT NULL,
                 estimated_tokens INTEGER NOT NULL,
+                output_tokens INTEGER NOT NULL DEFAULT 0,
                 tools_count INTEGER NOT NULL,
                 history_count INTEGER NOT NULL,
                 was_escalated INTEGER NOT NULL,
@@ -2779,6 +2850,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         cmd.ExecuteNonQuery();
 
         EnsureColumnExists(connection, "chat_messages", "fallback_reason", "TEXT NULL");
+        EnsureColumnExists(connection, "chat_routing_audit_log", "output_tokens", "INTEGER NOT NULL DEFAULT 0");
     }
 
     private static void EnsureColumnExists(SqliteConnection connection, string tableName, string columnName, string columnDefinition)

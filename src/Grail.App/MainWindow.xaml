@@ -203,49 +203,17 @@
                                 </StackPanel>
                             </Button>
 
-                            <Button x:Name="NavGitHubButton"
+                            <Button x:Name="NavFrontendButton"
                                     Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="github"
+                                    Tag="frontend"
                                     Click="NavSection_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="CloudSync24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                    <ui:SymbolIcon Symbol="Globe24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
                                     <StackPanel>
-                                        <TextBlock Text="Report GitHub" FontSize="13" />
+                                        <TextBlock Text="Dashboard Web" FontSize="13" />
                                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse x:Name="NavGitHubDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="NavGitHubSub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Button>
-
-                            <Button x:Name="NavAgyButton"
-                                    Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="agy"
-                                    Click="NavSection_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Code24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="AGY (Codice)" FontSize="13" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse x:Name="NavAgyDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="NavAgySub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Button>
-
-                            <Button x:Name="NavAgentLinkButton"
-                                    Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="agentlink"
-                                    Click="NavSection_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="PlugConnected24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Muse / AgentLink" FontSize="13" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse x:Name="NavAgentLinkDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="NavAgentLinkSub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <Ellipse x:Name="NavFrontendDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="NavFrontendSub" Text="Da configurare" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
@@ -268,21 +236,65 @@
                                 </StackPanel>
                             </Button>
 
-                            <Button x:Name="NavFrontendButton"
-                                    Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="frontend"
-                                    Click="NavSection_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Globe24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Dashboard Web" FontSize="13" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse x:Name="NavFrontendDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="NavFrontendSub" Text="Da configurare" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <Expander x:Name="SidebarAdvancedExpander"
+                                      Header="Strumenti avanzati"
+                                      IsExpanded="False"
+                                      FontSize="11.5"
+                                      FontWeight="SemiBold"
+                                      Margin="0,8,0,0"
+                                      Padding="0,4,0,0"
+                                      BorderThickness="0"
+                                      Background="Transparent">
+                                <StackPanel Margin="0,4,0,0">
+                                    <Button x:Name="NavGitHubButton"
+                                            Style="{StaticResource SidebarNavButtonStyle}"
+                                            Tag="github"
+                                            Click="NavSection_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="CloudSync24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                            <StackPanel>
+                                                <TextBlock Text="Report GitHub" FontSize="13" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <Ellipse x:Name="NavGitHubDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="NavGitHubSub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
                                         </StackPanel>
-                                    </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="NavAgyButton"
+                                            Style="{StaticResource SidebarNavButtonStyle}"
+                                            Tag="agy"
+                                            Click="NavSection_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="Code24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                            <StackPanel>
+                                                <TextBlock Text="AGY (Codice)" FontSize="13" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <Ellipse x:Name="NavAgyDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="NavAgySub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="NavAgentLinkButton"
+                                            Style="{StaticResource SidebarNavButtonStyle}"
+                                            Tag="agentlink"
+                                            Click="NavSection_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="PlugConnected24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                            <StackPanel>
+                                                <TextBlock Text="Muse / AgentLink" FontSize="13" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                    <Ellipse x:Name="NavAgentLinkDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="NavAgentLinkSub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
-                            </Button>
+                            </Expander>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -311,6 +323,7 @@
                 MouseDown="SettingsOriginOverlay_MouseDown">
             <Border x:Name="SettingsMenuCard"
                     Width="292"
+                    MaxHeight="560"
                     Background="{DynamicResource GrailPopupBackgroundBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
@@ -327,6 +340,7 @@
                     </TransformGroup>
                 </Border.RenderTransform>
 
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <DockPanel Margin="6,2,4,8">
                         <TextBlock Text="Impostazioni rapide"
@@ -347,9 +361,44 @@
                             <Ellipse x:Name="MenuGeminiDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#EF4444" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Key20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="1. Modelli AI (Groq e Gemini)" FontSize="12.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Modelli AI e Ollama" FontSize="12.5" VerticalAlignment="Center" />
                             </StackPanel>
                         </DockPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="deps" Click="OriginMenuStep_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ArrowDownload20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Dipendenze e Sentry" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="voice" Click="OriginMenuStep_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Mic20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Voce sempre pronta" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="eyes" Click="OriginMenuStep_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Occhi co-pilota" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="browser" Click="OriginMenuStep_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Globe20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock Text="15. Browser co-pilota" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="remote" Click="OriginMenuStep_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Desktop20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Controllo remoto (RustDesk)" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="github" Click="OriginMenuStep_Click">
@@ -357,133 +406,66 @@
                             <Ellipse x:Name="MenuGitHubDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="CloudSync20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="2. Backup su GitHub" FontSize="12.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Backup GitHub" FontSize="12.5" VerticalAlignment="Center" />
                             </StackPanel>
                         </DockPanel>
                     </Button>
 
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agy" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuAgyDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Code20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="3. AGY (Codice)" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agentlink" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuAgentLinkDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="PlugConnected20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="4. Collegamento Muse" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="files" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuFilesDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Folder20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="5. Cartelle autorizzate" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="wol" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Power20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="6. Risveglio remoto" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="observer" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuObserverDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="7. Osservatore PC" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="presence" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuPresenceDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Sparkle20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="8. Presenza e widget" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="memory" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuMemoryDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="BrainCircuit20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="9. Memoria locale" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="skills" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="PuzzlePiece20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="10. Skill, MCP e subagenti" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="perception" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="11. Percezione e avvisi" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="autonomy" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="ShieldCheckmark20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="12. Autonomia sicura" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="voice" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Mic20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="13. Voce sempre pronta" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="eyes" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="14. Occhi co-pilota" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="browser" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Globe20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="15. Browser co-pilota" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
+                    <Expander Header="Altre impostazioni" IsExpanded="False" FontSize="11.5" Margin="2,4,2,0" BorderThickness="0" Background="Transparent">
+                        <StackPanel>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agy" Click="OriginMenuStep_Click">
+                                <DockPanel>
+                                    <Ellipse x:Name="MenuAgyDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
+                                    <TextBlock Text="AGY (Codice)" FontSize="12" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agentlink" Click="OriginMenuStep_Click">
+                                <DockPanel>
+                                    <Ellipse x:Name="MenuAgentLinkDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
+                                    <TextBlock Text="Collegamento Muse" FontSize="12" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="files" Click="OriginMenuStep_Click">
+                                <DockPanel>
+                                    <Ellipse x:Name="MenuFilesDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
+                                    <TextBlock Text="Cartelle autorizzate" FontSize="12" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="wol" Click="OriginMenuStep_Click">
+                                <TextBlock Text="Risveglio remoto" FontSize="12" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="observer" Click="OriginMenuStep_Click">
+                                <DockPanel>
+                                    <Ellipse x:Name="MenuObserverDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
+                                    <TextBlock Text="Osservatore PC" FontSize="12" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="presence" Click="OriginMenuStep_Click">
+                                <DockPanel>
+                                    <Ellipse x:Name="MenuPresenceDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
+                                    <TextBlock Text="Presenza e widget" FontSize="12" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="memory" Click="OriginMenuStep_Click">
+                                <DockPanel>
+                                    <Ellipse x:Name="MenuMemoryDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
+                                    <TextBlock Text="Memoria locale" FontSize="12" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="skills" Click="OriginMenuStep_Click">
+                                <TextBlock Text="Skill, MCP e subagenti" FontSize="12" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="perception" Click="OriginMenuStep_Click">
+                                <TextBlock Text="Percezione e avvisi" FontSize="12" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="autonomy" Click="OriginMenuStep_Click">
+                                <TextBlock Text="Autonomia sicura" FontSize="12" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="worker" Click="OriginMenuStep_Click">
+                                <TextBlock Text="Operaio delegato (n8n/Zapier)" FontSize="12" VerticalAlignment="Center" />
+                            </Button>
+                        </StackPanel>
+                    </Expander>
 
                     <Separator Margin="6,8" Opacity="0.35" />
 
@@ -523,6 +505,7 @@
                                Margin="4,4,4,2"
                                Click="OriginMenuOpenAll_Click" />
                 </StackPanel>
+                </ScrollViewer>
             </Border>
         </Canvas>
     </Grid>

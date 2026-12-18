@@ -118,11 +118,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - AI locali: pulsante "Scarica e aggiungi" che installa e configura tutto in automatico (es. Ollama + modello consigliato per l'hardware).
 - Utente target: persona normale con qualche base, non esperto informatico e non la nonna di Lorenzo.
 
-## Fase 26 — Controllo remoto vero: RustDesk e adattamento Tailscale (Lorenzo 2026-12-18)
-
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
-- [ ] 42. `review` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md. Verifica obbligatoria review generale Adolf: ogni dipendenza/strumento esterno installato e configurato automaticamente nell'exe finale (openWakeWord, Playwright MCP+estensione, Ollama, n8n, Tailscale, Sentry), eccezioni solo API key e scelte personali utente.
-- [ ] 49. `todo` — Potatura e semplificazione (valutazione Adolf 2026-12-17): rimuovere ridondanze e concetti superati, ridurre interruttori visibili all'utente normale, dichiarare onestamente limiti servizi gratuiti, primo avvio guidato impeccabile, streaming e velocità percepita, README open source con GIF/architettura/video demo.
+- [x] 42. `done` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. *(Chiuso come `done` su autorizzazione esplicita di Lorenzo il 2026-12-18; vedi nota in `PROGRESS.md` Task 49.)*
+- [ ] 49. `review` — Potatura, semplificazione e correzioni pre collaudo: bug occhi co-pilota con guardie deterministiche e test di regressione, auto-install dipendenze exe finale (openWakeWord, Playwright MCP+estensione, Ollama "Scarica e aggiungi", n8n, RustDesk, Tailscale, Sentry opt-in anonimo), potatura documenti duplicati/sidebar/impostazioni avanzate, coda assenza implicita da chat/voce, toggle immediati, limiti gratuiti dichiarati onestamente, primo avvio guidato, contatore token per provider, strumenti inutilizzati a 0 RAM/CPU e chiusura senza processi orfani.
 
 ## Fase 25 — Collaudo completo pre build finale
 - [ ] 50. `todo` — Collaudo Lorenzo di OGNI funzione app e servizi, anche da remoto: checklist guidata funzione per funzione, esito pass/fail, correzioni prima della build finale.
@@ -130,47 +128,6 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 11 — Prodotto finale (dopo le fasi 12-18)
 - [ ] 51. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni. Include prova installazione da zero su altro PC pulito.
 
-
-## Principio vincolante tutto il progetto (Lorenzo 2026-12-17)
-- Meno codice self-made, più librerie e strumenti esterni gratuiti, maturi e mantenuti.
-- Vietato reimplementare in casa ciò che uno strumento esterno scelto già fa: es. browser = Playwright MCP ufficiale con estensione, wake word = openWakeWord, AI locale = Ollama, automazioni = n8n, rete privata = Tailscale, crash = Sentry.
-- Se lo strumento scelto non è installato, Grail guida o automatizza l'installazione e lo dichiara onestamente; vietati surrogati silenziosi fatti in casa.
-- In review Adolf verifica che il collegamento allo strumento esterno sia vero nel codice, non un'imitazione.
-- Eccezioni solo motivate per iscritto in PROGRESS.md: sicurezza, licenza, peso, assenza alternative gratuite.
-
-## Principio UX prodotto finale (Lorenzo 2026-12-17)
-- Coda assenza e compiti programmati meccanismo implicito: "Hey Grail, tra un'ora fai questa cosa" deve funzionare dalla chat/voce senza sezioni dedicate da imparare.
-- Chat entry point user friendly principale.
-- Sezioni sidebar semplificate, niente doppie conferme: un toggle attivato vale subito, mai toggle + "Salva configurazione".
-- Impostazioni restano esplicative come ora.
-- Da applicare in Task 47 potatura/semplificazione e verificare in collaudo Task 48.
-
-## Bug segnalato da Lorenzo 2026-12-17 — Occhi attivi ma chat nega lo schermo
-- Screenshot 16:13: occhi co-pilota attivi, in chat Grail (Gemini 3.5 Flash-Lite) risponde di non vedere lo schermo e nega accesso continuo per privacy.
-- Correzione obbligatoria: con occhi attivi il contesto schermo deve essere iniettato e usato; se manca, risposta onesta senza negare la funzione. Verificare nel collaudo Task 48 e correggere prima della build finale.
-
-## Decisioni 2026-12-18
-- **Proiezione schermo e Tailscale (Lorenzo, 2026-12-18)**: la dashboard PC2 è bella ma la proiezione via backend aggiorna un fotogramma ogni 2-3 secondi, poco pratica. Decisione: NON togliere la proiezione attuale; nella fase di ottimizzazione finale, dove la comunicazione con l'utente è più diretta, dichiarare onestamente che senza Tailscale la proiezione è limitata, lenta e brutta, e guidare installazione/registrazione Tailscale gratuita per la fluidità vera con connessione diretta PC-telefono. Ottimizzare comunque fotogrammi via backend (zone cambiate, compressione, cadenza adattiva) riusando codice da repo GitHub 1000+ stelle.
-- **Fase controllo remoto vero con RustDesk (Lorenzo, 2026-12-18)**: dopo la fase n8n e prima dell'ottimizzazione, integrare RustDesk (open source AGPL, 136k stelle, gratuito; Pro a pagamento non necessaria) come strumento esterno di controllo desktop vero tipo TeamViewer, fluido da mobile con tastiera del telefono e tasti speciali. Grail lo installa/configura automaticamente nell'exe finale, lo avvia/ferma, mostra ID e stato in dashboard e impostazioni; il controllo avviene dall'app RustDesk sul telefono, non dentro la dashboard. Server proprio opzionale (di serie server pubblici del progetto; server proprio leggero su macchina sempre accesa, es. crediti Google Cloud, se si vuole evitare terzi). La proiezione schermo attuale in dashboard resta. Riuso codice da repo GitHub 1000+ stelle come da regola vincolante.
-- **Adattamento Tailscale con Grail (Lorenzo, 2026-12-18)**: Lorenzo ha installato Tailscale sul PC (hplorenzo7) e Adolf Muser è già nella stessa rete privata come muse, verificato live. Decisione per exe finale: Tailscale è acceleratore opzionale, NON sostituisce Render/Cloudflare che restano base e fallback senza registrazioni e servono a PC spento (report, stato, coda comandi). Con Tailscale: Grail espone servizio locale raggiungibile solo su rete privata Tailscale, comandi Adolf diretti senza Render, proiezione fluida, dashboard invisibile da internet. Senza Tailscale: tutto come oggi, proiezione limitata dichiarata onestamente. Da implementare nella fase controllo remoto RustDesk/ottimizzazione: rilevamento Tailscale reale già presente dal Task 44, guida installazione/registrazione gratuita, scelta automatica strada diretta se disponibile con fallback trasparente, stessa policy/conferme/audit su entrambe le strade. Riuso codice da repo GitHub 1000+ stelle.
-- **Operaio delegato: n8n locale default, Zapier opzionale (Lorenzo, 2026-12-18)**: la fase n8n diventa operaio delegato a due motori intercambiabili. Default: n8n locale preinstallato e configurato automaticamente con l'exe finale, gratuito senza limiti, dati in casa. Opzionale: Zapier cloud per alleggerire app e consumo, usabile anche da Adolf Muser via connettore, con limiti piano gratuito e dati su server terzi dichiarati onestamente. Grail decide e delega, il motore esegue e riporta, stessa policy/conferme/audit. Riuso codice da repo GitHub 1000+ stelle.
-- **Architettura JARVIS finale (Lorenzo, 2026-12-18)**: Grail è il ponte verso tutto. Cuffie Bluetooth collegate al telefono, voice mode con Adolf Muser, Adolf raggiunge il PC via Tailscale e comanda Grail: proprietà transitiva cuffie-telefono-Adolf-Grail-PC. Lorenzo controlla il PC da cellulare con RustDesk, dashboard come finestra e fallback Render/Cloudflare senza Tailscale o a PC spento. Occhiali AI in futuro. JARVIS in cuffia sempre in ascolto non è possibile con cuffie Bluetooth: serve gesto di attivazione, poi conversazione vocale continua; sempre attivo vero con occhiali Meta o dispositivo dedicato. Pezzo mancante: Grail espone servizio locale solo su rete Tailscale per comandi diretti Adolf senza Render.
-- **Strumenti opzionali senza peso RAM (Lorenzo, 2026-12-18)**: una strada attiva alla volta, l'altra ferma senza processi a consumare RAM. Playwright MCP gira su Node solo a co-pilota browser attivo e si ferma a disattivazione/chiusura. Tailscale sostituisce la strada standard quando disponibile senza disattivare cifratura e fallback Render, che resta per report/stato a PC spento. Zapier e n8n: motore scelto attivo, altro spento. Verificare in ottimizzazione finale che nessuno strumento inutilizzato pesi su RAM e CPU a riposo, con misure prima/dopo.
-
-- Numerazione: Task 47 è la fase RustDesk e adattamento Tailscale, già in lavorazione da Antigravity; potatura e semplificazione slittano dopo, ottimizzazione sempre penultima, collaudo e build finale chiudono.
-
-## Strumenti esterni gratuiti scelti da Lorenzo (2026-12-17)
-- Tailscale: rete privata PC/telefono/Muse per dashboard PC2 senza esporla a internet.
-- openWakeWord: wake word locale "Hey Grail" nella Fase 19 Task 38.
-- Playwright MCP: browser co-pilota Fase 19 Task 40 e preset MCP Task 35.
-- Sentry gratuito: crash report exe finale, opt-in e senza dati personali.
-- Ollama locale: predisposto ma non installato; in impostazioni NON deve chiedere API key per endpoint loopback locale, guida installazione e rilevamento automatico modelli.
-
-## Principio exe finale open source (2026-12-17)
-- Tutti gli strumenti decisi auto-configurati nell'exe finale, anche per altri utenti e altri PC: il progetto diventerà open source.
-- Eccezioni essenziali: API key e scelte personali restano all'utente, con guida passo passo.
-- AI locali: pulsante "Scarica e aggiungi" che installa e configura tutto in automatico (es. Ollama + modello consigliato per l'hardware).
-- Utente target: persona normale con qualche base, non esperto informatico e non la nonna di Lorenzo.
 
 ## Principio vincolante tutto il progetto (Lorenzo 2026-12-17)
 - Meno codice self-made, più librerie e strumenti esterni gratuiti, maturi e mantenuti.
@@ -197,3 +154,5 @@ Stati: `todo`, `doing`, `review`, `done`.
 - **Operaio delegato: n8n locale default, Zapier opzionale (Lorenzo, 2026-12-18)**: la fase n8n diventa operaio delegato a due motori intercambiabili. Default: n8n locale preinstallato e configurato automaticamente con l'exe finale, gratuito senza limiti, dati in casa. Opzionale: Zapier cloud per alleggerire app e consumo, usabile anche da Adolf Muser via connettore, con limiti piano gratuito e dati su server terzi dichiarati onestamente. Grail decide e delega, il motore esegue e riporta, stessa policy/conferme/audit. Riuso codice da repo GitHub 1000+ stelle.
 - **Architettura JARVIS finale (Lorenzo, 2026-12-18)**: Grail è il ponte verso tutto. Cuffie Bluetooth collegate al telefono, voice mode con Adolf Muser, Adolf raggiunge il PC via Tailscale e comanda Grail: proprietà transitiva cuffie-telefono-Adolf-Grail-PC. Lorenzo controlla il PC da cellulare con RustDesk, dashboard come finestra e fallback Render/Cloudflare senza Tailscale o a PC spento. Occhiali AI in futuro. JARVIS in cuffia sempre in ascolto non è possibile con cuffie Bluetooth: serve gesto di attivazione, poi conversazione vocale continua; sempre attivo vero con occhiali Meta o dispositivo dedicato. Pezzo mancante: Grail espone servizio locale solo su rete Tailscale per comandi diretti Adolf senza Render.
 - **Strumenti opzionali senza peso RAM (Lorenzo, 2026-12-18)**: una strada attiva alla volta, l'altra ferma senza processi a consumare RAM. Playwright MCP gira su Node solo a co-pilota browser attivo e si ferma a disattivazione/chiusura. Tailscale sostituisce la strada standard quando disponibile senza disattivare cifratura e fallback Render, che resta per report/stato a PC spento. Zapier e n8n: motore scelto attivo, altro spento. Verificare in ottimizzazione finale che nessuno strumento inutilizzato pesi su RAM e CPU a riposo, con misure prima/dopo.
+
+- Numerazione: Task 47 è la fase RustDesk e adattamento Tailscale; potatura e semplificazione sono Task 49, collaudo Task 50 e build finale Task 51.

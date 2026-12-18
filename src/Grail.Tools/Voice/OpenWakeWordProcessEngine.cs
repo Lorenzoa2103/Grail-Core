@@ -32,7 +32,7 @@ public sealed class OpenWakeWordProcessEngine : IWakeWordEngine
         _modelPath = string.IsNullOrWhiteSpace(customModelPath) ? null : customModelPath.Trim();
         string root = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
         _workerScriptPath = Path.Combine(root, WorkerRelativePath);
-        _pythonPath = ResolvePythonExecutable(customPythonPath);
+        _pythonPath = ResolvePythonExecutable(customPythonPath, root);
 
         (IsAvailable, AvailabilityNote) = ProbeAvailability();
     }
@@ -103,6 +103,14 @@ public sealed class OpenWakeWordProcessEngine : IWakeWordEngine
                 }
             }
 
+            StopWorkerLocked();
+        }
+    }
+
+    public void StopWorker()
+    {
+        lock (_gate)
+        {
             StopWorkerLocked();
         }
     }
@@ -252,11 +260,23 @@ public sealed class OpenWakeWordProcessEngine : IWakeWordEngine
         }
     }
 
-    private static string? ResolvePythonExecutable(string? customPath)
+    private static string? ResolvePythonExecutable(string? customPath, string baseDirectory)
     {
         if (!string.IsNullOrWhiteSpace(customPath) && File.Exists(customPath))
         {
             return customPath;
+        }
+
+        string bundledVenv = OpenWakeWordInstaller.GetBundledVenvPythonPath(baseDirectory);
+        if (File.Exists(bundledVenv))
+        {
+            return bundledVenv;
+        }
+
+        string managedVenv = OpenWakeWordInstaller.GetManagedVenvPythonPath();
+        if (File.Exists(managedVenv))
+        {
+            return managedVenv;
         }
 
         string? pathEnv = Environment.GetEnvironmentVariable("PATH");

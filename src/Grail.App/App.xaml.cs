@@ -3,7 +3,11 @@ using System.Windows;
 using System.Windows.Threading;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Grail.Core;
+using Grail.Core.Integrations;
+using Grail.Core.Security;
 using Grail.Tools.System;
+using Sentry;
 using Wpf.Ui.Appearance;
 
 namespace Grail.App;
@@ -21,9 +25,71 @@ public partial class App : Application
     }
 
     public static ThemePreference CurrentThemePreference { get; private set; } = ThemePreference.System;
+    public static CrashReportingConfigStore CrashReportingStore { get; } = new();
+    private static readonly Lock SentryGate = new();
+    private static IDisposable? _sentryHandle;
+    private static bool _sentryActive;
+
+    public static bool IsCrashReportingActive
+    {
+        get { lock (SentryGate) { return _sentryActive; } }
+    }
+
+    public static void RefreshCrashReporting()
+    {
+        lock (SentryGate)
+        {
+            _sentryHandle?.Dispose();
+            _sentryHandle = null;
+            _sentryActive = false;
+
+            CrashReportingSettings cfg = CrashReportingStore.Load();
+            string? dsn = CrashReportingStore.ResolveEffectiveDsn();
+            if (!cfg.Enabled || string.IsNullOrWhiteSpace(dsn))
+            {
+                return;
+            }
+
+            try
+            {
+                _sentryHandle = SentrySdk.Init(options =>
+                {
+                    options.Dsn = dsn;
+                    options.SendDefaultPii = false;
+                    options.AutoSessionTracking = false;
+                    options.AttachStacktrace = true;
+                    options.IsGlobalModeEnabled = true;
+                    options.Release = $"{AppInfo.Name}@{AppInfo.Version}";
+                    options.ServerName = null;
+                    options.SetBeforeSend((ev, _) =>
+                    {
+                        ev.ServerName = null;
+                        ev.User = new SentryUser();
+                        ev.Request = new SentryRequest();
+                        ev.SetExtra("privacy_mode", "no_pii");
+                        if (ev.Message?.Formatted is not null)
+                        {
+                            ev.Message = new SentryMessage
+                            {
+                                Formatted = SecretRedactor.Redact(ev.Message.Formatted, null)
+                            };
+                        }
+                        return ev;
+                    });
+                });
+                _sentryActive = true;
+            }
+            catch
+            {
+                _sentryHandle = null;
+                _sentryActive = false;
+            }
+        }
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        RefreshCrashReporting();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) => LogCrash(args.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, args) => { LogCrash(args.Exception); args.SetObserved(); };
@@ -142,6 +208,17 @@ public partial class App : Application
         e.Handled = true;
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        lock (SentryGate)
+        {
+            _sentryHandle?.Dispose();
+            _sentryHandle = null;
+            _sentryActive = false;
+        }
+        base.OnExit(e);
+    }
+
     internal static void LogCrash(Exception? ex)
     {
         try
@@ -149,6 +226,10 @@ public partial class App : Application
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Grail");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "crash.log"), $"[{DateTimeOffset.Now:O}] {ex}\n\n");
+            if (ex is not null && IsCrashReportingActive)
+            {
+                SentrySdk.CaptureException(ex);
+            }
         }
         catch { }
     }

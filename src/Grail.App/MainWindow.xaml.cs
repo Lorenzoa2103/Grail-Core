@@ -119,6 +119,8 @@ public partial class MainWindow : FluentWindow
     private readonly TrayIconController _trayIcon;
     private readonly PresenceConfigStore _presenceStore;
     private readonly FloatingWidgetWindow _floatingWidget;
+    private readonly OllamaService _ollamaService;
+    private readonly FirstRunConfigStore _firstRunStore = new();
 
     private HwndSource? _hwndSource;
     private bool _isExplicitExit;
@@ -699,6 +701,7 @@ public partial class MainWindow : FluentWindow
             },
             diagnosticsProbe: CollectDiagnosticsSnapshotAsync);
 
+        _ollamaService = new OllamaService(_brainConfigStore, killSwitch, _sharedKillSwitch);
         GuidedSettingsView.Initialize(
             _keyStore,
             _groqKeyStore,
@@ -725,11 +728,15 @@ public partial class MainWindow : FluentWindow
             _delegatedWorkerService,
             _rustDeskService,
             _tailscaleService,
-            _tailscaleRouteCoordinator);
+            _tailscaleRouteCoordinator,
+            _ollamaService,
+            _firstRunStore);
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
+        GuidedSettingsView.OpenOnboardingRequested += (_, _) => ShowFirstRunWizard(force: true);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
             ApplyPresenceSettings();
+            SyncOnlineHealthTimer();
             RefreshAllStatusesAndViews(syncSectionViews: true);
             _ = CheckOnlineBackendHealthAsync();
         };
@@ -759,7 +766,7 @@ public partial class MainWindow : FluentWindow
         _backupScheduler.RefreshSchedule();
         _observerService.Start(runInitialCheck: true, initialDelay: TimeSpan.FromSeconds(5));
         _perceptionService.Start();
-        _onlineHealthTimer.Start();
+        SyncOnlineHealthTimer();
         _ = _powerService.NotifyResumedIfWasSleepingAsync();
 
         // Widget volante JARVIS (orbe + mini-chat collegata alla stessa Grail Chat)
@@ -802,6 +809,12 @@ public partial class MainWindow : FluentWindow
         _ = CheckOnlineBackendHealthAsync();
         _ = InitializePc2StatusAsync();
         _ = _delegatedWorkerService.AutoStartIfConfiguredAsync();
+
+        if (System.Windows.Application.Current is not null)
+        {
+            System.Windows.Application.Current.SessionEnding += (_, _) => { _isExplicitExit = true; };
+        }
+        ContentRendered += (_, _) => ShowFirstRunWizard(force: false);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -842,33 +855,107 @@ public partial class MainWindow : FluentWindow
         _floatingWidget.ForceClose();
         _trayIcon.Dispose();
 
-        DisposeAsyncBestEffort(_observerService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_perceptionService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_backupScheduler, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_copilotEyesCoordinator, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_voiceReadyCoordinator, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_voiceService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_pc2ScreenService, TimeSpan.FromSeconds(2));
-        _browserCopilotService.Dispose();
-        DisposeAsyncBestEffort(_delegatedWorkerService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_tailscaleRouteCoordinator, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_rustDeskService, TimeSpan.FromSeconds(2));
-        DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
+        DisposeAllServicesCleanly();
 
         base.OnClosed(e);
     }
 
-    private static void DisposeAsyncBestEffort(IAsyncDisposable disposable, TimeSpan timeout)
+    private void SyncOnlineHealthTimer()
     {
+        bool needsOnline = _agentLinkService.GetSettings().Enabled ||
+            !string.IsNullOrWhiteSpace(_onlineEndpointsStore.ResolveDashboardUrl());
+        if (needsOnline && !_onlineHealthTimer.IsEnabled)
+        {
+            _onlineHealthTimer.Start();
+        }
+        else if (!needsOnline && _onlineHealthTimer.IsEnabled)
+        {
+            _onlineHealthTimer.Stop();
+        }
+    }
+
+    private void ShowFirstRunWizard(bool force)
+    {
+        if (!force)
+        {
+            if (!IsVisible || _firstRunStore.Load().Completed)
+            {
+                return;
+            }
+
+            FeatureStatusReport chat = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore, _brainConfigStore);
+            if (chat.State == FeatureHealthState.Active)
+            {
+                FirstRunState cur = _firstRunStore.Load();
+                _firstRunStore.Save(cur with { Completed = true, CompletedUtc = DateTimeOffset.UtcNow });
+                return;
+            }
+        }
+
         try
         {
-            disposable.DisposeAsync().AsTask().Wait(timeout);
+            var wizard = new FirstRunWizardWindow(_keyStore, _groqKeyStore, _ollamaService, _firstRunStore)
+            {
+                Owner = IsVisible ? this : null
+            };
+            wizard.ShowDialog();
+            if (wizard.SettingsUpdated)
+            {
+                RefreshAllStatusesAndViews(syncSectionViews: true);
+            }
+            if (wizard.ShouldOpenDependencies)
+            {
+                OpenGuidedSettingsStep("deps");
+            }
+        }
+        catch (Exception ex)
+        {
+            App.LogCrash(ex);
+        }
+    }
+
+    private void DisposeAllServicesCleanly()
+    {
+        IAsyncDisposable[] asyncServices =
+        [
+            _observerService,
+            _perceptionService,
+            _backupScheduler,
+            _copilotEyesCoordinator,
+            _voiceReadyCoordinator,
+            _voiceService,
+            _agentLinkService,
+            _pc2ScreenService,
+            _delegatedWorkerService,
+            _tailscaleRouteCoordinator,
+            _rustDeskService,
+            _mcpClientService
+        ];
+
+        try
+        {
+            // Run teardown off the WPF UI thread in parallel with a bounded timeout so no service
+            // deadlocks on SynchronizationContext or leaves orphan child processes (node/python/kestrel).
+            Task shutdownTask = Task.Run(async () =>
+            {
+                var tasks = asyncServices.Select(async svc =>
+                {
+                    try { await svc.DisposeAsync().ConfigureAwait(false); } catch { }
+                }).ToList();
+                tasks.Add(Task.Run(async () =>
+                {
+                    try { await _browserCopilotService.DisconnectAsync().ConfigureAwait(false); } catch { }
+                }));
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            });
+            shutdownTask.Wait(TimeSpan.FromSeconds(5));
         }
         catch
         {
             // Ignore shutdown teardown timeout.
         }
+
+        try { _browserCopilotService.Dispose(); } catch { }
     }
 
     private nint WndProcHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -1235,6 +1322,11 @@ public partial class MainWindow : FluentWindow
         ApplyNavButtonState(NavWindowsButton, sectionKey == "windows");
         ApplyNavButtonState(NavFrontendButton, sectionKey == "frontend");
         ApplyNavButtonState(NavSettingsButton, sectionKey == "settings");
+
+        if (sectionKey is "github" or "agy" or "agentlink")
+        {
+            SidebarAdvancedExpander.IsExpanded = true;
+        }
 
         AnimateSectionEntrance();
 

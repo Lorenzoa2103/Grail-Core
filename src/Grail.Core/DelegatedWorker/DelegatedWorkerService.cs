@@ -116,6 +116,11 @@ public sealed class DelegatedWorkerService : IAsyncDisposable
         {
             _ = _secretStore.GetOrCreateN8nWebhookSecret();
         }
+        else if (engine != DelegatedWorkerEngine.N8nLocal && _n8nRuntime.IsManagedProcessRunning)
+        {
+            // One active engine at a time: stop local n8n immediately so it uses 0 RAM/CPU when Zapier is chosen.
+            await _n8nRuntime.StopAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         Audit("config_change", engine, null, DelegatedWorkerOutcome.Succeeded, null, 0, 0, 0, ToolRiskLevel.ReversibleWrite, "EngineChanged", $"Motore attivo impostato su {engine}.");
         await RefreshStatusAsync(probeN8nHealth: engine == DelegatedWorkerEngine.N8nLocal, cancellationToken).ConfigureAwait(false);
