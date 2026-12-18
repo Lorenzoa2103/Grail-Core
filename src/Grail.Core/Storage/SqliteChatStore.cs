@@ -4,6 +4,7 @@ using Grail.Core.AgentLink;
 using Grail.Core.Antigravity;
 using Grail.Core.Autonomy;
 using Grail.Core.BrowserCopilot;
+using Grail.Core.DelegatedWorker;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Memory;
@@ -162,7 +163,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink, IOsCopilotAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink, IOsCopilotAuditSink, IDelegatedWorkerAuditSink
 {
     private readonly string _connectionString;
 
@@ -812,6 +813,88 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         cmd.Parameters.AddWithValue("$reason", reasonCode);
         cmd.Parameters.AddWithValue("$summary", SecretRedactor.Redact(summary, null));
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Metadata-only audit for the Delegated Worker (n8n local / Zapier cloud).
+    /// Never stores payload bodies, response bodies, Zapier webhook URLs, or shared secrets.
+    /// </summary>
+    public void RecordDelegatedWorkerAudit(
+        string operation,
+        string engine,
+        string? workflowIdHash,
+        string outcome,
+        int? httpStatusCode,
+        int durationMs,
+        int payloadBytes,
+        int responseBytes,
+        string riskLevel,
+        string reasonCode,
+        string summary)
+    {
+        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO delegated_worker_audit_log (
+                timestamp_utc, operation, engine, workflow_id_hash, outcome,
+                http_status_code, duration_ms, payload_bytes, response_bytes,
+                risk_level, reason_code, summary)
+            VALUES ($ts, $op, $engine, $hash, $outcome, $status, $dur, $pbytes, $rbytes, $risk, $reason, $summary);
+            """;
+        cmd.Parameters.AddWithValue("$ts", nowIso);
+        cmd.Parameters.AddWithValue("$op", operation);
+        cmd.Parameters.AddWithValue("$engine", engine);
+        cmd.Parameters.AddWithValue("$hash", (object?)workflowIdHash ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$outcome", outcome);
+        cmd.Parameters.AddWithValue("$status", (object?)httpStatusCode ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$dur", Math.Max(0, durationMs));
+        cmd.Parameters.AddWithValue("$pbytes", Math.Max(0, payloadBytes));
+        cmd.Parameters.AddWithValue("$rbytes", Math.Max(0, responseBytes));
+        cmd.Parameters.AddWithValue("$risk", riskLevel);
+        cmd.Parameters.AddWithValue("$reason", reasonCode);
+        cmd.Parameters.AddWithValue("$summary", SecretRedactor.Redact(summary, null));
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<DelegatedWorkerAuditEntry> GetRecentDelegatedWorkerAuditEntries(int limit = 30)
+    {
+        int clamped = Math.Clamp(limit, 1, 200);
+        var entries = new List<DelegatedWorkerAuditEntry>();
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, timestamp_utc, operation, engine, workflow_id_hash, outcome,
+                   http_status_code, duration_ms, payload_bytes, response_bytes,
+                   risk_level, reason_code, summary
+            FROM delegated_worker_audit_log
+            ORDER BY timestamp_utc DESC, id DESC
+            LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", clamped);
+
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new DelegatedWorkerAuditEntry(
+                Id: reader.GetInt64(0),
+                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                Operation: reader.GetString(2),
+                Engine: reader.GetString(3),
+                WorkflowIdHash: reader.IsDBNull(4) ? null : reader.GetString(4),
+                Outcome: reader.GetString(5),
+                HttpStatusCode: reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                DurationMs: reader.GetInt32(7),
+                PayloadBytes: reader.GetInt32(8),
+                ResponseBytes: reader.GetInt32(9),
+                RiskLevel: reader.GetString(10),
+                ReasonCode: reader.GetString(11),
+                Summary: reader.GetString(12)));
+        }
+
+        return entries;
     }
 
     public IReadOnlyList<BrowserCopilotAuditEntry> GetRecentBrowserCopilotAuditEntries(int limit = 20)
@@ -2663,6 +2746,25 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_os_copilot_audit_log_ts
                 ON os_copilot_audit_log(timestamp_utc DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS delegated_worker_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                engine TEXT NOT NULL,
+                workflow_id_hash TEXT NULL,
+                outcome TEXT NOT NULL,
+                http_status_code INTEGER NULL,
+                duration_ms INTEGER NOT NULL,
+                payload_bytes INTEGER NOT NULL,
+                response_bytes INTEGER NOT NULL,
+                risk_level TEXT NOT NULL,
+                reason_code TEXT NOT NULL,
+                summary TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_delegated_worker_audit_log_ts
+                ON delegated_worker_audit_log(timestamp_utc DESC, id DESC);
 
             CREATE TABLE IF NOT EXISTS remote_command_nonces (
                 nonce TEXT PRIMARY KEY,

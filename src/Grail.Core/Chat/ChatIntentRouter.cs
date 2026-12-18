@@ -29,7 +29,8 @@ public enum ChatToolCategory
     Web = 1 << 9,
     Maintenance = 1 << 10,
     Mcp = 1 << 11,
-    Media = 1 << 12
+    Media = 1 << 12,
+    Automation = 1 << 13
 }
 
 public sealed record ChatIntentClassification(
@@ -190,7 +191,11 @@ public static partial class ChatIntentRouter
         ["analyze_disk_usage"] = ChatToolCategory.Maintenance,
         ["pc_health_check"] = ChatToolCategory.Maintenance,
         ["scan_cleanable_files"] = ChatToolCategory.Maintenance,
-        ["clean_files_to_quarantine"] = ChatToolCategory.Maintenance
+        ["clean_files_to_quarantine"] = ChatToolCategory.Maintenance,
+
+        ["worker_status"] = ChatToolCategory.Automation,
+        ["worker_list_workflows"] = ChatToolCategory.Automation,
+        ["worker_run_workflow"] = ChatToolCategory.Automation
     };
 
     public static ChatIntentClassification Classify(string userMessage)
@@ -562,6 +567,11 @@ public static partial class ChatIntentRouter
             categories |= ChatToolCategory.Media;
         }
 
+        if (AutomationRegex().IsMatch(text))
+        {
+            categories |= ChatToolCategory.Automation;
+        }
+
         return categories;
     }
 
@@ -722,6 +732,11 @@ public static partial class ChatIntentRouter
         @"\b(canzon[ei]|brano|traccia|musica|riproduzione|play\s*/?\s*pausa|metti\s+in\s+pausa|volume|muto|silenzia\s+(?:l['’])?audio|riattiva\s+(?:l['’])?audio|cosa\s+sta\s+suonando|next\s+(?:song|track)|previous\s+(?:song|track)|os_media_status|os_media_control)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MediaRegex();
+
+    [GeneratedRegex(
+        @"\b(n8n|zapier|workflow|webhook|operaio\s+delegato|automazion[ei]|flusso\s+(di\s+)?(lavoro|automazione)|delega\s+(il\s+)?flusso|avvia\s+(il\s+)?flusso|worker_status|worker_list_workflows|worker_run_workflow)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AutomationRegex();
 
     [GeneratedRegex(
         @"\b(non\s+ho\s+(accesso|strumenti|tool)|mi\s+serve\s+uno\s+strumento|non\s+posso\s+(accedere|vedere|controllare|eseguire|aprire|leggere|modificare)\s+(al\s+tuo\s+pc|i\s+tuoi\s+file|il\s+tuo\s+(pc|sistema|computer)|direttamente)|i\s+don['’]t\s+have\s+access\s+to\s+(your\s+)?(pc|files|tools|system))\b",

@@ -196,6 +196,9 @@ public static partial class AgentPlanDetector
             AgentDefaults.DiscoverToolsName => "Cerca strumenti",
             AgentDefaults.RunSubagentsToolName => "Subagenti paralleli",
             "load_skill" => "Carica skill",
+            "worker_status" => "Stato operaio delegato",
+            "worker_list_workflows" => "Elenco flussi automazione",
+            "worker_run_workflow" => "Avvia flusso delegato",
             _ when toolName.StartsWith("mcp__", StringComparison.OrdinalIgnoreCase) => "MCP · " + toolName[5..].Replace("__", " / ").Replace('_', ' '),
             _ => toolName.Replace('_', ' ')
         };

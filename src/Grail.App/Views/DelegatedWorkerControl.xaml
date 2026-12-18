@@ -1,0 +1,349 @@
+<UserControl x:Class="Grail.App.Views.DelegatedWorkerControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Grail.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+        <StackPanel>
+            <TextBlock Text="Passo 17 — Operaio delegato (catene ripetitive tra servizi)" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="Grail decide cosa fare e delega le catene ripetitive tra app e servizi a un motore vero: n8n locale (predefinito, gratuito, dati in casa) oppure Zapier cloud (opzionale). Ogni interruttore e cambio motore vale subito, senza pulsante &quot;Salva configurazione&quot;. Regole di sicurezza, conferme, Stop emergenza e registro solo metadati restano identici su entrambi i motori."
+                       FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- 1. Stato generale e attivazione immediata -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Border x:Name="StatusBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4"
+                                Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="StatusBadgeText" Text="Disattivato" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Attivazione e stato reale" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <controls:SquashToggleSwitch x:Name="EnabledToggle"
+                                                 Content="Attiva operaio delegato (effetto immediato)"
+                                                 ToolTip="Accende o spegne subito la delega di automazioni. Spegnendolo, eventuale n8n avviato da Grail viene fermato."
+                                                 Checked="EnabledToggle_Changed"
+                                                 Unchecked="EnabledToggle_Changed"
+                                                 Margin="0,0,0,8" />
+
+                    <TextBlock x:Name="HonestStatusText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10"
+                               Text="Verifica stato in corso…" />
+
+                    <!-- Scelta motore (effetto immediato) -->
+                    <TextBlock Text="Motore attivo (scelta immediata):" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                        <Border CornerRadius="8" Padding="10,8" Margin="0,0,6,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <RadioButton x:Name="EngineN8nRadio" GroupName="DelegatedWorkerEngineGroup"
+                                             Content="n8n locale (Predefinito, consigliato)" FontWeight="SemiBold"
+                                             Checked="EngineRadio_Checked" />
+                                <TextBlock Text="Gratuito senza limiti di esecuzioni, tutti i dati restano sul tuo PC (127.0.0.1). Pronto per essere preinstallato nell'exe finale."
+                                           FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="22,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="10,8" Margin="6,0,0,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <RadioButton x:Name="EngineZapierRadio" GroupName="DelegatedWorkerEngineGroup"
+                                             Content="Zapier cloud (Opzionale)" FontWeight="SemiBold"
+                                             Checked="EngineRadio_Checked" />
+                                <TextBlock Text="Alleggerisce app e consumo locale; usabile anche da Adolf Muser. Dati inviati sui server di Zapier (piano gratuito limitato)."
+                                           FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="22,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <TextBlock x:Name="FeedbackText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource GrailAccentBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2A. Pannello n8n locale -->
+            <Border x:Name="N8nPanel" Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="n8n locale (self-hosted su 127.0.0.1)" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock Text="Motore open-source n8n reale (n8n-io/n8n) avviato senza shell libera, vincolato solo a questo PC (127.0.0.1), telemetria disattivata e chiave di cifratura salvata con protezione Windows DPAPI."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                        <Border CornerRadius="8" Padding="9,7" Margin="0,0,6,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="1. Node.js" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="NodeStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="9,7" Margin="3,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="2. Pacchetto n8n" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="N8nInstallStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="9,7" Margin="6,0,0,0"
+                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="3. Servizio locale" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="N8nHealthStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <WrapPanel Margin="0,0,0,10">
+                        <ui:Button x:Name="InstallNodeButton" Content="Installa Node.js LTS" Appearance="Secondary"
+                                   Padding="11,6" Margin="0,0,8,6" Visibility="Collapsed"
+                                   Click="InstallNode_Click" />
+                        <ui:Button x:Name="InstallN8nButton" Content="Installa n8n (automatico)" Appearance="Primary"
+                                   Padding="12,6" Margin="0,0,8,6"
+                                   Click="InstallN8n_Click" />
+                        <ui:Button x:Name="StartN8nButton" Content="Avvia n8n" Appearance="Primary"
+                                   Padding="12,6" Margin="0,0,8,6"
+                                   Click="StartN8n_Click" />
+                        <ui:Button x:Name="StopN8nButton" Content="Ferma n8n" Appearance="Danger"
+                                   Padding="12,6" Margin="0,0,8,6" IsEnabled="False"
+                                   Click="StopN8n_Click" />
+                        <ui:Button x:Name="OpenEditorButton" Content="Apri editor n8n" Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Open20}" Padding="11,6" Margin="0,0,8,6"
+                                   Click="OpenN8nEditor_Click" />
+                        <ui:Button Content="Aggiorna stato" Appearance="Secondary"
+                                   Padding="11,6" Margin="0,0,0,6"
+                                   Click="RefreshStatus_Click" />
+                    </WrapPanel>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Porta locale (solo 127.0.0.1):" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBox x:Name="N8nPortBox" Width="110" Height="32" Padding="8,4" Text="5678"
+                                     ToolTip="Porta locale n8n (predefinita 5678). Si salva automaticamente quando esci dal campo o premi Invio."
+                                     LostFocus="N8nPortBox_LostFocus"
+                                     KeyDown="N8nPortBox_KeyDown" />
+                        </StackPanel>
+                        <controls:SquashToggleSwitch x:Name="AutoStartN8nToggle" Grid.Column="2" VerticalAlignment="Bottom"
+                                                     Content="Avvia n8n locale automaticamente all'apertura di Grail"
+                                                     ToolTip="Se attivo e n8n è installato, Grail lo avvia in background all'apertura."
+                                                     Checked="AutoStartN8nToggle_Changed"
+                                                     Unchecked="AutoStartN8nToggle_Changed" />
+                    </Grid>
+
+                    <!-- Protezione webhook locali -->
+                    <Border CornerRadius="8" Padding="10,8"
+                            Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="Protezione webhook locali (X-Grail-Webhook-Secret + firma HMAC-SHA256)" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Ogni chiamata di Grail verso n8n include l'intestazione segreta X-Grail-Webhook-Secret (e firma HMAC X-Grail-Signature). In n8n crea una credenziale Header Auth con quel nome e incolla il segreto copiato qui."
+                                       FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,3,0,8" />
+                            <WrapPanel>
+                                <ui:Button Content="Copia segreto webhook" Appearance="Secondary"
+                                           Padding="10,5" Margin="0,0,8,0"
+                                           Click="CopyWebhookSecret_Click" />
+                                <controls:HoldToConfirmButton Content="Rigenera segreto"
+                                                              ToolTip="Tieni premuto 1 secondo per generare un nuovo segreto. Dovrai aggiornarlo in n8n."
+                                                              HoldConfirmed="RotateWebhookSecret_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 2B. Pannello Zapier cloud (opzionale) -->
+            <Border x:Name="ZapierPanel" Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14" Visibility="Collapsed">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <ui:Button DockPanel.Dock="Right" Content="Apri Zapier" Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Open20}" Padding="11,5"
+                                   Click="OpenZapier_Click" />
+                        <TextBlock Text="Zapier cloud (opzionale — leggero sul PC)" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <Border CornerRadius="8" Padding="10,8" Margin="0,2,0,10"
+                            Background="#26F59E0B" BorderBrush="#99F59E0B" BorderThickness="1">
+                        <TextBlock Text="Avviso trasparente su privacy e piano gratuito: usando Zapier cloud, i dati inviati ai flussi transitano sui server di Zapier (USA, fuori dal tuo PC). Il piano gratuito di Zapier prevede limiti indicativi di 100 task/mese, Zap a 2 passi (trigger + 1 azione) e polling ogni 15 minuti. Grail accetta solo URL HTTPS ufficiali su hooks.zapier.com/hooks/catch/ e li salva cifrati con DPAPI. Non invia mai chiavi o segreti salvati in Grail."
+                                   FontSize="11.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    </Border>
+
+                    <TextBlock Text="Come collegarlo (usabile anche da Adolf Muser): in Zapier crea uno Zap con trigger &quot;Webhooks by Zapier → Catch Hook&quot;, copia l'URL https://hooks.zapier.com/hooks/catch/... e aggiungilo nella sezione &quot;Flussi autorizzati&quot; qui sotto. Anche Adolf Muser potrà invocarlo da remoto passando dalle conferme Grail."
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- 3. Flussi autorizzati (allowlist) -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Flussi autorizzati" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock Text="Grail può avviare solo i flussi presenti in questo elenco. Gli URL Zapier sono cifrati e non vengono mai mostrati in chiaro né salvati nel registro di audit."
+                               FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <TextBlock x:Name="EmptyWorkflowsText" Text="Nessun flusso configurato ancora. Aggiungine uno qui sotto oppure importa uno degli esempi guidati in italiano."
+                               FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+
+                    <ItemsControl x:Name="WorkflowsList" Margin="0,0,0,12">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <WrapPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Border CornerRadius="6" Padding="6,2" Margin="0,0,6,0" Background="{Binding EngineBadgeBg}">
+                                                    <TextBlock Text="{Binding EngineLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding EngineBadgeFg}" />
+                                                </Border>
+                                                <Border CornerRadius="6" Padding="6,2" Background="{Binding RiskBadgeBg}">
+                                                    <TextBlock Text="{Binding RiskLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding RiskBadgeFg}" />
+                                                </Border>
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,3,0,0" />
+                                            <TextBlock Text="{Binding TargetSummary}" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <ui:Button Content="Prova" Appearance="Secondary" Padding="9,4" FontSize="11.5" Margin="0,0,6,0"
+                                                       Tag="{Binding Id}" Click="TestWorkflow_Click" />
+                                            <ui:Button Content="Copia JSON n8n" Appearance="Secondary" Padding="9,4" FontSize="11.5" Margin="0,0,6,0"
+                                                       Visibility="{Binding CopyJsonVisibility}"
+                                                       Tag="{Binding Id}" Click="CopyWorkflowJson_Click" />
+                                            <controls:HoldToConfirmButton Content="Rimuovi"
+                                                                          ToolTip="Tieni premuto 1 secondo per rimuovere questo flusso."
+                                                                          Tag="{Binding Id}" HoldConfirmed="RemoveWorkflow_Click" />
+                                        </WrapPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Aggiungi nuovo flusso -->
+                    <Border CornerRadius="8" Padding="10"
+                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="Aggiungi un nuovo flusso" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Nome semplice:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                    <TextBox x:Name="NewWorkflowNameBox" Height="30" Padding="7,4"
+                                             ToolTip="Es. Salva nota su Notion" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Livello di conferma:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                    <ComboBox x:Name="NewWorkflowRiskCombo" Height="30" Padding="7,3">
+                                        <ComboBoxItem Content="Standard (conferma Grail / WhatsApp)" Tag="ReversibleWrite" IsSelected="True" />
+                                        <ComboBoxItem Content="Sensibile (sempre conferma locale sul PC)" Tag="DestructiveOrAdmin" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock Text="Cosa fa (opzionale, aiuta Grail a sceglierlo):" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                <TextBox x:Name="NewWorkflowDescBox" Height="30" Padding="7,4" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="NewN8nPathPanel" Margin="0,0,0,8">
+                                <TextBlock Text="Percorso webhook n8n (es. grail-salva-nota → http://127.0.0.1:5678/webhook/grail-salva-nota):"
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                <TextBox x:Name="NewN8nPathBox" Height="30" Padding="7,4" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="NewZapierUrlPanel" Margin="0,0,0,8" Visibility="Collapsed">
+                                <TextBlock Text="URL Catch Hook Zapier (https://hooks.zapier.com/hooks/catch/..., cifrato con DPAPI):"
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                <PasswordBox x:Name="NewZapierUrlBox" Height="30" Padding="7,4" />
+                            </StackPanel>
+
+                            <ui:Button Content="Aggiungi flusso" Appearance="Primary" Padding="14,6" HorizontalAlignment="Left"
+                                       Click="AddWorkflow_Click" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. Esempi guidati in italiano -->
+            <Border Style="{StaticResource GrailCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Esempi guidati pronti in italiano" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                    <TextBlock Text="Importa un esempio nell'elenco per iniziare subito. Per n8n puoi copiare il JSON già pronto con Webhook protetto e incollarlo direttamente nell'editor n8n (Ctrl+V)."
+                               FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <ItemsControl x:Name="ExamplesList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                <ui:Button Content="Aggiungi esempio" Appearance="Primary" Padding="10,4" FontSize="11.5" Margin="0,0,6,0"
+                                                           Tag="{Binding Id}" Click="ImportExample_Click" />
+                                                <ui:Button Content="Copia JSON n8n" Appearance="Secondary" Padding="10,4" FontSize="11.5"
+                                                           Tag="{Binding Id}" Click="CopyExampleJson_Click" />
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,3,0,0" />
+                                        <TextBlock Text="{Binding SamplePromptText}" FontSize="10.5" FontStyle="Italic" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

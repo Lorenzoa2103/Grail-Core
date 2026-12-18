@@ -878,3 +878,27 @@ La Dashboard Web adotta l'identità visiva **Grail / JARVIS** coordinata con l'a
 - **Vista principale PC2 Remoto ottimizzata**: dopo il collegamento, la barra di accesso si riduce in una striscia compatta (con **Cambia accesso** e **Disconnetti ora** a 1 clic) così schermo del PC, **Grail Chat**, comandi rapidi, conferme e **Timeline** restano subito in primo piano sia su desktop sia su telefono. Su smartphone la timeline si adatta automaticamente in schede verticali senza scorrimenti scomodi.
 
 
+
+---
+
+## 21. Operaio delegato: n8n locale e Zapier opzionale (Task 46)
+
+In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore vero per delegare le catene ripetitive tra app e servizi (es. salvare note su Notion/Google Sheets, inviare notifiche Telegram/Discord, archiviare riepiloghi). **Grail decide, il motore esegue e riporta l'esito.**
+
+### 1. Due motori intercambiabili (spento di default)
+- **n8n locale (Predefinito, consigliato)**: utilizza il vero pacchetto ufficiale **n8n** (`n8n-io/n8n`), self-hosted sul tuo PC (`127.0.0.1`). È **gratuito senza limiti** di esecuzioni, mantiene **tutti i dati in casa** e disattiva telemetria/diagnostica. È pronto anche per essere preinstallato e configurato automaticamente nell'exe finale (`runtime/n8n`).
+  - **Installazione e avvio guidati**: Grail rileva Node.js e n8n (dichiarando onestamente se manca uno dei due o se non risponde). Se manca Node.js propone **Installa Node.js LTS** (`winget` o sito ufficiale); se manca n8n premi **Installa n8n (automatico)** per installarlo localmente senza toccare il sistema. Poi premi **Avvia n8n** e **Apri editor n8n**.
+  - **Webhook locali protetti**: ogni chiamata verso `http://127.0.0.1:<porta>/webhook/<percorso>` include l'intestazione segreta **`X-Grail-Webhook-Secret`** (più firma **`X-Grail-Signature`** HMAC-SHA256 e timestamp `X-Grail-Timestamp`). Il segreto e la chiave di cifratura n8n sono generati in automatico e salvati cifrati con Windows **DPAPI**. Puoi copiarli o rigenerarli (tenendo premuto 1 secondo).
+- **Zapier cloud (Opzionale)**: utile per alleggerire l'app e il consumo del PC oppure per collaborare con **Adolf Muser** da remoto.
+  - **Avviso trasparente su privacy e limiti**: i dati inviati ai flussi Zapier transitano sui server esterni di **Zapier (USA, fuori dal tuo PC)**. Il piano gratuito di Zapier ha limiti indicativi di **100 task/mese**, **Zap a 2 passi** (trigger + 1 azione) e polling ogni **15 minuti**.
+  - Grail accetta **solo** URL HTTPS ufficiali **`https://hooks.zapier.com/hooks/catch/...`** (nessun altro dominio, nessun HTTP, nessun indirizzo locale) e li salva **cifrati con DPAPI** senza mai mostrarli in chiaro.
+
+### 2. Toggle immediati, flussi autorizzati ed esempi in italiano
+- **Nessun pulsante "Salva configurazione"**: accensione/spegnimento, scelta del motore (`n8n locale` / `Zapier cloud`), avvio automatico n8n e porta locale (alla pressione di Invio o uscita dal campo) hanno effetto **subito**.
+- **Elenco chiuso (allowlist)**: Grail può avviare solo i flussi aggiunti esplicitamente in **Flussi autorizzati**.
+- **Esempi guidati pronti**: nella scheda trovi 3 esempi semplici in italiano (*Salva nota o riepilogo*, *Invia notifica o promemoria*, *Smista e archivia email o allegati*). Con **Copia JSON n8n** copi un workflow n8n reale già pronto con nodo Webhook protetto e risposta: aprilo nell'editor n8n e premi **Ctrl+V**.
+
+### 3. Sicurezza e audit invariati su entrambi i motori
+- **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o WhatsApp se invocati da Adolf Muser); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
+- **Protezione anti-fuga segreti**: prima di inviare un payload, Grail verifica che non contenga chiavi API o segreti salvati nell'app e blocca l'invio in caso di rilevamento.
+- **Audit soli metadati**: nella tabella SQLite `delegated_worker_audit_log` vengono salvati solo metadati (operazione, motore, hash del flusso, esito, codice HTTP, durata, byte inviati/ricevuti). **Mai** testi, payload, risposte, URL Zapier o segreti.

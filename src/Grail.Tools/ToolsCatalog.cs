@@ -1,5 +1,6 @@
 using Grail.Core.Antigravity;
 using Grail.Core.BrowserCopilot;
+using Grail.Core.DelegatedWorker;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Files;
@@ -14,6 +15,7 @@ using Grail.Core.Vision;
 using Grail.Core.Web;
 using Grail.Tools.Actions;
 using Grail.Tools.BrowserCopilot;
+using Grail.Tools.DelegatedWorker;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
 using Grail.Tools.Files;
@@ -53,7 +55,8 @@ public static class ToolsCatalog
         MaintenanceService? maintenanceService = null,
         CopilotEyesCoordinator? copilotEyesCoordinator = null,
         BrowserCopilotService? browserCopilotService = null,
-        OsCopilotService? osCopilotService = null)
+        OsCopilotService? osCopilotService = null,
+        DelegatedWorkerService? delegatedWorkerService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -177,6 +180,13 @@ public static class ToolsCatalog
             tools.Add(new PcHealthCheckTool(maintenanceService));
             tools.Add(new ScanCleanableFilesTool(maintenanceService));
             tools.Add(new CleanFilesToQuarantineTool(maintenanceService));
+        }
+
+        if (delegatedWorkerService is not null)
+        {
+            tools.Add(new WorkerStatusTool(delegatedWorkerService));
+            tools.Add(new WorkerListWorkflowsTool(delegatedWorkerService));
+            tools.Add(new WorkerRunWorkflowTool(delegatedWorkerService));
         }
 
         return new ToolRegistry(tools);
