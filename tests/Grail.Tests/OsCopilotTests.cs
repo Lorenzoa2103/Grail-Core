@@ -494,6 +494,7 @@ public sealed class OsCopilotTests
             "os_media_control",
             "os_list_windows",
             "os_open_app",
+            "os_close_camera",
             "os_window_action",
             "os_open_file",
             "os_search_and_open_file",
@@ -542,6 +543,42 @@ public sealed class OsCopilotTests
         Assert.Contains("fotocamera", OsAppCatalog.FormatAllowedKeys(), StringComparison.Ordinal);
         using JsonDocument cameraArgs = JsonDocument.Parse("""{"app_name":"fotocamera"}""");
         Assert.False((await env.Policy.EvaluateAsync("os_open_app", openAppTool, cameraArgs.RootElement)).IsPermitted);
+        // Task 64: Chiudi Fotocamera stessa conferma dell'apertura, nessuna nuova.
+        Assert.True(registry.TryGetTool("os_close_camera", out IAgentTool? closeCameraTool));
+        using JsonDocument emptyArgs = JsonDocument.Parse("{}");
+        Assert.False((await env.Policy.EvaluateAsync("os_close_camera", closeCameraTool, emptyArgs.RootElement)).IsPermitted);
+    }
+
+    [Fact]
+    public async Task CloseWindowsCamera_ClosesOnlyCamera_AndDeclaresAlreadyClosed()
+    {
+        using var tmp = new TempDir();
+        using var env = CreateEnv(tmp, withConfirmationHandler: true);
+        env.Windows.Windows.AddRange([
+            new OsWindowSnapshot(201, 3001, "ApplicationFrameHost", "Fotocamera", "ApplicationFrameWindow", OsWindowState.Normal, true, false, null, 0, 0, 900, 700),
+            new OsWindowSnapshot(202, 3002, "chrome", "Fotocamera - guida - Google Chrome", "Chrome_WidgetWin_1", OsWindowState.Normal, false, false, null, 0, 0, 1200, 800),
+            new OsWindowSnapshot(203, 3003, "ApplicationFrameHost", "Calcolatrice", "ApplicationFrameWindow", OsWindowState.Normal, false, false, null, 0, 0, 400, 600)
+        ]);
+        env.Windows.CameraProcessRunning = true;
+
+        Assert.True(env.Service.IsWindowsCameraRunning());
+        OsCameraCloseResult closed = await env.Service.CloseWindowsCameraAsync("dashboard", alreadyPolicyApproved: true);
+        Assert.True(closed.IsSuccess, closed.Message);
+        Assert.Equal("Succeeded", closed.Outcome);
+        Assert.True(closed.WasRunning);
+        Assert.False(closed.IsRunningAfter);
+        // Solo la finestra Fotocamera chiusa: Chrome e Calcolatrice intatte.
+        Assert.Contains(env.Windows.PerformedActions, a => a.Handle == 201 && a.Action == OsWindowAction.Close);
+        Assert.DoesNotContain(env.Windows.PerformedActions, a => a.Handle == 202 || a.Handle == 203);
+        Assert.False(env.Service.IsWindowsCameraRunning());
+
+        // Secondo giro: già chiusa, dichiarato senza toccare nulla.
+        int actionsBefore = env.Windows.PerformedActions.Count;
+        OsCameraCloseResult again = await env.Service.CloseWindowsCameraAsync("dashboard", alreadyPolicyApproved: true);
+        Assert.True(again.IsSuccess);
+        Assert.Equal("AlreadyClosed", again.Outcome);
+        Assert.False(again.WasRunning);
+        Assert.Equal(actionsBefore, env.Windows.PerformedActions.Count);
     }
 
     [Fact]
@@ -706,6 +743,7 @@ public sealed class OsCopilotTests
     {
         public List<OsWindowSnapshot> Windows { get; } = [];
         public List<(long Handle, OsWindowAction Action, long? SecondaryHandle)> PerformedActions { get; } = [];
+        public bool CameraProcessRunning { get; set; }
 
         public IReadOnlyList<OsWindowSnapshot> ListWindows(string? query, int maxWindows) =>
             Windows
@@ -724,7 +762,33 @@ public sealed class OsCopilotTests
         public OsWindowBackendActionResult PerformWindowAction(long windowHandle, OsWindowAction action, long? secondaryWindowHandle = null)
         {
             PerformedActions.Add((windowHandle, action, secondaryWindowHandle));
+            if (action == OsWindowAction.Close)
+            {
+                OsWindowSnapshot? closed = Windows.FirstOrDefault(w => w.WindowHandle == windowHandle);
+                Windows.RemoveAll(w => w.WindowHandle == windowHandle);
+                if (closed is not null && OsCameraWindowMatcher.IsCameraWindow(closed))
+                {
+                    CameraProcessRunning = false;
+                }
+            }
+
             return new OsWindowBackendActionResult(true, "uia_window_pattern", $"Azione {action} completata.");
+        }
+
+        public bool IsProcessRunning(string processName) =>
+            CameraProcessRunning &&
+            string.Equals(processName, OsCameraWindowMatcher.CameraProcessName, StringComparison.OrdinalIgnoreCase);
+
+        public OsWindowBackendActionResult CloseProcessMainWindows(string processName)
+        {
+            if (!IsProcessRunning(processName))
+            {
+                return new OsWindowBackendActionResult(false, "process_main_window", "Processo non in esecuzione.");
+            }
+
+            CameraProcessRunning = false;
+            Windows.RemoveAll(OsCameraWindowMatcher.IsCameraWindow);
+            return new OsWindowBackendActionResult(true, "process_main_window", "Chiusura richiesta.");
         }
     }
 

@@ -89,6 +89,30 @@ export class App {
       }
     });
 
+    const prefill = this.session.launchPrefill();
+    if (prefill) {
+      this.urlInput.set(this.session.backendUrl());
+      this.directUrlInput.set(this.session.directBackendUrl());
+      this.deviceIdInput.set(this.session.deviceId());
+      const parts: string[] = [];
+      if (prefill.applied.length > 0) {
+        parts.push(`Campi già compilati da Grail: ${prefill.applied.join(', ')}. Inserisci la chiave e premi Connetti.`);
+      }
+      if (prefill.keptExisting.length > 0) {
+        parts.push(
+          `Valori già salvati mantenuti senza sovrascriverli: ${prefill.keptExisting.join(', ')}. Correggili nel form se non sono più giusti.`,
+        );
+      }
+      parts.push(...prefill.warnings.map((w) => `Attenzione: ${w}.`));
+      if (parts.length > 0) {
+        this.connectionPanelOpen.set(true);
+        this.connectionBanner.set({
+          kind: prefill.warnings.length > 0 || prefill.keptExisting.length > 0 ? 'warn' : 'ok',
+          text: parts.join(' '),
+        });
+      }
+    }
+
     if (this.session.stripForbiddenUrlSecrets()) {
       this.connectionPanelOpen.set(true);
       this.connectionBanner.set({
@@ -165,6 +189,7 @@ export class App {
     }
     this.session.clearAll();
     this.urlInput.set(this.session.backendUrl());
+    this.directUrlInput.set('');
     this.apiKeyInput.set('');
     this.deviceIdInput.set('');
     this.persistSessionInput.set(this.session.persistInSessionStorage());

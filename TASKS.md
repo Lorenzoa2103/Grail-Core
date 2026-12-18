@@ -31,7 +31,7 @@
 Un task per ogni audio del maintainer. Via all'implementazione dato dal maintainer il 2026-12-19 (notte), eccetto Task 65 (conferma obbligatoria dopo ridiscussione) e Task 70 (verifica fattibilità obbligatoria prima del codice).
 
 ### Task 62 — Dashboard da telefono: impossibile raggiungere il backend (CORS)
-- [ ] 62. `todo`
+- [ ] 62. `review` — implementato su branch `task/62-64-dashboard`, in attesa review/prova live Windows+telefono (build .NET non eseguita in ambiente Linux).
 
 **Segnalazione:** da telefono la dashboard dice impossibile raggiungere il backend, verifica che il server sia avviato, l'URL è corretto e l'origine della dashboard sia autorizzata in Grail Backend Cors Allowed Origins. Ipotesi maintainer: origine dashboard da mobile non approvata.
 
@@ -43,7 +43,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** dashboard da telefono raggiunge backend con origine autorizzata, errore residuo dichiarato col motivo vero.
 
 ### Task 63 — Apri dashboard: campi link Tailscale non compilati automaticamente
-- [ ] 63. `todo`
+- [ ] 63. `review` — implementato su branch `task/62-64-dashboard`, in attesa review/prova live Windows+telefono (build .NET non eseguita in ambiente Linux).
 
 **Segnalazione:** cliccando il link/pulsante **Apri dashboard** in Grail, la dashboard si apre ma non compila automaticamente i campi con i link/indizzi di Tailscale attesi; l'utente deve reinserirli a mano.
 
@@ -57,7 +57,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** da Grail, **Apri dashboard** apre la dashboard con i campi link Tailscale già compilati correttamente e pronti alla connessione, senza reinserimento manuale e senza segreti in URL; se Tailscale non è pronto, il motivo viene dichiarato e il form resta correggibile.
 
 ### Task 64 — Dashboard: tasto Chiudi Fotocamera
-- [ ] 64. `todo`
+- [ ] 64. `review` — implementato su branch `task/62-64-dashboard`, in attesa review/prova live Windows+telefono (build .NET non eseguita in ambiente Linux).
 
 **Segnalazione:** in dashboard serve anche un tasto **Chiudi Fotocamera** per chiudere il processo/app Fotocamera del PC quando è attivo, in coppia con il comando esistente **Apri Fotocamera**.
 

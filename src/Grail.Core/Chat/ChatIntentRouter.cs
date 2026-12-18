@@ -130,6 +130,7 @@ public static partial class ChatIntentRouter
 
         ["start_app"] = ChatToolCategory.AppsAndStartup,
         ["os_open_app"] = ChatToolCategory.AppsAndStartup,
+        ["os_close_camera"] = ChatToolCategory.AppsAndStartup,
         ["list_installed_apps"] = ChatToolCategory.AppsAndStartup,
         ["list_startup_items"] = ChatToolCategory.AppsAndStartup,
 

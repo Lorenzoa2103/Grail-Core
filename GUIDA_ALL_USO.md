@@ -396,7 +396,7 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
 3. In **Environment Variables** imposta (generando chiavi lunghe casuali e **distinte**, mai nel repo):
    - `GRAIL_BACKEND_CLIENT_API_KEY` = `<chiave-client-lunga-casuale>`
    - `GRAIL_BACKEND_AGENTLINK_API_KEY` = `<chiave-agentlink-lunga-casuale-diversa>`
-   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (la compilerai al punto C appena hai il dominio Pages; finché è vuota il backend in produzione è **fail-closed** e blocca ogni origine browser).
+   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (facoltativa per dashboard Cloudflare: origini HTTPS `*.workers.dev`/`*.pages.dev`, incluse anteprime e telefono, sono autorizzate di default senza wildcard generico e senza cookie; serve solo per domini personalizzati, come origini HTTPS esatte).
 4. Avvia il deploy e annota l'URL pubblico del backend (es. `https://<tuo-backend>.onrender.com`). Verifica `https://<tuo-backend>.onrender.com/health`.
 
 #### Parte B — Pubblica la dashboard su Cloudflare Pages
@@ -411,11 +411,10 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
    - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com` (solo origine, senza path o parametri)
 5. Avvia il deploy: Cloudflare Pages pubblica la dashboard su `https://<tuo-progetto>.pages.dev` con redirect SPA (`_redirects`), header di sicurezza (`_headers`) e `runtime-config.json` con URL backend precompilato.
 
-#### Parte C — Restringi il CORS sul backend al solo dominio Pages
-1. Torna su Render → **Environment Variables** del backend.
-2. Imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, niente `*`, niente path).
-3. Salva e riavvia il servizio Render.
-4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono (o dal pulsante **Apri dashboard** in `Grail.App`): il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+#### Parte C — CORS e primo accesso (anche da telefono)
+1. Dashboard su Cloudflare (`*.workers.dev`/`*.pages.dev`): nessuna variabile CORS da impostare, il backend la autorizza di default (chiave sempre obbligatoria in header, nessun cookie). Solo per un dominio personalizzato imposta su Render `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = origine HTTPS esatta (niente `*`, niente path) e riavvia.
+2. Apri la dashboard dal browser o telefono, oppure col pulsante **Apri dashboard** in `Grail.App`: da Grail arrivano già compilati indirizzo server, indirizzo Tailscale diretto (se il ponte HTTPS è pronto) e nome PC, senza nessuna chiave nell'URL; valori già salvati diversi non vengono sovrascritti in silenzio. Inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+3. Se il collegamento fallisce, il messaggio distingue il motivo vero: backend vivo ma origine bloccata (CORS), backend irraggiungibile (URL sbagliato/server spento/rete) oppure chiave errata (401).
 
 ## 6. Server MCP per agente di coding
 
@@ -1114,4 +1113,4 @@ L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, 
 
 - **Indirizzo Tailscale senza https**: incolla l'indirizzo copiato dal blocco Tailscale in fondo alla scheda Dashboard di Grail anche senza `https://`: la dashboard lo completa da sola.
 - **Schermo solo diretto**: niente interruttore strada e niente fotogrammi via Render. Se Tailscale non risponde, la proiezione si ferma con motivo e rimedio; dati/comandi possono usare Render, per controllare il PC usa RustDesk.
-- **Apri Fotocamera**: comando rapido in dashboard con conferma; apre l'app Fotocamera di Windows sul PC, nessuna foto scattata o inviata da Grail.
+- **Apri Fotocamera / Chiudi Fotocamera**: comandi rapidi in dashboard con la stessa conferma; **Chiudi Fotocamera** è attivo solo se Grail rileva la Fotocamera in esecuzione, la chiude in modo pulito (solo quel processo) e dichiara l'esito reale. Nessuna foto scattata, salvata o inviata da Grail.

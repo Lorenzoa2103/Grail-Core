@@ -193,6 +193,89 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
         }
     }
 
+    /// <summary>Task 64: enumerazione leggera (niente UIA) delle sole
+    /// finestre Fotocamera, per stato dashboard e chiusura mirata.</summary>
+    public IReadOnlyList<OsWindowSnapshot> FindCameraWindows()
+    {
+        var results = new List<OsWindowSnapshot>();
+        IntPtr foreground = NativeWin32.GetForegroundWindow();
+        NativeWin32.EnumWindows((hwnd, _) =>
+        {
+            if (!NativeWin32.IsWindowVisible(hwnd))
+            {
+                return true;
+            }
+
+            OsWindowSnapshot? snap = TryReadWindow(hwnd, foreground, includeUnsavedProbe: false);
+            if (snap is not null && OsCameraWindowMatcher.IsCameraWindow(snap))
+            {
+                results.Add(snap);
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        return results;
+    }
+
+    public bool IsProcessRunning(string processName)
+    {
+        try
+        {
+            Process[] processes = Process.GetProcessesByName(processName);
+            foreach (Process proc in processes)
+            {
+                proc.Dispose();
+            }
+
+            return processes.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Chiusura pulita: WM_CLOSE alla finestra principale del solo
+    /// processo richiesto (CloseMainWindow), mai Kill.</summary>
+    public OsWindowBackendActionResult CloseProcessMainWindows(string processName)
+    {
+        try
+        {
+            Process[] processes = Process.GetProcessesByName(processName);
+            if (processes.Length == 0)
+            {
+                return new OsWindowBackendActionResult(false, "process_main_window",
+                    $"Processo {processName} non in esecuzione.");
+            }
+
+            bool any = false;
+            foreach (Process proc in processes)
+            {
+                using (proc)
+                {
+                    try
+                    {
+                        any |= proc.CloseMainWindow();
+                    }
+                    catch
+                    {
+                        // Processo uscito o senza finestra principale.
+                    }
+                }
+            }
+
+            return any
+                ? new OsWindowBackendActionResult(true, "process_main_window", "Richiesta di chiusura inviata alla Fotocamera.")
+                : new OsWindowBackendActionResult(false, "process_main_window",
+                    "La Fotocamera non ha una finestra principale chiudibile in modo pulito.");
+        }
+        catch (Exception ex)
+        {
+            return new OsWindowBackendActionResult(false, "process_main_window",
+                $"Impossibile chiudere la Fotocamera in modo pulito ({ex.GetType().Name}).");
+        }
+    }
+
     public static bool DetectUnsavedChangesFromTitle(string title, out string? reason)
     {
         reason = null;
@@ -224,7 +307,7 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
         return false;
     }
 
-    private OsWindowSnapshot? TryReadWindow(IntPtr hwnd, IntPtr foreground)
+    private OsWindowSnapshot? TryReadWindow(IntPtr hwnd, IntPtr foreground, bool includeUnsavedProbe = true)
     {
         int len = NativeWin32.GetWindowTextLengthW(hwnd);
         if (len <= 0)
@@ -280,8 +363,9 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
                 ? OsWindowState.Maximized
                 : OsWindowState.Normal;
 
-        bool unsaved = DetectUnsavedChangesFromTitle(title, out string? unsavedReason);
-        if (!unsaved)
+        string? unsavedReason = null;
+        bool unsaved = includeUnsavedProbe && DetectUnsavedChangesFromTitle(title, out unsavedReason);
+        if (includeUnsavedProbe && !unsaved)
         {
             unsaved = TryDetectUnsavedViaUia(hwnd, out unsavedReason);
         }

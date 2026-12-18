@@ -14,6 +14,12 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withFetch()),
     provideRouter(routes),
-    provideAppInitializer(() => inject(SessionConfigService).loadRuntimeConfig()),
+    provideAppInitializer(async () => {
+      const session = inject(SessionConfigService);
+      // Task 63: prima il prefill non segreto da "Apri dashboard", poi il
+      // default runtime (che non sovrascrive un backend già compilato).
+      session.applyLaunchPrefillFromUrl();
+      await session.loadRuntimeConfig();
+    }),
   ],
 };

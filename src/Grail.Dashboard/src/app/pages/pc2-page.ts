@@ -392,6 +392,19 @@ interface PendingRiskyConfirmation {
                 <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
                 <span>Apri Fotocamera</span>
               </button>
+              <button
+                class="grail-chip"
+                type="button"
+                [disabled]="commandBusy() || !session.isConfigured() || !cameraRunning()"
+                [title]="cameraRunning() ? 'Chiudi Fotocamera' : 'Fotocamera non attiva sul PC'"
+                (click)="runQuickTool('os_close_camera', {}, 'Chiudi Fotocamera')"
+              >
+                <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
+                <span>Chiudi Fotocamera</span>
+              </button>
+              <span class="badge" [class.badge-ok]="cameraRunning()" [class.badge-neutral]="!cameraRunning()">
+                {{ cameraRunning() ? 'Fotocamera attiva' : 'Fotocamera non attiva' }}
+              </span>
             </div>
 
             <!-- Conferma inline per azioni rischiose (Tier 2) -->
@@ -900,6 +913,7 @@ export class Pc2Page implements OnDestroy {
   readonly killSwitchTriggered = signal(false);
 
   readonly recentCommands = computed(() => this.overview()?.remote_status.recent_commands ?? []);
+  readonly cameraRunning = computed(() => this.overview()?.telemetry?.camera_running === true);
 
   readonly heroOrbState = computed<GrailOrbState>(() => {
     if (this.killSwitchTriggered() || this.screenKillSwitchActive() || this.overview()?.telemetry?.kill_switch_engaged) {
@@ -1147,6 +1161,11 @@ export class Pc2Page implements OnDestroy {
       const cmd = await this.api.sendPc2Command(toolName, args, confirmed, 15);
       this.handleCommandResult(cmd, toolName, args, label);
       void this.refreshOverview();
+      if (toolName === 'os_close_camera' || toolName === 'os_open_app') {
+        // Stato Fotocamera aggiornato senza refresh manuale (il processo
+        // UWP può metterci qualche secondo a uscire/avviarsi).
+        setTimeout(() => void this.refreshOverview(), 2500);
+      }
     } catch (err) {
       this.error.set(this.api.normalizeError(err));
     } finally {
@@ -1301,6 +1320,10 @@ export class Pc2Page implements OnDestroy {
         return 'Servizi Windows';
       case 'os_media_control':
         return 'Controllo musica';
+      case 'os_open_app':
+        return 'Apri app';
+      case 'os_close_camera':
+        return 'Chiudi Fotocamera';
       case 'suspend_pc':
         return 'Alimentazione PC';
       default:

@@ -2083,6 +2083,8 @@ public partial class MainWindow : FluentWindow
                 ? "Attiva, nessun promemoria in sospeso."
                 : $"Attiva con {pendingReminders} promemoria in sospeso.");
 
+        bool cameraRunning = _osCopilotService.IsWindowsCameraRunning();
+
         return new Pc2TelemetryPayload(
             DeviceId: linkSettings.DeviceId,
             ObserverEnabled: obsSettings.Enabled,
@@ -2111,7 +2113,11 @@ public partial class MainWindow : FluentWindow
             RemoteRouteActive: route?.RouteCode,
             TailscaleDirectActive: route?.DirectServerRunning ?? false,
             TailscaleDirectUrl: route?.DirectDnsUrl,
-            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName);
+            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName,
+            CameraRunning: cameraRunning,
+            CameraSummary: cameraRunning
+                ? "Fotocamera di Windows attiva sul PC."
+                : "Fotocamera di Windows non attiva.");
     }
 
     private async Task PushPc2TelemetryAsync()
