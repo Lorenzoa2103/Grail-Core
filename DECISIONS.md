@@ -198,3 +198,7 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 - **Automazioni:** n8n/Zapier, coda assenza, promemoria e briefing restano per ora.
 - Esecuzione: nessuna implementazione finché il maintainer non dà il via; mappa doppioni e tagli approvati prima delle rimozioni grosse; Task 60 resta il task voce, Task 61 coordina i tagli strutturali senza duplicarlo.
 
+## Configurazione Tailscale in scheda Dashboard (2026-12-18)
+- Decisione maintainer: configurazione Tailscale spiegata meglio e raccolta in basso nella scheda Dashboard dell'app, tutto insieme: guida passo passo inclusa attivazione MagicDNS e certificati HTTPS nell'admin Tailscale, verifica locale e arrivo a dashboard con un solo pulsante ma errori separati e chiari per controllo, form con indirizzo Tailscale diretto completo di https:// e pulsante Copia da incollare nella dashboard web.
+- Motivo: Tailscale crea la rete privata, ma la dashboard HTTPS richiede il ponte HTTPS `tailscale serve` e i certificati HTTPS abilitati; senza guida completa l'utente resta bloccato su fallback o errori generici. Nel Task 61 niente proiezione di riserva: se il diretto non è pronto, Grail dichiara quale passo manca.
+- Solo piano in Task 61, nessuna implementazione prima del via del maintainer.
