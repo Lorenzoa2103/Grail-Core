@@ -1,35 +1,35 @@
 # Handoff — protocollo di ripartenza sessione
 
-Lo stato del progetto vive nei file di questo repo, non nella chat dell'agente costruttore (agente di coding). Quando la finestra di contesto si riempie, si chiude la sessione e se ne apre una nuova: non si perde nulla.
+> Riordino 2026-12-19: versione precedente in `docs/HANDOFF_old.md`.
+> Lo stato vive nei file del repo, non nella chat. Sessione nuova = contesto fresco.
+
+## Dove sta cosa (solo file correnti)
+
+- `TASKS.md` — solo task rimanenti (62–71 + collaudo/v1.0.1), con stato.
+- `DECISIONS.md` — solo decisioni vigenti. `PLAN.md` — architettura vigente.
+- `PROGRESS.md` — stato attuale e voci nuove. `REVIEW.md` — verdetti correnti.
+- `AGENTS.md` — regole per gli agenti. `QUESTIONS.md` — domande bloccanti.
+- `docs/*_old.md` — archivio storico Task 1–61: consultare solo se serve il passato,
+  non rileggerlo a ogni sessione.
 
 ## Regole
 
-- **Una sessione = un task.** Contesto fresco a ogni task, o almeno a ogni fase.
-- Prima di chiudere una sessione, verificare che `PROGRESS.md` e `TASKS.md` siano aggiornati e pushati sul branch di lavoro.
-- Se una sessione si riempie a metà task, scrivere lo stato in `PROGRESS.md` (fatto / manca / problemi) prima di chiuderla.
-- Non incollare in chat log lunghi o output interi di build: in `PROGRESS.md` vanno solo esiti e numeri (build ok/errori, test passati/totali).
-- Ruoli: agente di coding costruisce su branch `task/*` dedicato, Muse revisiona in `REVIEW.md`, il maintainer approva i merge. Niente merge su `master` da parte del costruttore, nessun segreto in repo, log o `PROGRESS.md`.
+- Una sessione = un task. Prima di chiudere: `PROGRESS.md` e `TASKS.md` aggiornati e pushati.
+- In `PROGRESS.md` solo esiti e numeri, niente log lunghi. Nessun segreto in repo/log/chat.
+- Ruoli: agente di coding costruisce su branch `task/*`, Muse revisiona in `REVIEW.md`
+  e segna `done` in `TASKS.md` col verdetto, maintainer approva i merge
+  (per la fase fix 62–71 il maintainer ha autorizzato push e merge su `master` il 2026-12-19).
+- Riuso codice GitHub 1000+ stelle (licenza compatibile + attribuzione) invece di
+  reinventare; meno codice self-made, tool esterni gratuiti e maturi, vietati surrogati.
+- Task 65: conferma esplicita del maintainer obbligatoria prima di implementare.
+  Task 70: esplorare soluzioni e verificare fattibilità di nuovo prima del codice.
 
-## Prompt di ripartenza (nuova sessione)
+## Prompt di ripartenza
 
 ```
-Sei l'agente costruttore del progetto Grail in questo repo. Leggi AGENTS.md, PLAN.md, TASKS.md, PROGRESS.md, REVIEW.md e HANDOFF.md: lì c'è tutto lo stato, le decisioni e le regole. Muse revisiona in REVIEW.md, il maintainer approva i merge, tu lavori su branch task/* dedicato, un task alla volta, niente merge su master, nessun segreto in repo/log. Confermami in 3 righe a che punto siamo e qual è il prossimo task, poi aspetta il mio via.
+Sei l'agente costruttore del progetto Grail in questo repo. Leggi AGENTS.md, PLAN.md,
+TASKS.md, PROGRESS.md, REVIEW.md, DECISIONS.md e HANDOFF.md: lì c'è lo stato attuale
+(la storia in docs/*_old.md non va riletta). Riusa codice da repo GitHub 1000+ stelle
+con licenza compatibile invece di reinventare. Un task alla volta su branch dedicato,
+nessun segreto in repo/log. Confermami in 3 righe a che punto siamo e il prossimo task.
 ```
-
-## Dove sta cosa
-
-- `PLAN.md` — piano e architettura decisi con il maintainer.
-- `TASKS.md` — task in fasi, con stato (todo / in corso / review / done).
-- `PROGRESS.md` — diario del costruttore, una voce per task, la più recente in alto.
-- `REVIEW.md` — revisioni e verdetti di Muse, la più recente in alto.
-- `QUESTIONS.md` — domande bloccanti per il maintainer o Muse.
-- `DECISIONS.md` — decisioni prese e perché.
-
-## Principio vincolante tutto il progetto (Il maintainer 2026-12-17)
-- Meno codice self-made, più librerie e strumenti esterni gratuiti, maturi e mantenuti.
-- Vietato reimplementare in casa ciò che uno strumento esterno scelto già fa: es. browser = Playwright MCP ufficiale con estensione, wake word = openWakeWord, AI locale = Ollama, automazioni = n8n, rete privata = Tailscale, crash = Sentry.
-- Se lo strumento scelto non è installato, Grail guida o automatizza l'installazione e lo dichiara onestamente; vietati surrogati silenziosi fatti in casa.
-- In review Muse verifica che il collegamento allo strumento esterno sia vero nel codice, non un'imitazione.
-- Eccezioni solo motivate per iscritto in PROGRESS.md: sicurezza, licenza, peso, assenza alternative gratuite.
-
-- **REGOLA RIUSO CODICE GITHUB (il maintainer, 2026-12-17, vincolante per ogni progetto e ogni prompt ad agente di coding)**: l'agente di coding è esplicitamente autorizzato e incoraggiato a riusare codice da repository GitHub affermati con 1000+ stelle (es. harness agentici, librerie, componenti), invece di reinventare tutto da zero: risparmia tempo e token e funziona meglio. Valgono licenza compatibile (MIT/Apache/BSD) con attribuzione, adattamento al nostro stack e verifica nella review che il riuso sia reale. Se un tool reinventato da agente di coding funziona male, la correzione è sostituirlo con codice riusato da repo 1k+ stelle. Da esplicitare in ogni prompt, nella review generale di ottimizzazione e nel collaudo finale.
