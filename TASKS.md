@@ -99,7 +99,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 - Ollama locale: predisposto ma non installato; in impostazioni NON deve chiedere API key per endpoint loopback locale, guida installazione e rilevamento automatico modelli.
 
 ## Fase 24 — n8n operaio delegato (decisione Lorenzo 2026-12-17)
-- [ ] 46. `review` — Integrazione operaio delegato con due motori intercambiabili: **n8n locale** self-hosted gratuito (predefinito, installazione/configurazione guidate e automatiche, pronto per preinstallazione nell'exe finale, dati in casa, webhook locali protetti) e **Zapier cloud** (opzionale, per alleggerire app/consumo e usabile anche da Adolf Muser, limiti piano gratuito e dati su server terzi dichiarati onestamente). Policy e conferme Grail invariate, audit soli metadati, disattivabile, toggle immediati, esempi guidati in italiano.
+- [x] 46. `done` — Integrazione operaio delegato con due motori intercambiabili: **n8n locale** self-hosted gratuito (predefinito, installazione/configurazione guidate e automatiche, pronto per preinstallazione nell'exe finale, dati in casa, webhook locali protetti) e **Zapier cloud** (opzionale, per alleggerire app/consumo e usabile anche da Adolf Muser, limiti piano gratuito e dati su server terzi dichiarati onestamente). Policy e conferme Grail invariate, audit soli metadati, disattivabile, toggle immediati, esempi guidati in italiano.
 
 ## Principio exe finale open source (2026-12-17)
 - Tutti gli strumenti decisi auto-configurati nell'exe finale, anche per altri utenti e altri PC: il progetto diventerà open source.
