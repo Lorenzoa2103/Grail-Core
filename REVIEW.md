@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 49 — Potatura e correzioni pre collaudo (2026-12-18)
+- Va bene: bug occhi chiuso con guardie deterministiche prima e dopo il modello, scheda Dipendenze con pulsante Installa per tutti e 7 gli strumenti, Sentry anonimo opt-in a zero peso da spento, Ollama Scarica e aggiungi, sidebar semplificata, primo avvio guidato, coda assenza implicita, contatore token, chiusura senza processi orfani, 314/314 test riportati.
+- Da correggere: niente di bloccante. Prove live installazioni e primo avvio nel collaudo Task 50.
+- Prossimo task consigliato: Task 50 collaudo completo di Lorenzo.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 47 — RustDesk e adattamento Tailscale (2026-12-18)
 - Va bene: RustDesk ufficiale esterno senza codice AGPL copiato, password DPAPI mai in dashboard, servizio diretto solo su rete Tailscale fail-closed, una strada attiva alla volta con fallback Render, zero RAM a strumento fermo, avviso onesto proiezione lenta, 307/307 e 25/25 test riportati. Numerazione sistemata da Adolf su master: 47 RustDesk unico, potatura 49, collaudo 50, build 51.
 - Da correggere: niente di bloccante. Prova live RustDesk e strada diretta a Lorenzo dopo merge e redeploy automatici.
