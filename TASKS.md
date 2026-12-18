@@ -432,7 +432,7 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 ### Task 71 — Eliminare completamente le conferme locali sì/no
 - [ ] 71. `todo`
 
-**Segnalazione maintainer (2026-12-18):** eliminare completamente le conferme locali sì/no e i prompt di conferma in Grail. Motivazione dichiarata: a livello di protezione le cartelle sono quasi tutte in sola lettura, quindi le conferme sono attrito inutile. Vale anche per la dashboard: quando si apre la Fotocamera dalla dashboard non deve comparire «conferma», si apre e basta.
+**Segnalazione maintainer (2026-12-18):** eliminare completamente le conferme locali sì/no e i prompt di conferma in Grail. Motivazione dichiarata: a livello di protezione le cartelle sono quasi tutte in sola lettura, quindi le conferme sono attrito inutile. Vale anche per la dashboard: quando si apre la Fotocamera dalla dashboard non deve comparire «conferma», si apre e basta. Esempio live stessa sera: comando Muse via AgentLink «apri Spotify e riproduci» arrivato al PC, ma Lorenzo ha dovuto schiacciare «applica»/conferma locale perché partisse — da rimuovere e bypassare: Grail deve fare da solo in automatico, senza intervento locale.
 
 **Interventi:**
 1. **Niente conferme locali:** rimuovere completamente prompt e dialoghi sì/no di conferma locale per le azioni Grail (chat, voce Gemini Live, widget, dashboard, AgentLink/Muse, Tailscale diretto, automazioni), senza sostituirli con doppie conferme o passaggi equivalenti nascosti.
@@ -440,4 +440,4 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 3. **Protezione residua dichiarata:** restano i limiti non interattivi già decisi — cartelle quasi tutte in sola lettura, allowlist, blocchi sensibili, stop emergenza e pausa privacy automatica su password/carte/codici — che non sono prompt di conferma e non vanno rimossi con questo task senza nuova decisione del maintainer.
 4. Aggiornare guida, testi UI/dashboard che promettono conferme e test: azione eseguita senza prompt, Fotocamera da dashboard aperta senza conferma, errori dichiarati, nessuna conferma residua raggiungibile.
 
-**Criteri di accettazione:** nessuna conferma locale sì/no compare in app o dashboard per le azioni Grail; Apri Fotocamera da dashboard apre e basta; protezioni non interattive (sola lettura cartelle, allowlist, blocchi sensibili, stop emergenza, pausa privacy automatica) restano attive e dichiarate.
+**Criteri di accettazione:** nessuna conferma locale sì/no compare in app o dashboard per le azioni Grail; Apri Fotocamera da dashboard apre e basta; comando Muse via AgentLink tipo «apri Spotify e riproduci» viene eseguito da solo in automatico senza «applica»/conferma locale; protezioni non interattive (sola lettura cartelle, allowlist, blocchi sensibili, stop emergenza, pausa privacy automatica) restano attive e dichiarate.
