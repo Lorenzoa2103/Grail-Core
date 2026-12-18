@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 50 — Collaudo completo pre build finale (2026-12-18)
+- Va bene: 18 prove guidate in italiano, 13 locali e 5 remote, scheda Collaudo sempre visibile, misure RAM prima e dopo con delta, note redatte, export report, zero impatto a riposo, 320/320 test riportati.
+- Da correggere: niente di bloccante. Ora le prove live sono di Lorenzo, esiti pass e fail nella checklist.
+- Prossimo task consigliato: Task 51 build finale dopo collaudo superato o correzioni.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 49 — Potatura e correzioni pre collaudo (2026-12-18)
 - Va bene: bug occhi chiuso con guardie deterministiche prima e dopo il modello, scheda Dipendenze con pulsante Installa per tutti e 7 gli strumenti, Sentry anonimo opt-in a zero peso da spento, Ollama Scarica e aggiungi, sidebar semplificata, primo avvio guidato, coda assenza implicita, contatore token, chiusura senza processi orfani, 314/314 test riportati.
 - Da correggere: niente di bloccante. Prove live installazioni e primo avvio nel collaudo Task 50.
