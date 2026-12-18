@@ -5,6 +5,18 @@ const SESSION_KEY_DIRECT_URL = 'grail_dashboard_direct_backend_url';
 const SESSION_KEY_API_KEY = 'grail_dashboard_api_key';
 const SESSION_KEY_DEVICE_ID = 'grail_dashboard_device_id';
 const SESSION_KEY_PERSIST_SESSION = 'grail_dashboard_persist_session';
+const SESSION_KEY_ROUTE_PREFERENCE = 'grail_dashboard_route_preference';
+
+export type DashboardRoutePreference = 'tailscale' | 'cloud';
+
+/** Completa un indirizzo Tailscale copiato senza schema (es. mio-pc.tailXXXX.ts.net). */
+export function normalizeDirectBackendUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('//')) return `https:${trimmed}`;
+  return `https://${trimmed}`;
+}
 
 const LOCAL_DEFAULT_BACKEND_URL = 'http://localhost:5080';
 const FORBIDDEN_URL_SECRET_PARAMS = [
@@ -34,7 +46,11 @@ export interface RuntimeDashboardConfig {
 export class SessionConfigService {
   readonly defaultBackendUrl = signal<string>('');
   readonly backendUrl = signal<string>(this.readSessionValue(SESSION_KEY_BACKEND_URL) ?? '');
-  readonly directBackendUrl = signal<string>(this.readSessionValue(SESSION_KEY_DIRECT_URL) ?? '');
+  readonly directBackendUrl = signal<string>(normalizeDirectBackendUrl(this.readSessionValue(SESSION_KEY_DIRECT_URL) ?? ''));
+  readonly routePreference = signal<DashboardRoutePreference>(
+    this.readSessionValue(SESSION_KEY_ROUTE_PREFERENCE) === 'cloud' ? 'cloud' : 'tailscale',
+  );
+  readonly routeFallbackUsed = signal<boolean>(false);
   readonly activeRoute = signal<'direct' | 'cloud' | 'none'>('none');
   readonly apiKey = signal<string>(this.readSessionValue(SESSION_KEY_API_KEY) ?? '');
   readonly deviceId = signal<string>(this.readSessionValue(SESSION_KEY_DEVICE_ID) ?? '');
@@ -143,11 +159,11 @@ export class SessionConfigService {
       };
     }
 
-    const normalizedDirect = this.normalizeUrl(options.directBackendUrl ?? '');
+    const normalizedDirect = normalizeDirectBackendUrl(options.directBackendUrl ?? '');
     if (normalizedDirect && !this.isValidHttpUrl(normalizedDirect)) {
       return {
         ok: false,
-        error: 'Inserisci un URL diretto Tailscale valido (http:// o https://, senza credenziali o parametri query).',
+        error: 'Inserisci un indirizzo Tailscale valido (anche senza https://, senza credenziali o parametri query).',
       };
     }
 
@@ -179,8 +195,17 @@ export class SessionConfigService {
     return { ok: true };
   }
 
-  setActiveRoute(route: 'direct' | 'cloud' | 'none'): void {
+  setActiveRoute(route: 'direct' | 'cloud' | 'none', fallbackUsed = false): void {
     this.activeRoute.set(route);
+    this.routeFallbackUsed.set(fallbackUsed);
+  }
+
+  setRoutePreference(preference: DashboardRoutePreference): void {
+    this.routePreference.set(preference);
+    this.routeFallbackUsed.set(false);
+    if (this.persistInSessionStorage()) {
+      this.writeSessionValue(SESSION_KEY_ROUTE_PREFERENCE, preference);
+    }
   }
 
   setRecoveryPassphrase(passphrase: string): void {
@@ -195,6 +220,7 @@ export class SessionConfigService {
     this.backendUrl.set(this.defaultBackendUrl());
     this.directBackendUrl.set('');
     this.activeRoute.set('none');
+    this.routeFallbackUsed.set(false);
     this.apiKey.set('');
     this.deviceId.set('');
     this.recoveryPassphrase.set('');

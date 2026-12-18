@@ -269,14 +269,14 @@
         </label>
 
         <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-12">
-          <span>URL diretto Tailscale (facoltativo — se raggiungibile evita Render; in caso contrario fallback automatico)</span>
+          <span>Indirizzo Tailscale diretto (facoltativo — incollalo anche senza https://, lo completa Grail; fallback dichiarato a Render)</span>
           <input
             class="grail-input"
             type="url"
             name="directBackendUrl"
             [ngModel]="directUrlInput()"
             (ngModelChange)="directUrlInput.set($event)"
-            placeholder="https://mio-pc.tailXXXX.ts.net"
+            placeholder="mio-pc.tailXXXX.ts.net"
             autocomplete="off"
           />
         </label>

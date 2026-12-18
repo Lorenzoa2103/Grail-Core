@@ -1130,3 +1130,10 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Onesto**: exe non firmato, SmartScreen avviserà (Ulteriori informazioni →
   Esegui comunque). Build Docker e prova PC pulito vanno eseguite su Windows:
   fuori da Windows sono state fatte solo verifiche statiche.
+
+
+## Dashboard: Tailscale, cifrato via Render e Fotocamera (fix-2)
+
+- **Indirizzo Tailscale senza https**: nella barra di connessione incolla l'indirizzo copiato dall'app Tailscale anche senza `https://` (es. `mio-pc.tailXXXX.ts.net`): Grail lo completa da solo.
+- **Interruttore strada**: nella scheda **Schermo del PC** scegli **Tailscale diretto** oppure **Cifrato via Render**. Lo stato dice sempre quale strada è attiva; se scegli Tailscale ma non risponde, la dashboard dichiara il fallback a cifrato via Render invece di farlo in silenzio.
+- **Apri Fotocamera**: comando rapido in dashboard. Grail chiede conferma in dashboard perché usa la webcam, poi apre l'app Fotocamera di Windows sul PC con il suo protocollo ufficiale. Nessuna foto viene scattata o inviata da Grail.

@@ -532,6 +532,13 @@ public sealed class OsCopilotTests
         using JsonDocument mstscArgs = JsonDocument.Parse("""{"app_name":"mstsc"}""");
         Assert.True((await env.Policy.EvaluateAsync("os_open_app", openAppTool, notepadArgs.RootElement)).IsPermitted);
         Assert.False((await env.Policy.EvaluateAsync("os_open_app", openAppTool, mstscArgs.RootElement)).IsPermitted);
+        // Fotocamera Windows: in allowlist con protocollo ufficiale, ma conferma obbligatoria (webcam).
+        Assert.True(OsAppCatalog.TryResolve("fotocamera", out OsAppEntry? cameraEntry));
+        Assert.NotNull(cameraEntry);
+        Assert.True(cameraEntry!.RequireConfirmationToOpen);
+        Assert.Equal("microsoft.windows.camera:", cameraEntry.LaunchUri);
+        using JsonDocument cameraArgs = JsonDocument.Parse("""{"app_name":"fotocamera"}""");
+        Assert.False((await env.Policy.EvaluateAsync("os_open_app", openAppTool, cameraArgs.RootElement)).IsPermitted);
     }
 
     [Fact]

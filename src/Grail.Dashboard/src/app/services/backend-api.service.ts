@@ -255,24 +255,32 @@ export class BackendApiService {
     const directUrl = this.session.directBackendUrl().trim();
     const cloudUrl = this.session.backendUrl().trim();
 
-    if (directUrl && this.session.isValidHttpUrl(directUrl)) {
+    if (
+      this.session.routePreference() === 'tailscale' &&
+      directUrl &&
+      this.session.isValidHttpUrl(directUrl)
+    ) {
       try {
         const result = await call(directUrl);
-        this.session.setActiveRoute('direct');
+        this.session.setActiveRoute('direct', false);
         return result;
       } catch (err) {
         const isNetworkFailure = !(err instanceof HttpErrorResponse) || err.status === 0;
         if (!isNetworkFailure || !cloudUrl || !this.session.isValidHttpUrl(cloudUrl)) {
           throw this.normalizeError(err);
         }
-        // Transparent fallback to Render cloud backend.
+        // Fallback dichiarato a Render: la dashboard mostra che Tailscale non ha risposto.
+        this.session.setActiveRoute('cloud', true);
       }
     }
 
     const baseUrl = this.requireBackendUrl();
     try {
       const result = await call(baseUrl);
-      this.session.setActiveRoute('cloud');
+      this.session.setActiveRoute(
+        'cloud',
+        this.session.routePreference() === 'tailscale' && !!directUrl,
+      );
       return result;
     } catch (err) {
       throw this.normalizeError(err);

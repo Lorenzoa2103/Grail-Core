@@ -1,3 +1,8 @@
+## Fix-2 — Dashboard Tailscale/cifrato e Fotocamera (2026-12-18)
+- Dashboard: indirizzo Tailscale copiato senza https completato automaticamente; interruttore Tailscale diretto / Cifrato via Render con stato strada attiva e fallback dichiarato; comando rapido Apri Fotocamera con conferma in dashboard.
+- App: Fotocamera Windows aggiunta alla allowlist app con protocollo ufficiale microsoft.windows.camera: e conferma obbligatoria; nessun altro protocollo consentito.
+- Test: session-config.service.spec, pc2-page.spec, OsCopilotTests aggiornati. Verifiche statiche fuori Windows; build/test su Windows prima del merge. Nessuna PR creata su richiesta.
+
 ## Fix AgentLink — conferma standby/ibernazione e ascolto automatico (2026-12-18)
 - Causa: il backend imposta `requires_local_confirmation=true` se il campo manca e `IsApprovedRemoteSuspendCommand` rifiutava anche i comandi esatti approvati; inoltre `AutoPollEnabled` nasceva separato dal toggle principale, quindi AgentLink poteva sembrare attivo/verde senza ascoltare.
 - Fix: `suspend_pc:suspend` (PC dorme) e `suspend_pc:lock` (blocco schermo), inclusi JSON esatti, sono eccezione approvata senza conferma locale indipendentemente dal flag generico; prosa libera e `hibernate` vero restano rifiutati da remoto e `hibernate` richiede sempre conferma locale. Attivare il collegamento Muse implica e avvia l'ascolto automatico, con migrazione delle configurazioni esistenti `Enabled=true/AutoPollEnabled=false`; stato guidato, scheda AgentLink e barra superiore non mostrano verde se collegato ma non in ascolto.

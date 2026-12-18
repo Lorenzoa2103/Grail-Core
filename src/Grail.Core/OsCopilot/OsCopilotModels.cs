@@ -118,7 +118,8 @@ public sealed record OsAppEntry(
     string ProcessName,
     string[] Aliases,
     string[] AdditionalProcessNames,
-    bool RequireConfirmationToOpen = false);
+    bool RequireConfirmationToOpen = false,
+    string? LaunchUri = null);
 
 public static class OsAppCatalog
 {
@@ -136,7 +137,9 @@ public static class OsAppCatalog
         new("spotify", "Spotify", "Spotify.exe", "spotify", ["spotify"], []),
         new("vscode", "Visual Studio Code", "Code.exe", "code", ["vscode", "vs code", "visual studio code", "code"], []),
         new("word", "Microsoft Word", "WINWORD.EXE", "winword", ["word", "microsoft word", "winword"], []),
-        new("excel", "Microsoft Excel", "EXCEL.EXE", "excel", ["excel", "microsoft excel"], [])
+        new("excel", "Microsoft Excel", "EXCEL.EXE", "excel", ["excel", "microsoft excel"], []),
+        // Fotocamera Windows: protocollo ufficiale microsoft.windows.camera:, conferma obbligatoria (webcam).
+        new("fotocamera", "Fotocamera", "microsoft.windows.camera:", "WindowsCamera", ["fotocamera", "camera", "webcam", "windows camera"], [], RequireConfirmationToOpen: true, LaunchUri: "microsoft.windows.camera:")
     ];
 
     public static bool TryResolve(string? query, out OsAppEntry? entry)

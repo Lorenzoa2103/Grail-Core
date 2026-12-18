@@ -312,6 +312,12 @@ code {
   transform: translateY(-1px);
 }
 
+.grail-chip-active {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .grail-chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;
