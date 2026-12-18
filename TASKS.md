@@ -89,7 +89,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 ## Fase 22 — Dashboard PC2 remoto
 - [x] 44. `done` — Dashboard diventa PC remoto: proiezione schermo, chat/comandi Grail, status PC, report, timeline azioni remote e conferme, tutto cifrato e protetto da chiave, campi sensibili oscurati.
 ## Fase 23 — Styling dashboard
-- [ ] 45. `review` — Fase styling dedicata dashboard con librerie esterne gratuite o design curato equivalente: bella, fluida, coerente con identità Grail/JARVIS, tema chiaro/scuro, responsive telefono e desktop.
+- [x] 45. `done` — Fase styling dedicata dashboard con librerie esterne gratuite o design curato equivalente: bella, fluida, coerente con identità Grail/JARVIS, tema chiaro/scuro, responsive telefono e desktop.
 
 ## Strumenti esterni gratuiti scelti da Lorenzo (2026-12-17)
 - Tailscale: rete privata PC/telefono/Muse per dashboard PC2 senza esporla a internet.
