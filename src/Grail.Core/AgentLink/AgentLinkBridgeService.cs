@@ -86,14 +86,17 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Returns true ONLY when an AgentLink reply explicitly carries the approved, non-confirmed
-    /// power command (<c>suspend_pc:suspend</c> = Lorenzo's "ibernazione", PC sleeps; <c>suspend_pc:lock</c> =
-    /// Lorenzo's "standby/sospensione", lock screen; or the exact JSON equivalents).
-    /// Rejects arbitrary prose, hibernate, and any reply requiring local confirmation.
+    /// Returns true ONLY when an AgentLink reply explicitly carries an approved power
+    /// command (<c>suspend_pc:suspend</c> = "ibernazione" in the maintainer's terminology,
+    /// PC sleeps; <c>suspend_pc:lock</c> = "standby/sospensione", lock screen; or the exact
+    /// JSON equivalents). These two exact commands are the approved no-local-confirmation
+    /// exception, so the generic <c>requires_local_confirmation</c> flag (which the backend
+    /// defaults to true when omitted) must not block them. Arbitrary prose and true Windows
+    /// hibernate (<c>hibernate</c>) are rejected here and always require local confirmation.
     /// </summary>
     public static bool IsApprovedRemoteSuspendCommand(AgentLinkReply? reply)
     {
-        if (reply is null || reply.RequiresLocalConfirmation || string.IsNullOrWhiteSpace(reply.Instruction))
+        if (reply is null || string.IsNullOrWhiteSpace(reply.Instruction))
         {
             return false;
         }
@@ -159,6 +162,11 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     public void UpdateSettings(AgentLinkSettings settings, string triggerSource = "ui")
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        // Enabling the Muse connection must also start automatic listening; the
+        // separate auto-poll toggle is a visible reflection of that invariant, not
+        // a second opt-in that can leave an apparently connected PC deaf.
+        settings = settings with { AutoPollEnabled = settings.Enabled || settings.AutoPollEnabled };
         _configStore.SaveSettings(settings);
         _auditStore?.RecordAgentLinkAudit(
             operation: "config_update",
@@ -168,11 +176,23 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             messageId: null,
             outcome: settings.Enabled ? "enabled" : "disabled",
             itemsCount: 0,
-            summary: settings.Enabled
-                ? (settings.AutoPollEnabled ? "Enabled (AutoPoll)" : "Enabled (ManualPoll)")
-                : "Disabled");
+            summary: settings.Enabled ? "Enabled (AutoPoll)" : "Disabled");
 
-        if (!settings.Enabled || !settings.AutoPollEnabled)
+        bool hasApiKey = false;
+        try
+        {
+            hasApiKey = ResolveApiKey().IsConfigured;
+        }
+        catch (InvalidOperationException)
+        {
+            hasApiKey = false;
+        }
+
+        if (settings.IsListening && settings.HasValidBaseUrl && hasApiKey)
+        {
+            StartAutoPolling();
+        }
+        else
         {
             StopAutoPolling();
         }
@@ -845,7 +865,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts the instant outbound-only long-polling channel if opt-in and auto-poll are both enabled.
+    /// Starts the instant outbound-only long-polling channel when the Muse connection is enabled.
+    /// Persisted settings normalize Enabled to imply auto-poll; the explicit check remains fail-closed.
     /// Never opens listening ports on the PC; automatically reconnects with exponential backoff.
     /// </summary>
     public void StartAutoPolling()

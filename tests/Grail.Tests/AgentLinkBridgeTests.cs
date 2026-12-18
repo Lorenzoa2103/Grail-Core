@@ -67,6 +67,44 @@ public sealed class AgentLinkBridgeTests
     }
 
     [Fact]
+    public async Task EnablingConnection_ImpliesAutomaticListening_AndMigratesSavedSettings()
+    {
+        string tempDir = CreateTempDirectory();
+        try
+        {
+            var store = new AgentLinkConfigStore(new DpapiByteProtector(), tempDir, _ => null);
+
+            // Existing installs may have Enabled=true with AutoPollEnabled=false.
+            store.SaveSettings(new AgentLinkSettings(
+                Enabled: true,
+                BackendBaseUrl: "https://example.invalid",
+                DeviceId: "primary-pc",
+                AutoPollEnabled: false));
+            AgentLinkSettings loaded = store.LoadSettings();
+            Assert.True(loaded.AutoPollEnabled);
+            Assert.True(loaded.IsListening);
+
+            var transport = new RecordingAgentLinkTransport();
+            var policy = new PolicyEngine(new KillSwitch(), new StubConfirmationHandler(true));
+            await using var service = new AgentLinkBridgeService(store, transport, policy);
+
+            // Invalid URL keeps this unit test from starting a network loop, while
+            // still proving UpdateSettings applies the same coupling invariant.
+            service.UpdateSettings(new AgentLinkSettings(
+                Enabled: true,
+                BackendBaseUrl: string.Empty,
+                DeviceId: "primary-pc",
+                AutoPollEnabled: false));
+            Assert.True(service.GetSettings().AutoPollEnabled);
+            Assert.True(service.GetSettings().IsListening);
+        }
+        finally
+        {
+            TryDeleteDirectory(tempDir);
+        }
+    }
+
+    [Fact]
     public async Task OptInDisabled_BlocksAllOutboundCalls_WithZeroHttpRequests()
     {
         string tempDir = CreateTempDirectory();

@@ -47,7 +47,7 @@ public sealed class PowerToolTests
         Assert.True(suspendEval2.IsPermitted);
         Assert.Equal(0, confirmCalls);
 
-        // 3) lock bypasses confirmation too (Lorenzo 2026-12-17: "standby/sospensione" = lock screen, remote)
+        // 3) lock bypasses confirmation too (maintainer decision 2026-12-17: "standby/sospensione" = lock screen, remote)
         PolicyEvaluation lockNoHandler = await policyNoHandler.EvaluateAsync(tool.Definition.Name, tool, lockDoc.RootElement);
         Assert.True(lockNoHandler.IsPermitted);
         Assert.Equal(0, confirmCalls);
@@ -199,9 +199,16 @@ public sealed class PowerToolTests
 
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("1", "suspend_pc:suspend", false)));
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("2", """{"tool":"suspend_pc","action":"suspend","reason":"notte"}""", false)));
-        Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("3", "suspend_pc:suspend", true)));
+        // Backend defaults requires_local_confirmation=true when omitted; the exact
+        // approved suspend/lock commands are the no-local-confirmation exception.
+        Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("3", "suspend_pc:suspend", true)));
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4", "suspend_pc:lock", false)));
+        Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4b", "suspend_pc:lock", true)));
+        Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4c", """{"tool":"suspend_pc","action":"lock"}""", true)));
+        // True Windows hibernate is never approved remotely, flag or no flag.
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("5", "suspend_pc:hibernate", false)));
+        Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("5b", "suspend_pc:hibernate", true)));
+        Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("5c", """{"tool":"suspend_pc","action":"hibernate"}""", false)));
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("6", "Per favore metti in standby suspend_pc:suspend", false)));
         Assert.False(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("7", """{"tool":"suspend_pc","action":"suspend","extra":"evil"}""", false)));
 
@@ -210,7 +217,7 @@ public sealed class PowerToolTests
         {
             RepliesToReturn =
             [
-                MakeReply("r-suspend", "suspend_pc:suspend", false),
+                MakeReply("r-suspend", "suspend_pc:lock", true),
                 MakeReply("r-normal", "Controlla gli aggiornamenti", false)
             ],
             OnAck = (id, outcome) => order.Add($"ack:{id}:{outcome}")

@@ -382,7 +382,7 @@ public partial class MainWindow : FluentWindow
             activeSecretsProvider: CollectActiveLocalSecrets,
             remoteSuspendHandler: async (reply, ct) =>
             {
-                // Lorenzo's words: "ibernazione" = suspend (PC sleeps), "standby/sospensione" = lock screen.
+                // Maintainer terminology: "ibernazione" = suspend (PC sleeps), "standby/sospensione" = lock screen.
                 string instruction = reply.Instruction?.Trim() ?? string.Empty;
                 PowerAction action =
                     instruction.Contains("lock", StringComparison.OrdinalIgnoreCase)
@@ -1827,14 +1827,16 @@ public partial class MainWindow : FluentWindow
                 {
                     RemoteChannelState.Connected => StatusDotTone.Green,
                     RemoteChannelState.Connecting or RemoteChannelState.Reconnecting => StatusDotTone.Amber,
-                    _ => StatusDotTone.Green
+                    RemoteChannelState.PausedKillSwitch or RemoteChannelState.Revoked or RemoteChannelState.Error => StatusDotTone.Red,
+                    _ => StatusDotTone.Amber
                 };
                 string liveLabel = ch.State switch
                 {
-                    RemoteChannelState.Connected => "canale istantaneo connesso",
+                    RemoteChannelState.Connected => "canale istantaneo connesso e in ascolto",
                     RemoteChannelState.Connecting => "connessione canale istantaneo...",
                     RemoteChannelState.Reconnecting => $"riconnessione tra {ch.NextRetrySeconds ?? 1}s",
-                    _ => "canale istantaneo pronto"
+                    RemoteChannelState.Error => "errore canale istantaneo, non in ascolto",
+                    _ => "collegato ma non in ascolto"
                 };
                 TopStatusBar.SetAgentLinkStatus(
                     tone,
@@ -1843,8 +1845,8 @@ public partial class MainWindow : FluentWindow
             else
             {
                 TopStatusBar.SetAgentLinkStatus(
-                    StatusDotTone.Green,
-                    $"AgentLink / Muse: attivo (controllo manuale).\nServer: {settings.BackendBaseUrl}");
+                    StatusDotTone.Amber,
+                    $"AgentLink / Muse: collegato ma non in ascolto.\nAttiva il collegamento per ricevere comandi remoti.\nServer: {settings.BackendBaseUrl}");
             }
         }
         else if (!settings.Enabled)

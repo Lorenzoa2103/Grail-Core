@@ -93,7 +93,9 @@ public partial class AgentLinkSectionView : UserControl
         }
 
         AgentLinkStatusText.Text = settings.Enabled
-            ? $"Collegamento attivo • PC: {settings.DeviceId} • Canale: {(settings.AutoPollEnabled ? "istantaneo (long polling)" : "manuale")} • Chiave: {keyState}."
+            ? (settings.IsListening
+                ? $"Collegamento attivo e in ascolto automatico • PC: {settings.DeviceId} • Canale: istantaneo (long polling) • Chiave: {keyState}."
+                : $"Collegato ma non in ascolto • PC: {settings.DeviceId} • I comandi remoti non arrivano • Chiave: {keyState}.")
             : $"Collegamento disattivato • Chiave: {keyState}.";
 
         UpdateChannelStatusUi(_agentLinkService.ChannelStatus);
@@ -170,9 +172,14 @@ public partial class AgentLinkSectionView : UserControl
             return;
         }
 
+        if (AgentLinkEnabledCheckBox.IsChecked == true)
+        {
+            AgentLinkAutoPollCheckBox.IsChecked = true;
+        }
+
         AgentLinkSettings updated = ReadSettingsFromUi();
         _agentLinkService.UpdateSettings(updated, triggerSource: "ui_toggle");
-        ApplyAutoPolling(updated);
+        ApplyAutoPolling(_agentLinkService.GetSettings());
         RefreshUiState();
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -184,9 +191,16 @@ public partial class AgentLinkSectionView : UserControl
             return;
         }
 
+        // While the Muse connection is on, automatic listening stays on too.
+        // Turning listening off therefore means turning the connection off.
+        if (AgentLinkAutoPollCheckBox.IsChecked != true)
+        {
+            AgentLinkEnabledCheckBox.IsChecked = false;
+        }
+
         AgentLinkSettings updated = ReadSettingsFromUi();
         _agentLinkService.UpdateSettings(updated, triggerSource: "ui_toggle_autopoll");
-        ApplyAutoPolling(updated);
+        ApplyAutoPolling(_agentLinkService.GetSettings());
         RefreshUiState();
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -211,7 +225,7 @@ public partial class AgentLinkSectionView : UserControl
                 _agentLinkService.SaveApiKey(rawKey, triggerSource: "ui_save");
             }
 
-            ApplyAutoPolling(updated);
+            ApplyAutoPolling(_agentLinkService.GetSettings());
             RefreshUiState();
             AgentLinkStatusText.Text += " Configurazione salvata.";
             StatusChanged?.Invoke(this, EventArgs.Empty);

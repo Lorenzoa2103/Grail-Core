@@ -167,7 +167,9 @@ public sealed class AgentLinkConfigStore
             BackendBaseUrl: baseUrl,
             DeviceId: deviceId,
             PollIntervalSeconds: pollSeconds,
-            AutoPollEnabled: settings.AutoPollEnabled);
+            // Product invariant: enabling the Muse connection also enables automatic listening.
+            // This migrates existing Enabled=true/AutoPollEnabled=false configurations on load/save.
+            AutoPollEnabled: settings.Enabled || settings.AutoPollEnabled);
     }
 
     private static void WriteAtomic(string targetPath, byte[] bytes)
