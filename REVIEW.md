@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 53 — Chat vera (2026-12-18)
+- Va bene: Plan mode, messaggi selezionabili e scorrevoli con Espandi tutto, comandi slash con /report e skill, cestino hold 0,5s, sessioni nominate e rinominabili, hamburger dentro tab, selettore sessione widget, riepilogo chiuso non ricompare, Markdig riusato, 331/331 test riportati.
+- Da correggere: niente di bloccante. Verifica interattiva a Lorenzo.
+- Prossimo task consigliato: Task 54 report, notifica Muse e dashboard.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 52 — UI/UX moderna, Report unico (2026-12-18)
 - Va bene: impostazioni laterali raggruppate senza numeri con ricerca, scheda Report unica fuori dalla chat con un solo pulsante, pulsanti funzione via dalla chat, zero sovrapposizioni responsive app e dashboard, identità azzurra coerente, sicurezza invariata.
 - Da correggere: niente di bloccante. Verifica visiva live a Lorenzo a finestra stretta, media e larga, telefono per dashboard.
