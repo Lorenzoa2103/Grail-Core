@@ -72,7 +72,16 @@ public static class AgentToolDiscovery
         ["media"] = ChatToolCategory.Media,
         ["musica"] = ChatToolCategory.Media,
         ["audio"] = ChatToolCategory.Media,
-        ["volume"] = ChatToolCategory.Media
+        ["volume"] = ChatToolCategory.Media,
+        ["automation"] = ChatToolCategory.Automation,
+        ["automazioni"] = ChatToolCategory.Automation,
+        ["automazione"] = ChatToolCategory.Automation,
+        ["workflow"] = ChatToolCategory.Automation,
+        ["flusso"] = ChatToolCategory.Automation,
+        ["n8n"] = ChatToolCategory.Automation,
+        ["zapier"] = ChatToolCategory.Automation,
+        ["webhook"] = ChatToolCategory.Automation,
+        ["worker"] = ChatToolCategory.Automation
     };
 
     public static bool ShouldUseProgressiveDiscovery(
@@ -134,6 +143,7 @@ public static class AgentToolDiscovery
             ChatToolCategory.Maintenance => "maintenance",
             ChatToolCategory.Mcp => "mcp",
             ChatToolCategory.Media => "media",
+            ChatToolCategory.Automation => "automation",
             _ => "other"
         };
 
@@ -172,7 +182,8 @@ public static class AgentToolDiscovery
         "web",
         "maintenance",
         "mcp",
-        "media"
+        "media",
+        "automation"
     ];
 }
 

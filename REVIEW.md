@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 46 — Operaio delegato n8n e Zapier (2026-12-18)
+- Va bene: n8n ufficiale reale locale default pronto per preinstallazione exe finale, Zapier opzionale solo endpoint ufficiali con limiti dichiarati, policy e conferme identiche, segreti DPAPI e firma HMAC, audit soli metadati, toggle immediati, tool raggiungibili da Adolf, 291/291 test riportati.
+- Da correggere: niente di bloccante. Prova live n8n e Zapier a Lorenzo, n8n non ancora installato sul PC rilevato onestamente.
+- Prossimo task consigliato: fase controllo remoto vero RustDesk con adattamento Tailscale.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 45 — Styling dashboard (2026-12-18)
 - Va bene: identità JARVIS con orbe ufficiale fermo a riposo, temi chiaro/scuro WCAG AA, riuso reale ng-icons Lucide e tw-animate-css con attribuzione, vista PC2 curata e responsive, zero modifiche a sicurezza e chiave, 285/285 .NET e 24/24 Angular riportati, bundle senza warning.
 - Da correggere: niente di bloccante. Verifica visiva live a Lorenzo dopo merge e redeploy Cloudflare automatico.

@@ -20,6 +20,7 @@ using Grail.Core.Antigravity;
 using Grail.Core.Autonomy;
 using Grail.Core.Brain;
 using Grail.Core.BrowserCopilot;
+using Grail.Core.DelegatedWorker;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Elevated;
@@ -52,6 +53,7 @@ using Grail.Tools;
 using Grail.Tools.Actions;
 using Grail.Tools.Audio;
 using Grail.Tools.BrowserCopilot;
+using Grail.Tools.DelegatedWorker;
 using Grail.Tools.Maintenance;
 using Grail.Tools.Observer;
 using Grail.Tools.OsCopilot;
@@ -88,6 +90,7 @@ public partial class MainWindow : FluentWindow
     private readonly CopilotEyesCoordinator _copilotEyesCoordinator;
     private readonly BrowserCopilotService _browserCopilotService;
     private readonly OsCopilotService _osCopilotService;
+    private readonly DelegatedWorkerService _delegatedWorkerService;
     private readonly SystemSnapshotService _snapshotService;
     private readonly ReportSyncConfigStore _syncConfigStore;
     private readonly EncryptedReportSyncService _syncService;
@@ -145,7 +148,14 @@ public partial class MainWindow : FluentWindow
             killSwitch.Engage();
         }
 
-        killSwitch.StateChanged += (_, engaged) => _sharedKillSwitch.SetEngaged(engaged);
+        killSwitch.StateChanged += (_, engaged) =>
+        {
+            _sharedKillSwitch.SetEngaged(engaged);
+            if (engaged)
+            {
+                _ = _delegatedWorkerService?.StopN8nAsync();
+            }
+        };
 
         _backupScheduler = new PeriodicReportBackupScheduler(
             _syncService,
@@ -302,6 +312,17 @@ public partial class MainWindow : FluentWindow
             auditSink: chatStore,
             extraSecretsProvider: CollectActiveLocalSecrets);
 
+        _delegatedWorkerService = new DelegatedWorkerService(
+            new DelegatedWorkerConfigStore(),
+            new DelegatedWorkerSecretStore(dpapiProtector),
+            new WindowsN8nRuntimeManager(),
+            SharedHttpClient,
+            policyEngine,
+            killSwitch,
+            sharedKillSwitch: _sharedKillSwitch,
+            auditSink: chatStore,
+            extraSecretsProvider: CollectActiveLocalSecrets);
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
@@ -316,7 +337,8 @@ public partial class MainWindow : FluentWindow
             maintenanceService,
             _copilotEyesCoordinator,
             _browserCopilotService,
-            _osCopilotService);
+            _osCopilotService,
+            _delegatedWorkerService);
 
         var remoteCommandExecutor = new RemoteCommandExecutor(
             toolRegistry,
@@ -644,7 +666,8 @@ public partial class MainWindow : FluentWindow
             _voiceReadyCoordinator,
             _voiceService,
             _copilotEyesCoordinator,
-            _browserCopilotService);
+            _browserCopilotService,
+            _delegatedWorkerService);
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
@@ -709,6 +732,7 @@ public partial class MainWindow : FluentWindow
         ApplyBrowserCopilotSnapshot(_browserCopilotService.GetStatusSnapshot());
         _ = CheckOnlineBackendHealthAsync();
         _ = InitializePc2StatusAsync();
+        _ = _delegatedWorkerService.AutoStartIfConfiguredAsync();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -758,6 +782,7 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_agentLinkService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_pc2ScreenService, TimeSpan.FromSeconds(2));
         _browserCopilotService.Dispose();
+        DisposeAsyncBestEffort(_delegatedWorkerService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
 
         base.OnClosed(e);
@@ -1630,6 +1655,15 @@ public partial class MainWindow : FluentWindow
             {
                 secrets.Add(githubToken);
             }
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
+        try
+        {
+            secrets.AddRange(_delegatedWorkerService.CollectLocalSecrets());
         }
         catch
         {
