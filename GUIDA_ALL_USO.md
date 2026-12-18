@@ -1137,3 +1137,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Indirizzo Tailscale senza https**: nella barra di connessione incolla l'indirizzo copiato dall'app Tailscale anche senza `https://` (es. `mio-pc.tailXXXX.ts.net`): Grail lo completa da solo.
 - **Interruttore strada**: nella scheda **Schermo del PC** scegli **Tailscale diretto** oppure **Cifrato via Render**. Lo stato dice sempre quale strada è attiva; se scegli Tailscale ma non risponde, la dashboard dichiara il fallback a cifrato via Render invece di farlo in silenzio.
 - **Apri Fotocamera**: comando rapido in dashboard. Grail chiede conferma in dashboard perché usa la webcam, poi apre l'app Fotocamera di Windows sul PC con il suo protocollo ufficiale. Nessuna foto viene scattata o inviata da Grail.
+
+
+## Fix-4: avvio e Tailscale
+A ogni avvio Grail ascolta Muse da solo, senza ritoccare il toggle. Se Tailscale diretto non risponde, dashboard e scheda Tailscale mostrano il motivo reale di Serve (certificati HTTPS, permessi o porta) e intanto usano il fallback cifrato via Render dichiarato.

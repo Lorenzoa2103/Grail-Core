@@ -69,6 +69,7 @@ export class SessionConfigService {
     this.readSessionValue(SESSION_KEY_ROUTE_PREFERENCE) === 'cloud' ? 'cloud' : 'tailscale',
   );
   readonly routeFallbackUsed = signal<boolean>(false);
+  readonly directRouteError = signal<string>('');
   readonly activeRoute = signal<'direct' | 'cloud' | 'none'>('none');
   readonly apiKey = signal<string>(this.readSessionValue(SESSION_KEY_API_KEY) ?? '');
   readonly deviceId = signal<string>(this.readSessionValue(SESSION_KEY_DEVICE_ID) ?? '');
@@ -232,9 +233,10 @@ export class SessionConfigService {
     }
   }
 
-  setActiveRoute(route: 'direct' | 'cloud' | 'none', fallbackUsed = false): void {
+  setActiveRoute(route: 'direct' | 'cloud' | 'none', fallbackUsed = false, directError = ''): void {
     this.activeRoute.set(route);
     this.routeFallbackUsed.set(fallbackUsed);
+    this.directRouteError.set(route === 'direct' ? '' : directError);
   }
 
   setRoutePreference(preference: DashboardRoutePreference): void {

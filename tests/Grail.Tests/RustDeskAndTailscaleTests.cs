@@ -275,12 +275,14 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
             killSwitch: ks,
             useTestLoopbackBind: true);
 
-        // Connected -> TailscaleDirect active, Render polling paused.
+        // Connected -> TailscaleDirect active, Render polling STAYS ON (fix-4):
+        // è il canale comandi Muse e il fallback; spegnerlo lasciava lo
+        // stato arancione a ogni avvio finché l'utente non ritoccava il toggle.
         RemoteRouteStatusSnapshot s1 = await coordinator.ReconcileAsync();
         Assert.Equal(ActiveRemoteRoute.TailscaleDirect, s1.ActiveRoute);
         Assert.True(server.IsRunning);
-        Assert.False(renderPollingActive);
-        Assert.True(s1.RenderPollingPausedByDirect);
+        Assert.True(renderPollingActive);
+        Assert.False(s1.RenderPollingPausedByDirect);
 
         // Tailscale drops -> Direct server stopped (0 RAM), Render polling resumed transparently.
         tsRunner.Connected = false;
@@ -322,7 +324,9 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
         {
             Commands.Add(string.Join(' ', arguments));
             string stdout = arguments.Contains("status")
-                ? """{"Web":{"pc.tail.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:9999"}}}}}"""
+                ? Commands.Any(c => c.Contains("--https=8443"))
+                    ? """{"Web":{"pc.tail.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:9999"}}},"pc.tail.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18470"}}}}}"""
+                    : """{"Web":{"pc.tail.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:9999"}}}}}"""
                 : string.Empty;
             return Task.FromResult(new TailscaleCommandOutput(true, 0, stdout, string.Empty));
         }

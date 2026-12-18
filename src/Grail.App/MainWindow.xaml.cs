@@ -797,14 +797,14 @@ public partial class MainWindow : FluentWindow
         // Sezione iniziale: Grail Chat aperta di default
         SelectSection("chat");
 
-        // Avvio servizi automatici opzionali (se Tailscale diretto è attivo, pausa il polling Render per avere una sola strada attiva)
+        // fix-4: ascolto Muse sempre attivo all'avvio da configurazione salvata,
+        // anche con Tailscale diretto attivo. Prima il reconcile spegneva il
+        // polling Render e lo stato restava arancione finché l'utente non
+        // disattivava e riattivava il collegamento a mano.
+        _agentLinkService.StartAutoPolling();
         if (_tailscaleRouteCoordinator.GetSettings().Enabled)
         {
             _ = _tailscaleRouteCoordinator.ReconcileAsync();
-        }
-        else
-        {
-            _agentLinkService.StartAutoPolling();
         }
         if (_rustDeskService.GetSettings().Enabled)
         {
@@ -2164,7 +2164,7 @@ public partial class MainWindow : FluentWindow
             TailscaleInstalled: ts?.IsInstalled ?? false,
             TailscaleConnected: ts?.IsConnected ?? false,
             TailscaleState: ts?.BackendState ?? "Unknown",
-            TailscaleSummary: ts?.Summary ?? "Stato Tailscale non ancora verificato.",
+            TailscaleSummary: route is not null && route.TailscaleDirectEnabled ? route.Summary : ts?.Summary ?? "Stato Tailscale non ancora verificato.",
             UpdatedUtc: DateTimeOffset.UtcNow,
             RustDeskInstalled: rd?.IsInstalled ?? false,
             RustDeskRunning: rd?.IsRunning ?? false,

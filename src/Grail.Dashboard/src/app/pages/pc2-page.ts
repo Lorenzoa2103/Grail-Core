@@ -1220,7 +1220,7 @@ export class Pc2Page implements OnDestroy {
       return 'Strada attiva: Tailscale diretto.';
     }
     if (this.session.routeFallbackUsed()) {
-      return 'Fallback dichiarato: Tailscale non ha risposto, uso cifrato via Render. Controlla in Grail sul PC: servizio diretto attivo e HTTPS automatico pronto.';
+      return `Fallback dichiarato: Tailscale non ha risposto (${this.session.directRouteError() || 'motivo non segnalato'}), uso cifrato via Render. Controlla in Grail sul PC lo stato Tailscale: lì ora leggi il motivo Serve reale.`;
     }
     return 'Strada scelta: Tailscale diretto, fallback cifrato via Render se non risponde.';
   }

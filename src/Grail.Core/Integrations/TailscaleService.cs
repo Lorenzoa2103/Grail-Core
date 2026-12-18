@@ -343,6 +343,7 @@ public sealed class TailscaleService
         }
 
         string target = $"http://127.0.0.1:{localPort}";
+        string lastDetail = string.Empty;
         Dictionary<int, string> existing = await ReadServeProxiesAsync(exe, cancellationToken).ConfigureAwait(false);
         foreach (int httpsPort in new[] { 443, 8443, 10000 })
         {
@@ -363,19 +364,28 @@ public sealed class TailscaleService
                 cancellationToken).ConfigureAwait(false);
             if (output.Started && output.ExitCode == 0)
             {
-                return new TailscaleServeResult(true, httpsPort,
-                    $"HTTPS Tailscale automatico attivo sulla porta {httpsPort}.");
+                // fix-4: exit 0 non basta, verifica che l'entry esista davvero.
+                Dictionary<int, string> after = await ReadServeProxiesAsync(exe, cancellationToken).ConfigureAwait(false);
+                if (after.TryGetValue(httpsPort, out string? verified) &&
+                    string.Equals(verified.TrimEnd('/'), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new TailscaleServeResult(true, httpsPort,
+                        $"HTTPS Tailscale automatico attivo sulla porta {httpsPort}.");
+                }
+                lastDetail = $"comando riuscito ma entry Serve non presente nello stato (porta {httpsPort})";
+                continue;
             }
 
             string detail = (output.StdErr + " " + output.StdOut).Trim();
-            return new TailscaleServeResult(false, 0,
-                "HTTPS Tailscale non attivato automaticamente" +
-                (detail.Length > 0 ? $": {detail[..Math.Min(detail.Length, 220)]}" : ".") +
-                " Controlla in Tailscale: MagicDNS e certificati HTTPS abilitati.");
+            lastDetail = detail.Length > 0 ? detail[..Math.Min(detail.Length, 220)] : "comando non riuscito";
+            // fix-4: prova anche 8443/10000 invece di fermarsi alla prima porta.
+            continue;
         }
 
         return new TailscaleServeResult(false, 0,
-            "Porte HTTPS Tailscale 443, 8443 e 10000 già usate da altri programmi: non le ho toccate.");
+            lastDetail.Length > 0
+                ? $"HTTPS Tailscale non attivato automaticamente: {lastDetail} Controlla in Tailscale: MagicDNS e certificati HTTPS abilitati, e che Grail possa eseguire tailscale serve senza permessi amministratore."
+                : "Porte HTTPS Tailscale 443, 8443 e 10000 già usate da altri programmi: non le ho toccate.");
     }
 
     /// <summary>Rimuove solo l'entry Serve che punta al servizio locale Grail.</summary>

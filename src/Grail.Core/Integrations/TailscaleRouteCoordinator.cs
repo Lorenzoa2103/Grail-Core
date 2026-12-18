@@ -7,9 +7,12 @@ namespace Grail.Core.Integrations;
 /// Coordinates the two remote command routes enforcing Lorenzo's rule:
 /// "One active route at a time, unused tools stopped with zero RAM/CPU impact."
 /// - When Tailscale direct is enabled AND Tailscale is connected: starts TailscaleDirectServer
-///   on 100.64.0.0/10 and pauses Render long polling (Render remains configured for PC-off reports & fallback).
+///   on 100.64.0.0/10 for the dashboard. Render long polling stays ON: it is the
+///   Muse command/report channel and the declared fallback if the direct
+///   dashboard probe fails. Pausing it at startup left AgentLink amber/deaf
+///   until the user toggled the Muse connection off and on (fix-4).
 /// - When Tailscale is unavailable, disabled, or KillSwitch engages: stops TailscaleDirectServer
-///   immediately (0 RAM) and transparently resumes Render long polling (unless KillSwitch is engaged).
+///   immediately (0 RAM); Render long polling keeps running unless KillSwitch is engaged.
 /// </summary>
 public sealed class TailscaleRouteCoordinator : IAsyncDisposable
 {
@@ -150,13 +153,11 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                                 ? $"https://{dns}"
                                 : $"https://{dns}:{serve.HttpsPort}";
                         }
+                        // fix-4: mai spegnere il polling Render per il diretto.
+                        // PreferDirectWhenAvailable è solo la preferenza di
+                        // strada della dashboard, non un interruttore AgentLink.
                         bool pausedRender = false;
-                        if (settings.PreferDirectWhenAvailable)
-                        {
-                            _stopRenderPolling();
-                            pausedRender = true;
-                        }
-                        else if (renderEnabled)
+                        if (renderEnabled)
                         {
                             _startRenderPolling();
                         }
@@ -168,14 +169,13 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                             TailscaleConnected: true,
                             DirectServerRunning: true,
                             RenderPollingPausedByDirect: pausedRender,
-                            DirectDnsUrl: httpsDirectUrl ?? serverStatus.DirectDnsUrl,
+                            // fix-4: pubblicizza l'URL HTTPS solo se tailscale serve è davvero riuscito.
+                            DirectDnsUrl: httpsDirectUrl,
                             DirectHttpUrlForLocal: serverStatus.DirectHttpUrlForLocal,
                             TailscaleDnsName: ts.DeviceDnsName,
                             Summary: !serve.IsSuccess
                                 ? $"Servizio diretto attivo, ma dashboard HTTPS non pronta: {serve.Message} Intanto la dashboard usa il fallback cifrato via Render."
-                                : pausedRender
-                                    ? $"Strada attiva: diretta privata Tailscale, HTTPS automatico pronto per la dashboard ({httpsDirectUrl}). Polling Render in pausa; fallback pronto se Tailscale cade."
-                                    : $"Strada attiva: diretta privata Tailscale, HTTPS automatico pronto per la dashboard ({httpsDirectUrl}).",
+                                : $"Strada attiva: diretta privata Tailscale, HTTPS automatico pronto per la dashboard ({httpsDirectUrl}). Ascolto Muse via Render sempre attivo come canale comandi e fallback dichiarato.",
                             UpdatedUtc: nowUtc));
                     }
                 }
