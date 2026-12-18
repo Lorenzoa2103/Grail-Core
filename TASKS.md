@@ -119,10 +119,9 @@ Stati: `todo`, `doing`, `review`, `done`.
 - Utente target: persona normale con qualche base, non esperto informatico e non la nonna di Lorenzo.
 
 ## Fase 26 — Controllo remoto vero: RustDesk e adattamento Tailscale (Lorenzo 2026-12-18)
-- [ ] 47. `review` — RustDesk ufficiale gratuito come strumento esterno di controllo desktop vero, Grail lo installa/configura, avvia/ferma, mostra ID e stato in dashboard e impostazioni; controllo dall'app RustDesk sul telefono. Adattamento Tailscale: Grail espone servizio locale solo su rete privata, strada diretta Adolf/dashboard senza Render, fallback trasparente Render/Cloudflare. Una strada attiva alla volta, strumenti inutilizzati fermi senza peso RAM.
 
 ## Fase 20 — Ottimizzazione generale (la fa Adolf Muser, prima della build finale)
-- [ ] 42. `todo` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md. Verifica obbligatoria review generale Adolf: ogni dipendenza/strumento esterno installato e configurato automaticamente nell'exe finale (openWakeWord, Playwright MCP+estensione, Ollama, n8n, Tailscale, Sentry), eccezioni solo API key e scelte personali utente.
+- [ ] 42. `review` — Review generale e ottimizzazione a cura di Adolf Muser: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. Misure prima/dopo, tagli senza perdere funzionalità, regressioni zero, report in PROGRESS.md. Verifica obbligatoria review generale Adolf: ogni dipendenza/strumento esterno installato e configurato automaticamente nell'exe finale (openWakeWord, Playwright MCP+estensione, Ollama, n8n, Tailscale, Sentry), eccezioni solo API key e scelte personali utente.
 - [ ] 49. `todo` — Potatura e semplificazione (valutazione Adolf 2026-12-17): rimuovere ridondanze e concetti superati, ridurre interruttori visibili all'utente normale, dichiarare onestamente limiti servizi gratuiti, primo avvio guidato impeccabile, streaming e velocità percepita, README open source con GIF/architettura/video demo.
 
 ## Fase 25 — Collaudo completo pre build finale
