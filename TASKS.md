@@ -330,3 +330,18 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 5. Aggiornare guida e test dashboard/app sul percorso apri → chiudi Fotocamera, incluso caso processo non attivo.
 
 **Criteri di accettazione:** da dashboard, con Fotocamera attiva sul PC, **Chiudi Fotocamera** la chiude davvero e lo stato si aggiorna; se non è attiva o la chiusura fallisce, il motivo viene dichiarato senza chiudere altri processi.
+
+### Task 65 — Gemini Live voce in dashboard (ovunque, cuffiette/telefono)
+- [ ] 65. `todo` — **DA RIDISCUTERE CON LORENZO E CHIEDERE CONFERMA ESPLICITA PRIMA DI IMPLEMENTARE. Conferma obbligatoria: Lorenzo ha esplicitamente detto che serve la sua conferma prima di fare. Non partire con codice, branch di implementazione o modifiche a dashboard/backend finché Lorenzo non conferma dopo ridiscussione.**
+
+**Segnalazione:** in dashboard manca Gemini Live con funzionalità di parlare con l'audio. Obiettivo maintainer: ovunque sia, con cuffiette/telefono, poter scrivere a Muse per azioni oppure usare la dashboard per parlare in audio a Gemini Live, che comanda Grail.
+
+**Piano da ridiscutere e confermare con Lorenzo prima di implementare:**
+1. Microfono in dashboard (browser/telefono): unica icona microfono verde acceso / rosso spento coerente con app, permesso microfono browser chiesto una volta sola, configurazione una volta sola e poi uso immediato a ogni apertura dashboard.
+2. Chiave Gemini unica: riusare la stessa chiave Gemini già usata da Grail per la chat, senza chiedere una seconda chiave e senza inserirla ogni volta. La chiave non deve mai stare visibile nel browser, in URL, log o cronologia: il backend crea una sessione temporanea Gemini Live protetta e la dashboard usa solo quella sessione a scadenza.
+3. Strumenti Grail durante la voce dashboard: function calling Gemini Live agganciato allo stesso motore comandi/policy/conferme esistente, così comandi tipo «sospendi» o «apri Fotocamera» eseguiti davvero sul PC con esito dichiarato; niente seconda policy e niente duplicazione comandi via Render/Tailscale.
+4. Costi e limiti dichiarati onestamente prima della conferma: minuti audio in/out a carico della chiave Gemini del maintainer, contatore minuti, tetto sessione e comportamento senza chiave/quota/rete (voce non parte, motivo dichiarato, chat testuale resta).
+5. Privacy e sicurezza da confermare: audio in streaming a Gemini solo a microfono verde, indicatore chiaro di sessione attiva, stop immediato col microfono rosso, nessuna registrazione salvata da Grail senza dichiarazione esplicita.
+6. Se Lorenzo conferma: aggiornare guida, test dashboard/backend/app, criteri live da telefono con cuffiette; se non conferma, task resta fermo in `todo`.
+
+**Criteri di accettazione (solo dopo conferma esplicita di Lorenzo):** da dashboard su telefono con cuffiette, microfono verde avvia Gemini Live senza configurazioni ripetute, conversazione audio fluida, comandi Grail eseguiti con stessa policy, microfono rosso chiude subito la sessione, chiave Gemini mai esposta nel browser.
