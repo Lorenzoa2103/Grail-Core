@@ -2,6 +2,28 @@ import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideActivity,
+  lucideBell,
+  lucideCpu,
+  lucideEye,
+  lucideEyeOff,
+  lucideFileLock2,
+  lucideListChecks,
+  lucideLock,
+  lucideMessageSquare,
+  lucideMonitor,
+  lucideMoonStar,
+  lucideNetwork,
+  lucidePlay,
+  lucideRefreshCw,
+  lucideSend,
+  lucideShieldAlert,
+  lucideShieldCheck,
+  lucideSkipForward,
+  lucideSquare,
+} from '@ng-icons/lucide';
 import {
   NormalizedApiError,
   Pc2ChatMessageItem,
@@ -12,6 +34,7 @@ import {
 import { BackendApiService } from '../services/backend-api.service';
 import { ScreenCryptoService } from '../services/screen-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
+import { GrailOrbComponent, GrailOrbState } from '../ui/grail-orb.component';
 import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
 interface PendingRiskyConfirmation {
@@ -24,56 +47,95 @@ interface PendingRiskyConfirmation {
 @Component({
   selector: 'app-pc2-page',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, SkeletonCardComponent],
+  imports: [DatePipe, FormsModule, RouterLink, NgIcon, GrailOrbComponent, SkeletonCardComponent],
+  viewProviders: [
+    provideIcons({
+      lucideActivity,
+      lucideBell,
+      lucideCpu,
+      lucideEye,
+      lucideEyeOff,
+      lucideFileLock2,
+      lucideListChecks,
+      lucideLock,
+      lucideMessageSquare,
+      lucideMonitor,
+      lucideMoonStar,
+      lucideNetwork,
+      lucidePlay,
+      lucideRefreshCw,
+      lucideSend,
+      lucideShieldAlert,
+      lucideShieldCheck,
+      lucideSkipForward,
+      lucideSquare,
+    }),
+  ],
   template: `
     <div class="page-enter space-y-4">
       <!-- Barra stato PC2 + Stop emergenza sempre visibile -->
-      <section class="grail-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">PC2 Remoto</h2>
-            @if (overview(); as ov) {
-              <span class="badge" [class.badge-ok]="ov.remote_status.connected" [class.badge-neutral]="!ov.remote_status.connected">
-                {{ ov.remote_status.connected ? 'PC collegato in diretta' : 'PC offline' }}
-              </span>
-              @if (ov.telemetry?.kill_switch_engaged || killSwitchTriggered()) {
-                <span class="badge badge-danger">Stop emergenza attivo</span>
+      <section class="grail-card-hero flex flex-col gap-3.5 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
+        <div class="flex items-start gap-3.5">
+          <app-grail-orb size="md" [state]="heroOrbState()" />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 text-xl font-bold tracking-tight text-[var(--fg-primary)]">PC2 Remoto</h2>
+              @if (overview(); as ov) {
+                <span class="badge" [class.badge-ok]="ov.remote_status.connected" [class.badge-neutral]="!ov.remote_status.connected">
+                  <span class="grail-dot" aria-hidden="true"></span>
+                  {{ ov.remote_status.connected ? 'PC collegato in diretta' : 'PC offline' }}
+                </span>
+                @if (ov.telemetry?.eyes_state === 'paused_privacy' || screenPrivacyPaused()) {
+                  <span class="badge badge-warn">
+                    <ng-icon name="lucideEyeOff" size="13" aria-hidden="true" />
+                    Pausa privacy attiva
+                  </span>
+                }
+                @if (ov.telemetry?.kill_switch_engaged || killSwitchTriggered()) {
+                  <span class="badge badge-danger">
+                    <ng-icon name="lucideShieldAlert" size="13" aria-hidden="true" />
+                    Stop emergenza attivo
+                  </span>
+                }
               }
-            }
+            </div>
+            <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
+              Il tuo PC da telefono o browser: schermo protetto con pausa privacy, Grail Chat, comandi rapidi e cronologia.
+            </p>
           </div>
-          <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
-            Controlla il tuo PC da telefono o browser: schermo cifrato con pausa privacy, chat con Grail, stato e report.
-          </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 md:shrink-0">
           <button
-            class="grail-btn"
+            class="grail-btn flex-1 sm:flex-none"
             type="button"
             (click)="refreshOverview()"
             [disabled]="loading() || !session.isConfigured()"
           >
-            {{ loading() ? 'Aggiornamento...' : 'Aggiorna tutto' }}
+            <ng-icon name="lucideRefreshCw" size="15" [class.animate-spin]="loading()" aria-hidden="true" />
+            <span>{{ loading() ? 'Aggiornamento...' : 'Aggiorna tutto' }}</span>
           </button>
           <button
-            class="grail-btn border-red-600 bg-red-600 text-white hover:bg-red-700"
+            class="grail-btn grail-emergency-btn flex-1 sm:flex-none"
             type="button"
             [disabled]="killSwitchBusy() || !session.isConfigured()"
             (click)="triggerKillSwitch()"
           >
-            {{ killSwitchBusy() ? 'Blocco in corso...' : 'STOP EMERGENZA' }}
+            <ng-icon name="lucideShieldAlert" size="16" aria-hidden="true" />
+            <span>{{ killSwitchBusy() ? 'Blocco in corso...' : 'STOP EMERGENZA' }}</span>
           </button>
         </div>
       </section>
 
       @if (!session.isConfigured()) {
-        <div class="alert alert-warn">
-          Inserisci l'indirizzo del server e la tua chiave di accesso nella barra in alto per collegarti al tuo PC2 remoto.
+        <div class="alert alert-warn flex items-center gap-2.5" role="status">
+          <ng-icon name="lucideLock" size="16" class="shrink-0" aria-hidden="true" />
+          <span>Inserisci l'indirizzo del server e la tua chiave di accesso qui sopra per collegarti al tuo PC2 remoto.</span>
         </div>
       }
 
       @if (error(); as err) {
-        <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
+        <div class="alert" role="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
           {{ err.message }}
         </div>
       }
@@ -81,6 +143,7 @@ interface PendingRiskyConfirmation {
       @if (actionBanner(); as banner) {
         <div
           class="alert"
+          role="status"
           [class.alert-ok]="banner.kind === 'ok'"
           [class.alert-warn]="banner.kind === 'warn'"
           [class.alert-danger]="banner.kind === 'danger'"
@@ -90,21 +153,30 @@ interface PendingRiskyConfirmation {
       }
 
       @if (loading() && !overview()) {
-        <div class="grid gap-4 lg:grid-cols-2">
+        <div class="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
           <app-skeleton-card caption="Caricamento proiezione schermo PC2..." [rows]="4" />
           <app-skeleton-card caption="Caricamento Grail Chat e timeline azioni..." [rows]="4" />
         </div>
       } @else {
         <!-- Griglia principale responsive: Schermo PC + Grail Chat & Comandi -->
-        <div class="grid gap-4 lg:grid-cols-2">
+        <div class="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
           <!-- 1. Proiezione Schermo PC (cifrata in RAM, pausa privacy Task 39) -->
-          <article class="grail-card flex flex-col gap-3 p-4 sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Schermo del PC</h3>
-                <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
-                  Cifrato sul PC e aperto solo qui in memoria. Nessuno screenshot viene mai salvato.
-                </p>
+          <article class="grail-card flex flex-col gap-3.5 p-4 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-2.5">
+              <div class="flex items-start gap-2.5">
+                <span
+                  class="grail-icon-pill mt-0.5"
+                  [class.grail-icon-pill-warn]="screenPrivacyPaused()"
+                  [class.grail-icon-pill-danger]="screenKillSwitchActive() || killSwitchTriggered()"
+                >
+                  <ng-icon [name]="screenPrivacyPaused() ? 'lucideEyeOff' : 'lucideMonitor'" size="16" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Schermo del PC</h3>
+                  <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
+                    Cifrato sul PC e aperto solo qui in memoria. Nessuno screenshot viene salvato.
+                  </p>
+                </div>
               </div>
               <span
                 class="badge"
@@ -113,6 +185,9 @@ interface PendingRiskyConfirmation {
                 [class.badge-danger]="screenBadgeKind() === 'danger'"
                 [class.badge-neutral]="screenBadgeKind() === 'neutral'"
               >
+                @if (screenBadgeKind() === 'ok') {
+                  <span class="grail-dot" aria-hidden="true"></span>
+                }
                 {{ screenBadgeLabel() }}
               </span>
             </div>
@@ -125,16 +200,18 @@ interface PendingRiskyConfirmation {
                   [disabled]="!session.isConfigured() || screenBusy() || killSwitchTriggered()"
                   (click)="startScreenProjection()"
                 >
-                  Avvia proiezione schermo
+                  <ng-icon name="lucidePlay" size="15" aria-hidden="true" />
+                  <span>Avvia proiezione schermo</span>
                 </button>
               } @else {
                 <button
-                  class="grail-btn border-amber-500/60"
+                  class="grail-btn border-[var(--warn-border)] text-[var(--warn)]"
                   type="button"
                   [disabled]="screenBusy()"
                   (click)="stopScreenProjection()"
                 >
-                  Ferma proiezione
+                  <ng-icon name="lucideSquare" size="14" aria-hidden="true" />
+                  <span>Ferma proiezione</span>
                 </button>
                 <button
                   class="grail-btn"
@@ -142,24 +219,35 @@ interface PendingRiskyConfirmation {
                   [disabled]="screenBusy()"
                   (click)="pollScreenFrameOnce()"
                 >
-                  Aggiorna ora
+                  <ng-icon name="lucideRefreshCw" size="14" aria-hidden="true" />
+                  <span>Aggiorna ora</span>
                 </button>
               }
             </div>
 
             <!-- Area visualizzazione schermo -->
-            <div class="relative flex min-h-[220px] items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+            <div
+              class="grail-screen-frame flex-1 p-3"
+              [class.grail-screen-frame-live]="screenWatching() && !!screenImageUrl() && !screenPrivacyPaused()"
+              [class.grail-screen-frame-privacy]="screenPrivacyPaused()"
+              [class.grail-screen-frame-danger]="screenKillSwitchActive()"
+            >
               @if (screenKillSwitchActive()) {
-                <div class="max-w-sm space-y-1.5 py-6">
-                  <span class="badge badge-danger">Stop emergenza attivo</span>
+                <div class="flex max-w-sm flex-col items-center gap-2 py-8">
+                  <app-grail-orb size="lg" state="danger" />
+                  <span class="badge badge-danger mt-1">Stop emergenza attivo</span>
                   <p class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Proiezione bloccata</p>
                   <p class="m-0 text-xs text-[var(--fg-secondary)]">
-                    Lo Stop emergenza ha fermato subito la proiezione schermo. Per riattivarla sblocca Grail sul PC.
+                    Lo Stop emergenza ha fermato subito la proiezione schermo. Per riattivarla sblocca Grail direttamente sul PC.
                   </p>
                 </div>
               } @else if (screenPrivacyPaused()) {
-                <div class="max-w-sm space-y-1.5 py-6">
-                  <span class="badge badge-warn">Pausa privacy automatica</span>
+                <div class="flex max-w-sm flex-col items-center gap-2 py-8" role="status">
+                  <app-grail-orb size="lg" state="privacy" />
+                  <span class="badge badge-warn mt-1">
+                    <ng-icon name="lucideEyeOff" size="13" aria-hidden="true" />
+                    Pausa privacy automatica
+                  </span>
                   <p class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Schermo oscurato per proteggere i tuoi dati</p>
                   <p class="m-0 text-xs text-[var(--fg-secondary)]">
                     {{ screenPrivacyReason() || 'Rilevato un campo password, carta di pagamento o codice di sicurezza.' }}
@@ -167,36 +255,38 @@ interface PendingRiskyConfirmation {
                   </p>
                 </div>
               } @else if (screenImageUrl(); as imgUrl) {
-                <div class="w-full space-y-2">
+                <div class="flex w-full flex-col gap-2">
                   <img
                     [src]="imgUrl"
                     alt="Proiezione schermo cifrata del PC"
                     draggable="false"
-                    class="mx-auto max-h-[360px] w-full rounded-lg border border-[var(--border)] object-contain select-none"
+                    class="mx-auto max-h-[420px] w-full rounded-xl border border-[var(--border)] object-contain select-none"
                   />
-                  <div class="flex flex-wrap items-center justify-between gap-2 text-left text-xs text-[var(--fg-secondary)]">
-                    <span>
+                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-solid)] px-3 py-1.5 text-left text-xs text-[var(--fg-secondary)]">
+                    <span class="truncate">
                       @if (screenWindowTitle()) {
-                        Finestra: <strong>{{ screenWindowTitle() }}</strong>
+                        Finestra: <strong class="text-[var(--fg-primary)]">{{ screenWindowTitle() }}</strong>
                       } @else {
-                        Schermo cifrato in memoria
+                        Schermo protetto in memoria
                       }
                     </span>
                     @if (screenLastUpdatedUtc(); as ts) {
-                      <span>Aggiornato {{ ts | date: 'HH:mm:ss' : 'UTC' }} UTC</span>
+                      <span class="whitespace-nowrap">Aggiornato {{ ts | date: 'HH:mm:ss' : 'UTC' }} UTC</span>
                     }
                   </div>
                 </div>
               } @else if (screenWatching()) {
-                <div class="max-w-sm space-y-1.5 py-6">
-                  <p class="m-0 text-sm font-medium text-[var(--fg-primary)]">In attesa del primo fotogramma cifrato dal PC...</p>
+                <div class="flex max-w-sm flex-col items-center gap-2.5 py-8">
+                  <app-grail-orb size="lg" state="busy" />
+                  <p class="m-0 text-sm font-semibold text-[var(--fg-primary)]">In attesa del primo fotogramma dal PC...</p>
                   <p class="m-0 text-xs text-[var(--fg-secondary)]">
-                    Assicurati che su Grail sul PC sia attivo l'interruttore <em>Proiezione schermo verso Dashboard PC2</em> nella scheda Dashboard Web.
+                    Assicurati che in Grail sul PC sia attivo l'interruttore <em>Proiezione schermo verso Dashboard PC2</em> nella scheda Dashboard Web.
                   </p>
                 </div>
               } @else {
-                <div class="max-w-sm space-y-1.5 py-6">
-                  <p class="m-0 text-sm font-medium text-[var(--fg-primary)]">Proiezione schermo spenta</p>
+                <div class="flex max-w-sm flex-col items-center gap-2.5 py-8">
+                  <app-grail-orb size="lg" state="idle" />
+                  <p class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Proiezione schermo spenta</p>
                   <p class="m-0 text-xs text-[var(--fg-secondary)]">
                     Premi <em>Avvia proiezione schermo</em> quando vuoi vedere cosa succede sul tuo PC. Nessuna immagine resta salvata.
                   </p>
@@ -205,73 +295,99 @@ interface PendingRiskyConfirmation {
             </div>
 
             @if (screenError(); as serr) {
-              <div class="alert alert-danger">{{ serr }}</div>
+              <div class="alert alert-danger" role="alert">{{ serr }}</div>
             }
           </article>
 
           <!-- 2. Grail Chat & Comandi Remoti -->
-          <article class="grail-card flex flex-col gap-3 p-4 sm:p-5">
-            <div>
-              <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Parla con Grail dal telefono</h3>
-              <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
-                Invia domande o comandi al tuo PC. Le azioni sicure partono subito; quelle rischiose chiedono conferma; quelle irreversibili si confermano solo sul PC.
-              </p>
+          <article class="grail-card flex flex-col gap-3.5 p-4 sm:p-5">
+            <div class="flex items-start gap-2.5">
+              <span class="grail-icon-pill mt-0.5">
+                <ng-icon name="lucideMessageSquare" size="16" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Grail Chat</h3>
+                <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
+                  Scrivi o usa un comando rapido. Le azioni sicure partono subito; quelle rischiose chiedono conferma; quelle irreversibili solo sul PC.
+                </p>
+              </div>
             </div>
 
             <!-- Comandi rapidi sicuri (Task 43) -->
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Comandi rapidi">
               <button
-                class="grail-btn px-2.5 py-1 text-xs"
+                class="grail-chip"
                 type="button"
                 [disabled]="commandBusy() || !session.isConfigured()"
                 (click)="runQuickTool('get_system_status', {}, 'Controlla stato PC')"
-              >Stato sistema</button>
+              >
+                <ng-icon name="lucideCpu" size="13" aria-hidden="true" />
+                <span>Stato sistema</span>
+              </button>
               <button
-                class="grail-btn px-2.5 py-1 text-xs"
+                class="grail-chip"
                 type="button"
                 [disabled]="commandBusy() || !session.isConfigured()"
                 (click)="runQuickTool('list_processes', { limit: 10 }, 'Processi attivi')"
-              >Processi attivi</button>
+              >
+                <ng-icon name="lucideListChecks" size="13" aria-hidden="true" />
+                <span>Processi attivi</span>
+              </button>
               <button
-                class="grail-btn px-2.5 py-1 text-xs"
+                class="grail-chip"
                 type="button"
                 [disabled]="commandBusy() || !session.isConfigured()"
                 (click)="runQuickTool('os_media_control', { action: 'play_pause' }, 'Play/Pausa musica')"
-              >Play / Pausa</button>
+              >
+                <ng-icon name="lucidePlay" size="13" aria-hidden="true" />
+                <span>Play / Pausa</span>
+              </button>
               <button
-                class="grail-btn px-2.5 py-1 text-xs"
+                class="grail-chip"
                 type="button"
                 [disabled]="commandBusy() || !session.isConfigured()"
                 (click)="runQuickTool('os_media_control', { action: 'next' }, 'Brano successivo')"
-              >Prossima canzone</button>
+              >
+                <ng-icon name="lucideSkipForward" size="13" aria-hidden="true" />
+                <span>Prossima canzone</span>
+              </button>
               <button
-                class="grail-btn px-2.5 py-1 text-xs"
+                class="grail-chip"
                 type="button"
                 [disabled]="commandBusy() || !session.isConfigured()"
                 (click)="runQuickTool('suspend_pc', { action: 'lock' }, 'Blocca schermo')"
-              >Blocca schermo</button>
+              >
+                <ng-icon name="lucideLock" size="13" aria-hidden="true" />
+                <span>Blocca schermo</span>
+              </button>
               <button
-                class="grail-btn px-2.5 py-1 text-xs"
+                class="grail-chip"
                 type="button"
                 [disabled]="commandBusy() || !session.isConfigured()"
                 (click)="runQuickTool('suspend_pc', { action: 'suspend' }, 'Metti PC in standby')"
-              >Sospendi PC</button>
+              >
+                <ng-icon name="lucideMoonStar" size="13" aria-hidden="true" />
+                <span>Sospendi PC</span>
+              </button>
             </div>
 
             <!-- Conferma inline per azioni rischiose (Tier 2) -->
             @if (pendingConfirmation(); as conf) {
-              <div class="alert alert-warn space-y-2">
-                <div class="text-sm font-semibold">Conferma richiesta: {{ conf.label }}</div>
+              <div class="alert alert-warn space-y-2.5" role="alertdialog" aria-label="Conferma azione richiesta">
+                <div class="flex items-center gap-2 text-sm font-semibold">
+                  <ng-icon name="lucideShieldAlert" size="16" aria-hidden="true" />
+                  <span>Conferma richiesta: {{ conf.label }}</span>
+                </div>
                 <p class="m-0 text-xs">{{ conf.detail }}</p>
                 <div class="flex flex-wrap gap-2">
                   <button
-                    class="grail-btn grail-btn-primary px-3 py-1 text-xs"
+                    class="grail-btn grail-btn-primary min-h-8 px-3 py-1 text-xs"
                     type="button"
                     [disabled]="commandBusy()"
                     (click)="confirmPendingRiskyAction()"
                   >Conferma ed esegui</button>
                   <button
-                    class="grail-btn px-3 py-1 text-xs"
+                    class="grail-btn min-h-8 px-3 py-1 text-xs"
                     type="button"
                     (click)="cancelPendingConfirmation()"
                   >Annulla</button>
@@ -280,29 +396,39 @@ interface PendingRiskyConfirmation {
             }
 
             <!-- Area messaggi chat -->
-            <div class="flex max-h-[260px] min-h-[140px] flex-col gap-2 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+            <div
+              class="flex max-h-[300px] min-h-[190px] flex-1 flex-col gap-2.5 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3"
+              aria-live="polite"
+            >
               @if (chatMessages().length === 0) {
-                <p class="m-0 my-auto text-center text-xs text-[var(--fg-secondary)]">
-                  Scrivi qui sotto per chiedere qualcosa a Grail sul tuo PC (es. "Quanto spazio libero ho su C?" o "Metti in pausa la musica").
-                </p>
+                <div class="m-auto max-w-xs space-y-1 text-center">
+                  <p class="m-0 text-xs font-medium text-[var(--fg-primary)]">Pronto a ricevere comandi</p>
+                  <p class="m-0 text-xs text-[var(--fg-secondary)]">
+                    Prova a scrivere <em>"Quanto spazio libero ho su C?"</em> oppure <em>"Metti in pausa la musica"</em>.
+                  </p>
+                </div>
               } @else {
                 @for (msg of chatMessages(); track msg.id) {
                   <div
-                    class="rounded-lg px-3 py-2 text-xs whitespace-pre-wrap"
-                    [class.ml-6]="msg.role === 'user'"
-                    [class.mr-6]="msg.role !== 'user'"
-                    [class.bg-[var(--accent-soft)]]="msg.role === 'user'"
-                    [class.bg-[var(--surface-solid)]]="msg.role !== 'user'"
-                    [class.border]="true"
-                    [class.border-[var(--border)]]="true"
+                    class="px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap"
+                    [class.grail-bubble-user]="msg.role === 'user'"
+                    [class.grail-bubble-assistant]="msg.role === 'assistant'"
+                    [class.grail-bubble-system]="msg.role === 'system'"
                   >
-                    <div class="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-secondary)]">
-                      <span>{{ msg.role === 'user' ? 'Tu' : (msg.role === 'assistant' ? 'Grail' : 'Sistema') }}</span>
+                    <div class="mb-1 flex items-center justify-between gap-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-secondary)]">
+                      <span>{{ msg.role === 'user' ? 'Tu' : (msg.role === 'assistant' ? 'Grail' : 'Avviso') }}</span>
                       <span>{{ msg.timestampUtc | date: 'HH:mm:ss' : 'UTC' }}</span>
                     </div>
-                    <div class="text-[var(--fg-primary)]">{{ msg.text }}</div>
+                    <div>{{ msg.text }}</div>
                   </div>
                 }
+              }
+
+              @if (chatBusy()) {
+                <div class="grail-bubble-assistant flex items-center gap-2 px-3 py-2 text-xs text-[var(--fg-secondary)]">
+                  <ng-icon name="lucideRefreshCw" size="13" class="animate-spin text-[var(--accent)]" aria-hidden="true" />
+                  <span>Grail sta elaborando la risposta...</span>
+                </div>
               }
             </div>
 
@@ -312,6 +438,7 @@ interface PendingRiskyConfirmation {
                 class="grail-input flex-1"
                 type="text"
                 name="pc2ChatInput"
+                aria-label="Messaggio per Grail"
                 [ngModel]="chatInput()"
                 (ngModelChange)="chatInput.set($event)"
                 placeholder="Chiedi a Grail o dai un comando al PC..."
@@ -319,11 +446,12 @@ interface PendingRiskyConfirmation {
                 autocomplete="off"
               />
               <button
-                class="grail-btn grail-btn-primary"
+                class="grail-btn grail-btn-primary px-4"
                 type="submit"
                 [disabled]="chatBusy() || !chatInput().trim() || !session.isConfigured()"
               >
-                {{ chatBusy() ? 'Invio...' : 'Invia' }}
+                <ng-icon name="lucideSend" size="15" aria-hidden="true" />
+                <span class="hidden sm:inline">{{ chatBusy() ? 'Invio...' : 'Invia' }}</span>
               </button>
             </form>
           </article>
@@ -331,20 +459,53 @@ interface PendingRiskyConfirmation {
 
         <!-- 3. Timeline Azioni Remote -->
         <article class="grail-card p-4 sm:p-5">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Timeline azioni e comandi</h3>
-              <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
-                Cronologia di tutto ciò che è stato chiesto a Grail da remoto, con livello di sicurezza ed esito.
-              </p>
+          <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-start gap-2.5">
+              <span class="grail-icon-pill mt-0.5">
+                <ng-icon name="lucideActivity" size="16" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Timeline azioni e comandi</h3>
+                <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
+                  Cronologia delle richieste inviate a Grail da remoto, con livello di sicurezza ed esito.
+                </p>
+              </div>
             </div>
-            <span class="badge badge-neutral">
+            <span class="badge badge-accent">
               {{ recentCommands().length }} azioni recenti
             </span>
           </div>
 
           @if (recentCommands().length > 0) {
-            <div class="overflow-x-auto">
+            <!-- Vista a card compatte su telefono -->
+            <div class="space-y-2.5 sm:hidden">
+              @for (cmd of recentCommands(); track cmd.id) {
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-[var(--fg-primary)]">{{ formatToolLabel(cmd.tool_name) }}</span>
+                    <span
+                      class="badge"
+                      [class.badge-ok]="cmd.status === 'completed'"
+                      [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched' || cmd.status === 'awaiting_whatsapp_confirmation'"
+                      [class.badge-danger]="cmd.status === 'failed' || cmd.status === 'denied' || cmd.status === 'expired'"
+                    >
+                      {{ formatRemoteStatus(cmd.status) }}
+                    </span>
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-secondary)]">
+                    <span>{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }} UTC</span>
+                    <span>·</span>
+                    <span>{{ formatConfirmationTier(cmd.confirmation_tier) }}</span>
+                  </div>
+                  <p class="m-0 mt-1.5 whitespace-pre-wrap text-[var(--fg-primary)]">
+                    {{ cmd.dashboard_detail || cmd.whatsapp_summary || 'In elaborazione...' }}
+                  </p>
+                </div>
+              }
+            </div>
+
+            <!-- Vista tabella su tablet/desktop -->
+            <div class="hidden overflow-x-auto rounded-xl border border-[var(--border)] sm:block">
               <table>
                 <thead>
                   <tr>
@@ -358,9 +519,9 @@ interface PendingRiskyConfirmation {
                 <tbody>
                   @for (cmd of recentCommands(); track cmd.id) {
                     <tr>
-                      <td class="whitespace-nowrap text-xs">{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }}</td>
-                      <td class="text-xs font-medium">{{ formatToolLabel(cmd.tool_name) }}</td>
-                      <td class="text-xs">{{ formatConfirmationTier(cmd.confirmation_tier) }}</td>
+                      <td class="whitespace-nowrap text-xs text-[var(--fg-secondary)]">{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }}</td>
+                      <td class="text-xs font-semibold text-[var(--fg-primary)]">{{ formatToolLabel(cmd.tool_name) }}</td>
+                      <td class="text-xs text-[var(--fg-secondary)]">{{ formatConfirmationTier(cmd.confirmation_tier) }}</td>
                       <td>
                         <span
                           class="badge"
@@ -371,7 +532,7 @@ interface PendingRiskyConfirmation {
                           {{ formatRemoteStatus(cmd.status) }}
                         </span>
                       </td>
-                      <td class="max-w-md whitespace-pre-wrap text-xs">
+                      <td class="max-w-md whitespace-pre-wrap text-xs text-[var(--fg-primary)]">
                         {{ cmd.dashboard_detail || cmd.whatsapp_summary || 'In elaborazione...' }}
                       </td>
                     </tr>
@@ -380,18 +541,28 @@ interface PendingRiskyConfirmation {
               </table>
             </div>
           } @else {
-            <p class="m-0 text-sm text-[var(--fg-secondary)]">
+            <p class="m-0 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-alt)] px-4 py-5 text-center text-sm text-[var(--fg-secondary)]">
               Nessuna azione remota recente. Usa i pulsanti rapidi o scrivi nella chat qui sopra per iniziare.
             </p>
           }
         </article>
 
         <!-- 4. Stato Completo PC2: Salute, Osservatore, Percezione, Occhi, Tailscale, Report -->
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <!-- Salute PC -->
           <article class="grail-card p-4">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Salute PC e Accensione</h3>
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="grail-icon-pill"
+                  [class.grail-icon-pill-ok]="overview()?.device_status?.state === 'online'"
+                  [class.grail-icon-pill-warn]="overview()?.device_status?.state === 'standby' || overview()?.device_status?.state === 'hibernate'"
+                  [class.grail-icon-pill-neutral]="!overview()?.device_status || overview()?.device_status?.state === 'unknown'"
+                >
+                  <ng-icon name="lucideCpu" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Salute PC</h3>
+              </div>
               <span
                 class="badge"
                 [class.badge-ok]="overview()?.device_status?.state === 'online'"
@@ -406,7 +577,7 @@ interface PendingRiskyConfirmation {
                 Ultimo contatto: {{ ds.last_contact_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }} UTC
               </p>
               @if (ds.last_power_event_title) {
-                <p class="m-0 mt-1 text-xs text-[var(--fg-primary)]">{{ ds.last_power_event_title }}</p>
+                <p class="m-0 mt-1 text-xs font-medium text-[var(--fg-primary)]">{{ ds.last_power_event_title }}</p>
               }
             } @else {
               <p class="m-0 text-xs text-[var(--fg-secondary)]">In attesa del primo segnale dal PC.</p>
@@ -415,8 +586,18 @@ interface PendingRiskyConfirmation {
 
           <!-- Osservatore automatico -->
           <article class="grail-card p-4">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Osservatore automatico</h3>
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="grail-icon-pill"
+                  [class.grail-icon-pill-ok]="overview()?.telemetry?.observer_enabled && (overview()?.telemetry?.observer_alerts_count ?? 0) === 0"
+                  [class.grail-icon-pill-warn]="(overview()?.telemetry?.observer_alerts_count ?? 0) > 0"
+                  [class.grail-icon-pill-neutral]="!overview()?.telemetry?.observer_enabled"
+                >
+                  <ng-icon name="lucideShieldCheck" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Osservatore</h3>
+              </div>
               <span
                 class="badge"
                 [class.badge-ok]="overview()?.telemetry?.observer_enabled && (overview()?.telemetry?.observer_alerts_count ?? 0) === 0"
@@ -433,8 +614,17 @@ interface PendingRiskyConfirmation {
 
           <!-- Percezione e promemoria -->
           <article class="grail-card p-4">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Percezione e promemoria</h3>
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="grail-icon-pill"
+                  [class.grail-icon-pill-ok]="overview()?.telemetry?.perception_enabled"
+                  [class.grail-icon-pill-neutral]="!overview()?.telemetry?.perception_enabled"
+                >
+                  <ng-icon name="lucideBell" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Promemoria</h3>
+              </div>
               <span
                 class="badge"
                 [class.badge-ok]="overview()?.telemetry?.perception_enabled"
@@ -449,9 +639,23 @@ interface PendingRiskyConfirmation {
           </article>
 
           <!-- Occhi co-pilota e Privacy -->
-          <article class="grail-card p-4">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Occhi e Privacy</h3>
+          <article
+            class="grail-card p-4"
+            [class.border-[var(--warn-border)]]="overview()?.telemetry?.eyes_state === 'paused_privacy'"
+          >
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="grail-icon-pill"
+                  [class.grail-icon-pill-ok]="overview()?.telemetry?.eyes_state === 'watching'"
+                  [class.grail-icon-pill-warn]="overview()?.telemetry?.eyes_state === 'paused_privacy'"
+                  [class.grail-icon-pill-danger]="overview()?.telemetry?.eyes_state === 'blocked_killswitch'"
+                  [class.grail-icon-pill-neutral]="!overview()?.telemetry || overview()?.telemetry?.eyes_state === 'off'"
+                >
+                  <ng-icon [name]="overview()?.telemetry?.eyes_state === 'paused_privacy' ? 'lucideEyeOff' : 'lucideEye'" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Occhi e Privacy</h3>
+              </div>
               <span
                 class="badge"
                 [class.badge-ok]="overview()?.telemetry?.eyes_state === 'watching'"
@@ -469,8 +673,18 @@ interface PendingRiskyConfirmation {
 
           <!-- Rete privata Tailscale (stato onesto) -->
           <article class="grail-card p-4">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Rete privata Tailscale</h3>
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="grail-icon-pill"
+                  [class.grail-icon-pill-ok]="overview()?.telemetry?.tailscale_connected"
+                  [class.grail-icon-pill-warn]="overview()?.telemetry?.tailscale_installed && !overview()?.telemetry?.tailscale_connected"
+                  [class.grail-icon-pill-neutral]="!overview()?.telemetry?.tailscale_installed"
+                >
+                  <ng-icon name="lucideNetwork" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Rete privata</h3>
+              </div>
               <span
                 class="badge"
                 [class.badge-ok]="overview()?.telemetry?.tailscale_connected"
@@ -487,8 +701,13 @@ interface PendingRiskyConfirmation {
 
           <!-- Ultimo Report Cifrato & Collegamenti -->
           <article class="grail-card p-4">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Report cifrati e cronologia</h3>
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="grail-icon-pill">
+                  <ng-icon name="lucideFileLock2" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Report protetti</h3>
+              </div>
               @if (overview()?.latest_report; as rep) {
                 <span class="badge badge-ok">Report #{{ rep.sequence }}</span>
               } @else {
@@ -500,13 +719,13 @@ interface PendingRiskyConfirmation {
                 Ultimo report ricevuto il {{ rep.captured_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC.
               </p>
             } @else {
-              <p class="m-0 text-xs text-[var(--fg-secondary)]">Nessun report cifrato caricato sul server.</p>
+              <p class="m-0 text-xs text-[var(--fg-secondary)]">Nessun report protetto caricato sul server.</p>
             }
-            <div class="mt-2.5 flex flex-wrap gap-1.5">
-              <a class="grail-btn px-2.5 py-1 text-xs no-underline" routerLink="/reports">Report</a>
-              <a class="grail-btn px-2.5 py-1 text-xs no-underline" routerLink="/diff">Confronta</a>
-              <a class="grail-btn px-2.5 py-1 text-xs no-underline" routerLink="/status">Dettaglio PC</a>
-              <a class="grail-btn px-2.5 py-1 text-xs no-underline" routerLink="/audit">Registro accessi</a>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              <a class="grail-chip no-underline" routerLink="/reports">Report</a>
+              <a class="grail-chip no-underline" routerLink="/diff">Confronta</a>
+              <a class="grail-chip no-underline" routerLink="/status">Dettaglio PC</a>
+              <a class="grail-chip no-underline" routerLink="/audit">Registro accessi</a>
             </div>
           </article>
         </div>
@@ -550,6 +769,22 @@ export class Pc2Page implements OnInit, OnDestroy {
   readonly killSwitchTriggered = signal(false);
 
   readonly recentCommands = computed(() => this.overview()?.remote_status.recent_commands ?? []);
+
+  readonly heroOrbState = computed<GrailOrbState>(() => {
+    if (this.killSwitchTriggered() || this.screenKillSwitchActive() || this.overview()?.telemetry?.kill_switch_engaged) {
+      return 'danger';
+    }
+    if (this.screenPrivacyPaused() || this.overview()?.telemetry?.eyes_state === 'paused_privacy') {
+      return 'privacy';
+    }
+    if (this.loading() || this.chatBusy() || this.commandBusy() || this.screenBusy()) {
+      return 'busy';
+    }
+    if (this.overview()?.remote_status.connected) {
+      return 'online';
+    }
+    return 'idle';
+  });
 
   readonly screenBadgeKind = computed<'ok' | 'warn' | 'danger' | 'neutral'>(() => {
     if (this.screenKillSwitchActive() || this.killSwitchTriggered()) return 'danger';

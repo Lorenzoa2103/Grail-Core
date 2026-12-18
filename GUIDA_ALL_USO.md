@@ -868,4 +868,13 @@ La **Dashboard Web** ora è il tuo **PC2 remoto**: dal telefono o da un altro co
 - **STOP EMERGENZA (pulsante rosso sempre visibile)**: attiva lo Stop emergenza sul PC da remoto, interrompe subito proiezione schermo, canale comandi e azioni in corso e cancella l'ultimo fotogramma dalla memoria del server. Per sicurezza, lo Stop emergenza **non può essere disattivato da remoto**: si riattiva solo fisicamente dal PC.
 - **Disconnetti ora (nella barra in alto)**: chiude subito la sessione della dashboard sul telefono o PC secondario, ferma la proiezione schermo e cancella la chiave dalla memoria del browser con un solo clic.
 
+---
+
+## 20. Aspetto e temi della Dashboard (Task 45)
+
+La Dashboard Web adotta l'identità visiva **Grail / JARVIS** coordinata con l'app Windows:
+- **Orbe e anelli azzurri**: l'icona ufficiale Grail compare nella barra superiore, nella scheda del browser e nella vista principale **PC2 Remoto** con due anelli concentrici che cambiano colore in base allo stato (azzurro quando collegato, ambra in **Pausa privacy**, rosso con **Stop emergenza**, neutro quando scollegato). Gli anelli restano **fermi a riposo** per non consumare batteria e si animano solo durante il caricamento (o se attivi la riduzione movimento del sistema, restano sempre fermi).
+- **Tema chiaro, scuro e di sistema**: puoi passare subito da chiaro a scuro con l'icona sole/luna in alto, oppure scegliere **Sistema / Chiaro / Scuro** dal menu **Impostazioni**. La scelta non salva dati in `localStorage` e mantiene contrasti leggibili su testi, pulsanti e avvisi.
+- **Vista principale PC2 Remoto ottimizzata**: dopo il collegamento, la barra di accesso si riduce in una striscia compatta (con **Cambia accesso** e **Disconnetti ora** a 1 clic) così schermo del PC, **Grail Chat**, comandi rapidi, conferme e **Timeline** restano subito in primo piano sia su desktop sia su telefono. Su smartphone la timeline si adatta automaticamente in schede verticali senza scorrimenti scomodi.
+
 

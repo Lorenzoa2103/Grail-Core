@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 45 — Styling dashboard (2026-12-18)
+- Va bene: identità JARVIS con orbe ufficiale fermo a riposo, temi chiaro/scuro WCAG AA, riuso reale ng-icons Lucide e tw-animate-css con attribuzione, vista PC2 curata e responsive, zero modifiche a sicurezza e chiave, 285/285 .NET e 24/24 Angular riportati, bundle senza warning.
+- Da correggere: niente di bloccante. Verifica visiva live a Lorenzo dopo merge e redeploy Cloudflare automatico.
+- Prossimo task consigliato: Task 46 operaio delegato n8n default, Zapier opzionale.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 44 — Dashboard PC2 remoto (2026-12-17)
 - Va bene: proiezione schermo opt-in con lease dashboard, cifratura AES-256-GCM compatibile .NET/Web Crypto, relay solo RAM con TTL 60s e wipe su pausa privacy/stop/Kill Switch, pausa automatica campi sensibili Task 39 senza pixel né titolo, Grail Chat e comandi PC2 firmati con livelli conferma (rischiose conferma dashboard, irreversibili solo locale PC), STOP EMERGENZA remoto con disattivazione solo locale, Tailscale vero via tailscale.exe/winget con stato onesto se assente, endpoint PC2 protetti da ruolo client e chiave solo in header, 285/285 .NET e 23/23 Angular riportati.
 - Da correggere: niente di bloccante. Dopo merge serve redeploy backend Render e dashboard Cloudflare, poi prova live da telefono (schermo, chat, STOP, disconnetti, campo password).
