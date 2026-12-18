@@ -529,11 +529,15 @@ public sealed class EncryptedReportSyncService
 
     /// <summary>
     /// Downloads latest.json and the referenced encrypted blob from the remote repo, decrypts in memory
-    /// using ONLY the recovery passphrase (works on any device without DPAPI), and verifies AES-GCM
-    /// integrity + SHA-256 hash chain. Never writes cleartext to disk.
+    /// and verifies AES-GCM integrity + SHA-256 hash chain. Never writes cleartext to disk and never
+    /// restores or changes the state of this PC: it only proves the latest report is readable.
+    /// When <paramref name="recoveryPassphrase"/> is empty, the recovery key already saved on this PC
+    /// is used, so a passphrase saved in the configuration is not asked again. An explicitly entered
+    /// passphrase always takes precedence (needed on another PC or for a report encrypted with an
+    /// older passphrase).
     /// </summary>
     public async Task<ReportRestoreResult> RestoreAndVerifyLatestAsync(
-        string recoveryPassphrase,
+        string? recoveryPassphrase,
         SyncRemoteTarget? explicitTarget = null,
         string triggerSource = "manual",
         CancellationToken cancellationToken = default)
@@ -696,7 +700,26 @@ public sealed class EncryptedReportSyncService
                     ErrorMessage: "Blob cifrato remoto non è un envelope JSON valido."));
         }
 
-        ReportRestoreResult verified = ReportCryptoEngine.DecryptAndVerify(envelope, recoveryPassphrase, manifest);
+        ReportRestoreResult verified;
+        if (!string.IsNullOrWhiteSpace(recoveryPassphrase))
+        {
+            verified = ReportCryptoEngine.DecryptAndVerify(envelope, recoveryPassphrase, manifest);
+        }
+        else
+        {
+            using CachedRecoveryKek? cachedKek = _configStore.LoadRecoveryKek();
+            verified = cachedKek is null
+                ? new ReportRestoreResult(
+                    IsSuccess: false,
+                    ErrorKind: ReportRestoreErrorKind.WrongPassphraseOrTampered,
+                    Snapshot: null,
+                    Manifest: manifest,
+                    SnapshotFileName: null,
+                    Summary: "Failed:MissingRecoveryPassphrase",
+                    ErrorMessage: "Inserisci e salva prima la frase segreta di recupero nella configurazione, oppure scrivila nel campo dedicato per questa verifica. Nessun file è stato scritto su disco.")
+                : ReportCryptoEngine.DecryptAndVerifyWithCachedKek(envelope, cachedKek, manifest);
+        }
+
         return RecordAndReturnRestore(safeTrigger, blobRead.HttpStatusCode, verified);
     }
 

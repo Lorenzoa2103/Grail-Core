@@ -21,7 +21,7 @@ namespace Grail.Tests;
 public sealed class AgentLinkBridgeTests
 {
     private const string TestClientKey = "test-agentlink-client-key-0001-not-real";
-    private const string TestAdolfKey = "test-agentlink-adolf-key-0002-not-real";
+    private const string TestAgentLinkKey = "test-agentlink-key-0002-not-real";
     private const string FakeGeminiKey = "AIzaSyTestFakeKey1234567890abcdefghijk";
     private const string FakeGitHubToken = "github_pat_11FAKE1234567890_abcdefghijklmnopqrstuvwxyz";
 
@@ -334,7 +334,7 @@ public sealed class AgentLinkBridgeTests
     }
 
     [Fact]
-    public async Task EndToEnd_WithRealTask12Backend_SendsEncryptedAndRedactedReports_PollsAdolfReply_ConfirmsAndAuditsMetadataOnly()
+    public async Task EndToEnd_WithRealTask12Backend_SendsEncryptedAndRedactedReports_PollsMuseReply_ConfirmsAndAuditsMetadataOnly()
     {
         string tempDir = CreateTempDirectory();
         try
@@ -370,10 +370,10 @@ public sealed class AgentLinkBridgeTests
             AgentLinkOperationResult msgRes = await service.SendMessageAsync("Controllo aggiornamenti", sensitiveBodyMarker);
             Assert.True(msgRes.IsSuccess, msgRes.Message);
 
-            // 3. Adolf Muser reads inbox using dedicated agentlink role key
+            // 3. Muse reads inbox using dedicated agentlink role key
             using (var inboxReq = new HttpRequestMessage(HttpMethod.Get, "/agentlink/inbox"))
             {
-                inboxReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestAdolfKey);
+                inboxReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestAgentLinkKey);
                 HttpResponseMessage inboxRes = await httpClient.SendAsync(inboxReq);
                 Assert.Equal(HttpStatusCode.OK, inboxRes.StatusCode);
                 List<AgentLinkInboxItemDto>? inboxItems = await inboxRes.Content.ReadFromJsonAsync<List<AgentLinkInboxItemDto>>();
@@ -381,11 +381,11 @@ public sealed class AgentLinkBridgeTests
                 Assert.Equal(2, inboxItems.Count);
             }
 
-            // 4. Adolf Muser posts guidance requiring local confirmation
+            // 4. Muse posts guidance requiring local confirmation
             const string instructionMarker = "Verifica gli errori Event Log di sistema e proponi eventuale riavvio servizio.";
             using (var replyReq = new HttpRequestMessage(HttpMethod.Post, "/agentlink/replies"))
             {
-                replyReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestAdolfKey);
+                replyReq.Headers.Add(ApiKeyAuthenticator.ApiKeyHeaderName, TestAgentLinkKey);
                 replyReq.Content = JsonContent.Create(new AgentLinkReplyRequest(
                     InReplyToId: reportRes.ResourceId,
                     TargetDeviceId: "primary-pc",
@@ -427,7 +427,7 @@ public sealed class AgentLinkBridgeTests
             {
                 string combined = $"{entry.Operation}|{entry.Summary}|{entry.Outcome}|{entry.MessageId}";
                 Assert.DoesNotContain(TestClientKey, combined, StringComparison.Ordinal);
-                Assert.DoesNotContain(TestAdolfKey, combined, StringComparison.Ordinal);
+                Assert.DoesNotContain(TestAgentLinkKey, combined, StringComparison.Ordinal);
                 Assert.DoesNotContain(sensitiveBodyMarker, combined, StringComparison.Ordinal);
                 Assert.DoesNotContain(instructionMarker, combined, StringComparison.Ordinal);
             }
@@ -498,7 +498,7 @@ public sealed class AgentLinkBridgeTests
                     {
                         ["GRAIL_BACKEND_DB_PATH"] = backendDbPath,
                         ["GRAIL_BACKEND_CLIENT_API_KEY"] = TestClientKey,
-                        ["GRAIL_BACKEND_AGENTLINK_API_KEY"] = TestAdolfKey
+                        ["GRAIL_BACKEND_AGENTLINK_API_KEY"] = TestAgentLinkKey
                     });
                 });
             });

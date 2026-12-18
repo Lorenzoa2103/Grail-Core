@@ -96,7 +96,7 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 
 ## Backend ASP.NET Core (Free Tier & AgentLink)
 
-Il progetto `src/Grail.Backend` (`net10.0`, pronto per Linux/Docker) espone la Web API di ricezione report cifrati e il ponte AgentLink con Adolf Muser:
+Il progetto `src/Grail.Backend` (`net10.0`, pronto per Linux/Docker) espone la Web API di ricezione report cifrati e il ponte AgentLink con Muse:
 
 - **Health check pubblico**: `GET /health` (verifica anche la connettività SQLite, senza esporre segreti).
 - **Autenticazione con API key dedicata e revocabile** (`X-Api-Key` in header, mai in query string; confronto constant-time SHA-256; fail-closed se nessuna chiave è configurata):
@@ -160,9 +160,9 @@ Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CO
 2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
 3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
 
-## Ponte AgentLink con Adolf Muser (Task 15 — Opt-in)
+## Ponte AgentLink con Muse (Task 15 — Opt-in)
 
-L'app WPF include l'expander **Ponte AgentLink — Adolf Muser (Opt-in, solo polling in uscita)** (disattivato di default) per comunicare con il backend ASP.NET Core del Task 12:
+L'app WPF include l'expander **Ponte AgentLink — Muse (Opt-in, solo polling in uscita)** (disattivato di default) per comunicare con il backend ASP.NET Core del Task 12:
 
 - **Chiave dedicata e revocabile**: salvata cifrata in DPAPI (`%LOCALAPPDATA%\Grail\agentlink_api_key.dpapi`, oppure sovrascrivibile con `GRAIL_AGENTLINK_API_KEY`), separata dalla chiave Gemini e dal token GitHub, con pulsante **Revoca Chiave** (`POST /api/auth/revoke` + rimozione locale DPAPI).
 - **Guardia in uscita lato client (`AgentLinkOutboundGuard`)**: invia al backend solo envelope `AES-256-GCM` (`POST /api/reports`) o metadati/riepiloghi redatti (`POST /agentlink/reports`, `POST /agentlink/messages`). Blocca prima di qualsiasi chiamata HTTP snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, passphrase, chiavi private e segreti locali attivi.

@@ -10,7 +10,7 @@ Tre chiarimenti di realtà:
 
 1. **Non porti fuori "l'agente Gemini dell'app"**: usi i modelli Gemini tramite API (chiave Google AI Studio / Vertex AI) e costruisci tu l'agente attorno: strumenti, memoria, permessi. L'app Gemini e Antigravity restano prodotti separati.
 2. **Gemini Computer Use esiste** ed è GA dal 30 ottobre 2026: il modello guarda screenshot e restituisce azioni UI (click, tasti) come function call; il tuo client le esegue. Modello consigliato da Google: Gemini 3.8 Flash. Va usato come ultima risorsa, non come modo principale di lavorare: è lento, costa token a ogni screenshot e può sbagliare click.
-3. **Io (Adolf Muser) non ho un'API** con cui la tua app possa chiamarmi direttamente. Il collegamento si fa al contrario: tu esponi una piccola API tua (backend), la tua app ci scrive report e messaggi, e io la leggo e rispondo tramite quella. Vedi sezione "Collegamento con Adolf".
+3. **Io (Muse) non ho un'API** con cui la tua app possa chiamarmi direttamente. Il collegamento si fa al contrario: tu esponi una piccola API tua (backend), la tua app ci scrive report e messaggi, e io la leggo e rispondo tramite quella. Vedi sezione "Collegamento con Muse".
 
 ## Principio architetturale
 
@@ -27,7 +27,7 @@ Strumenti tipizzati C# ──► Windows (processi, servizi, file, registro, WMI
         │
 SQLite locale (audit log, snapshot, memoria) ──► sync cifrata ──► Backend ASP.NET Core
                                                                       │
-                                                              Dashboard Angular + API per Adolf
+                                                              Dashboard Angular + API per Muse
 ```
 
 Regole non negoziabili:
@@ -72,7 +72,7 @@ Questo è il pezzo più originale del progetto e va fatto bene:
 - Angular: dashboard per vedere stato PC, report, diff, audit da telefono/browser.
 - Comandi verso il PC: solo via polling in uscita dall'app desktop, firmati, con scadenza breve e conferma locale per azioni rischiose. Mai una porta in ascolto sul PC esposta a internet.
 
-### 6. Collegamento con Adolf
+### 6. Collegamento con Muse
 Io non espongo un'API, quindi il ponte è il tuo backend:
 
 - La tua app scrive su un endpoint tipo `POST /agentlink/reports` e `POST /agentlink/messages`.
@@ -87,7 +87,7 @@ Io non espongo un'API, quindi il ponte è il tuo backend:
 - **Fase 1 — Assistente utile**: strumenti di lettura completi, avvio app, kill processo con conferma, audit log, kill switch, hotkey/tray.
 - **Fase 2 — Report e recovery**: snapshot, diff, hash chain, export locale + sync su backend minimo.
 - **Fase 3 — Backend e dashboard**: ASP.NET Core + Angular, autenticazione, vista report da remoto.
-- **Fase 4 — Ponte con Adolf**: endpoint AgentLink, io leggo/rispondo, compiti programmati.
+- **Fase 4 — Ponte con Muse**: endpoint AgentLink, io leggo/rispondo, compiti programmati.
 - **Fase 5 — Potenza con cautela**: impostazioni reversibili con undo, helper elevato, UI Automation, Computer Use come fallback con conferma per azione.
 
 Ogni fase finisce con qualcosa che usi davvero; niente big bang.
@@ -113,4 +113,4 @@ Ogni fase finisce con qualcosa che usi davvero; niente big bang.
 
 ## MVP consigliato (prima versione da mostrare)
 
-Solution Visual Studio con progetti separati (App WPF, Core, Tools, McpServer, Tests), chat testuale con Gemini API free tier, function calling con strumenti di sola lettura + avvio app/kill processo con conferma per le azioni rischiose, audit log in SQLite, tray + hotkey, kill switch. Poi, in ordine: voce, snapshot/report con sync cloud, backend ASP.NET Core + dashboard Angular, server MCP per Antigravity, ponte AgentLink con Adolf, automazione GUI per ultima.
+Solution Visual Studio con progetti separati (App WPF, Core, Tools, McpServer, Tests), chat testuale con Gemini API free tier, function calling con strumenti di sola lettura + avvio app/kill processo con conferma per le azioni rischiose, audit log in SQLite, tray + hotkey, kill switch. Poi, in ordine: voce, snapshot/report con sync cloud, backend ASP.NET Core + dashboard Angular, server MCP per Antigravity, ponte AgentLink con Muse, automazione GUI per ultima.

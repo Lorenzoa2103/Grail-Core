@@ -49,11 +49,14 @@
                                    Padding="12,6" Margin="0,0,8,6"
                                    ToolTip="Protegge e invia subito l'ultimo report del PC sul tuo spazio GitHub privato."
                                    Click="SyncNow_Click" />
-                        <ui:Button x:Name="RestoreVerifyButton" Content="Verifica / Ripristina ultimo"
-                                   Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,8,6"
-                                   ToolTip="Scarica l'ultimo report da GitHub e verifica che sia leggibile e integro usando la tua frase segreta."
-                                   Click="RestoreVerify_Click" />
+                        <controls:HoldToConfirmButton x:Name="RestoreVerifyButton"
+                                                      Content="Verifica ultimo report (tieni premuto 1s)"
+                                                      HoldDuration="0:0:1"
+                                                      Background="#6B7280"
+                                                      Foreground="White"
+                                                      Padding="12,6" Margin="0,0,8,6"
+                                                      ToolTip="Tieni premuto per 1 secondo: scarica l'ultimo report cifrato da GitHub e verifica in memoria che sia leggibile e integro. Non ripristina il PC e non scrive file in chiaro su disco."
+                                                      HoldConfirmed="RestoreVerify_Click" />
                         <ui:Button x:Name="OpenReportSectionButton" Content="Apri scheda Report"
                                    Appearance="Secondary"
                                    Icon="{ui:SymbolIcon DocumentText20}"
@@ -61,6 +64,11 @@
                                    ToolTip="Vai alla scheda unica Report per acquisire un nuovo report e vedere le modifiche."
                                    Click="OpenReportSection_Click" />
                     </WrapPanel>
+                    <TextBlock Text="Cosa fa «Verifica ultimo report»: scarica da GitHub l'ultimo report cifrato, lo decifra solo in memoria e controlla che sia integro e leggibile. Non ripristina lo stato del PC, non reinstalla nulla e non scrive il report in chiaro su disco: serve a provare che il backup si potrebbe davvero recuperare. Se hai già salvato la frase segreta nella configurazione qui sotto, non devi reinserirla; scrivila nel campo dedicato solo se il report è stato cifrato con una frase precedente o sei su un altro PC."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,4,0,4" />
                     <TextBlock Text="Per creare un nuovo report o vedere cosa è cambiato rispetto al precedente usa la scheda unica Report."
                                FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -133,10 +141,10 @@
                     <PasswordBox x:Name="SyncTokenPasswordBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,10"
                                  ToolTip="Incolla il token GitHub con permesso di lettura/scrittura solo sul repository dei report." />
 
-                    <TextBlock Text="Frase segreta di recupero (protegge i report e serve per ripristinarli da un altro PC):"
+                    <TextBlock Text="Frase segreta di recupero (protegge i report; se la salvi qui, la verifica non te la chiede di nuovo):"
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                     <PasswordBox x:Name="SyncPassphrasePasswordBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,12"
-                                 ToolTip="Scegli una frase segreta robusta e conservala fuori dal PC." />
+                                 ToolTip="Scegli una frase segreta robusta e conservala fuori dal PC. Dopo Salva configurazione resta protetta su questo PC e la verifica la usa da sola." />
 
                     <WrapPanel>
                         <ui:Button x:Name="SaveSyncConfigButton" Content="Salva configurazione"

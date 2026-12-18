@@ -158,8 +158,54 @@ public static class ReportCryptoEngine
                 Manifest: manifest,
                 SnapshotFileName: null,
                 Summary: "Failed:EmptyPassphrase",
-                ErrorMessage: "Inserisci la passphrase di recovery per decifrare il report.");
+                ErrorMessage: "Inserisci la frase segreta di recupero per decifrare il report.");
         }
+
+        return DecryptAndVerifyCore(
+            envelope,
+            manifest,
+            salt => DeriveRecoveryKek(passphrase, salt, envelope.Kdf!.Iterations),
+            disposeResolvedKek: true,
+            kekMismatchSummary: "Failed:EmptyPassphrase",
+            kekMismatchMessage: "Inserisci la frase segreta di recupero per decifrare il report.");
+    }
+
+    /// <summary>
+    /// Decrypts and verifies a report with the recovery key already saved on this PC
+    /// (protected by the operating system), without asking for the passphrase again.
+    /// If the report was encrypted with an older passphrase, the saved key does not
+    /// match its KDF metadata and the caller must ask for that older passphrase.
+    /// Never writes cleartext to disk.
+    /// </summary>
+    public static ReportRestoreResult DecryptAndVerifyWithCachedKek(
+        EncryptedReportEnvelope envelope,
+        CachedRecoveryKek cachedKek,
+        RemoteLatestManifest? manifest = null)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(cachedKek);
+
+        return DecryptAndVerifyCore(
+            envelope,
+            manifest,
+            salt => string.Equals(cachedKek.Algorithm, envelope.Kdf!.Algorithm, StringComparison.Ordinal) &&
+                    cachedKek.Iterations == envelope.Kdf!.Iterations &&
+                    CryptographicOperations.FixedTimeEquals(cachedKek.SaltSpan, salt)
+                ? cachedKek
+                : null,
+            disposeResolvedKek: false,
+            kekMismatchSummary: "Failed:SavedRecoveryKeyMismatch",
+            kekMismatchMessage: "La frase segreta salvata su questo PC non corrisponde a quella usata per questo report. Inserisci la frase segreta precedente nel campo dedicato e riprova: nessun file è stato scritto su disco.");
+    }
+
+    private static ReportRestoreResult DecryptAndVerifyCore(
+        EncryptedReportEnvelope envelope,
+        RemoteLatestManifest? manifest,
+        Func<byte[], CachedRecoveryKek?> resolveKek,
+        bool disposeResolvedKek,
+        string kekMismatchSummary,
+        string kekMismatchMessage)
+    {
 
         if (!string.Equals(envelope.FormatVersion, EncryptedReportFormat.CurrentVersion, StringComparison.Ordinal))
         {
@@ -246,13 +292,25 @@ public static class ReportCryptoEngine
             envelope.PreviousChainHash,
             envelope.ChainHash);
 
-        using CachedRecoveryKek derivedKek = DeriveRecoveryKek(passphrase, salt, envelope.Kdf.Iterations);
+        CachedRecoveryKek? resolvedKek = resolveKek(salt);
+        if (resolvedKek is null)
+        {
+            return new ReportRestoreResult(
+                IsSuccess: false,
+                ErrorKind: ReportRestoreErrorKind.WrongPassphraseOrTampered,
+                Snapshot: null,
+                Manifest: manifest,
+                SnapshotFileName: null,
+                Summary: kekMismatchSummary,
+                ErrorMessage: kekMismatchMessage);
+        }
+
         byte[] dek = new byte[EncryptedReportFormat.KeySizeBytes];
         byte[] innerPlaintext = new byte[ciphertext.Length];
 
         try
         {
-            using (var wrapAes = new AesGcm(derivedKek.KekSpan, EncryptedReportFormat.TagSizeBytes))
+            using (var wrapAes = new AesGcm(resolvedKek.KekSpan, EncryptedReportFormat.TagSizeBytes))
             {
                 wrapAes.Decrypt(wrapNonce, wrappedDek, wrapTag, dek, aad);
             }
@@ -357,7 +415,7 @@ public static class ReportCryptoEngine
                 Manifest: manifest,
                 SnapshotFileName: null,
                 Summary: "Failed:AuthTagMismatch",
-                ErrorMessage: "Decifratura fallita: passphrase errata oppure blob cifrato manomesso. Nessun file scritto su disco.");
+                ErrorMessage: "Decifratura fallita: frase segreta errata oppure report cifrato manomesso. Nessun file scritto su disco.");
         }
         catch (CryptographicException)
         {
@@ -368,7 +426,7 @@ public static class ReportCryptoEngine
                 Manifest: manifest,
                 SnapshotFileName: null,
                 Summary: "Failed:CryptoError",
-                ErrorMessage: "Decifratura fallita: errore crittografico (passphrase errata o blob corrotto). Nessun file scritto su disco.");
+                ErrorMessage: "Decifratura fallita: errore crittografico (frase segreta errata o report corrotto). Nessun file scritto su disco.");
         }
         catch (JsonException)
         {
@@ -385,6 +443,10 @@ public static class ReportCryptoEngine
         {
             CryptographicOperations.ZeroMemory(dek);
             CryptographicOperations.ZeroMemory(innerPlaintext);
+            if (disposeResolvedKek)
+            {
+                resolvedKek.Dispose();
+            }
         }
     }
 

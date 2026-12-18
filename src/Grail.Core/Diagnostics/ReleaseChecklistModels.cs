@@ -229,6 +229,7 @@ public static class ReleaseChecklistCatalog
             ExpectedResult: "Su Tailscale il server ascolta solo su rete privata (100.64.0.0/10) con chiave in header. Quando Tailscale cade, il fallback Render funziona senza errori né riavvii.",
             TargetRoute: "remote",
             TargetLabel: "Apri Controllo remoto"),
+        // Internal id preserved for saved checklist-state compatibility; visible text is generic Muse.
         new(
             Id: "adolf_remote",
             Order: 14,

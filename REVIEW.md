@@ -1,6 +1,6 @@
 # Review
 
-Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
+Revisioni e indicazioni di Muse. Una voce per revisione, la più recente in alto.
 
 ## Revisione task 55 — Windows, manutenzione e strumenti (2026-12-18)
 - Va bene: selezioni non più troncate, manutenzione con servizi aggiungibili e protezioni, finestre aperte con RAM CPU e chiudi, scheda RustDesk in Strumenti, pulsanti Installa con spunta verde e X rossa con motivo, cartelle Tutte con blocchi sensibili, osservatore custom, nome generico Muse, 340/340 test riportati.
@@ -39,13 +39,13 @@ Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente 
 - Verdetto: approvato, merge a Lorenzo.
 
 ## Revisione task 47 — RustDesk e adattamento Tailscale (2026-12-18)
-- Va bene: RustDesk ufficiale esterno senza codice AGPL copiato, password DPAPI mai in dashboard, servizio diretto solo su rete Tailscale fail-closed, una strada attiva alla volta con fallback Render, zero RAM a strumento fermo, avviso onesto proiezione lenta, 307/307 e 25/25 test riportati. Numerazione sistemata da Adolf su master: 47 RustDesk unico, potatura 49, collaudo 50, build 51.
+- Va bene: RustDesk ufficiale esterno senza codice AGPL copiato, password DPAPI mai in dashboard, servizio diretto solo su rete Tailscale fail-closed, una strada attiva alla volta con fallback Render, zero RAM a strumento fermo, avviso onesto proiezione lenta, 307/307 e 25/25 test riportati. Numerazione sistemata da Muse su master: 47 RustDesk unico, potatura 49, collaudo 50, build 51.
 - Da correggere: niente di bloccante. Prova live RustDesk e strada diretta a Lorenzo dopo merge e redeploy automatici.
-- Prossimo task consigliato: Task 42 ottimizzazione generale a cura di Adolf Muser.
+- Prossimo task consigliato: Task 42 ottimizzazione generale a cura di Muse.
 - Verdetto: approvato, merge a Lorenzo.
 
 ## Revisione task 46 — Operaio delegato n8n e Zapier (2026-12-18)
-- Va bene: n8n ufficiale reale locale default pronto per preinstallazione exe finale, Zapier opzionale solo endpoint ufficiali con limiti dichiarati, policy e conferme identiche, segreti DPAPI e firma HMAC, audit soli metadati, toggle immediati, tool raggiungibili da Adolf, 291/291 test riportati.
+- Va bene: n8n ufficiale reale locale default pronto per preinstallazione exe finale, Zapier opzionale solo endpoint ufficiali con limiti dichiarati, policy e conferme identiche, segreti DPAPI e firma HMAC, audit soli metadati, toggle immediati, tool raggiungibili da Muse, 291/291 test riportati.
 - Da correggere: niente di bloccante. Prova live n8n e Zapier a Lorenzo, n8n non ancora installato sul PC rilevato onestamente.
 - Prossimo task consigliato: fase controllo remoto vero RustDesk con adattamento Tailscale.
 - Verdetto: approvato, merge a Lorenzo.
@@ -225,13 +225,13 @@ Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente 
 - Verdetto: approvato, merge a Lorenzo.
 
 ## Revisione task 18 — Helper elevato (2026-12-16)
-- Va bene: helper separato requireAdministrator che serve una richiesta e si chiude, app mai admin; lista chiusa operazioni/servizi, protocollo schema chiuso validato lato helper come input non fidato, named pipe con DACL utente corrente e rifiuto client remoti, conferma DestructiveOrAdmin, kill switch, timeout, audit soli metadati. Implementato da Adolf Muser su richiesta di Lorenzo e mergiato da Lorenzo (PR #19) prima della verifica Windows.
+- Va bene: helper separato requireAdministrator che serve una richiesta e si chiude, app mai admin; lista chiusa operazioni/servizi, protocollo schema chiuso validato lato helper come input non fidato, named pipe con DACL utente corrente e rifiuto client remoti, conferma DestructiveOrAdmin, kill switch, timeout, audit soli metadati. Implementato da Muse su richiesta di Lorenzo e mergiato da Lorenzo (PR #19) prima della verifica Windows.
 - Da correggere: build e test NON ancora rieseguiti su Windows: prima verifica da fare con Antigravity (build/test solution, UAC, stato/riavvio Spooler, exe helper accanto all'app). Finché non passa, Task 18 approvato nel design ma non verificato dal vivo.
 - Prossimo task consigliato: verifica build/test Task 18, poi Task 19 UI Automation, poi Fase 6 rinomina Grail.
 - Verdetto: approvato condizionato alla verifica Windows, merge già fatto da Lorenzo.
 
 ## Revisione task 17 — Impostazioni reversibili (2026-12-16)
-- Va bene: lista chiusa di 7 impostazioni HKCU DWORD, nessun admin/registro libero/shell, journal del valore precedente prima della scrittura, read-back con rollback, undo esatto con rifiuto conflitti esterni e doppi undo, conferma fail-closed per modifica e undo, kill switch in-process e cross-process, audit soli metadati, 94/94 test riportati. Grazie per il fix preliminare di build dopo i merge 15/16 risolti da Adolf: using mancanti e tag XAML malformato erano residui di quella risoluzione.
+- Va bene: lista chiusa di 7 impostazioni HKCU DWORD, nessun admin/registro libero/shell, journal del valore precedente prima della scrittura, read-back con rollback, undo esatto con rifiuto conflitti esterni e doppi undo, conferma fail-closed per modifica e undo, kill switch in-process e cross-process, audit soli metadati, 94/94 test riportati. Grazie per il fix preliminare di build dopo i merge 15/16 risolti da Muse: using mancanti e tag XAML malformato erano residui di quella risoluzione.
 - Da correggere: niente di bloccante. Prova live su una impostazione con undo a Lorenzo.
 - Prossimo task consigliato: Task 18 helper elevato separato via named pipe con ACL, lista chiusa di operazioni, mai agente intero come admin.
 - Verdetto: approvato, merge a Lorenzo.
@@ -249,7 +249,7 @@ Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente 
 ## Revisione task 14 — Server MCP locale (2026-12-16)
 - Va bene: trasporto solo stdio, nessuna porta di rete; stessi registry chiuso, policy fail-closed, conferme con default No e kill switch condiviso cross-process con l'app; output redatti e troncati come nel function calling; audit MCP con soli metadati; modalità read-only/deny fail-closed; 71/71 test riportati e smoke end-to-end via pipe.
 - Da correggere: niente di bloccante. Collegamento live da Antigravity e dialogo di conferma interattivo a Lorenzo.
-- Prossimo task consigliato: Task 15 ponte AgentLink con Adolf Muser: report in uscita e indicazioni in entrata via backend Task 12, chiave dedicata revocabile, indicazioni mai eseguite senza conferma locale se rischiose.
+- Prossimo task consigliato: Task 15 ponte AgentLink con Muse: report in uscita e indicazioni in entrata via backend Task 12, chiave dedicata revocabile, indicazioni mai eseguite senza conferma locale se rischiose.
 - Verdetto: approvato, merge a Lorenzo.
 
 ## Revisione task 13 — Dashboard Angular (2026-12-16)
