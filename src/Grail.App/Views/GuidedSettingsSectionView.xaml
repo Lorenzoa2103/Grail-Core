@@ -1334,7 +1334,7 @@
                             <StackPanel>
                                 <TextBlock Text="Email e calendario veri, in sola lettura" FontSize="16" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                                <TextBlock Text="Email tramite IMAP con MailKit e calendario tramite indirizzo privato ICS con Ical.NET. Grail legge soltanto: non invia email e non modifica eventi. Password app e indirizzo ICS privato restano cifrati su questo PC con DPAPI e non vanno mai incollati in chat."
+                                <TextBlock Text="Email tramite IMAP con MailKit e calendario tramite indirizzo privato ICS con Ical.NET. Grail legge soltanto: non invia email e non modifica eventi. Password app e indirizzo ICS privato restano cifrati su questo PC con cifratura locale Windows e non vanno mai incollati in chat."
                                            FontSize="12.5" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,14" />
                                 <DockPanel Margin="0,0,0,10">

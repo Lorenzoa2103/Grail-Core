@@ -79,7 +79,7 @@ public sealed class EncryptedReportSyncTests
         Assert.False(badRestore.IsSuccess);
         Assert.Equal(ReportRestoreErrorKind.WrongPassphraseOrTampered, badRestore.ErrorKind);
         Assert.Null(badRestore.Snapshot);
-        Assert.Contains("passphrase", badRestore.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("frase segreta", badRestore.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
 
         string[] filesAfter = Directory.GetFiles(restoreCheckDir, "*", SearchOption.AllDirectories);
         Assert.Equal(filesBefore, filesAfter);
