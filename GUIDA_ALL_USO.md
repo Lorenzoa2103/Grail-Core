@@ -996,3 +996,24 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 | **Differenza (Dopo − Prima)** | — | | | — | |
 
 > _Nota onesta: su Windows i processi `node` e `python` possono appartenere anche ad altri programmi aperti sul PC non avviati da Grail._
+
+
+---
+
+## 25. Nuova interfaccia, Impostazioni con ricerca e scheda Report unica (Task 52)
+
+### App desktop WPF
+- **Navigazione moderna (`WPF-UI NavigationView`)**: la barra laterale principale si compatta automaticamente in icone quando la finestra è stretta (larghezza minima `700 px`) e può essere aperta o chiusa in qualsiasi momento con il pulsante in alto a sinistra. Nessuna griglia o voce di menu numerata.
+- **Impostazioni ridisegnate**: le schede superiori sono state sostituite da una navigazione laterale ordinata per senso (**Essenziali**, **Co-pilota**, **Backup e accesso**, **Verifica**), con **una sola schermata alla volta** e **ricerca immediata** (digita parole come `ollama`, `voce`, `schermo`, `github`, `muse`, `password` o `n8n` per filtrare subito anche le sezioni avanzate). Le **opzioni avanzate** restano nascoste di default e si mostrano/nascondono subito con l'interruttore in alto.
+- **Scheda Report unica (fuori dalla chat)**: accessibile dalla voce **Report** nella sidebar. Spiega in italiano semplice cos'è il report, cosa include (Windows, hardware, app, driver, servizi, dischi, errori recenti e modifiche) e cosa non include mai (password, chiavi, file personali, chat).
+  - Un solo pulsante principale: **Acquisisci report** (salva il report, verifica l'integrità della catena e mostra le modifiche rispetto al precedente).
+  - Se il **backup su GitHub** è attivo e configurato, il report viene cifrato e inviato in automatico.
+  - Con l'interruttore **Invia anche un riepilogo sicuro a Muse dopo l'acquisizione** puoi inoltrare subito un riepilogo privo di dati sensibili a Muse.
+  - Rimossi i pulsanti report dalla chat e i duplicati (*Crea nuovo report PC*, *Controlla modifiche*, *Salva pianificazione*) da *Backup GitHub*. In chat restano solo i controlli di conversazione e il microfono; per le altre funzioni basta chiederle in chat o aprire la scheda dedicata.
+- **Layout responsive**: l'intestazione della chat e le etichette dei messaggi vanno a capo automaticamente senza sovrapposizioni; la colonna **Sessioni** si nasconde da sola sulle finestre strette e si riapre con il pulsante a sinistra di *Grail Chat*.
+
+### Dashboard Web (Angular)
+- **Stessa identità Grail / JARVIS** dell'app WPF (azzurro `#0284c7` in chiaro e `#38bdf8` in scuro, temi chiaro e scuro leggibili e contrasto corretto anche sull'avviso Tailscale in modalità scura).
+- **Vista principale PC2 Remoto** invariata e pulita, con badge **Pausa privacy attiva** e **STOP EMERGENZA** sempre raggiungibili.
+- **Scheda Report spiegata**: include la stessa spiegazione chiara di cos'è il report, cosa include e cosa non include mai; su smartphone l'elenco passa automaticamente a schede impilate senza sovrapposizioni.
+- **Sicurezza invariata**: la chiave di accesso non finisce mai nell'URL né in `localStorage` e la frase segreta di recupero resta solo in memoria.

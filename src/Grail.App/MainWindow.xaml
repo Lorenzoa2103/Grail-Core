@@ -10,79 +10,15 @@
                  Icon="pack://application:,,,/Assets/grail.ico"
                  Height="770"
                  Width="1160"
-                 MinHeight="580"
-                 MinWidth="880"
+                 MinHeight="560"
+                 MinWidth="700"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
                  WindowCornerPreference="Round"
+                 SizeChanged="MainWindow_SizeChanged"
                  PreviewKeyDown="Window_PreviewKeyDown">
     <ui:FluentWindow.Resources>
-        <Style x:Key="SidebarNavButtonStyle" TargetType="Button">
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="10,9" />
-            <Setter Property="Margin" Value="0,0,0,4" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="RootBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="HoverShift" X="0" />
-                            </Border.RenderTransform>
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverShift"
-                                                             Storyboard.TargetProperty="X"
-                                                             To="2.5"
-                                                             Duration="0:0:0.15">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <CubicEase EasingMode="EaseOut" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverShift"
-                                                             Storyboard.TargetProperty="X"
-                                                             To="0"
-                                                             Duration="0:0:0.15">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <CubicEase EasingMode="EaseOut" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="OriginMenuItemButtonStyle" TargetType="Button">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="10,8" />
@@ -131,189 +67,96 @@
         <!-- Topbar con pallini di stato, Stop emergenza, Impostazioni rapide e Guida "?" -->
         <views:TopStatusBarControl x:Name="TopStatusBar" Grid.Row="1" />
 
-        <!-- Corpo principale: Sidebar Fluent a sinistra + Contenuto animato a destra -->
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="244" MinWidth="210" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <!-- Corpo principale: WPF-UI Fluent NavigationView moderna + Contenuto animato -->
+        <ui:NavigationView x:Name="RootNavigation"
+                           Grid.Row="2"
+                           PaneDisplayMode="Left"
+                           OpenPaneLength="228"
+                           CompactPaneLength="52"
+                           IsPaneOpen="True"
+                           IsBackButtonVisible="Collapsed"
+                           IsPaneToggleVisible="True"
+                           HeaderVisibility="Collapsed"
+                           Navigating="RootNavigation_Navigating"
+                           PaneOpened="RootNavigation_PaneChanged"
+                           PaneClosed="RootNavigation_PaneChanged">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem x:Name="NavChatItem"
+                                       Content="Grail Chat"
+                                       Icon="{ui:SymbolIcon Chat24}"
+                                       Tag="chat"
+                                       ToolTip="Grail Chat — Parla o scrivi al tuo assistente."
+                                       Click="NavItem_Click" />
+                <ui:NavigationViewItem x:Name="NavReportItem"
+                                       Content="Report"
+                                       Icon="{ui:SymbolIcon DocumentText24}"
+                                       Tag="report"
+                                       ToolTip="Report del PC — Acquisisci, controlla le modifiche e invia in sicurezza."
+                                       Click="NavItem_Click" />
+                <ui:NavigationViewItem x:Name="NavFrontendItem"
+                                       Content="Dashboard Web"
+                                       Icon="{ui:SymbolIcon Globe24}"
+                                       Tag="frontend"
+                                       ToolTip="Dashboard Web — Apri e gestisci la dashboard online."
+                                       Click="NavItem_Click" />
+                <ui:NavigationViewItem x:Name="NavWindowsItem"
+                                       Content="Windows"
+                                       Icon="{ui:SymbolIcon Desktop24}"
+                                       Tag="windows"
+                                       ToolTip="Impostazioni Windows reversibili con annullamento e avvio automatico."
+                                       Click="NavItem_Click" />
+                <ui:NavigationViewItemSeparator />
+                <ui:NavigationViewItem x:Name="NavToolsGroup"
+                                       Content="Strumenti"
+                                       Icon="{ui:SymbolIcon Wrench24}"
+                                       IsExpanded="False"
+                                       ToolTip="Strumenti avanzati: Backup GitHub, AGY e Muse.">
+                    <ui:NavigationViewItem.MenuItems>
+                        <ui:NavigationViewItem x:Name="NavGitHubItem"
+                                               Content="Backup GitHub"
+                                               Icon="{ui:SymbolIcon CloudSync24}"
+                                               Tag="github"
+                                               Click="NavItem_Click" />
+                        <ui:NavigationViewItem x:Name="NavAgyItem"
+                                               Content="AGY (Codice)"
+                                               Icon="{ui:SymbolIcon Code24}"
+                                               Tag="agy"
+                                               Click="NavItem_Click" />
+                        <ui:NavigationViewItem x:Name="NavAgentLinkItem"
+                                               Content="Muse"
+                                               Icon="{ui:SymbolIcon PlugConnected24}"
+                                               Tag="agentlink"
+                                               Click="NavItem_Click" />
+                    </ui:NavigationViewItem.MenuItems>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
 
-            <!-- Sidebar sezioni + rotella Impostazioni origin-aware in basso -->
-            <Border Grid.Column="0"
-                    Background="{DynamicResource GrailSidebarBackgroundBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="0,0,1,0"
-                    Padding="10,12">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <Separator Margin="4,0,4,8" Opacity="0.35" />
-                        <Button x:Name="NavSettingsButton"
-                                Style="{StaticResource SidebarNavButtonStyle}"
-                                Tag="settings"
-                                ToolTip="Apri il menu rapido delle Impostazioni guidate e del tema."
-                                Click="NavSettingsMenu_Click">
-                            <DockPanel LastChildFill="True">
-                                <ui:SymbolIcon DockPanel.Dock="Right"
-                                               Symbol="ChevronRight16"
-                                               FontSize="13"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                               VerticalAlignment="Center" />
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Settings24"
-                                                   FontSize="18"
-                                                   Foreground="{DynamicResource GrailAccentBrush}"
-                                                   Margin="0,0,10,0"
-                                                   VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Impostazioni" FontSize="13" FontWeight="SemiBold" />
-                                        <TextBlock Text="Configurazioni e tema" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </DockPanel>
-                        </Button>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem x:Name="NavSettingsItem"
+                                       Content="Impostazioni"
+                                       Icon="{ui:SymbolIcon Settings24}"
+                                       Tag="settings"
+                                       ToolTip="Apri il menu rapido delle Impostazioni e del tema (Ctrl+Alt+G mostra app, Ctrl+Alt+K stop)."
+                                       Click="NavSettingsItem_Click" />
+            </ui:NavigationView.FooterMenuItems>
 
-                        <TextBlock Text="Ctrl+Alt+G mostra o nascondi&#x0a;Ctrl+Alt+K stop emergenza"
-                                   FontSize="10.5"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Margin="8,8,8,0"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel>
-                            <TextBlock Text="SEZIONI"
-                                       FontSize="10.5"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Margin="10,0,0,8" />
-
-                            <Button x:Name="NavChatButton"
-                                    Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="chat"
-                                    Click="NavSection_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Chat24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Grail Chat" FontSize="13" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse x:Name="NavChatDot" Width="7" Height="7" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="NavChatSub" Text="Non configurata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Button>
-
-                            <Button x:Name="NavFrontendButton"
-                                    Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="frontend"
-                                    Click="NavSection_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Globe24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Dashboard Web" FontSize="13" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse x:Name="NavFrontendDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="NavFrontendSub" Text="Da configurare" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Button>
-
-                            <Button x:Name="NavWindowsButton"
-                                    Style="{StaticResource SidebarNavButtonStyle}"
-                                    Tag="windows"
-                                    ToolTip="Impostazioni Windows reversibili con annullamento, avvio automatico, servizi di sistema e finestre aperte."
-                                    Click="NavSection_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Desktop24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Impostazioni Windows" FontSize="13" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <Ellipse Width="7" Height="7" Fill="#22C55E" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="Pronta" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Button>
-
-                            <Expander x:Name="SidebarAdvancedExpander"
-                                      Header="Strumenti avanzati"
-                                      IsExpanded="False"
-                                      FontSize="11.5"
-                                      FontWeight="SemiBold"
-                                      Margin="0,8,0,0"
-                                      Padding="0,4,0,0"
-                                      BorderThickness="0"
-                                      Background="Transparent">
-                                <StackPanel Margin="0,4,0,0">
-                                    <Button x:Name="NavGitHubButton"
-                                            Style="{StaticResource SidebarNavButtonStyle}"
-                                            Tag="github"
-                                            Click="NavSection_Click">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="CloudSync24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                            <StackPanel>
-                                                <TextBlock Text="Report GitHub" FontSize="13" />
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <Ellipse x:Name="NavGitHubDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                                    <TextBlock x:Name="NavGitHubSub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button x:Name="NavAgyButton"
-                                            Style="{StaticResource SidebarNavButtonStyle}"
-                                            Tag="agy"
-                                            Click="NavSection_Click">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Code24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                            <StackPanel>
-                                                <TextBlock Text="AGY (Codice)" FontSize="13" />
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <Ellipse x:Name="NavAgyDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                                    <TextBlock x:Name="NavAgySub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button x:Name="NavAgentLinkButton"
-                                            Style="{StaticResource SidebarNavButtonStyle}"
-                                            Tag="agentlink"
-                                            Click="NavSection_Click">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="PlugConnected24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                            <StackPanel>
-                                                <TextBlock Text="Muse / AgentLink" FontSize="13" />
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <Ellipse x:Name="NavAgentLinkDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                                    <TextBlock x:Name="NavAgentLinkSub" Text="Disattivata" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </Expander>
-                        </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
-
-            <!-- Area contenuti modulare con transizione fluida -->
-            <Grid x:Name="SectionContentHost" Grid.Column="1" Margin="18,14,18,14">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="SectionSlideTransform" Y="0" />
-                </Grid.RenderTransform>
-                <views:ChatSectionView x:Name="ChatView" Visibility="Visible" />
-                <views:GitHubSyncSectionView x:Name="GitHubSyncView" Visibility="Collapsed" />
-                <views:AgySectionView x:Name="AgyView" Visibility="Collapsed" />
-                <views:AgentLinkSectionView x:Name="AgentLinkView" Visibility="Collapsed" />
-                <views:WindowsSettingsSectionView x:Name="WindowsSettingsView" Visibility="Collapsed" />
-                <views:FrontendSectionView x:Name="FrontendView" Visibility="Collapsed" />
-                <views:GuidedSettingsSectionView x:Name="GuidedSettingsView" Visibility="Collapsed" />
-            </Grid>
-        </Grid>
+            <ui:NavigationView.ContentOverlay>
+                <!-- Area contenuti modulare con transizione fluida -->
+                <Grid x:Name="SectionContentHost" Margin="16,12,16,12">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="SectionSlideTransform" Y="0" />
+                    </Grid.RenderTransform>
+                    <views:ChatSectionView x:Name="ChatView" Visibility="Visible" />
+                    <views:ReportSectionView x:Name="ReportView" Visibility="Collapsed" />
+                    <views:GitHubSyncSectionView x:Name="GitHubSyncView" Visibility="Collapsed" />
+                    <views:AgySectionView x:Name="AgyView" Visibility="Collapsed" />
+                    <views:AgentLinkSectionView x:Name="AgentLinkView" Visibility="Collapsed" />
+                    <views:WindowsSettingsSectionView x:Name="WindowsSettingsView" Visibility="Collapsed" />
+                    <views:FrontendSectionView x:Name="FrontendView" Visibility="Collapsed" />
+                    <views:GuidedSettingsSectionView x:Name="GuidedSettingsView" Visibility="Collapsed" />
+                </Grid>
+            </ui:NavigationView.ContentOverlay>
+        </ui:NavigationView>
 
         <!-- Menu Origin-Aware per le Impostazioni (si apre dal pulsante che lo ha invocato) -->
         <Canvas x:Name="SettingsOriginOverlay"
@@ -350,9 +193,9 @@
                                    VerticalAlignment="Center" />
                     </DockPanel>
 
-                    <TextBlock Text="CONFIGURAZIONI GUIDATE"
-                               FontSize="10"
-                               FontWeight="Bold"
+                    <TextBlock Text="Accesso rapido"
+                               FontSize="11"
+                               FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Margin="8,2,0,4" />
 
@@ -360,8 +203,8 @@
                         <DockPanel>
                             <Ellipse x:Name="MenuGeminiDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#EF4444" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Key20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Modelli AI e Ollama" FontSize="12.5" VerticalAlignment="Center" />
+                                <ui:SymbolIcon Symbol="Sparkle20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Modelli AI" FontSize="12.5" VerticalAlignment="Center" />
                             </StackPanel>
                         </DockPanel>
                     </Button>
@@ -369,42 +212,42 @@
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="deps" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="ArrowDownload20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Dipendenze e Sentry" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Dipendenze e avvio" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="checklist" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="ClipboardCheckmark20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Collaudo pre-build" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Collaudo" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="voice" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Mic20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Voce sempre pronta" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Voce" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="eyes" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Occhi co-pilota" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Occhi" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="browser" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Globe20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="15. Browser co-pilota" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Browser" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="remote" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Desktop20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Controllo remoto (RustDesk)" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Controllo remoto" FontSize="12.5" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -429,7 +272,7 @@
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agentlink" Click="OriginMenuStep_Click">
                                 <DockPanel>
                                     <Ellipse x:Name="MenuAgentLinkDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                                    <TextBlock Text="Collegamento Muse" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="Muse e collegamento" FontSize="12" VerticalAlignment="Center" />
                                 </DockPanel>
                             </Button>
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="files" Click="OriginMenuStep_Click">
@@ -456,11 +299,11 @@
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="memory" Click="OriginMenuStep_Click">
                                 <DockPanel>
                                     <Ellipse x:Name="MenuMemoryDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
-                                    <TextBlock Text="Memoria locale" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="Memoria" FontSize="12" VerticalAlignment="Center" />
                                 </DockPanel>
                             </Button>
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="skills" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Skill, MCP e subagenti" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="Skill e strumenti" FontSize="12" VerticalAlignment="Center" />
                             </Button>
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="perception" Click="OriginMenuStep_Click">
                                 <TextBlock Text="Percezione e avvisi" FontSize="12" VerticalAlignment="Center" />
@@ -469,16 +312,16 @@
                                 <TextBlock Text="Autonomia sicura" FontSize="12" VerticalAlignment="Center" />
                             </Button>
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="worker" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Operaio delegato (n8n/Zapier)" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="Automazioni" FontSize="12" VerticalAlignment="Center" />
                             </Button>
                         </StackPanel>
                     </Expander>
 
                     <Separator Margin="6,8" Opacity="0.35" />
 
-                    <TextBlock Text="ASPETTO"
-                               FontSize="10"
-                               FontWeight="Bold"
+                    <TextBlock Text="Aspetto"
+                               FontSize="11"
+                               FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Margin="8,0,0,6" />
 

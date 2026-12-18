@@ -2,6 +2,14 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideFileLock2,
+  lucideGitCompareArrows,
+  lucideInfo,
+  lucideRefreshCw,
+  lucideShieldCheck,
+} from '@ng-icons/lucide';
 import {
   EncryptedReportMetadataDto,
   EncryptedReportRecordDto,
@@ -16,20 +24,64 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 @Component({
   selector: 'app-reports-page',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule, SkeletonCardComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, NgIcon, SkeletonCardComponent],
+  viewProviders: [
+    provideIcons({
+      lucideFileLock2,
+      lucideGitCompareArrows,
+      lucideInfo,
+      lucideRefreshCw,
+      lucideShieldCheck,
+    }),
+  ],
   template: `
     <div class="page-enter space-y-4">
       <section class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">Elenco Report</h2>
+        <div class="min-w-0">
+          <h2 class="m-0 text-xl font-bold text-[var(--fg-primary)]">Report del PC</h2>
           <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
-            Tutti i report protetti ricevuti dal tuo PC. Puoi aprirne uno in qualsiasi momento con la tua frase segreta.
+            Tutti i report protetti ricevuti dal tuo computer. Puoi aprirne uno in qualsiasi momento con la tua frase segreta.
           </p>
         </div>
         <button class="grail-btn grail-btn-primary" type="button" (click)="loadReports()" [disabled]="loading()">
-          {{ loading() ? 'Caricamento...' : 'Aggiorna elenco' }}
+          <ng-icon name="lucideRefreshCw" size="15" [class.animate-spin]="loading()" aria-hidden="true" />
+          <span>{{ loading() ? 'Caricamento...' : 'Aggiorna elenco' }}</span>
         </button>
       </section>
+
+      <!-- Scheda unica esplicativa (coerente con la scheda Report dell'app WPF) -->
+      <article class="grail-card p-4 sm:p-5" aria-label="Cos'è il report">
+        <div class="flex items-start gap-2.5">
+          <span class="grail-icon-pill mt-0.5">
+            <ng-icon name="lucideInfo" size="16" aria-hidden="true" />
+          </span>
+          <div class="min-w-0 space-y-2.5">
+            <div>
+              <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Cos'è il report e cosa contiene</h3>
+              <p class="m-0 mt-1 text-xs leading-relaxed text-[var(--fg-secondary)]">
+                Il report è una fotografia sicura dello stato del tuo PC, utile se Windows si blocca o per capire cosa è cambiato dopo un aggiornamento. Ogni report viene creato dall'app Grail (scheda Report) e cifrato prima di lasciare il computer.
+              </p>
+            </div>
+            <div class="grid gap-2.5 text-xs sm:grid-cols-2">
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+                <span class="block font-semibold text-[var(--fg-primary)]">Cosa include</span>
+                <p class="m-0 mt-1 leading-relaxed text-[var(--fg-secondary)]">
+                  Versione di Windows, processore, dischi, app installate, driver, servizi, errori recenti e modifiche rispetto al report precedente.
+                </p>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--fg-primary)]">
+                  <ng-icon name="lucideShieldCheck" size="14" class="text-[var(--ok)]" aria-hidden="true" />
+                  <span>Cosa non include mai</span>
+                </span>
+                <p class="m-0 mt-1 leading-relaxed text-[var(--fg-secondary)]">
+                  Nessuna password, chiave di accesso, file personale, foto o conversazione di Grail Chat. La lettura avviene solo sul tuo dispositivo.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
 
       @if (error(); as err) {
         <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
@@ -43,16 +95,36 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
         <article class="grail-card p-5">
           @if (reports().length === 0) {
             <p class="m-0 text-sm text-[var(--fg-secondary)]">
-              Nessun report disponibile. Verifica il collegamento in alto o crea un nuovo report dall'app Grail sul tuo PC.
+              Nessun report disponibile. Verifica il collegamento in alto oppure premi <strong>Acquisisci report</strong> nella scheda Report dell'app Grail sul tuo PC.
             </p>
           } @else {
-            <div class="overflow-x-auto">
+            <!-- Vista smartphone a schede impilate (zero sovrapposizioni) -->
+            <div class="space-y-2.5 sm:hidden">
+              @for (item of reports(); track item.id) {
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="badge badge-neutral">Report #{{ item.sequence }}</span>
+                    <span class="text-xs text-[var(--fg-secondary)]">{{ (item.payload_bytes / 1024) | number: '1.1-1' }} KB</span>
+                  </div>
+                  <p class="m-0 mt-2 text-xs text-[var(--fg-secondary)]">
+                    {{ item.captured_utc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC · <code>{{ item.device_id }}</code>
+                  </p>
+                  <button class="grail-btn mt-2.5 w-full py-1.5 text-xs" type="button" (click)="inspectReport(item)">
+                    <ng-icon name="lucideFileLock2" size="14" aria-hidden="true" />
+                    <span>Apri dettaglio</span>
+                  </button>
+                </div>
+              }
+            </div>
+
+            <!-- Vista tablet/desktop a tabella -->
+            <div class="hidden overflow-x-auto sm:block">
               <table>
                 <thead>
                   <tr>
-                    <th>N.</th>
+                    <th>Report</th>
                     <th>Dispositivo</th>
-                    <th>Codice report</th>
+                    <th>Codice</th>
                     <th>Data</th>
                     <th>Dimensione</th>
                     <th>Azioni</th>
@@ -86,26 +158,27 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
             <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">
               Report #{{ rec.envelope.sequence }} (<code>{{ rec.envelope.snapshot_id }}</code>)
             </h3>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               @if (reports().length >= 2) {
                 <button class="grail-btn px-2.5 py-1 text-xs" type="button" (click)="openInDiff(rec.id)">
-                  Confronta modifiche
+                  <ng-icon name="lucideGitCompareArrows" size="14" aria-hidden="true" />
+                  <span>Confronta modifiche</span>
                 </button>
               }
               <button class="grail-btn px-2.5 py-1 text-xs" type="button" (click)="closeDetail()">Chiudi</button>
             </div>
           </div>
 
-          <dl class="m-0 grid grid-cols-[135px_1fr] gap-x-3 gap-y-1.5 text-sm">
+          <dl class="m-0 grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[135px_1fr]">
             <dt class="text-[var(--fg-secondary)]">Ricevuto il</dt>
             <dd class="m-0">{{ rec.received_utc | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }} UTC</dd>
             <dt class="text-[var(--fg-secondary)]">Firma integrità</dt>
             <dd class="m-0 break-all"><code>{{ rec.envelope.chain_hash.slice(0, 24) }}…</code></dd>
           </dl>
 
-          <form class="mt-4 flex flex-wrap items-center gap-2.5" (ngSubmit)="decryptSelected()">
+          <form class="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center" (ngSubmit)="decryptSelected()">
             <input
-              class="grail-input min-w-[240px] flex-1"
+              class="grail-input min-w-0 w-full sm:flex-1"
               type="password"
               name="reportPassphrase"
               [ngModel]="passphraseInput()"
@@ -126,7 +199,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
             <div class="alert alert-ok mt-3">
               Report aperto e verificato correttamente sul tuo dispositivo.
             </div>
-            <dl class="m-0 mt-3 grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
+            <dl class="m-0 mt-3 grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[120px_1fr]">
               <dt class="text-[var(--fg-secondary)]">Windows</dt>
               <dd class="m-0">{{ snap.windows_build.product_name }} {{ snap.windows_build.display_version }} (Build {{ snap.windows_build.current_build }})</dd>
               <dt class="text-[var(--fg-secondary)]">Processore</dt>

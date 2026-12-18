@@ -46,7 +46,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               Servono almeno 2 report salvati per vedere cosa è cambiato (al momento presenti: {{ reports().length }}).
             </p>
           } @else {
-            <form class="grid gap-3 md:grid-cols-4 md:items-end" (ngSubmit)="runDiff()">
+            <form class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" (ngSubmit)="runDiff()">
               <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)]">
                 <span>Report precedente (Da)</span>
                 <select class="grail-input" name="fromId" [ngModel]="fromId()" (ngModelChange)="fromId.set($event)">

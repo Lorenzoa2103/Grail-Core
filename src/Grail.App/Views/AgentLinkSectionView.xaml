@@ -116,22 +116,20 @@
                                 <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,6"
                                         Background="{DynamicResource ControlFillColorDefaultBrush}">
-                                    <DockPanel>
-                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
-                                            <ui:Button Content="Applica (chiede conferma)" Appearance="Primary" Padding="9,4" Margin="0,0,6,0"
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="12.5"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding PreviewText}" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                                        <WrapPanel>
+                                            <ui:Button Content="Applica (chiede conferma)" Appearance="Primary" Padding="9,4" Margin="0,0,6,4"
                                                        ToolTip="Passa l'indicazione a Grail Chat chiedendo conferma prima di qualsiasi azione."
                                                        Tag="{Binding Reply}" Click="ApplyAgentLinkReply_Click" />
-                                            <ui:Button Content="Segna come letta" Appearance="Secondary" Padding="9,4"
+                                            <ui:Button Content="Segna come letta" Appearance="Secondary" Padding="9,4" Margin="0,0,0,4"
                                                        ToolTip="Conferma la lettura e rimuovi l'indicazione dall'elenco."
                                                        Tag="{Binding Reply}" Click="AckAgentLinkReply_Click" />
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" FontSize="12.5"
-                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding PreviewText}" FontSize="11.5"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                        </StackPanel>
-                                    </DockPanel>
+                                        </WrapPanel>
+                                    </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

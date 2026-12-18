@@ -26,7 +26,7 @@
                                Click="OpenDashboard_Click" />
                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock Text="Dashboard Online Cloudflare" FontSize="15.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" />
                         <TextBlock x:Name="DashboardTargetHintText" FontSize="12"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
                                    Text="Configura qui sotto il dominio Cloudflare della tua dashboard per aprirla con un clic." />

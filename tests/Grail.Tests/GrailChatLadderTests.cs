@@ -279,7 +279,7 @@ public sealed class GrailChatLadderTests : IDisposable
         string chatXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.App", "Views", "ChatSectionView.xaml"));
         string guidedXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.App", "Views", "GuidedSettingsSectionView.xaml"));
 
-        Assert.Contains("Text=\"Grail Chat\"", mainXaml, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Grail Chat\"", mainXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Chat Gemini", mainXaml, StringComparison.OrdinalIgnoreCase);
 
         Assert.Contains("Text=\"Grail Chat\"", chatXaml, StringComparison.Ordinal);

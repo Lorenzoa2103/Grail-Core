@@ -67,7 +67,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               }
             </div>
             @if (health(); as h) {
-              <dl class="m-0 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dl class="m-0 grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[130px_1fr]">
                 <dt class="text-[var(--fg-secondary)]">Servizio</dt>
                 <dd class="m-0">{{ h.service }}</dd>
                 <dt class="text-[var(--fg-secondary)]">Versione</dt>
@@ -99,7 +99,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               }
             </div>
             @if (deviceStatus(); as ds) {
-              <dl class="m-0 grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dl class="m-0 grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[120px_1fr]">
                 <dt class="text-[var(--fg-secondary)]">Dispositivo</dt>
                 <dd class="m-0"><code>{{ ds.device_id }}</code></dd>
                 <dt class="text-[var(--fg-secondary)]">Ultimo contatto</dt>
@@ -141,7 +141,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               }
             </div>
             @if (latestRecord(); as rec) {
-              <dl class="m-0 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dl class="m-0 grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[130px_1fr]">
                 <dt class="text-[var(--fg-secondary)]">Dispositivo</dt>
                 <dd class="m-0"><code>{{ rec.device_id }}</code></dd>
                 <dt class="text-[var(--fg-secondary)]">Codice report</dt>
@@ -163,9 +163,9 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           <article class="grail-card p-5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Controllo remoto Muse (AgentLink)</h3>
+                <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Collegamento remoto Muse</h3>
                 <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
-                  Canale istantaneo in uscita dal PC (long polling). Nessuna porta aperta sul computer.
+                  Canale istantaneo in uscita dal PC. Nessuna porta aperta sul computer.
                 </p>
               </div>
               <span class="badge" [class.badge-ok]="rs.connected" [class.badge-neutral]="!rs.connected">
@@ -173,7 +173,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               </span>
             </div>
 
-            <dl class="m-0 mb-4 grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[150px_1fr_150px_1fr]">
+            <dl class="m-0 mb-4 grid grid-cols-1 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[150px_1fr] lg:grid-cols-[150px_1fr_150px_1fr]">
               <dt class="text-[var(--fg-secondary)]">Dispositivo</dt>
               <dd class="m-0"><code>{{ rs.device_id }}</code></dd>
               <dt class="text-[var(--fg-secondary)]">Comandi in coda</dt>

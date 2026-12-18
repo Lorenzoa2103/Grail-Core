@@ -127,6 +127,7 @@ Stati: `todo`, `doing`, `review`, `done`.
 
 ## Fase 11 — Prodotto finale (dopo le fasi 12-18)
 - [ ] 51. `todo` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, AGY CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni. Include prova installazione da zero su altro PC pulito.
+- [x] 52. `done` — UI/UX moderna e semplice app WPF e dashboard Angular, scheda Report unica fuori dalla chat, impostazioni ridisegnate con ricerca e navigazione laterale `WPF-UI NavigationView` senza numeri, opzioni avanzate nascoste di default, zero sovrapposizioni a ogni larghezza finestra/schermo, identità visiva coerente Grail/JARVIS e sicurezza invariata.
 
 
 ## Principio vincolante tutto il progetto (Lorenzo 2026-12-17)

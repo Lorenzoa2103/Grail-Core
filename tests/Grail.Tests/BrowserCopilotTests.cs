@@ -402,9 +402,9 @@ public sealed class BrowserCopilotTests
         Assert.DoesNotContain("JSON-RPC", controlXaml);
         Assert.DoesNotContain("CDP", controlXaml);
 
-        Assert.Contains("16. Browser co-pilota", settingsXaml);
+        Assert.Contains("x:Name=\"BrowserCopilotTab\"", settingsXaml);
         Assert.Contains("BrowserBadge", topBarXaml);
-        Assert.Contains("15. Browser co-pilota", mainXaml);
+        Assert.Contains("Tag=\"browser\"", mainXaml);
     }
 
     [Fact]
