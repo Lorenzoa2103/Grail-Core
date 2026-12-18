@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -157,7 +157,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
     </div>
   `,
 })
-export class DiffPage implements OnInit {
+export class DiffPage {
   private readonly api = inject(BackendApiService);
   private readonly crypto = inject(ReportCryptoService);
   private readonly diffEngine = inject(SnapshotDiffService);
@@ -173,11 +173,24 @@ export class DiffPage implements OnInit {
   readonly error = signal<NormalizedApiError | null>(null);
   readonly cryptoError = signal<string | null>(null);
   readonly diff = signal<SnapshotDiffSummary | null>(null);
+  private lastLoadedContext = '';
 
-  ngOnInit(): void {
-    if (this.session.isConfigured()) {
-      void this.loadList();
-    }
+  constructor() {
+    effect(() => {
+      const configured = this.session.isConfigured();
+      const contextKey = `${this.session.backendUrl()}|${this.session.deviceId()}`;
+      if (!configured) {
+        this.lastLoadedContext = '';
+        this.reports.set([]);
+        this.diff.set(null);
+        return;
+      }
+
+      if (contextKey !== this.lastLoadedContext) {
+        this.lastLoadedContext = contextKey;
+        void this.loadList();
+      }
+    });
   }
 
   async loadList(): Promise<void> {

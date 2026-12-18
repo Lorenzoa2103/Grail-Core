@@ -290,6 +290,8 @@ public sealed class RustDeskService : IAsyncDisposable
 {
     public const string OfficialDownloadUrl = "https://rustdesk.com/download";
     public const string OfficialReleasesUrl = "https://github.com/rustdesk/rustdesk/releases/latest";
+    public const string OfficialAndroidApkReleasesUrl = "https://github.com/rustdesk/rustdesk/releases/latest";
+    public const string OfficialIosAppStoreUrl = "https://apps.apple.com/app/rustdesk-remote-desktop/id1588020488";
     public const string WingetPackageId = "RustDesk.RustDesk";
 
     private readonly RustDeskConfigStore _configStore;
@@ -561,6 +563,65 @@ public sealed class RustDeskService : IAsyncDisposable
             Message: snapshot.DeviceId is not null
                 ? $"RustDesk avviato. ID: {snapshot.DeviceId}"
                 : "RustDesk avviato. Premi 'Verifica stato' tra qualche secondo se l'ID non compare subito.");
+    }
+
+    /// <summary>
+    /// Opens the installed RustDesk desktop window (without changing the background auto-start preference).
+    /// </summary>
+    public async Task<RustDeskOperationResult> OpenAppAsync(
+        string triggerSource = "ui_open",
+        CancellationToken cancellationToken = default)
+    {
+        if (_killSwitch.IsEngaged)
+        {
+            RecordAudit("rustdesk_open", triggerSource, false, "denied_kill_switch", "KillSwitchEngaged");
+            return new RustDeskOperationResult(
+                IsSuccess: false,
+                Method: "blocked_kill_switch",
+                Message: "Impossibile aprire RustDesk: lo Stop emergenza è attivo.");
+        }
+
+        string? exe = _runner.FindRustDeskExecutable();
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            await CheckStatusAsync(cancellationToken).ConfigureAwait(false);
+            return new RustDeskOperationResult(
+                IsSuccess: false,
+                Method: "not_installed",
+                Message: "RustDesk non è ancora installato su questo PC. Premi 'Installa RustDesk (automatico)' per installarlo.");
+        }
+
+        bool started = _runner.StartDetached(exe, []);
+        if (!started)
+        {
+            RecordAudit("rustdesk_open", triggerSource, false, "open_failed", "ProcessStartFailed");
+            return new RustDeskOperationResult(
+                IsSuccess: false,
+                Method: "open_failed",
+                Message: "Impossibile aprire la finestra di RustDesk.");
+        }
+
+        RustDeskStatusSnapshot snapshot = await CheckStatusAsync(cancellationToken).ConfigureAwait(false);
+        RecordAudit("rustdesk_open", triggerSource, true, "opened", $"HasId={snapshot.DeviceId is not null}");
+        return new RustDeskOperationResult(
+            IsSuccess: true,
+            Method: "app_opened",
+            Message: snapshot.DeviceId is not null
+                ? $"RustDesk aperto. ID di questo PC: {snapshot.DeviceId}"
+                : "RustDesk aperto. Controlla l'ID nella finestra di RustDesk.");
+    }
+
+    public bool OpenOfficialMobileLink(string url, string triggerSource = "ui_mobile_guide")
+    {
+        if (!string.Equals(url, OfficialAndroidApkReleasesUrl, StringComparison.Ordinal) &&
+            !string.Equals(url, OfficialIosAppStoreUrl, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        bool opened = _runner.OpenUrl(url);
+        RecordAudit("rustdesk_mobile_link", triggerSource, opened, opened ? "opened" : "failed", "ExternalOfficialUrl");
+        return opened;
     }
 
     public async Task<RustDeskOperationResult> StopAsync(

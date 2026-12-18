@@ -76,8 +76,10 @@ public partial class ReportSectionView : UserControl
             MuseStatusDot.Fill = MapDot(muse.State);
             if (muse.State == FeatureHealthState.Active)
             {
-                MuseStatusText.Text = "Collegato e pronto";
-                MuseOptionHintText.Text = "Se attivo, invia a Muse un breve riepilogo privo di dati sensibili.";
+                MuseStatusText.Text = _syncService?.HasRecoveryKek() == true
+                    ? "Collegato (Dashboard Web + Muse pronti)"
+                    : "Collegato (manca frase segreta per Dashboard Web)";
+                MuseOptionHintText.Text = "Se attivo, invia a Muse un riepilogo privo di dati sensibili (notifica WhatsApp a ogni report, anche tutto ok).";
                 ConfigureMuseButton.Content = "Impostazioni";
             }
             else if (muse.State == FeatureHealthState.Misconfigured)
@@ -244,10 +246,37 @@ public partial class ReportSectionView : UserControl
                 }
             }
 
+            FeatureStatusReport museStatus = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
+
+            // Invio automatico del report cifrato al backend Render per la Dashboard Web (POST /api/reports)
+            if (museStatus.State == FeatureHealthState.Active)
+            {
+                BackendReportEncryptionResult backendEncryption = await _syncService
+                    .TryEncryptSnapshotForBackendAsync(_snapshotService, result.SnapshotId);
+                if (backendEncryption.IsReady && backendEncryption.Envelope is not null)
+                {
+                    AgentLinkOperationResult dashboardRes = await _agentLinkService
+                        .SendEncryptedReportAsync(backendEncryption.Envelope, triggerSource: "report_view");
+                    if (dashboardRes.IsSuccess)
+                    {
+                        notes.Add("Inviato alla Dashboard Web (cifrato).");
+                    }
+                    else
+                    {
+                        notes.Add($"Invio alla Dashboard Web non riuscito: {dashboardRes.Message}");
+                        hasWarning = true;
+                    }
+                }
+                else if (string.Equals(backendEncryption.ErrorCode, "missing_recovery_passphrase", StringComparison.Ordinal))
+                {
+                    notes.Add("Dashboard Web: imposta la frase segreta di recupero in Backup GitHub per inviare il report cifrato online.");
+                    hasWarning = true;
+                }
+            }
+
             // Invio opzionale del riepilogo sicuro a Muse
             if (SendSummaryToMuseToggle.IsChecked == true)
             {
-                FeatureStatusReport museStatus = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
                 if (museStatus.State != FeatureHealthState.Active)
                 {
                     notes.Add("Riepilogo a Muse non inviato: completa prima il collegamento nelle Impostazioni.");

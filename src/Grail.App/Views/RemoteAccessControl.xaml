@@ -7,7 +7,7 @@
         <StackPanel>
             <TextBlock Text="Passo 18 — Controllo remoto vero (RustDesk e Tailscale)" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Usa RustDesk per controllare davvero il PC dal telefono come TeamViewer, e Tailscale per parlare in modo diretto tra telefono, Adolf Muser e PC senza passare da Render. Ogni interruttore ha effetto immediato; gli strumenti spenti non consumano RAM né CPU."
+            <TextBlock Text="Usa RustDesk per controllare davvero il PC dal telefono come TeamViewer, e Tailscale per parlare in modo diretto tra telefono, Muse e PC senza passare da Render. Ogni interruttore ha effetto immediato; gli strumenti spenti non consumano RAM né CPU."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,14" />
 
             <!-- 1. RustDesk -->
@@ -57,14 +57,50 @@
                                    Appearance="Primary" Padding="12,6" Margin="0,0,8,4"
                                    ToolTip="Installa RustDesk ufficiale tramite winget oppure apre la pagina di download."
                                    Click="InstallRustDesk_Click" />
+                        <ui:Button x:Name="OpenRustDeskButton" Content="Apri RustDesk"
+                                   Icon="{ui:SymbolIcon Open20}"
+                                   Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
+                                   ToolTip="Apre la finestra di RustDesk su questo PC per vedere l'ID o modificare le opzioni."
+                                   Click="OpenRustDesk_Click" />
                         <ui:Button x:Name="CheckRustDeskButton" Content="Verifica stato"
                                    Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
                                    Click="CheckRustDesk_Click" />
+                        <ui:Button x:Name="RustDeskMobileGuideButton" Content="? Guida"
+                                   Appearance="Secondary" Padding="12,6" Margin="0,0,0,4"
+                                   ToolTip="Mostra la guida per installare e usare RustDesk su Android e iPhone."
+                                   Click="ToggleRustDeskMobileGuide_Click" />
                     </WrapPanel>
 
                     <TextBlock x:Name="RustDeskStatusText" TextWrapping="Wrap" FontSize="12"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Clicca 'Verifica stato' per rilevare RustDesk su questo PC." />
+
+                    <!-- Guida mobile Android/iOS con link ufficiali e nota Play Store assente -->
+                    <Border x:Name="RustDeskMobileGuidePanel" Visibility="Collapsed"
+                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Come installare e usare RustDesk sul telefono" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"
+                                       Text="1. Installa l'app gratuita RustDesk sul telefono dai link ufficiali qui sotto.&#x0a;2. Attiva RustDesk su questo PC (o premi Apri RustDesk) e copia l'ID mostrato sopra.&#x0a;3. Inserisci l'ID nell'app sul telefono e accedi con la tua password permanente (o accetta sullo schermo del PC)." />
+                            <Border Background="#1EF59E0B" BorderBrush="#55F59E0B" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           Text="Nota importante Android: RustDesk non è disponibile su Google Play Store. Scarica sempre l'APK ufficiale aarch64 (file rustdesk-*-aarch64-signed.apk) solo dalle release GitHub ufficiali." />
+                            </Border>
+                            <WrapPanel>
+                                <ui:Button Content="Android APK ufficiale (GitHub aarch64)"
+                                           Icon="{ui:SymbolIcon ArrowDownload20}"
+                                           Appearance="Secondary" Padding="10,5" Margin="0,0,8,4"
+                                           Click="OpenRustDeskAndroidApk_Click" />
+                                <ui:Button Content="iPhone / iPad (App Store iOS)"
+                                           Icon="{ui:SymbolIcon Open20}"
+                                           Appearance="Secondary" Padding="10,5" Margin="0,0,0,4"
+                                           Click="OpenRustDeskIosAppStore_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
 
                     <!-- Password permanente protetta -->
                     <Border BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="0,1,0,0"
@@ -156,7 +192,7 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
 
-                    <TextBlock Text="Quando è attivo, Grail apre un piccolo servizio locale raggiungibile SOLO sulla tua rete privata Tailscale (mai su internet né sul Wi-Fi di casa). Così Adolf Muser e la dashboard parlano diretto col PC senza passare da Render. Stessa chiave X-Api-Key (mai in URL), stesse conferme e stesso audit."
+                    <TextBlock Text="Quando è attivo, Grail apre un piccolo servizio locale raggiungibile SOLO sulla tua rete privata Tailscale (mai su internet né sul Wi-Fi di casa). Così Muse e la dashboard parlano diretto col PC senza passare da Render. Stessa chiave X-Api-Key (mai in URL), stesse conferme e stesso audit."
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <controls:SquashToggleSwitch x:Name="TailscaleDirectEnabledToggle"
@@ -190,7 +226,7 @@
                             <TextBox x:Name="TailscalePortBox" Height="32" Padding="8,4" Text="18470" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Indirizzo privato Tailscale (per Adolf Muser e dashboard):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBlock Text="Indirizzo privato Tailscale (per Muse e dashboard):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                             <TextBox x:Name="TailscaleDirectUrlBox" Height="32" Padding="8,4" IsReadOnly="True" FontFamily="Consolas" />
                         </StackPanel>
                         <ui:Button x:Name="CopyTailscaleUrlButton" Grid.Column="4" Content="Copia URL"

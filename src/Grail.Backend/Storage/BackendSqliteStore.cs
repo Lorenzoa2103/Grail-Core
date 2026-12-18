@@ -82,10 +82,57 @@ public sealed class BackendSqliteStore
         int payloadBytes,
         CancellationToken cancellationToken)
     {
-        var id = Guid.NewGuid().ToString("N");
         var now = DateTimeOffset.UtcNow;
+        var nowIso = now.ToString("O", CultureInfo.InvariantCulture);
 
         await using var conn = await OpenConnectionAsync(cancellationToken);
+
+        await using (var existingCmd = conn.CreateCommand())
+        {
+            existingCmd.CommandText = """
+                SELECT id, device_id, sequence, snapshot_id, format_version,
+                       captured_utc, content_sha256, previous_chain_hash,
+                       chain_hash, payload_bytes
+                FROM encrypted_reports
+                WHERE device_id = $deviceId AND chain_hash = $chainHash
+                LIMIT 1;
+                """;
+            existingCmd.Parameters.AddWithValue("$deviceId", deviceId);
+            existingCmd.Parameters.AddWithValue("$chainHash", envelope.ChainHash);
+
+            await using var reader = await existingCmd.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                string existingId = reader.GetString(0);
+                var existingDto = new EncryptedReportMetadataDto(
+                    existingId,
+                    reader.GetString(1),
+                    reader.GetInt32(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                    now,
+                    reader.GetString(6),
+                    reader.GetString(7),
+                    reader.GetString(8),
+                    reader.GetInt32(9));
+                await reader.CloseAsync();
+
+                await using var updateCmd = conn.CreateCommand();
+                updateCmd.CommandText = """
+                    UPDATE encrypted_reports
+                    SET received_utc = $receivedUtc
+                    WHERE id = $id;
+                    """;
+                updateCmd.Parameters.AddWithValue("$receivedUtc", nowIso);
+                updateCmd.Parameters.AddWithValue("$id", existingId);
+                await updateCmd.ExecuteNonQueryAsync(cancellationToken);
+
+                return existingDto;
+            }
+        }
+
+        var id = Guid.NewGuid().ToString("N");
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT INTO encrypted_reports (
@@ -104,7 +151,7 @@ public sealed class BackendSqliteStore
         cmd.Parameters.AddWithValue("$snapshotId", envelope.SnapshotId);
         cmd.Parameters.AddWithValue("$formatVersion", envelope.FormatVersion);
         cmd.Parameters.AddWithValue("$capturedUtc", envelope.CapturedUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
-        cmd.Parameters.AddWithValue("$receivedUtc", now.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$receivedUtc", nowIso);
         cmd.Parameters.AddWithValue("$contentSha256", envelope.ContentSha256);
         cmd.Parameters.AddWithValue("$previousChainHash", envelope.PreviousChainHash);
         cmd.Parameters.AddWithValue("$chainHash", envelope.ChainHash);

@@ -11,8 +11,8 @@ public sealed record DeviceChannelPresence(
 
 /// <summary>
 /// Thread-safe in-memory notification hub for instant HTTP long polling on Render.
-/// Wakes waiting PC pollers immediately when Adolf enqueues a command or reply,
-/// and wakes Adolf's result-waiter immediately when the PC posts a command result.
+/// Wakes waiting PC pollers immediately when Muse enqueues a command or reply,
+/// and wakes Muse's result-waiter immediately when the PC posts a command result.
 /// Zero background threads, zero open inbound ports on the PC.
 /// </summary>
 public sealed class RemoteCommandSignalHub

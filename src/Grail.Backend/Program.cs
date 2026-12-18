@@ -433,7 +433,7 @@ app.MapGet("/api/audit", async (HttpContext context, BackendSqliteStore store, i
     return Results.Ok(entries);
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
-// --- AgentLink API (Outbound reports/messages from PC -> Adolf; Inbound replies/guidance from Adolf -> PC) ---
+// --- AgentLink API (Outbound reports/messages from PC -> Muse; Inbound replies/guidance from Muse -> PC) ---
 
 app.MapPost("/agentlink/reports", async (
     HttpContext context,
@@ -1314,7 +1314,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
 
     signalHub.NotifyCommandCompleted(updated.Id);
 
-    // Mirror concise summary to agentlink_outbox so Adolf's inbox sees remote command outcomes too.
+    // Mirror concise summary to agentlink_outbox so Muse's inbox sees remote command outcomes too.
     string severity = status == "completed" ? "info" : (status == "awaiting_whatsapp_confirmation" ? "warning" : "error");
     await store.CreateAgentLinkOutboxItemAsync(
         itemType: "report",
@@ -1486,6 +1486,10 @@ app.MapGet("/api/pc2/overview", async (
     var pendingCount = await store.CountPendingRemoteCommandsAsync(resolvedDeviceId, cancellationToken);
     var recent = await store.ListRecentRemoteCommandsAsync(resolvedDeviceId, Math.Clamp(limit ?? 20, 1, 50), cancellationToken);
     var reports = await store.ListEncryptedReportsAsync(resolvedDeviceId, 1, cancellationToken);
+    if (reports.Count == 0 && string.IsNullOrWhiteSpace(deviceId))
+    {
+        reports = await store.ListEncryptedReportsAsync(null, 1, cancellationToken);
+    }
     var telemetry = pc2Hub.GetTelemetry(resolvedDeviceId);
     var screenStatus = pc2Hub.GetScreenStatus(resolvedDeviceId, nowUtc);
 

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -7,9 +7,11 @@ import {
   lucideActivity,
   lucideBell,
   lucideCpu,
+  lucideExternalLink,
   lucideEye,
   lucideEyeOff,
   lucideFileLock2,
+  lucideHelpCircle,
   lucideListChecks,
   lucideLock,
   lucideMessageSquare,
@@ -22,6 +24,7 @@ import {
   lucideShieldAlert,
   lucideShieldCheck,
   lucideSkipForward,
+  lucideSmartphone,
   lucideSquare,
 } from '@ng-icons/lucide';
 import {
@@ -53,9 +56,11 @@ interface PendingRiskyConfirmation {
       lucideActivity,
       lucideBell,
       lucideCpu,
+      lucideExternalLink,
       lucideEye,
       lucideEyeOff,
       lucideFileLock2,
+      lucideHelpCircle,
       lucideListChecks,
       lucideLock,
       lucideMessageSquare,
@@ -68,6 +73,7 @@ interface PendingRiskyConfirmation {
       lucideShieldAlert,
       lucideShieldCheck,
       lucideSkipForward,
+      lucideSmartphone,
       lucideSquare,
     }),
   ],
@@ -752,6 +758,60 @@ interface PendingRiskyConfirmation {
                 Server: {{ overview()?.telemetry?.rustdesk_server_mode === 'custom' ? 'Server proprio configurato' : 'Server pubblici gratuiti RustDesk' }}
               </p>
             }
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <a
+                class="grail-btn grail-btn-primary !min-h-8 !px-2.5 !py-1 !text-xs no-underline"
+                [href]="rustDeskLaunchUri()"
+                (click)="onOpenRustDeskClick()"
+              >
+                <ng-icon name="lucideExternalLink" size="13" aria-hidden="true" />
+                <span>Apri RustDesk</span>
+              </a>
+              <button
+                type="button"
+                class="grail-btn !min-h-8 !px-2.5 !py-1 !text-xs"
+                [attr.aria-expanded]="rustDeskGuideOpen()"
+                (click)="toggleRustDeskGuide()"
+              >
+                <ng-icon name="lucideHelpCircle" size="13" aria-hidden="true" />
+                <span>{{ rustDeskGuideOpen() ? 'Chiudi guida' : '? Guida' }}</span>
+              </button>
+            </div>
+            @if (rustDeskLaunchHint()) {
+              <p class="m-0 mt-2 text-[11px] text-[var(--fg-secondary)]">
+                Se l'app RustDesk non si è aperta sul telefono, installala prima dai link ufficiali qui sotto.
+              </p>
+            }
+            @if (rustDeskGuideOpen()) {
+              <div class="mt-2.5 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-xs">
+                <div class="flex items-center gap-1.5 font-semibold text-[var(--fg-primary)]">
+                  <ng-icon name="lucideSmartphone" size="14" aria-hidden="true" />
+                  <span>Guida rapida RustDesk da telefono</span>
+                </div>
+                <ol class="m-0 list-decimal space-y-1 pl-4 text-[var(--fg-secondary)]">
+                  <li>Installa l'app ufficiale RustDesk sul telefono dai link qui sotto.</li>
+                  <li>Copia l'ID del tuo PC qui sopra (o apri RustDesk sul PC) e incollalo nell'app sul telefono.</li>
+                  <li>Inserisci la tua password permanente (salvata solo sul PC) oppure conferma sullo schermo.</li>
+                </ol>
+                <div class="alert alert-warn !p-2 text-[11px]">
+                  <strong>Nota Play Store assente:</strong> RustDesk non è disponibile su Google Play Store. Su Android scarica sempre l'APK ufficiale <code>aarch64</code> solo dalla pagina ufficiale GitHub Releases.
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <a
+                    class="grail-chip no-underline"
+                    [href]="rustDeskAndroidApkUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >Android APK ufficiale (GitHub aarch64)</a>
+                  <a
+                    class="grail-chip no-underline"
+                    [href]="rustDeskIosAppStoreUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >App Store iOS (iPhone / iPad)</a>
+                </div>
+              </div>
+            }
           </article>
 
           <!-- Ultimo Report Cifrato & Collegamenti -->
@@ -788,15 +848,19 @@ interface PendingRiskyConfirmation {
     </div>
   `,
 })
-export class Pc2Page implements OnInit, OnDestroy {
+export class Pc2Page implements OnDestroy {
   readonly session = inject(SessionConfigService);
   private readonly api = inject(BackendApiService);
   private readonly screenCrypto = inject(ScreenCryptoService);
+
+  readonly rustDeskAndroidApkUrl = 'https://github.com/rustdesk/rustdesk/releases/latest';
+  readonly rustDeskIosAppStoreUrl = 'https://apps.apple.com/app/rustdesk-remote-desktop/id1588020488';
 
   readonly loading = signal(false);
   readonly error = signal<NormalizedApiError | null>(null);
   readonly actionBanner = signal<{ kind: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   readonly overview = signal<Pc2OverviewDto | null>(null);
+  private lastLoadedContext = '';
 
   // Screen projection state (strictly in-memory; never saved)
   readonly screenWatching = signal(false);
@@ -856,10 +920,21 @@ export class Pc2Page implements OnInit, OnDestroy {
     return 'Spento';
   });
 
-  ngOnInit(): void {
-    if (this.session.isConfigured()) {
-      void this.refreshOverview();
-    }
+  constructor() {
+    effect(() => {
+      const configured = this.session.isConfigured();
+      const contextKey = `${this.session.backendUrl()}|${this.session.directBackendUrl()}|${this.session.deviceId()}`;
+      if (!configured) {
+        this.lastLoadedContext = '';
+        this.overview.set(null);
+        return;
+      }
+
+      if (contextKey !== this.lastLoadedContext) {
+        this.lastLoadedContext = contextKey;
+        void this.refreshOverview();
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -1128,6 +1203,25 @@ export class Pc2Page implements OnInit, OnDestroy {
   }
 
   readonly rustDeskIdCopied = signal(false);
+  readonly rustDeskGuideOpen = signal(false);
+  readonly rustDeskLaunchHint = signal(false);
+
+  readonly rustDeskLaunchUri = computed(() => {
+    const rawId = this.overview()?.telemetry?.rustdesk_id?.trim() ?? '';
+    const compact = rawId.replace(/\s+/g, '');
+    if (compact && /^[A-Za-z0-9-]{6,32}$/.test(compact)) {
+      return `rustdesk://${compact}`;
+    }
+    return 'rustdesk://';
+  });
+
+  toggleRustDeskGuide(): void {
+    this.rustDeskGuideOpen.update((v) => !v);
+  }
+
+  onOpenRustDeskClick(): void {
+    this.rustDeskLaunchHint.set(true);
+  }
 
   formatRustDeskBadge(): string {
     const tel = this.overview()?.telemetry;

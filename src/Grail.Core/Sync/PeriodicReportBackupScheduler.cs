@@ -1,3 +1,5 @@
+using Grail.Core.AgentLink;
+using Grail.Core.Config;
 using Grail.Core.Policy;
 using Grail.Core.Snapshot;
 
@@ -32,6 +34,7 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
     private readonly SharedKillSwitchState? _sharedKillSwitch;
     private readonly TimeProvider _timeProvider;
     private readonly Lock _syncLock = new();
+    private AgentLinkBridgeService? _agentLinkService;
 
     private CancellationTokenSource? _cts;
     private Task? _loopTask;
@@ -45,13 +48,15 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
         SystemSnapshotService snapshotService,
         KillSwitch killSwitch,
         SharedKillSwitchState? sharedKillSwitch = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        AgentLinkBridgeService? agentLinkService = null)
     {
         _syncService = syncService ?? throw new ArgumentNullException(nameof(syncService));
         _snapshotService = snapshotService ?? throw new ArgumentNullException(nameof(snapshotService));
         _killSwitch = killSwitch ?? throw new ArgumentNullException(nameof(killSwitch));
         _sharedKillSwitch = sharedKillSwitch;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _agentLinkService = agentLinkService;
     }
 
     public bool IsRunning
@@ -73,6 +78,15 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
             {
                 return _runningIntervalHours;
             }
+        }
+    }
+
+    public void AttachAgentLinkBridge(AgentLinkBridgeService agentLinkService)
+    {
+        ArgumentNullException.ThrowIfNull(agentLinkService);
+        lock (_syncLock)
+        {
+            _agentLinkService = agentLinkService;
         }
     }
 
@@ -166,6 +180,33 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
                 triggerSource: triggerSource,
                 cancellationToken: linkedCts.Token)
             .ConfigureAwait(false);
+
+        AgentLinkBridgeService? agentLink;
+        lock (_syncLock)
+        {
+            agentLink = _agentLinkService;
+        }
+
+        if (agentLink is not null &&
+            GuidedSetupHelper.EvaluateAgentLinkStatus(agentLink).State == FeatureHealthState.Active)
+        {
+            try
+            {
+                BackendReportEncryptionResult encrypted = await _syncService
+                    .TryEncryptSnapshotForBackendAsync(_snapshotService, snapshotResult.SnapshotId, linkedCts.Token)
+                    .ConfigureAwait(false);
+                if (encrypted.IsReady && encrypted.Envelope is not null)
+                {
+                    await agentLink
+                        .SendEncryptedReportAsync(encrypted.Envelope, triggerSource, linkedCts.Token)
+                        .ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                // Best-effort dashboard upload; GitHub sync outcome remains authoritative for backup scheduler.
+            }
+        }
 
         PeriodicBackupRunResult outcome = syncResult.IsSuccess
             ? new PeriodicBackupRunResult(

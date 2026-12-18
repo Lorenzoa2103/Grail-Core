@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 54 — Report, notifica Muse e dashboard (2026-12-18)
+- Va bene: causa vera trovata, report cifrato ora inviato al backend da tutti i percorsi, idempotenza e viste dashboard reattive, guida RustDesk mobile con link ufficiali, riferimento generico Muse, 334/334 e 27/27 test riportati.
+- Da correggere: niente di bloccante. Prova live dopo merge e redeploy automatici Render e Cloudflare.
+- Prossimo task consigliato: Task 55 Windows, manutenzione e strumenti.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 53 — Chat vera (2026-12-18)
 - Va bene: Plan mode, messaggi selezionabili e scorrevoli con Espandi tutto, comandi slash con /report e skill, cestino hold 0,5s, sessioni nominate e rinominabili, hamburger dentro tab, selettore sessione widget, riepilogo chiuso non ricompare, Markdig riusato, 331/331 test riportati.
 - Da correggere: niente di bloccante. Verifica interattiva a Lorenzo.

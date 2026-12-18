@@ -184,6 +184,60 @@ public partial class RemoteAccessControl : UserControl
         }
     }
 
+    private async void OpenRustDesk_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rustDeskService is null)
+        {
+            return;
+        }
+
+        OpenRustDeskButton.IsEnabled = false;
+        RustDeskStatusText.Text = "Apertura di RustDesk in corso...";
+        try
+        {
+            RustDeskOperationResult res = await _rustDeskService.OpenAppAsync();
+            RustDeskStatusText.Text = res.Message;
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            OpenRustDeskButton.IsEnabled = true;
+        }
+    }
+
+    private void ToggleRustDeskMobileGuide_Click(object sender, RoutedEventArgs e)
+    {
+        bool show = RustDeskMobileGuidePanel.Visibility != Visibility.Visible;
+        RustDeskMobileGuidePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        RustDeskMobileGuideButton.Content = show ? "Chiudi guida" : "? Guida";
+    }
+
+    private void OpenRustDeskAndroidApk_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rustDeskService is null)
+        {
+            return;
+        }
+
+        bool opened = _rustDeskService.OpenOfficialMobileLink(RustDeskService.OfficialAndroidApkReleasesUrl);
+        RustDeskStatusText.Text = opened
+            ? "Aperta la pagina ufficiale GitHub Releases per scaricare l'APK aarch64."
+            : "Impossibile aprire il link GitHub Releases dal browser.";
+    }
+
+    private void OpenRustDeskIosAppStore_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rustDeskService is null)
+        {
+            return;
+        }
+
+        bool opened = _rustDeskService.OpenOfficialMobileLink(RustDeskService.OfficialIosAppStoreUrl);
+        RustDeskStatusText.Text = opened
+            ? "Aperta la pagina ufficiale di RustDesk su Apple App Store."
+            : "Impossibile aprire il link App Store dal browser.";
+    }
+
     private void CopyRustDeskId_Click(object sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrWhiteSpace(_currentRustDeskId))

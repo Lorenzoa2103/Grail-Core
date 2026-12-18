@@ -6,6 +6,7 @@ using Grail.Core.AgentLink;
 using Grail.Core.Chat;
 using Grail.Core.Config;
 using Grail.Core.Snapshot;
+using Grail.Core.Sync;
 
 namespace Grail.App.Views;
 
@@ -16,6 +17,7 @@ public partial class AgentLinkSectionView : UserControl
 
     private AgentLinkBridgeService? _agentLinkService;
     private SystemSnapshotService? _snapshotService;
+    private EncryptedReportSyncService? _syncService;
     private Func<string, CancellationToken, Task<ChatTurnResult>>? _sendChatTurn;
     private string? _lastError;
 
@@ -34,10 +36,12 @@ public partial class AgentLinkSectionView : UserControl
     public void Initialize(
         AgentLinkBridgeService agentLinkService,
         SystemSnapshotService snapshotService,
-        Func<string, CancellationToken, Task<ChatTurnResult>> sendChatTurn)
+        Func<string, CancellationToken, Task<ChatTurnResult>> sendChatTurn,
+        EncryptedReportSyncService? syncService = null)
     {
         _agentLinkService = agentLinkService;
         _snapshotService = snapshotService;
+        _syncService = syncService;
         _sendChatTurn = sendChatTurn;
         RefreshUiState();
     }
@@ -275,10 +279,25 @@ public partial class AgentLinkSectionView : UserControl
                 severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
                 triggerSource: "ui_send_report");
 
+            string dashboardNote = string.Empty;
+            if (result.IsSuccess && _syncService is not null)
+            {
+                BackendReportEncryptionResult backendEnc = await _syncService
+                    .TryEncryptSnapshotForBackendAsync(_snapshotService, latestEntry.SnapshotId);
+                if (backendEnc.IsReady && backendEnc.Envelope is not null)
+                {
+                    AgentLinkOperationResult dashRes = await _agentLinkService
+                        .SendEncryptedReportAsync(backendEnc.Envelope, triggerSource: "ui_send_report");
+                    dashboardNote = dashRes.IsSuccess
+                        ? " Report cifrato inviato anche alla Dashboard Web."
+                        : $" Invio alla Dashboard Web non riuscito: {dashRes.Message}";
+                }
+            }
+
             if (result.IsSuccess)
             {
                 ClearError();
-                AgentLinkStatusText.Text = $"Riepilogo inviato correttamente a Muse (report #{latestEntry.Sequence}).";
+                AgentLinkStatusText.Text = $"Riepilogo inviato correttamente a Muse (report #{latestEntry.Sequence}).{dashboardNote}";
             }
             else
             {
