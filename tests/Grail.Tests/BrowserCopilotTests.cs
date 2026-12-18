@@ -367,18 +367,13 @@ public sealed class BrowserCopilotTests
 
         ChatConversation conv = chat.EnsureActiveConversation();
 
-        // Step 1: "Grail, compila questa pagina" -> preview only, zero writes!
+        // Task 57: "Grail, compila questa pagina" compila subito i campi sicuri senza inviare il modulo.
         ChatTurnResult previewTurn = await chat.SendMessageAsync(conv.Id, "Grail, compila questa pagina");
         Assert.True(previewTurn.ApiResult.IsSuccess);
         Assert.NotNull(previewTurn.AssistantMessage);
         Assert.Contains("Anteprima campo per campo", previewTurn.AssistantMessage!.Content);
         Assert.Contains("lorenzo@example.com", previewTurn.AssistantMessage.Content);
         Assert.Contains("BLOCCATO", previewTurn.AssistantMessage.Content);
-        Assert.Empty(env.Transport.FillFormCalls);
-
-        // Step 2: "conferma compilazione" -> executes approved non-sensitive fields only!
-        ChatTurnResult execTurn = await chat.SendMessageAsync(conv.Id, "conferma compilazione");
-        Assert.True(execTurn.ApiResult.IsSuccess);
         Assert.Single(env.Transport.FillFormCalls);
         Assert.Empty(env.Transport.ClickCalls);
     }

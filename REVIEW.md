@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Muse. Una voce per revisione, la più recente in alto.
 
+## Revisione task 59 — Collaudo completo Windows (2026-12-18)
+- Va bene: build Release 0 warning e 0 errori, 353/353 test .NET, 27/27 test dashboard e build Angular 0 warning riportati; fix minimali motivati, verifiche Task 53-58, nome generico Muse e riuso librerie confermati.
+- Da correggere: niente di bloccante. Resta prova live exe Docker e PC pulito nella build finale.
+- Prossimo task consigliato: build exe containerizzata Docker, poi Task 51 build finale.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 55 — Windows, manutenzione e strumenti (2026-12-18)
 - Va bene: selezioni non più troncate, manutenzione con servizi aggiungibili e protezioni, finestre aperte con RAM CPU e chiudi, scheda RustDesk in Strumenti, pulsanti Installa con spunta verde e X rossa con motivo, cartelle Tutte con blocchi sensibili, osservatore custom, nome generico Muse, 340/340 test riportati.
 - Da correggere: niente di bloccante. Verifica visiva a Lorenzo.

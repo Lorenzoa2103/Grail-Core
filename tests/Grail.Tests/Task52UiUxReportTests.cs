@@ -44,7 +44,8 @@ public sealed class Task52UiUxReportTests
         Assert.All(basicOnly, i => Assert.False(i.IsAdvanced));
         Assert.True(basicOnly.Count < allItems.Count);
         Assert.Contains(basicOnly, i => i.Key == "gemini");
-        Assert.Contains(basicOnly, i => i.Key == "checklist");
+        Assert.Contains(allItems, i => i.Key == "checklist");
+        Assert.DoesNotContain(basicOnly, i => i.Key == "checklist");
         Assert.DoesNotContain(basicOnly, i => i.Key == "agy");
         Assert.DoesNotContain(basicOnly, i => i.Key == "worker");
     }

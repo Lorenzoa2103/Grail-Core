@@ -1,3 +1,36 @@
+## Collaudo completo Grail su Windows (2026-12-18)
+- Fatto:
+  - **Controllo preliminare**: `git fetch origin`, verificato `master` allineato a `origin/master` (`6958505`), Task 53–57 `done` e PR #59 del Task 58 già mergiata su `master` (`276ceeb` + `6958505`); allineato Task 58 a `done` e creato branch `task/collaudo-finale`.
+  - **Fix minimali applicati su `task/collaudo-finale`**:
+    1. `src/Grail.Tools/Integrations/EmailCalendarProviders.cs`: reso `public static` `IcalCalendarProvider.ParseUpcoming` per risolvere `CS0117` in `Task58EmailCalendarTests`.
+    2. `src/Grail.App/Views/GuidedSettingsSectionView.xaml`: sostituito il gergo tecnico `"con DPAPI"` con `"con cifratura locale Windows"` nella nota Email/Calendario (risolve 3 fallimenti `ModernUiTests`, `PerceptionTests`, `CopilotEyesTests`).
+    3. `tests/Grail.Tests/Task52UiUxReportTests.cs`: aggiornato il test su `checklist` (`IsAdvanced = true`, spostato in *Accedi agli strumenti sviluppatore* dal Task 58).
+    4. `tests/Grail.Tests/BrowserCopilotTests.cs`: aggiornato `ChatCommand_CompilaQuestaPagina...` al comportamento introdotto dal Task 57 (compilazione immediata campi sicuri, campi sensibili `BLOCCATO`, zero click/invio).
+    5. `tests/Grail.Tests/EncryptedReportSyncTests.cs`: aggiornata l'asserzione da `"passphrase"` a `"frase segreta"` dopo la traduzione UX del Task 56.
+
+| Verifica | Esito | Dettaglio / Log essenziale |
+| :--- | :---: | :--- |
+| 1. `dotnet build Grail.slnx -c Release` | **PASS** | 0 avvisi, 0 errori su tutti e 7 i progetti (`Core`, `ElevatedHelper`, `Backend`, `Tools`, `McpServer`, `Tests`, `App`) |
+| 2. `dotnet test Grail.slnx -c Release` | **PASS** | **353/353** superati, 0 falliti, 0 ignorati (6 s) |
+| 3. Angular `npm test -- --watch=false` | **PASS** | **8/8** file, **27/27** test superati (4.86 s) |
+| 3b. Angular `npm run build` | **PASS** | 0 warning, 0 errori (`499.91 kB` initial / `123.07 kB` transfer) |
+| 4a. Comandi slash e `/report` (Task 53) | **PASS** | `SlashCommandCatalog.cs:33` (`/report`), `MainWindow.xaml.cs:639,851` (`StartCaptureReport()`) |
+| 4b. Sessioni e cestino hold (Task 53) | **PASS** | `ChatSectionView.xaml:77-78` (`HoldDuration="0:0:0.5"`), `FloatingWidgetWindow.xaml:177` (`MiniSessionComboBox`) |
+| 4c. Report verso backend e dashboard (Task 54) | **PASS** | `ReportSectionView.xaml.cs:267-271` (`TryEncryptSnapshotForBackendAsync` + `SendEncryptedReportAsync`), `reports-page.ts:252` (`effect()`) |
+| 4d. Finestre aperte RAM/CPU (Task 55) | **PASS** | `WindowsOsWindowBackend.cs:237-297` (`MemoryMb`, `CpuPercent`), `WindowsSettingsSectionView.xaml` (`OpenWindowsListBox`) |
+| 4e. Pulsanti Installa spunta verde / X rossa (Task 55) | **PASS** | `DependencyInstallButtonHelper.cs:30-51` (`InstalledOk`, `Corrupted`, `OutOfDate`) |
+| 4f. Verifica report hold 1 secondo (Task 56) | **PASS** | `GitHubSyncSectionView.xaml:54-55` (`HoldDuration="0:0:1"`, `Background="#6B7280"`) |
+| 4g. Voce Piper (Task 57) | **PASS** | `PiperTextToSpeech.cs` (`rhasspy/piper`, MIT, fallback Windows SAPI) |
+| 4h. Browser Playwright senza limite secondi (Task 57) | **PASS** | `ChatService.cs:901,936-937` (`isBrowserWork` → `new CancellationTokenSource()` senza timeout, stop/kill switch attivi) |
+| 4i. Email IMAP & Calendario ICS (Task 58) | **PASS** | `Grail.Tools.csproj:21-22` (`MailKit 5.1.1`, `Ical.Net 5.2.3`), `EmailCalendarProviders.cs:46,143` (`ImapClient`, `Calendar.Load`) |
+| 5a. Nessuna funzione persa | **PASS** | Tutte le 20 voci di impostazioni (`SettingsNavigationCatalog`) e tutti i moduli sidebar/strumenti verificati |
+| 5b. Riferimento generico Muse ovunque | **PASS** | 0 occorrenze di nomi personali in `src/`, `GUIDA_ALL_USO.md`, `TASKS.md`, `PLAN.md`, `REVIEW.md` (uniche occorrenze in `Assert.DoesNotContain`/regex dei test) |
+| 5c. Riuso codice repo GitHub 1000+ stelle | **PASS** | `WPF-UI 4.3.0`, `Markdig 1.6.0`, `MailKit 5.1.1`, `Ical.Net 5.2.3`, `Sentry 7.1.0`, `Piper`, `Playwright MCP`, `RustDesk`, `Tailscale`, `Ollama`, `n8n`, `openWakeWord`, `Angular`, `Lucide`, `Spartan`, `Tailwind` |
+
+- File toccati: `src/Grail.Tools/Integrations/EmailCalendarProviders.cs`, `src/Grail.App/Views/GuidedSettingsSectionView.xaml`, `tests/Grail.Tests/Task52UiUxReportTests.cs`, `tests/Grail.Tests/BrowserCopilotTests.cs`, `tests/Grail.Tests/EncryptedReportSyncTests.cs`, `TASKS.md`, `PROGRESS.md`.
+- Problemi aperti: Nessun errore di build o test. Restano a Lorenzo le sole verifiche interattive/live su desktop/mobile (UI, Piper audio, Chrome Playwright, IMAP/ICS reali, Render/Cloudflare).
+- Prossima mossa proposta: Review di Muse su `origin/task/collaudo-finale` e merge approvato da Lorenzo su `master`; poi build exe finale (Task 51).
+
 ## Fix compilazione Task 58 (2026-12-18)
 - Corretto CS0246: aggiunto `using System.Net.Http;` in `src/Grail.Tools/Integrations/EmailCalendarProviders.cs` per `HttpClient` in `IcalCalendarProvider`. Il CS0234 su `Grail.Tools.Integrations` in `MainWindow.xaml.cs` era a cascata dal mancato build di Grail.Tools: namespace e using verificati corretti, nessuna modifica necessaria in App.
 - Verifiche: statiche fuori Windows su namespace/using e riferimenti; build Windows da rilanciare.

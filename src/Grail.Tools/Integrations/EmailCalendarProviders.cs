@@ -138,7 +138,7 @@ public sealed class IcalCalendarProvider(
         }
     }
 
-    internal static IReadOnlyList<CalendarEventSummary> ParseUpcoming(string ics, DateTimeOffset fromUtc, DateTimeOffset toUtc)
+    public static IReadOnlyList<CalendarEventSummary> ParseUpcoming(string ics, DateTimeOffset fromUtc, DateTimeOffset toUtc)
     {
         Calendar calendar = Calendar.Load(ics) ?? new Calendar();
         var items = new List<CalendarEventSummary>();
