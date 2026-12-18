@@ -1,25 +1,27 @@
 # Checklist pubblicazione Grail v1.0.0
 
-Stato: preparazione. Niente è pubblico finché Lorenzo non conferma
-esplicitamente licenza, visibilità del repo e pubblicazione della release.
+Stato: preparazione. Licenza MIT approvata dal maintainer il 2026-12-18 e
+copiata in `LICENSE` alla radice. Niente è pubblico finché il maintainer
+non conferma esplicitamente visibilità del repo e pubblicazione della release.
 
 ## Blocchi da decidere prima di rendere pubblico
 
-- [ ] **Licenza del progetto**: oggi non esiste `LICENSE` su master, quindi
-  il codice non è ancora legalmente open source. In questa PR è proposta
-  una bozza MIT in `docs/release/LICENSE-MIT-bozza.txt`: Lorenzo deve
-  approvarla o scegliere un'altra licenza, poi copiarla in `LICENSE`
-  alla radice prima della pubblicazione.
-- [ ] **Documenti interni**: `TASKS.md`, `DECISIONS.md`, `PROGRESS.md`,
-  `REVIEW.md`, `AGENTS.md`, `HANDOFF.md`, `PLAN.md` e `QUESTIONS.md`
-  raccontano il lavoro con riferimenti personali frequenti. Decidere se
-  pubblicarli così, ripulirli o spostarli fuori dal repo pubblico.
-  La cronologia Git resta comunque visibile rendendo pubblico questo repo.
-- [ ] **Riferimenti personali residui**: nome del PC in `TASKS.md` e
-  `DECISIONS.md`, esempio `pc-lorenzo` in `GUIDA_ALL_USO.md`, ID interno
-  invisibile `adolf_remote` nel codice checklist e nei test. Nessuno è un
-  segreto, ma vanno accettati o rimossi consapevolmente.
-- [ ] **Prova PC pulito**: Lorenzo ha scelto di preparare prima il
+- [x] **Licenza del progetto**: MIT approvata, `LICENSE` alla radice con
+  copyright del maintainer, 2026.
+- [x] **Documenti interni ripuliti**: `TASKS.md`, `DECISIONS.md`,
+  `PROGRESS.md`, `REVIEW.md`, `AGENTS.md`, `HANDOFF.md`, `PLAN.md`,
+  `QUESTIONS.md`, `GUIDA_ALL_USO.md`, `README.md` e `docs/` senza nome
+  personale, nome PC, riferimenti personali all'assistente o URL personali
+  Render/Cloudflare: sostituiti con Muse generico, maintainer e
+  placeholder. Resta solo l'ID interno invisibile `adolf_remote` nel
+  codice checklist e nei test, per retrocompatibilità dello stato salvato.
+- [ ] **Cronologia Git passata**: ATTENZIONE, ripulire i file correnti non
+  ripulisce la storia. Se questo repo viene reso pubblico, chiunque potrà
+  vedere commit, diff e versioni precedenti dei documenti, inclusi i
+  riferimenti personali rimossi ora. Alternativa pulita consigliata se
+  questo non va bene: creare un repo pubblico nuovo con un solo commit
+  iniziale dallo stato ripulito, e tenere questo repo privato come archivio.
+- [ ] **Prova PC pulito**: Il maintainer ha scelto di preparare prima il
   rilascio; la prova 20 su PC pulito o VM resta consigliata prima di
   annunciare v1.0.0 come stabile.
 
@@ -31,7 +33,7 @@ esplicitamente licenza, visibilità del repo e pubblicazione della release.
 - Nessun URL personale Render o Cloudflare trovato nel codice cercato:
   gli esempi usano `<tuo-backend>` e simili.
 - `.gitignore` esclude `.env`, config locali, database e `artifacts/`.
-- Prima di pubblicare, Lorenzo rilancia comunque la scansione segreti di
+- Prima di pubblicare, il maintainer rilancia comunque la scansione segreti di
   GitHub e controlla Settings → Secrets: questo controllo non sostituisce
   una scansione completa della cronologia Git.
 
@@ -56,9 +58,10 @@ Allega alla release `v1.0.0`:
 Non allegare mai chiavi API, config locali, database, report cifrati
 personali o cartelle `%LOCALAPPDATA%\Grail`.
 
-## Pubblicazione, solo dopo conferma esplicita di Lorenzo
+## Pubblicazione, solo dopo conferma esplicita del maintainer
 
-1. Merge della PR di rilascio e copia della licenza approvata in `LICENSE`.
+1. Merge della PR di rilascio. Decidi: repo pubblico con cronologia
+   visibile, oppure repo pubblico nuovo pulito con un solo commit iniziale.
 2. GitHub → Settings → General → Danger Zone → Change visibility → Public.
 3. GitHub → Releases → Draft a new release → tag `v1.0.0` su `master`.
 4. Titolo `Grail v1.0.0`, note italiane e inglesi, allegati sopra.

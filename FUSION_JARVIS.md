@@ -34,11 +34,11 @@ Più compattazione contesto.
 Combacia: local-first, tray, voce, osservatore/proattivo, permessi e conferme, audit, kill switch concettuale, MCP, impostazioni guidate, widget/presenza, manutenzione PC in parte.
 Grail meglio:
 - Backend online Render + dashboard Cloudflare cifrata, report cifrati GitHub con hash chain: il suo è solo locale.
-- AgentLink con Muse/WhatsApp e comandi remoti suspend/lock, Wake-on-LAN onesto: lui ha telefono/WeChat ma niente ponte Muse né power remoto così pulito.
+- AgentLink con Muse/chat e comandi remoti suspend/lock, Wake-on-LAN onesto: lui ha telefono/WeChat ma niente ponte Muse né power remoto così pulito.
 - Cascata AI gratuita Groq→Gemini con badge modello: lui presuppone chiave a pagamento.
 - Policy fail-closed tipizzata senza shell libera, helper elevato separato UAC, DPAPI: lui ha shell e sandbox, superficie più ampia e rischiosa.
 - App nativa WPF leggera, niente Python/Electron da installare; UI italiana semplice.
-- Osservatore con anti-spam e riepilogo WhatsApp già disegnato su misura.
+- Osservatore con anti-spam e riepilogo chat già disegnato su misura.
 Suo meglio: cervello/memoria/loop agente, 76 tool, occhi GUI/browser/camera, skills/plugin/subagenti, proattività e percezione, undo, autodiagnosi, config parlando, manutenzione disco.
 
 ## Fasi di fusione proposte (prima dell'exe finale Task 29)
