@@ -100,3 +100,34 @@ Lorenzo: tutti gli strumenti e dipendenze installati automaticamente nella fase 
 
 ## Strumenti opzionali senza peso RAM (2026-12-18)
 - **Strumenti opzionali senza peso RAM (Lorenzo, 2026-12-18)**: una strada attiva alla volta, l'altra ferma senza processi a consumare RAM. Playwright MCP gira su Node solo a co-pilota browser attivo e si ferma a disattivazione/chiusura. Tailscale sostituisce la strada standard quando disponibile senza disattivare cifratura e fallback Render, che resta per report/stato a PC spento. Zapier e n8n: motore scelto attivo, altro spento. Verificare in ottimizzazione finale che nessuno strumento inutilizzato pesi su RAM e CPU a riposo, con misure prima/dopo.
+
+## Fase fix collaudo Lorenzo (2026-12-18) — piani dettagliati per Antigravity
+
+Regole per ogni task: controllo preliminare fetch, master allineato, task precedente done, branch da master aggiornato, riuso codice da repo GitHub 1000+ stelle licenza compatibile e attribuzione, meno codice self-made, vietati surrogati silenziosi, build Release 0 warning, tutti i test verdi, aggiornare GUIDA_ALL_USO.md, PROGRESS.md, TASKS.md in review, push e stop per review. In tutta la toolchain riferimento generico **Muse**, mai Adolf Muser: la build finale è per un utente il cui Muse è generico.
+
+### Task 53 — Chat vera
+Interventi: rinominare "Modalità piano" in "Plan mode" ovunque UI e guida; messaggi lunghi e report scorrevoli e non troncati in chat e soprattutto widget, ScrollViewer dedicato e altezza massima bolla con espansione; testo chat selezionabile copia-incolla; meccanismo comandi "/" con menu completamento per skill e funzioni base, obbligatori /report e tutte le altre funzioni principali; cestino elimina chat con hold-to-delete 0,5s; sessioni nominate automaticamente dal contenuto e rinominabili, tab sessioni non solo primo messaggio; pulsante collassa tab sessioni dentro la tab, tipo hamburger; selettore sessione in alto nel widget per switchare o nuova; riepilogo lavoro agentico chiuso con X non ricompare.
+File probabili: src/Grail.App/Views/ChatSectionView.xaml/.cs, FloatingWidgetWindow, Sessioni, MarkdownMessageView, ChatService, SafeAutonomyService per comandi slash, test chat.
+Codice già pronto da riusare: HoldToConfirmButton esistente per cestino, Markdown renderer esistente da rendere selezionabile e scorrevole.
+
+### Task 54 — Report, notifica Muse e dashboard
+Interventi: Muse notifica Lorenzo su WhatsApp a ogni report ricevuto con indicazione, anche "tutto ok" (regola permanente lato Muse, fuori repo); indagare perché i report sembrano non arrivare alla dashboard web, causa in PROGRESS.md e correzione end-to-end app, backend Render, dashboard Cloudflare; guida RustDesk mobile in dashboard e app, pulsante "Apri RustDesk" e "? guida" con link APK ufficiale GitHub aarch64 e App Store iOS, nota Play Store assente.
+File probabili: ReportSectionView, AgentLink, backend Program.cs contratti report, dashboard reports-page.ts e pc2-page.ts, GUIDA_ALL_USO.md.
+
+### Task 55 — Windows, manutenzione e strumenti
+Interventi: selezioni troncate in basso corrette ovunque, tema app e manutenzione incluse, altezze e padding controlli; manutenzione con più servizi aggiungibili dall'utente; sezione finestre aperte utile con chiudi finestra e consumo risorse per finestra/processo; scheda RustDesk in Strumenti con toggle attiva controllo desktop e link alla sezione impostazioni esistente; pulsanti Installa grigi incliccabili con spunta verde se installato, grigi con X rossa se installazione corrotta, out of date o versione troppo vecchia, con motivo; cartelle autorizzate opzione "Tutte"; osservatore PC impostazione custom selezionabile tra altre opzioni da aggiungere.
+File probabili: WindowsSectionView, MaintenanceService, DependenciesControl, RemoteAccessControl, cartelle autorizzate, Observer settings.
+
+### Task 56 — Backup GitHub, AGY e nomi generici
+Interventi: tasto indietro aprendo scheda Report da Strumenti/Backup GitHub; verifica/ripristina ultimo report spiegato chiaro, cosa scrive su disco e cosa ripristina, frase segreta di recupero inserita una volta e non richiesta di nuovo dopo salvataggio configurazione, sfondo grigio e hold-to-confirm 1 secondo; troncamento grafico domanda analisi AGY corretto come sezione Windows; sostituire ogni riferimento Adolf Muser con Muse generico in app, dashboard, guida, TASKS, DECISIONS, HANDOFF e toolchain.
+File probabili: GitHubSyncSectionView, ReportSectionView, AgySectionView, documenti repo.
+
+### Task 57 — Voce, occhi widget e browser co-pilota
+Interventi: DSN Sentry spiegato in impostazioni, cos'è, dove prenderlo, come inserirlo, gratuito e opzionale; widget chat come finestra nascosta per occhi co-pilota, "cosa sto guardando" risponde col contesto dell'altra app senza dover cliccare via rapidamente; voce Grail moderna e recente, valutare e riusare modelli gratuiti recenti invece di voce robotica, dichiarazione onesta se serve download; browser co-pilota Playwright senza autorizzazione bloccante d'ora in poi, strumenti sempre riconosciuti se Playwright presente, nessun limite agentico di secondi quando si opera sul browser, compilazione form Chrome funzionante end-to-end.
+File probabili: DependenciesControl Sentry, CopilotEyesCoordinator, FloatingWidgetWindow, VoiceReadyCoordinator e TTS, BrowserCopilotService, AgentRunState timeout.
+
+### Task 58 — Email, calendario, briefing e flussi n8n
+Interventi: email e calendario implementati davvero, non più segnati come futuro; briefing mattutino e promemoria come strumento in sidebar; flussi n8n preconfigurati pronti da aggiungere senza scriverli, esempi importabili in un clic; collaudo spostato in sezione "Accedi agli strumenti sviluppatore" nella build finale.
+File probabili: EmailCalendar settings e provider, sidebar MainWindow, DelegatedWorker esempi n8n, ReleaseChecklistControl.
+
+Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, configurazione Docker e build guidata da Muse, poi Task 51 build finale.
