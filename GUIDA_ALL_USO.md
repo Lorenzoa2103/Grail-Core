@@ -1099,3 +1099,30 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Occhi dal widget**: apri la mini-chat sopra Chrome o un'altra app e chiedi «cosa sto guardando?»: Grail guarda l'app sotto il widget, senza dover cliccare via in fretta. Pausa privacy automatica sui campi sensibili.
 - **Voce Piper**: per la voce moderna scarica Piper e una voce italiana `.onnx` in `%LOCALAPPDATA%\Grail\piper` (oppure `runtime\piper` accanto all'exe). Senza Piper, Grail usa la voce Windows integrata.
 - **Browser co-pilota**: «compila questa pagina» compila subito i campi sicuri con Playwright, senza autorizzazione bloccante e senza limite di secondi. Non invia mai il modulo: invia, paga, elimina e download chiedono ancora conferma. Password, carte, codici e CAPTCHA restano bloccati.
+
+
+---
+
+## 30. Build finale exe con Docker e prova su PC pulito (Task 51)
+
+- **Un solo exe**: `Grail.App.exe` single-file self-contained win-x64, gira su
+  un PC Windows pulito senza installare .NET. Si costruisce in container
+  Docker in modo riproducibile: dalla cartella del repo, in PowerShell,
+  `.\scripts\build-exe.ps1` (guida passo passo in `docs/BUILD_DOCKER.md`,
+  incluso il fallback container Windows se la build Linux si incaglia su
+  WPF/XAML e il modo locale senza Docker).
+- **Risultato**: `artifacts\Grail.App.exe`, `artifacts\SHA256.txt` e
+  `artifacts\Grail-win-x64.zip` pronto da condividere.
+- **Primo avvio guidato** verificato: 4 passi saltabili (benvenuto, cervello
+  AI con chiave gratuita o Ollama locale, strumenti automatici e limiti
+  gratuiti, scelte personali), riapribile da Impostazioni → Dipendenze e
+  avvio, non si riapre da solo con chiave già configurata.
+- **Dipendenze**: pulsanti **Installa** già presenti e verificati per
+  openWakeWord, Playwright MCP, Ollama (Scarica e aggiungi), n8n, RustDesk,
+  Tailscale e Sentry opzionale, con spunta verde se installato e X rossa con
+  motivo se corrotto o vecchio. Strumenti spenti a 0 RAM.
+- **Prova PC pulito**: checklist in Impostazioni → **Accedi agli strumenti
+  sviluppatore**, prove 19 (build exe Docker) e 20 (exe su PC pulito).
+- **Onesto**: exe non firmato, SmartScreen avviserà (Ulteriori informazioni →
+  Esegui comunque). Build Docker e prova PC pulito vanno eseguite su Windows:
+  fuori da Windows sono state fatte solo verifiche statiche.

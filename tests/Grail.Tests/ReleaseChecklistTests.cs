@@ -32,10 +32,10 @@ public sealed class ReleaseChecklistTests : IDisposable
     }
 
     [Fact]
-    public void Catalog_ContainsAll18RequiredItems_WithUniqueIdsAndOrders()
+    public void Catalog_ContainsAll20RequiredItems_WithUniqueIdsAndOrders()
     {
         IReadOnlyList<ChecklistItemDefinition> items = ReleaseChecklistCatalog.All;
-        Assert.Equal(18, items.Count);
+        Assert.Equal(20, items.Count);
 
         string[] expectedIds =
         [
@@ -56,11 +56,13 @@ public sealed class ReleaseChecklistTests : IDisposable
             "power_suspend_lock",
             "install_dependencies",
             "clean_shutdown",
-            "ram_before_after"
+            "ram_before_after",
+            "docker_exe_build",
+            "clean_pc_exe"
         ];
 
         Assert.Equal(expectedIds, items.Select(static i => i.Id).ToArray());
-        Assert.Equal(Enumerable.Range(1, 18), items.Select(static i => i.Order));
+        Assert.Equal(Enumerable.Range(1, 20), items.Select(static i => i.Order));
         Assert.All(items, item =>
         {
             Assert.False(string.IsNullOrWhiteSpace(item.Title));
@@ -79,10 +81,10 @@ public sealed class ReleaseChecklistTests : IDisposable
 
         ReleaseChecklistState initial = store.Load();
         ReleaseChecklistSummary initialSummary = ReleaseChecklistStore.ComputeSummary(initial);
-        Assert.Equal(18, initialSummary.Total);
+        Assert.Equal(20, initialSummary.Total);
         Assert.Equal(0, initialSummary.Passed);
         Assert.Equal(0, initialSummary.Failed);
-        Assert.Equal(18, initialSummary.Pending);
+        Assert.Equal(20, initialSummary.Pending);
 
         store.UpdateItem("first_run", ChecklistItemStatus.Pass, "Tutto liscio su 4 passi.");
         store.UpdateItem("rustdesk", ChecklistItemStatus.Fail, "Servizio non avviato sul telefono.");
@@ -94,7 +96,7 @@ public sealed class ReleaseChecklistTests : IDisposable
 
         Assert.Equal(1, summary.Passed);
         Assert.Equal(1, summary.Failed);
-        Assert.Equal(16, summary.Pending);
+        Assert.Equal(18, summary.Pending);
         Assert.Equal(2, summary.Completed);
         Assert.Equal(ChecklistItemStatus.Pass, ReleaseChecklistStore.GetResult(reloaded, "first_run").Status);
         Assert.Equal("Tutto liscio su 4 passi.", ReleaseChecklistStore.GetResult(reloaded, "first_run").Notes);
@@ -176,7 +178,7 @@ public sealed class ReleaseChecklistTests : IDisposable
         var store = new ReleaseChecklistStore(_storePath);
 
         ReleaseChecklistState state = store.Load();
-        Assert.Equal(18, ReleaseChecklistStore.ComputeSummary(state).Pending);
+        Assert.Equal(20, ReleaseChecklistStore.ComputeSummary(state).Pending);
 
         Assert.Throws<ArgumentException>(() => store.UpdateItem("voce_inesistente", ChecklistItemStatus.Pass, null));
     }

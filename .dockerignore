@@ -1,0 +1,10 @@
+.git
+.vs
+**/bin
+**/obj
+artifacts
+src/Grail.Dashboard/node_modules
+src/Grail.Dashboard/dist
+TestResults
+*.user
+*.suo
