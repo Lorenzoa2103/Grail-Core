@@ -302,3 +302,17 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 3. Prova live da telefono dopo redeploy backend e dashboard.
 
 **Criteri di accettazione:** dashboard da telefono raggiunge backend con origine autorizzata, errore residuo dichiarato col motivo vero.
+
+### Task 63 — Apri dashboard: campi link Tailscale non compilati automaticamente
+- [ ] 63. `todo`
+
+**Segnalazione:** cliccando il link/pulsante **Apri dashboard** in Grail, la dashboard si apre ma non compila automaticamente i campi con i link/indizzi di Tailscale attesi; l'utente deve reinserirli a mano.
+
+**Interventi:**
+1. Verificare il percorso completo app → URL dashboard: quali campi devono arrivare precompilati (indirizzo Tailscale diretto/MagicDNS, eventuale porta/URL completo, nome PC se previsto) e quali non devono mai viaggiare in URL (chiavi API/dashboard, segreti, passphrase).
+2. Passare i dati non segreti in modo sicuro e prevedibile (query/hash solo per valori non sensibili, oppure stato locale dashboard se già presente), con normalizzazione indirizzo Tailscale anche senza `https://` e senza porta quando il ponte HTTPS è attivo.
+3. In dashboard, all'avvio da **Apri dashboard**, popolare automaticamente i campi link Tailscale, mostrarli già pronti per **Connetti** e non sovrascrivere valori già salvati/modificati dall'utente senza dichiararlo.
+4. Gestire errori separati e chiari: indirizzo Tailscale assente, ponte HTTPS non pronto, MagicDNS/certificati non attivi, dashboard aperta senza parametri; in questi casi lasciare il form modificabile e indicare il passo mancante.
+5. Aggiornare guida e test dashboard/app sul prefill da **Apri dashboard**, inclusa regressione che nessuna chiave finisca in URL, log o cronologia.
+
+**Criteri di accettazione:** da Grail, **Apri dashboard** apre la dashboard con i campi link Tailscale già compilati correttamente e pronti alla connessione, senza reinserimento manuale e senza segreti in URL; se Tailscale non è pronto, il motivo viene dichiarato e il form resta correggibile.
