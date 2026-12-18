@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 52 — UI/UX moderna, Report unico (2026-12-18)
+- Va bene: impostazioni laterali raggruppate senza numeri con ricerca, scheda Report unica fuori dalla chat con un solo pulsante, pulsanti funzione via dalla chat, zero sovrapposizioni responsive app e dashboard, identità azzurra coerente, sicurezza invariata.
+- Da correggere: niente di bloccante. Verifica visiva live a Lorenzo a finestra stretta, media e larga, telefono per dashboard.
+- Prossimo task consigliato: ripresa collaudo Task 50, poi Task 51 build finale.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 50 — Collaudo completo pre build finale (2026-12-18)
 - Va bene: 18 prove guidate in italiano, 13 locali e 5 remote, scheda Collaudo sempre visibile, misure RAM prima e dopo con delta, note redatte, export report, zero impatto a riposo, 320/320 test riportati.
 - Da correggere: niente di bloccante. Ora le prove live sono di Lorenzo, esiti pass e fail nella checklist.
