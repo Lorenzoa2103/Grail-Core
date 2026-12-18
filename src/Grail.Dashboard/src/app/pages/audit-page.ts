@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BackendAuditEntryDto, NormalizedApiError } from '../models/backend.models';
 import { BackendApiService } from '../services/backend-api.service';
@@ -124,7 +124,7 @@ type StatusFilter = 'all' | 'ok' | 'auth' | 'rate_limit' | 'errors';
     </div>
   `,
 })
-export class AuditPage implements OnInit {
+export class AuditPage {
   private readonly api = inject(BackendApiService);
   private readonly session = inject(SessionConfigService);
 
@@ -133,6 +133,7 @@ export class AuditPage implements OnInit {
   readonly error = signal<NormalizedApiError | null>(null);
   readonly statusFilter = signal<StatusFilter>('all');
   readonly searchText = signal('');
+  private lastLoadedContext = '';
 
   readonly filteredEntries = computed(() => {
     const filter = this.statusFilter();
@@ -155,10 +156,21 @@ export class AuditPage implements OnInit {
     });
   });
 
-  ngOnInit(): void {
-    if (this.session.isConfigured()) {
-      void this.loadAudit();
-    }
+  constructor() {
+    effect(() => {
+      const configured = this.session.isConfigured();
+      const contextKey = `${this.session.backendUrl()}|${this.session.deviceId()}`;
+      if (!configured) {
+        this.lastLoadedContext = '';
+        this.entries.set([]);
+        return;
+      }
+
+      if (contextKey !== this.lastLoadedContext) {
+        this.lastLoadedContext = contextKey;
+        void this.loadAudit();
+      }
+    });
   }
 
   async loadAudit(): Promise<void> {

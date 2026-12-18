@@ -10,7 +10,7 @@ using Grail.Core.Tools;
 namespace Grail.Core.AgentLink;
 
 /// <summary>
-/// Executes typed remote tool commands received from Adolf/Muse via AgentLink long polling.
+/// Executes typed remote tool commands received from Muse via AgentLink long polling.
 /// Enforces:
 /// - Global KillSwitch (before verification, before execution, and during execution)
 /// - Constant-time HMAC-SHA256 signature verification
@@ -19,7 +19,7 @@ namespace Grail.Core.AgentLink;
 /// - Zero secrets in arguments or returned results
 /// - Fail-closed ToolRegistry lookup and 3-tier confirmation model (Lorenzo's decision 2026-12-17):
 ///   1) SafeNoConfirmation (ReadOnly + explicitly safe conditional actions like suspend/lock/media)
-///   2) RiskyWhatsAppConfirmation (ReversibleWrite -> requires whatsapp_confirmed=true via Adolf)
+///   2) RiskyWhatsAppConfirmation (ReversibleWrite -> requires whatsapp_confirmed=true via Muse)
 ///   3) IrreversibleLocalOnlyConfirmation (DestructiveOrAdmin / unknown -> ALWAYS requires local PC confirmation)
 /// - Concise WhatsApp summary + rich sanitized Dashboard detail + metadata-only SQLite audit.
 /// </summary>

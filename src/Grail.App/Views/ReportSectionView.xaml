@@ -44,7 +44,7 @@
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                        TextWrapping="Wrap" />
                             <TextBlock x:Name="ActionSublineText"
-                                       Text="Se il backup su GitHub è attivo, il report viene cifrato e inviato in automatico."
+                                       Text="Se il backup GitHub o la Dashboard Web sono attivi, il report viene cifrato e inviato in automatico."
                                        FontSize="12"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap"
@@ -55,7 +55,7 @@
                     <controls:SquashToggleSwitch x:Name="SendSummaryToMuseToggle"
                                                  Content="Invia anche un riepilogo sicuro a Muse dopo l'acquisizione"
                                                  Margin="0,2,0,0"
-                                                 ToolTip="Quando è attivo, invia a Muse un breve riepilogo privo di dati privati subito dopo aver creato il report." />
+                                                 ToolTip="Quando è attivo, invia a Muse un breve riepilogo privo di dati privati subito dopo aver creato il report (Muse ti avvisa su WhatsApp a ogni report ricevuto, anche quando è tutto ok)." />
                     <TextBlock x:Name="MuseOptionHintText"
                                FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"

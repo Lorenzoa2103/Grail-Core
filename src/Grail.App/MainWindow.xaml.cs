@@ -382,6 +382,7 @@ public partial class MainWindow : FluentWindow
                 return res.IsSuccess;
             },
             remoteCommandExecutor: remoteCommandExecutor);
+        _backupScheduler.AttachAgentLinkBridge(_agentLinkService);
         _agentLinkService.RepliesPolled += (_, pollResult) =>
             Dispatcher.BeginInvoke(() => AgentLinkView.UpdateRepliesUi(pollResult));
         _agentLinkService.ChannelStatusChanged += (_, status) =>
@@ -649,7 +650,8 @@ public partial class MainWindow : FluentWindow
         AgentLinkView.Initialize(
             _agentLinkService,
             _snapshotService,
-            (untrustedPrompt, ct) => _chatService.SendMessageAsync(ChatView.ActiveConversationId, untrustedPrompt, ct));
+            (untrustedPrompt, ct) => _chatService.SendMessageAsync(ChatView.ActiveConversationId, untrustedPrompt, ct),
+            _syncService);
         AgentLinkView.StatusChanged += (_, _) =>
         {
             UpdateKillSwitchVisuals();
@@ -1042,6 +1044,26 @@ public partial class MainWindow : FluentWindow
 
         if (_agentLinkService.GetSettings().Enabled)
         {
+            if (snapshotSaved)
+            {
+                try
+                {
+                    BackendReportEncryptionResult backendEnc = await _syncService
+                        .TryEncryptSnapshotForBackendAsync(_snapshotService, snapshotId, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (backendEnc.IsReady && backendEnc.Envelope is not null)
+                    {
+                        await _agentLinkService
+                            .SendEncryptedReportAsync(backendEnc.Envelope, triggerSource: prepTrigger, cancellationToken: cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                }
+                catch
+                {
+                    // Best-effort dashboard upload before sleep.
+                }
+            }
+
             try
             {
                 string stateLabel = action == PowerAction.Hibernate ? "hibernate" : "standby";

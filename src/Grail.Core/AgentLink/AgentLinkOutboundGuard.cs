@@ -204,8 +204,12 @@ public static partial class AgentLinkOutboundGuard
         }
 
         int runningServices = safe.Services.Count(s => string.Equals(s.Status, "Running", StringComparison.OrdinalIgnoreCase));
+        string outcomeNote = safe.RecentErrors.Count == 0
+            ? "Esito: tutto ok (nessun errore recente)."
+            : $"Esito: {safe.RecentErrors.Count} errori recenti da verificare.";
         string summary =
             $"Snapshot redatto {safe.SnapshotId} ({safe.CapturedUtc:yyyy-MM-dd HH:mm} UTC). " +
+            $"{outcomeNote} " +
             $"OS: {safe.WindowsBuild.ProductName} build {safe.WindowsBuild.CurrentBuild} ({safe.Hardware.Architecture}), " +
             $"RAM: {safe.Hardware.TotalMemoryMb} MB, " +
             $"App: {safe.InstalledApps.Count}, Servizi: {runningServices}/{safe.Services.Count} attivi, " +

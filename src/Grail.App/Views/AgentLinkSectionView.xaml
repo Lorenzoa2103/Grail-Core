@@ -7,7 +7,7 @@
         <StackPanel Margin="0,0,4,14">
             <TextBlock Text="Muse / AgentLink" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse (Adolf Muser) e ricevi comandi o indicazioni in tempo reale via canale istantaneo in uscita (nessuna porta aperta sul PC). Azioni sicure senza conferma, rischiose con conferma su WhatsApp, irreversibili solo con conferma locale sul PC."
+            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse e ricevi comandi o indicazioni in tempo reale via canale istantaneo in uscita (nessuna porta aperta sul PC). Azioni sicure senza conferma, rischiose con conferma su WhatsApp, irreversibili solo con conferma locale sul PC."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
             <!-- Stato canale remoto istantaneo -->

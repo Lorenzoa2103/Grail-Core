@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -83,6 +83,12 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
         </div>
       </article>
 
+      @if (!session.isConfigured()) {
+        <div class="alert alert-warn" role="status">
+          Inserisci l'indirizzo del server e la tua chiave di accesso qui sopra per caricare i report dal PC.
+        </div>
+      }
+
       @if (error(); as err) {
         <div class="alert" [class.alert-warn]="err.kind === 'rate_limited'" [class.alert-danger]="err.kind !== 'rate_limited'">
           {{ err.message }}
@@ -94,9 +100,17 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
       } @else {
         <article class="grail-card p-5">
           @if (reports().length === 0) {
-            <p class="m-0 text-sm text-[var(--fg-secondary)]">
-              Nessun report disponibile. Verifica il collegamento in alto oppure premi <strong>Acquisisci report</strong> nella scheda Report dell'app Grail sul tuo PC.
-            </p>
+            <div class="space-y-1.5 text-sm text-[var(--fg-secondary)]">
+              <p class="m-0">
+                Nessun report disponibile sul server al momento
+                @if (session.deviceId().trim()) {
+                  per il nome PC <code>{{ session.deviceId().trim() }}</code>
+                }.
+              </p>
+              <p class="m-0 text-xs">
+                Premi <strong>Acquisisci report</strong> nella scheda Report dell'app Grail sul tuo PC (con collegamento al server e frase segreta configurati) per inviarlo qui. Se il server gratuito si è riavviato, basta acquisire o inviare di nuovo un report (lo storico permanente resta su GitHub se attivo).
+              </p>
+            </div>
           } @else {
             <!-- Vista smartphone a schede impilate (zero sovrapposizioni) -->
             <div class="space-y-2.5 sm:hidden">
@@ -217,10 +231,10 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
     </div>
   `,
 })
-export class ReportsPage implements OnInit {
+export class ReportsPage {
   private readonly api = inject(BackendApiService);
   private readonly crypto = inject(ReportCryptoService);
-  private readonly session = inject(SessionConfigService);
+  readonly session = inject(SessionConfigService);
   private readonly router = inject(Router);
 
   readonly loading = signal(false);
@@ -232,11 +246,25 @@ export class ReportsPage implements OnInit {
   readonly decrypting = signal(false);
   readonly decryptError = signal<string | null>(null);
   readonly decryptedSnapshot = signal<SystemSnapshot | null>(null);
+  private lastLoadedContext = '';
 
-  ngOnInit(): void {
-    if (this.session.isConfigured()) {
-      void this.loadReports();
-    }
+  constructor() {
+    effect(() => {
+      const configured = this.session.isConfigured();
+      const contextKey = `${this.session.backendUrl()}|${this.session.deviceId()}`;
+      if (!configured) {
+        this.lastLoadedContext = '';
+        this.reports.set([]);
+        this.selectedRecord.set(null);
+        this.decryptedSnapshot.set(null);
+        return;
+      }
+
+      if (contextKey !== this.lastLoadedContext) {
+        this.lastLoadedContext = contextKey;
+        void this.loadReports();
+      }
+    });
   }
 
   async loadReports(): Promise<void> {

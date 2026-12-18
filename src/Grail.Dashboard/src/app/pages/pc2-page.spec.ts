@@ -151,5 +151,18 @@ describe('Pc2Page', () => {
 
     await Promise.resolve();
     expect(fixture.componentInstance.killSwitchTriggered()).toBe(true);
+
+    // Task 54: RustDesk mobile buttons ("Apri RustDesk" and "? Guida") + Play Store note + official links
+    expect(text).toContain('Apri RustDesk');
+    expect(text).toContain('? Guida');
+    fixture.componentInstance.toggleRustDeskGuide();
+    fixture.detectChanges();
+    const afterGuideText = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(afterGuideText).toContain('Play Store');
+    expect(afterGuideText).toContain('aarch64');
+    expect(afterGuideText).toContain('App Store iOS');
+    const html = (fixture.nativeElement as HTMLElement).innerHTML;
+    expect(html).toContain('https://github.com/rustdesk/rustdesk/releases/latest');
+    expect(html).toContain('https://apps.apple.com/app/rustdesk-remote-desktop/id1588020488');
   });
 });

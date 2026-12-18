@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -425,7 +425,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
     </div>
   `,
 })
-export class StatusPage implements OnInit {
+export class StatusPage {
   readonly session = inject(SessionConfigService);
   private readonly api = inject(BackendApiService);
   private readonly crypto = inject(ReportCryptoService);
@@ -441,11 +441,26 @@ export class StatusPage implements OnInit {
   readonly decrypting = signal(false);
   readonly decryptError = signal<string | null>(null);
   readonly decryptedSnapshot = signal<SystemSnapshot | null>(null);
+  private lastLoadedContext = '';
 
-  ngOnInit(): void {
-    if (this.session.hasBackendUrl()) {
-      void this.refresh();
-    }
+  constructor() {
+    effect(() => {
+      const hasUrl = this.session.hasBackendUrl();
+      const contextKey = `${this.session.backendUrl()}|${this.session.isConfigured()}|${this.session.deviceId()}`;
+      if (!hasUrl) {
+        this.lastLoadedContext = '';
+        this.health.set(null);
+        this.deviceStatus.set(null);
+        this.remoteStatus.set(null);
+        this.latestRecord.set(null);
+        return;
+      }
+
+      if (contextKey !== this.lastLoadedContext) {
+        this.lastLoadedContext = contextKey;
+        void this.refresh();
+      }
+    });
   }
 
   async refresh(): Promise<void> {

@@ -6,6 +6,13 @@ using Grail.Core.Storage;
 
 namespace Grail.Core.Sync;
 
+public sealed record BackendReportEncryptionResult(
+    bool IsReady,
+    string? ErrorCode,
+    string? ErrorMessage,
+    EncryptedReportEnvelope? Envelope,
+    SnapshotChainEntry? Entry);
+
 /// <summary>
 /// Orchestrates opt-in client-side encrypted report sync to a private remote repository (GitHub Contents API),
 /// maintaining a persistent offline queue in hash-chain order, metadata-only SQLite audit, and
@@ -221,6 +228,56 @@ public sealed class EncryptedReportSyncService
             summary: "Enqueued");
 
         return await FlushQueueAsync(safeTrigger, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Encrypts a local chained snapshot into an AES-256-GCM envelope for upload to the Render backend
+    /// (POST /api/reports), without requiring GitHub sync to be enabled.
+    /// </summary>
+    public async Task<BackendReportEncryptionResult> TryEncryptSnapshotForBackendAsync(
+        SystemSnapshotService snapshotService,
+        string? snapshotId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshotService);
+
+        IReadOnlyList<SnapshotChainEntry> chainEntries = await snapshotService
+            .GetChainEntriesAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (chainEntries.Count == 0)
+        {
+            return new BackendReportEncryptionResult(false, "no_snapshots", "Nessuno snapshot locale disponibile.", null, null);
+        }
+
+        SnapshotChainEntry? targetEntry = string.IsNullOrWhiteSpace(snapshotId)
+            ? chainEntries[^1]
+            : chainEntries.FirstOrDefault(e => string.Equals(e.SnapshotId, snapshotId.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (targetEntry is null)
+        {
+            return new BackendReportEncryptionResult(false, "snapshot_not_found", "Snapshot non trovato nella catena locale.", null, null);
+        }
+
+        string safeFileName = Path.GetFileName(targetEntry.FileName);
+        string snapshotPath = Path.Combine(snapshotService.SnapshotsDirectory, safeFileName);
+        if (!File.Exists(snapshotPath))
+        {
+            return new BackendReportEncryptionResult(false, "snapshot_file_missing", "File snapshot locale mancante.", null, targetEntry);
+        }
+
+        using CachedRecoveryKek? recoveryKek = _configStore.LoadRecoveryKek();
+        if (recoveryKek is null)
+        {
+            return new BackendReportEncryptionResult(
+                false,
+                "missing_recovery_passphrase",
+                "Imposta prima la frase segreta di recupero (Impostazioni → Backup GitHub) per inviare il report cifrato alla Dashboard Web.",
+                null,
+                targetEntry);
+        }
+
+        byte[] snapshotBytes = await File.ReadAllBytesAsync(snapshotPath, cancellationToken).ConfigureAwait(false);
+        EncryptedReportEnvelope envelope = ReportCryptoEngine.EncryptSnapshot(targetEntry, snapshotBytes, recoveryKek);
+        return new BackendReportEncryptionResult(true, null, null, envelope, targetEntry);
     }
 
     /// <summary>
