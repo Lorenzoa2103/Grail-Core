@@ -1,0 +1,150 @@
+<UserControl x:Class="Grail.App.Views.ReleaseChecklistControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto" Padding="14">
+        <StackPanel>
+            <!-- Intestazione e azioni export -->
+            <DockPanel Margin="0,0,0,6">
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <ui:Button Content="Copia report"
+                               Appearance="Primary"
+                               Icon="{ui:SymbolIcon Copy20}"
+                               Padding="10,5"
+                               Margin="0,0,6,0"
+                               ToolTip="Copia negli appunti il report Markdown redatto (senza segreti), pronto per Adolf Muser."
+                               Click="CopyReport_Click" />
+                    <ui:Button Content="Esporta .md"
+                               Appearance="Secondary"
+                               Icon="{ui:SymbolIcon Save20}"
+                               Padding="10,5"
+                               Margin="0,0,6,0"
+                               ToolTip="Salva il report completo del collaudo in un file Markdown."
+                               Click="ExportReport_Click" />
+                    <ui:Button Content="Azzera"
+                               Appearance="Secondary"
+                               Icon="{ui:SymbolIcon Delete20}"
+                               Padding="10,5"
+                               ToolTip="Cancella tutti gli esiti, le note e le misure RAM salvate."
+                               Click="ResetChecklist_Click" />
+                </WrapPanel>
+                <TextBlock Text="Collaudo completo pre build finale"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+
+            <TextBlock Text="Prova ogni funzione con calma, segna Pass o Fail e aggiungi eventuali note. Ogni scelta viene salvata subito in locale (le note rimuovono automaticamente eventuali chiavi API o token). Zero impatto su RAM o CPU quando questa scheda è chiusa."
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,12" />
+
+            <!-- Banner feedback -->
+            <Border x:Name="FeedbackBanner"
+                    Visibility="Collapsed"
+                    Style="{StaticResource GrailCardStyle}"
+                    Margin="0,0,0,12"
+                    Padding="10">
+                <TextBlock x:Name="FeedbackBannerText"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Border>
+
+            <!-- Card avanzamento -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock x:Name="ProgressPercentText"
+                                   DockPanel.Dock="Right"
+                                   Text="0%"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="SummaryCountersText"
+                                   Text="0/18 provate · 0 Pass · 0 Fail · 18 da provare"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ProgressBar x:Name="ChecklistProgressBar"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="0"
+                                 Height="8"
+                                 Margin="0,0,0,10" />
+                    <WrapPanel>
+                        <TextBlock Text="Filtra:"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+                        <ui:Button x:Name="FilterAllButton" Content="Tutte (18)" Appearance="Primary" Padding="10,4" Margin="0,0,6,0" FontSize="12" Tag="all" Click="Filter_Click" />
+                        <ui:Button x:Name="FilterPendingButton" Content="Da provare" Appearance="Secondary" Padding="10,4" Margin="0,0,6,0" FontSize="12" Tag="pending" Click="Filter_Click" />
+                        <ui:Button x:Name="FilterPassButton" Content="Pass" Appearance="Secondary" Padding="10,4" Margin="0,0,6,0" FontSize="12" Tag="pass" Click="Filter_Click" />
+                        <ui:Button x:Name="FilterFailButton" Content="Fail" Appearance="Secondary" Padding="10,4" Margin="0,0,6,0" FontSize="12" Tag="fail" Click="Filter_Click" />
+                        <ui:Button x:Name="FilterRemoteButton" Content="Solo remoto" Appearance="Secondary" Padding="10,4" FontSize="12" Tag="remote" Click="Filter_Click" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Card misure RAM prima e dopo -->
+            <Border x:Name="RamCard" Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <ui:Button Content="Misura RAM (Prima)"
+                                       Appearance="Primary"
+                                       Padding="10,5"
+                                       Margin="0,0,6,0"
+                                       FontSize="12"
+                                       ToolTip="Salva la misura iniziale a riposo, con gli strumenti opzionali spenti."
+                                       Click="CaptureRamBefore_Click" />
+                            <ui:Button Content="Misura RAM (Dopo)"
+                                       Appearance="Secondary"
+                                       Padding="10,5"
+                                       FontSize="12"
+                                       ToolTip="Salva la misura finale dopo aver spento gli strumenti opzionali."
+                                       Click="CaptureRamAfter_Click" />
+                        </WrapPanel>
+                        <TextBlock Text="Misure RAM prima e dopo (lettura locale istantanea)"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Rileva in sola lettura la memoria di Grail e dei processi correlati (ollama, rustdesk, tailscale, node, python, Grail.McpServer). Nota: node e python possono includere anche altri programmi aperti sul PC non avviati da Grail."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,8" />
+                    <TextBlock x:Name="RamBeforeText"
+                               Text="Prima (a riposo): non ancora misurata."
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,3" />
+                    <TextBlock x:Name="RamAfterText"
+                               Text="Dopo (strumenti spenti): non ancora misurata."
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,3" />
+                    <TextBlock x:Name="RamDeltaText"
+                               Text="Differenza: misura prima e dopo per vedere lo scarto."
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Contenitore dinamico delle 18 voci -->
+            <StackPanel x:Name="ChecklistItemsHost" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

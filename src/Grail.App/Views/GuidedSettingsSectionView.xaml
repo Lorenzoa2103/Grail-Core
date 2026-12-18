@@ -1262,6 +1262,11 @@
                      ToolTip="Installazione automatica strumenti esterni (openWakeWord, Playwright MCP, Ollama, n8n, RustDesk, Tailscale), Sentry anonimo opzionale e primo avvio guidato.">
                 <views:DependenciesControl x:Name="DependenciesPanel" />
             </TabItem>
+
+            <TabItem x:Name="ChecklistTab" Header="Collaudo"
+                     ToolTip="Checklist guidata pre build finale per provare ogni funzione locale e remota con esito Pass/Fail, note e misure RAM prima/dopo.">
+                <views:ReleaseChecklistControl x:Name="ReleaseChecklistPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>
