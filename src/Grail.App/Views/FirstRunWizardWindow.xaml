@@ -71,7 +71,7 @@
                     <TextBlock Text="Strumenti automatici e limiti gratuiti" FontSize="20" FontWeight="Bold" Margin="0,0,0,8" />
                     <Border Style="{StaticResource GrailCardStyle}" Padding="12" Margin="0,0,0,10">
                         <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="19"
-                                   Text="Grail integra strumenti esterni gratuiti e ufficiali (openWakeWord, Playwright MCP, Ollama, n8n, RustDesk, Tailscale). Tutti restano spenti a 0 RAM finché non li attivi e puoi installarli con un clic da Impostazioni → Dipendenze e avvio." />
+                                   Text="Grail integra strumenti esterni gratuiti e ufficiali (Playwright MCP, Ollama, n8n, RustDesk, Tailscale). Tutti restano spenti a 0 RAM finché non li attivi e puoi installarli con un clic da Impostazioni → Dipendenze e avvio." />
                     </Border>
                     <Border Style="{StaticResource GrailCardStyle}" Padding="12">
                         <StackPanel>

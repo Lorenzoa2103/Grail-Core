@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Grail.Core.AgentLink;
 using Grail.Core.Snapshot;
 using Grail.Core.Sync;
 
@@ -19,6 +20,7 @@ public partial class GitHubSyncSectionView : UserControl
     private EncryptedReportSyncService? _syncService;
     private SystemSnapshotService? _snapshotService;
     private PeriodicReportBackupScheduler? _backupScheduler;
+    private AgentLinkBridgeService? _agentLinkService;
     private bool _suppressIntervalChange;
     private string? _lastError;
 
@@ -37,11 +39,13 @@ public partial class GitHubSyncSectionView : UserControl
     public void Initialize(
         EncryptedReportSyncService syncService,
         SystemSnapshotService snapshotService,
-        PeriodicReportBackupScheduler backupScheduler)
+        PeriodicReportBackupScheduler backupScheduler,
+        AgentLinkBridgeService? agentLinkService = null)
     {
         _syncService = syncService;
         _snapshotService = snapshotService;
         _backupScheduler = backupScheduler;
+        _agentLinkService = agentLinkService;
         RefreshUiState();
     }
 
@@ -265,18 +269,21 @@ public partial class GitHubSyncSectionView : UserControl
         try
         {
             IReadOnlyList<PendingSyncItem> pending = await _syncService.GetPendingItemsAsync();
-            SyncUploadOperationResult result = pending.Count > 0
-                ? await _syncService.FlushQueueAsync(triggerSource: "ui_manual")
-                : await _syncService.EnqueueAndSyncSnapshotAsync(_snapshotService, triggerSource: "ui_manual");
+            if (pending.Count > 0)
+            {
+                await _syncService.FlushQueueAsync(triggerSource: "ui_manual");
+            }
 
-            if (result.IsSuccess)
+            UnifiedReportPublishResult publish = await new UnifiedReportPipelineService(_syncService, _agentLinkService)
+                .PublishSnapshotAsync(_snapshotService, triggerSource: "ui_manual");
+            if (!publish.HasPartialFailure)
             {
                 ClearError();
-                SyncStatusText.Text = $"Sincronizzazione completata: {result.UploadedCount} report inviati, {result.PendingCount} in attesa.";
+                SyncStatusText.Text = $"Report unico pubblicato: {publish.Message}";
             }
             else
             {
-                SetError($"Sincronizzazione non completata ({result.PendingCount} in attesa): {result.ErrorMessage}");
+                SetError($"Report pubblicato con avvisi: {publish.Message}");
             }
             StatusChanged?.Invoke(this, EventArgs.Empty);
         }

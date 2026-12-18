@@ -175,19 +175,19 @@ public sealed class Task55WindowsToolsTests : IDisposable
         Assert.Equal(DependencyInstallState.InstalledOk, nodeOk.State);
         Assert.Equal("0.0.87", nodeOk.Version);
 
-        // 6. Python venv (openWakeWord): corrupted without site-packages, ok when present
+        // 6. Python venv generico: corrupted without site-packages, ok when present
         string venvPy = Path.Combine(_tempDir, "venv", "Scripts", "python.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(venvPy)!);
         File.WriteAllText(venvPy, "exe");
         File.WriteAllText(Path.Combine(_tempDir, "venv", "pyvenv.cfg"), "version = 3.12.2");
 
         var pyCorrupt = DependencyHealthEvaluator.EvaluatePythonVenvPackage(
-            "openWakeWord", venvPy, "openwakeword", new Version(3, 10));
+            "strumento Python", venvPy, "strumento", new Version(3, 10));
         Assert.Equal(DependencyInstallState.Corrupted, pyCorrupt.State);
 
         Directory.CreateDirectory(Path.Combine(_tempDir, "venv", "Lib", "site-packages", "openwakeword"));
         var pyOk = DependencyHealthEvaluator.EvaluatePythonVenvPackage(
-            "openWakeWord", venvPy, "openwakeword", new Version(3, 10));
+            "strumento Python", venvPy, "strumento", new Version(3, 10));
         Assert.Equal(DependencyInstallState.InstalledOk, pyOk.State);
     }
 

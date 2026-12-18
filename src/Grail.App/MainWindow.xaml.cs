@@ -68,7 +68,6 @@ using Grail.Tools.Snapshot;
 using Grail.Tools.System;
 using Grail.Tools.UiAutomation;
 using Grail.Tools.Vision;
-using Grail.Tools.Voice;
 
 namespace Grail.App;
 
@@ -87,7 +86,6 @@ public partial class MainWindow : FluentWindow
     private readonly McpClientService _mcpClientService;
     private readonly ChatService _chatService;
     private readonly VoiceSessionService _voiceService;
-    private readonly VoiceReadyCoordinator _voiceReadyCoordinator;
     private readonly CopilotEyesCoordinator _copilotEyesCoordinator;
     private readonly BrowserCopilotService _browserCopilotService;
     private readonly OsCopilotService _osCopilotService;
@@ -417,20 +415,21 @@ public partial class MainWindow : FluentWindow
             uiBackend,
             sensitivityChecker: () => _copilotEyesCoordinator.CheckCurrentSensitivity(),
             activeWindowTitleProvider: () => _copilotEyesCoordinator.CurrentSnapshot.RedactedWindowTitle,
-            frameUploader: async (payload, ct) =>
+            frameUploader: (payload, ct) =>
             {
+                // Solo Tailscale diretto: senza lease diretta il fotogramma
+                // non viene caricato da nessuna parte, mai via Render.
                 if (_tailscaleDirectServer is not null && _tailscaleDirectServer.IsRunning && _tailscaleDirectServer.IsScreenLeaseActive())
                 {
                     _tailscaleDirectServer.StoreDirectScreenFrame(payload);
-                    return new AgentLinkOperationResult(true, AgentLinkErrorKind.None, "Direct frame stored in RAM.");
+                    return Task.FromResult(true);
                 }
 
-                return await _agentLinkService.UploadPc2ScreenFrameAsync(payload, ct).ConfigureAwait(false);
+                return Task.FromResult(false);
             },
             credentialsProvider: () => (_agentLinkService.GetSettings().DeviceId, _agentLinkService.ResolveApiKey().ApiKey),
             killSwitch: killSwitch,
             auditStore: chatStore);
-        _agentLinkService.ScreenLeaseActiveChanged += (_, active) => _pc2ScreenService.SetViewerLeaseActive(active || (_tailscaleDirectServer?.IsScreenLeaseActive() ?? false));
         _pc2ScreenService.StatusChanged += (_, status) =>
             Dispatcher.BeginInvoke(() => FrontendView.UpdateScreenProjectionStatus(status));
 
@@ -461,10 +460,10 @@ public partial class MainWindow : FluentWindow
             killSwitch: killSwitch,
             onDirectModeChanged: direct =>
             {
-                _pc2ScreenService.SetFastDirectMode(direct);
                 if (!direct)
                 {
                     _tailscaleDirectServer.ClearDirectScreenFrame();
+                    _pc2ScreenService.SetViewerLeaseActive(false);
                 }
             },
             auditStore: chatStore);
@@ -482,16 +481,9 @@ public partial class MainWindow : FluentWindow
             onExit: () => Dispatcher.Invoke(ExitApplication),
             onToggleWidget: () => Dispatcher.Invoke(ToggleFloatingWidget),
             onRunObserverNow: () => _ = _observerService!.RunCheckOnceAsync("tray", forceIfDisabled: true),
-            onOpenObserverSettings: () => Dispatcher.Invoke(() =>
-            {
-                ShowMainWindow();
-                OpenGuidedSettingsStep("observer");
-            }),
-            onToggleVoice: () => Dispatcher.Invoke(() => _voiceReadyCoordinator?.ToggleVoiceChat()),
-            onToggleCopilotEyes: () => Dispatcher.Invoke(() =>
-                _copilotEyesCoordinator?.SetEnabled(!_copilotEyesCoordinator.Settings.Enabled)));
+            onToggleVoice: () => Dispatcher.Invoke(ToggleGeminiLive));
 
-        var trayNotifier = new TrayObserverNotifier(this, _trayIcon, () => _voiceReadyCoordinator);
+        var trayNotifier = new TrayObserverNotifier(this, _trayIcon);
         _perceptionService = new PerceptionService(
             new PerceptionStore(),
             new WindowsPerceptionProbe(_emailCalendarService.CalendarProvider),
@@ -565,39 +557,14 @@ public partial class MainWindow : FluentWindow
             new WindowsMicrophoneInput(),
             new WindowsPcmAudioOutput());
 
-        var voiceReadyStore = new VoiceReadyConfigStore();
-        VoiceReadySettings initialVoiceSettings = voiceReadyStore.Load();
-        var wakeEngine = new CompositeWakeWordEngine(
-            [
-                new OpenWakeWordProcessEngine(initialVoiceSettings.OpenWakeWordPythonPath, initialVoiceSettings.OpenWakeWordModelPath),
-                new WindowsSapiWakeWordEngine(initialVoiceSettings.WakeWordPhrase)
-            ],
-            initialVoiceSettings.PreferredEngine);
-        _voiceReadyCoordinator = new VoiceReadyCoordinator(
-            voiceReadyStore,
-            new WindowsMicrophoneInput(),
-            wakeEngine,
-            new WindowsSapiTranscriber(),
-            new CompositeTextToSpeech(new PiperTextToSpeech(), new WindowsSapiTextToSpeech()),
-            killSwitch,
-            commandExecutor: (transcript, ct) => Dispatcher.InvokeAsync(() => ChatView.SendVoiceCommandAsync(transcript, ct)).Task.Unwrap(),
-            sharedKillSwitch: _sharedKillSwitch,
-            auditSink: chatStore,
-            isWindowClosedOrHidden: () => Dispatcher.Invoke(() => !IsVisible || WindowState == WindowState.Minimized),
-            toastNotifier: (title, message, isError) => Dispatcher.BeginInvoke(() => _trayIcon.ShowBalloonNotification(title, message, isError)));
-
-        _voiceReadyCoordinator.StateChanged += (_, snapshot) =>
-            Dispatcher.BeginInvoke(() => ApplyVoiceReadySnapshot(snapshot));
-        _voiceReadyCoordinator.TranscriptReady += (_, transcript) =>
-            Dispatcher.BeginInvoke(() => ChatView.ShowVoiceTranscriptPreview(transcript));
-
         _voiceService.StateChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() =>
             {
-                bool liveActive = snapshot.State is VoiceSessionState.Connecting or VoiceSessionState.Listening;
-                _voiceReadyCoordinator.SetPausedForExternalLiveSession(liveActive);
                 ChatView.UpdateVoiceVisuals(snapshot);
-                _trayIcon.UpdateMicrophoneState(snapshot.IsMicrophoneActive || _voiceReadyCoordinator.CurrentSnapshot.IsMicrophoneHardwareActive);
+                _floatingWidget?.UpdateVoiceVisuals(snapshot);
+                TopStatusBar.SetVoiceState(snapshot);
+                GuidedSettingsView.UpdateVoiceSnapshot(snapshot);
+                _trayIcon.UpdateVoiceState(snapshot.IsMicrophoneActive, snapshot.State is VoiceSessionState.Connecting or VoiceSessionState.Listening, snapshot.StatusMessage);
             });
 
         _onlineEndpointsStore = new OnlineEndpointsConfigStore();
@@ -618,7 +585,7 @@ public partial class MainWindow : FluentWindow
 
         _hotkeyManager.ToggleWindowRequested += (_, _) => Dispatcher.Invoke(ToggleWindowVisibility);
         _hotkeyManager.KillSwitchRequested += (_, _) => Dispatcher.Invoke(ToggleKillSwitch);
-        _hotkeyManager.ToggleVoiceRequested += (_, _) => Dispatcher.Invoke(() => _voiceReadyCoordinator.ToggleVoiceChat());
+        _hotkeyManager.ToggleVoiceRequested += (_, _) => Dispatcher.Invoke(ToggleGeminiLive);
 
         // Collega gli eventi della Topbar e dei controlli di sezione
         TopStatusBar.KillSwitchToggleRequested += (_, _) => ToggleKillSwitch();
@@ -638,10 +605,6 @@ public partial class MainWindow : FluentWindow
             SelectSection("report");
             ReportView.StartCaptureReport();
         };
-        ChatView.VoiceToggleRequested += (_, _) => _voiceReadyCoordinator.ToggleVoiceChat();
-        ChatView.VoiceMuteRequested += (_, _) => _voiceReadyCoordinator.ToggleMute();
-        ChatView.VoiceChatModeToggleRequested += (_, _) => _voiceReadyCoordinator.SetVoiceChatMode(!_voiceReadyCoordinator.Settings.VoiceChatModeEnabled);
-        ChatView.AssistantReplyReceived += (_, reply) => _ = _voiceReadyCoordinator.HandleChatReplyAsync(reply);
 
         ReportView.Initialize(_snapshotService, _syncService, _agentLinkService);
         ReportView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
@@ -649,7 +612,7 @@ public partial class MainWindow : FluentWindow
         ReportView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
         ReportView.BackToGitHubRequested += (_, _) => SelectSection("github");
 
-        GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler);
+        GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler, _agentLinkService);
         GitHubSyncView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         GitHubSyncView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
         GitHubSyncView.OpenReportSectionRequested += (_, _) =>
@@ -695,7 +658,8 @@ public partial class MainWindow : FluentWindow
             _agentLinkService,
             CheckOnlineBackendHealthAsync,
             _pc2ScreenService,
-            _tailscaleService);
+            _tailscaleService,
+            _tailscaleRouteCoordinator);
         FrontendView.OnlineEndpointsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);
@@ -761,7 +725,6 @@ public partial class MainWindow : FluentWindow
             _mcpClientService,
             _perceptionService,
             _safeAutonomyService,
-            _voiceReadyCoordinator,
             _voiceService,
             _copilotEyesCoordinator,
             _browserCopilotService,
@@ -836,7 +799,7 @@ public partial class MainWindow : FluentWindow
             SelectSection("chat");
         };
         _floatingWidget.HideWidgetRequested += (_, _) => SetFloatingWidgetEnabled(false);
-        _floatingWidget.VoiceToggleRequested += (_, _) => _voiceReadyCoordinator.ToggleVoiceChat();
+        _floatingWidget.VoiceToggleRequested += (_, _) => ToggleGeminiLive();
         _floatingWidget.ConversationSelected += (_, convId) => ChatView.SelectConversation(convId);
         _floatingWidget.NewConversationRequested += (_, _) => ChatView.CreateNewConversation();
         _floatingWidget.OpenSectionRequested += (_, section) =>
@@ -854,16 +817,12 @@ public partial class MainWindow : FluentWindow
         {
             ChatView.AppendExternalTurn(turn);
             RefreshAllStatusesAndViews();
-            if (turn.AssistantMessage is not null && !string.IsNullOrWhiteSpace(turn.AssistantMessage.Content))
-            {
-                _ = _voiceReadyCoordinator.HandleChatReplyAsync(turn.AssistantMessage.Content);
-            }
         };
 
         UpdateKillSwitchVisuals();
         ApplyPresenceSettings();
         RefreshAllTopBarStatuses();
-        ApplyVoiceReadySnapshot(_voiceReadyCoordinator.InitializeIfEnabled());
+        ChatView.UpdateVoiceVisuals(new VoiceStateSnapshot(VoiceSessionState.Idle, false, "Microfono spento — Gemini Live non attivo."));
         ApplyCopilotEyesSnapshot(_copilotEyesCoordinator.InitializeIfEnabled());
         ApplyBrowserCopilotSnapshot(_browserCopilotService.GetStatusSnapshot());
         _ = CheckOnlineBackendHealthAsync();
@@ -982,7 +941,6 @@ public partial class MainWindow : FluentWindow
             _perceptionService,
             _backupScheduler,
             _copilotEyesCoordinator,
-            _voiceReadyCoordinator,
             _voiceService,
             _agentLinkService,
             _pc2ScreenService,
@@ -1057,64 +1015,41 @@ public partial class MainWindow : FluentWindow
             snapshotSaved = false;
         }
 
-        if (snapshotSaved && _syncService.GetSettings().Enabled)
+        if (snapshotSaved)
         {
             try
             {
-                SyncUploadOperationResult sync = await _syncService
-                    .EnqueueAndSyncSnapshotAsync(_snapshotService, snapshotId: snapshotId, triggerSource: prepTrigger, cancellationToken: cancellationToken)
+                UnifiedReportPublishResult publish = await new UnifiedReportPipelineService(_syncService, _agentLinkService)
+                    .PublishSnapshotAsync(_snapshotService, snapshotId, prepTrigger, sendMuseSummary: false, cancellationToken)
                     .ConfigureAwait(false);
-                reportSynced = sync.IsSuccess;
+                reportSynced = publish.GitHubSucceeded;
+                backendNotified = publish.BackendSucceeded;
             }
             catch
             {
-                reportSynced = false;
+                // Best-effort prima del sonno: l'esito parziale resta dichiarato nei log/audit.
             }
         }
 
         if (_agentLinkService.GetSettings().Enabled)
         {
-            if (snapshotSaved)
-            {
-                try
-                {
-                    BackendReportEncryptionResult backendEnc = await _syncService
-                        .TryEncryptSnapshotForBackendAsync(_snapshotService, snapshotId, cancellationToken)
-                        .ConfigureAwait(false);
-                    if (backendEnc.IsReady && backendEnc.Envelope is not null)
-                    {
-                        await _agentLinkService
-                            .SendEncryptedReportAsync(backendEnc.Envelope, triggerSource: prepTrigger, cancellationToken: cancellationToken)
-                            .ConfigureAwait(false);
-                    }
-                }
-                catch
-                {
-                    // Best-effort dashboard upload before sleep.
-                }
-            }
-
             try
             {
                 string stateLabel = action == PowerAction.Hibernate ? "hibernate" : "standby";
                 int? seq = null;
                 string? chainPrefix = null;
                 IReadOnlyList<SnapshotChainEntry> chain = await _snapshotService
-                    .GetChainEntriesAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                    .GetChainEntriesAsync(cancellationToken).ConfigureAwait(false);
                 if (chain.Count > 0)
                 {
                     seq = chain[^1].Sequence;
                     chainPrefix = chain[^1].ChainHash.Length > 16 ? chain[^1].ChainHash[..16] : chain[^1].ChainHash;
                 }
 
-                string summary =
-                    $"Transizione intenzionale in {stateLabel} (origine: {triggerSource}). " +
-                    $"Snapshot: {(snapshotSaved ? "salvato" : "non salvato")}, sync cifrata: {(reportSynced ? "inviata" : "non attiva o in coda")}.";
                 AgentLinkOperationResult notify = await _agentLinkService
                     .SendRedactedReportSummaryAsync(
                         title: action == PowerAction.Hibernate ? "PC in ibernazione" : "PC in standby",
-                        summary: summary,
+                        summary: $"Transizione intenzionale in {stateLabel} (origine: {triggerSource}). Report unico: GitHub {(reportSynced ? "inviato" : "non inviato/in coda")}, backend {(backendNotified ? "inviato" : "non inviato")}.",
                         kind: "power_state",
                         severity: "info",
                         reportSequence: seq,
@@ -1122,11 +1057,11 @@ public partial class MainWindow : FluentWindow
                         triggerSource: prepTrigger,
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
-                backendNotified = notify.IsSuccess;
+                backendNotified = backendNotified || notify.IsSuccess;
             }
             catch
             {
-                backendNotified = false;
+                // Best-effort.
             }
         }
 
@@ -1564,8 +1499,8 @@ public partial class MainWindow : FluentWindow
             McpConnectedServers: mcpStatuses.Count(s => s.IsConnected),
             McpAllowlistCount: mcpCfg.SafeAllowedCommands.Count,
             VoiceSupported: OperatingSystem.IsWindows(),
-            VoiceReady: OperatingSystem.IsWindows() && (hasGemini || _voiceReadyCoordinator.GetTranscriberStatus().IsAvailable),
-            VoiceStatusNote: _voiceReadyCoordinator.CurrentSnapshot.StatusMessage,
+            GeminiLiveReady: OperatingSystem.IsWindows() && hasGemini,
+            VoiceStatusNote: hasGemini ? "Gemini Live pronto: microfono verde acceso, rosso spento." : "Gemini Live richiede la chiave Gemini.",
             AuthorizedFoldersCount: folders.Count,
             MissingAuthorizedFoldersCount: folders.Count(f => !f.ExistsOnDisk),
             WritableFoldersCount: folders.Count(f => f.Level != FolderAccessLevel.ReadOnly),
@@ -2044,17 +1979,17 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private void ApplyVoiceReadySnapshot(VoiceReadySnapshot snapshot)
+    private async void ToggleGeminiLive()
     {
-        TopStatusBar.SetVoiceReadyState(snapshot);
-        ChatView.UpdateVoiceReadyVisuals(snapshot);
-        _floatingWidget?.UpdateVoiceReadyVisuals(snapshot);
-        GuidedSettingsView.UpdateVoiceReadySnapshot(snapshot);
-        bool isVoiceActive = snapshot.State is VoiceReadyState.CommandListening or VoiceReadyState.Processing or VoiceReadyState.Speaking;
-        _trayIcon.UpdateVoiceReadyState(
-            snapshot.IsMicrophoneHardwareActive || _voiceService.IsMicrophoneActive,
-            isVoiceActive,
-            snapshot.BadgeText);
+        if (_voiceService.State is VoiceSessionState.Connecting or VoiceSessionState.Listening)
+        {
+            await _voiceService.StopSessionAsync("UserStopped");
+        }
+        else
+        {
+            VoiceSessionStartResult result = await _voiceService.StartSessionAsync();
+            ChatView.SetChatStatus(result.Message);
+        }
     }
 
     private void ApplyCopilotEyesSnapshot(CopilotEyesSnapshot snapshot)
@@ -2199,19 +2134,9 @@ public partial class MainWindow : FluentWindow
 
     private sealed class TrayObserverNotifier(
         Window owner,
-        TrayIconController trayIcon,
-        Func<VoiceReadyCoordinator?> coordinatorProvider) : IObserverNotifier
+        TrayIconController trayIcon) : IObserverNotifier
     {
-        public void ShowNotification(string title, string message, bool isError)
-        {
-            VoiceReadyCoordinator? coordinator = coordinatorProvider();
-            if (coordinator is not null)
-            {
-                _ = coordinator.RouteNotificationAsync(title, message, isBackgroundActivity: true, isError: isError);
-                return;
-            }
-
+        public void ShowNotification(string title, string message, bool isError) =>
             owner.Dispatcher.Invoke(() => trayIcon.ShowBalloonNotification(title, message, isError));
-        }
     }
 }

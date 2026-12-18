@@ -197,8 +197,7 @@ public sealed record RemoteLongPollResponseDto(
     [property: JsonPropertyName("commands")] IReadOnlyList<RemoteCommandEnvelopeDto> Commands,
     [property: JsonPropertyName("replies")] IReadOnlyList<AgentLinkReplyDto> Replies,
     [property: JsonPropertyName("server_utc")] DateTimeOffset ServerUtc,
-    [property: JsonPropertyName("has_more")] bool HasMore,
-    [property: JsonPropertyName("screen_lease_active")] bool ScreenLeaseActive = false);
+    [property: JsonPropertyName("has_more")] bool HasMore);
 
 public sealed record RemoteChannelStatusDto(
     [property: JsonPropertyName("device_id")] string DeviceId,
@@ -208,45 +207,6 @@ public sealed record RemoteChannelStatusDto(
     [property: JsonPropertyName("last_command_utc")] DateTimeOffset? LastCommandUtc,
     [property: JsonPropertyName("pending_commands")] int PendingCommands,
     [property: JsonPropertyName("recent_commands")] IReadOnlyList<RemoteCommandRecordDto> RecentCommands);
-
-public sealed record Pc2ScreenLeaseRequest(
-    [property: JsonPropertyName("device_id")] string? DeviceId,
-    [property: JsonPropertyName("active")] bool Active,
-    [property: JsonPropertyName("lease_seconds")] int? LeaseSeconds);
-
-public sealed record Pc2ScreenStatusDto(
-    [property: JsonPropertyName("device_id")] string DeviceId,
-    [property: JsonPropertyName("lease_active")] bool LeaseActive,
-    [property: JsonPropertyName("frame_available")] bool FrameAvailable,
-    [property: JsonPropertyName("privacy_paused")] bool PrivacyPaused,
-    [property: JsonPropertyName("privacy_reason")] string? PrivacyReason,
-    [property: JsonPropertyName("last_frame_seq")] long? LastFrameSeq,
-    [property: JsonPropertyName("last_frame_utc")] DateTimeOffset? LastFrameUtc);
-
-public sealed record Pc2ScreenFrameDto(
-    [property: JsonPropertyName("device_id")] string DeviceId,
-    [property: JsonPropertyName("frame_seq")] long FrameSeq,
-    [property: JsonPropertyName("captured_utc")] DateTimeOffset CapturedUtc,
-    [property: JsonPropertyName("privacy_paused")] bool PrivacyPaused,
-    [property: JsonPropertyName("privacy_reason")] string? PrivacyReason,
-    [property: JsonPropertyName("active_window_title")] string? ActiveWindowTitle,
-    [property: JsonPropertyName("content_type")] string ContentType,
-    [property: JsonPropertyName("width")] int Width,
-    [property: JsonPropertyName("height")] int Height,
-    [property: JsonPropertyName("frame_sha256_prefix")] string? FrameSha256Prefix,
-    [property: JsonPropertyName("algorithm")] string Algorithm,
-    [property: JsonPropertyName("nonce_base64")] string? NonceBase64,
-    [property: JsonPropertyName("ciphertext_base64")] string? CiphertextBase64,
-    [property: JsonPropertyName("tag_base64")] string? TagBase64);
-
-public sealed record Pc2ScreenFrameResponseDto(
-    [property: JsonPropertyName("device_id")] string DeviceId,
-    [property: JsonPropertyName("lease_active")] bool LeaseActive,
-    [property: JsonPropertyName("frame_available")] bool FrameAvailable,
-    [property: JsonPropertyName("privacy_paused")] bool PrivacyPaused,
-    [property: JsonPropertyName("privacy_reason")] string? PrivacyReason,
-    [property: JsonPropertyName("kill_switch_engaged")] bool KillSwitchEngaged,
-    [property: JsonPropertyName("frame")] Pc2ScreenFrameDto? Frame);
 
 public sealed record Pc2TelemetryDto(
     [property: JsonPropertyName("device_id")] string DeviceId,
@@ -298,7 +258,6 @@ public sealed record Pc2KillSwitchRequest(
 public sealed record Pc2KillSwitchResponseDto(
     [property: JsonPropertyName("device_id")] string DeviceId,
     [property: JsonPropertyName("kill_switch_requested")] bool KillSwitchRequested,
-    [property: JsonPropertyName("screen_cleared")] bool ScreenCleared,
     [property: JsonPropertyName("command")] RemoteCommandRecordDto? Command,
     [property: JsonPropertyName("message")] string Message);
 
@@ -308,7 +267,6 @@ public sealed record Pc2OverviewDto(
     [property: JsonPropertyName("device_status")] DevicePowerStatusDto? DeviceStatus,
     [property: JsonPropertyName("remote_status")] RemoteChannelStatusDto RemoteStatus,
     [property: JsonPropertyName("telemetry")] Pc2TelemetryDto? Telemetry,
-    [property: JsonPropertyName("screen_status")] Pc2ScreenStatusDto ScreenStatus,
     [property: JsonPropertyName("latest_report")] EncryptedReportMetadataDto? LatestReport);
 
 /// <summary>

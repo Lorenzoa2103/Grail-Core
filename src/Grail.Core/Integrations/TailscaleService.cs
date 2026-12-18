@@ -23,7 +23,9 @@ public sealed record TailscaleStatusSnapshot(
     string? DeviceDnsName,
     string Summary,
     DateTimeOffset CheckedUtc,
-    string? TailscaleIpv4 = null);
+    string? TailscaleIpv4 = null,
+    string? MagicDnsSuffix = null,
+    bool? HttpsCertificatesEnabled = null);
 
 public sealed record TailscaleServeResult(
     bool IsSuccess,
@@ -264,7 +266,7 @@ public sealed class TailscaleService
                 CheckedUtc: nowUtc));
         }
 
-        if (TryParseStatusJson(output.StdOut, out string backendState, out bool selfOnline, out string? dnsName, out string? tailscaleIpv4))
+        if (TryParseStatusJson(output.StdOut, out string backendState, out bool selfOnline, out string? dnsName, out string? tailscaleIpv4, out string? magicDnsSuffix, out bool? httpsCertificatesEnabled))
         {
             bool connected = string.Equals(backendState, "Running", StringComparison.OrdinalIgnoreCase) && selfOnline;
             TailscaleConnectionState state = backendState.ToLowerInvariant() switch
@@ -297,7 +299,9 @@ public sealed class TailscaleService
                 DeviceDnsName: dnsName,
                 Summary: summary,
                 CheckedUtc: nowUtc,
-                TailscaleIpv4: tailscaleIpv4));
+                TailscaleIpv4: tailscaleIpv4,
+                MagicDnsSuffix: magicDnsSuffix,
+                HttpsCertificatesEnabled: httpsCertificatesEnabled));
         }
 
         string combined = $"{output.StdOut} {output.StdErr}".ToLowerInvariant();
@@ -594,19 +598,31 @@ public sealed class TailscaleService
         out string backendState,
         out bool selfOnline,
         out string? dnsName) =>
-        TryParseStatusJson(json, out backendState, out selfOnline, out dnsName, out _);
+        TryParseStatusJson(json, out backendState, out selfOnline, out dnsName, out _, out _, out _);
 
     public static bool TryParseStatusJson(
         string? json,
         out string backendState,
         out bool selfOnline,
         out string? dnsName,
-        out string? tailscaleIpv4)
+        out string? tailscaleIpv4) =>
+        TryParseStatusJson(json, out backendState, out selfOnline, out dnsName, out tailscaleIpv4, out _, out _);
+
+    public static bool TryParseStatusJson(
+        string? json,
+        out string backendState,
+        out bool selfOnline,
+        out string? dnsName,
+        out string? tailscaleIpv4,
+        out string? magicDnsSuffix,
+        out bool? httpsCertificatesEnabled)
     {
         backendState = "Unknown";
         selfOnline = false;
         dnsName = null;
         tailscaleIpv4 = null;
+        magicDnsSuffix = null;
+        httpsCertificatesEnabled = null;
 
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -625,6 +641,19 @@ public sealed class TailscaleService
                 stateEl.ValueKind == JsonValueKind.String)
             {
                 backendState = stateEl.GetString()?.Trim() ?? "Unknown";
+            }
+
+            if (doc.RootElement.TryGetProperty("MagicDNSSuffix", out JsonElement magicEl) &&
+                magicEl.ValueKind == JsonValueKind.String)
+            {
+                string? rawMagic = magicEl.GetString()?.Trim().TrimEnd('.');
+                if (!string.IsNullOrWhiteSpace(rawMagic)) magicDnsSuffix = rawMagic;
+            }
+
+            if (doc.RootElement.TryGetProperty("CertDomains", out JsonElement certEl) &&
+                certEl.ValueKind == JsonValueKind.Array)
+            {
+                httpsCertificatesEnabled = certEl.GetArrayLength() > 0;
             }
 
             if (doc.RootElement.TryGetProperty("Self", out JsonElement selfEl) &&

@@ -202,3 +202,14 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 - Decisione maintainer: configurazione Tailscale spiegata meglio e raccolta in basso nella scheda Dashboard dell'app, tutto insieme: guida passo passo inclusa attivazione MagicDNS e certificati HTTPS nell'admin Tailscale, verifica locale e arrivo a dashboard con un solo pulsante ma errori separati e chiari per controllo, form con indirizzo Tailscale diretto completo di https:// e pulsante Copia da incollare nella dashboard web.
 - Motivo: Tailscale crea la rete privata, ma la dashboard HTTPS richiede il ponte HTTPS `tailscale serve` e i certificati HTTPS abilitati; senza guida completa l'utente resta bloccato su fallback o errori generici. Nel Task 61 niente proiezione di riserva: se il diretto non è pronto, Grail dichiara quale passo manca.
 - Solo piano in Task 61, nessuna implementazione prima del via del maintainer.
+
+
+## Implementazione Task 60/61 (2026-12-18, branch fix-refactoring)
+- Mappa doppioni prima dei tagli: `docs/REFACTORING_MAP.md`.
+- Voce: solo Gemini Live, microfono verde acceso/rosso spento, nessun fallback; rimossi wake word, Piper, SAPI, trascrizione locale e dipendenze collegate.
+- Proiezione: solo Tailscale diretto in dashboard e RustDesk da telefono; rimossi fotogrammi via Render, toggle strada e fallback schermo. Render resta per dati/comandi/report. La crittografia dei fotogrammi diretti resta.
+- Occhi e osservatore: sempre attivi e impliciti con Grail aperto, niente toggle/profili/custom; per fermarli si chiude Grail, Stop emergenza resta.
+- Report: pipeline unica dallo stesso snapshot verso GitHub, backend/dashboard e riepilogo Muse, esiti parziali dichiarati.
+- Tailscale: unico blocco in fondo alla scheda Dashboard con guida MagicDNS/certificati HTTPS, verifica unica con errori separati e form copia indirizzo.
+- Comandi: chat, voce Gemini Live, widget, dashboard, AgentLink, Tailscale diretto e automazioni usano stesso catalogo strumenti tipizzati e stessa policy/conferme.
+- Riferimento generico Muse in prodotto/repo; riuso strumenti esterni maturi gratuiti, niente surrogati silenziosi.

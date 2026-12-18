@@ -7,15 +7,12 @@ namespace Grail.Core.Integrations;
 public enum ActiveRemoteRoute
 {
     None,
-    TailscaleDirect,
-    RenderCloudFallback
+    TailscaleDirect
 }
 
 public sealed record TailscaleDirectSettings(
     [property: JsonPropertyName("enabled")] bool Enabled = false,
-    [property: JsonPropertyName("port")] int Port = 18470,
-    [property: JsonPropertyName("prefer_direct_when_available")] bool PreferDirectWhenAvailable = true,
-    [property: JsonPropertyName("allow_loopback_for_serve")] bool AllowLoopbackForServe = true)
+    [property: JsonPropertyName("port")] int Port = 18470)
 {
     public const int DefaultPort = 18470;
     public const int MinPort = 1024;
@@ -54,20 +51,24 @@ public sealed record RemoteRouteStatusSnapshot(
     bool TailscaleDirectEnabled,
     bool TailscaleConnected,
     bool DirectServerRunning,
-    bool RenderPollingPausedByDirect,
     string? DirectDnsUrl,
     string? DirectHttpUrlForLocal,
     string? TailscaleDnsName,
     string Summary,
-    DateTimeOffset UpdatedUtc)
+    DateTimeOffset UpdatedUtc,
+    string? ServeMessage = null,
+    int ServeHttpsPort = 0)
 {
-    public string RouteCode => ActiveRoute switch
-    {
-        ActiveRemoteRoute.TailscaleDirect => "tailscale_direct",
-        ActiveRemoteRoute.RenderCloudFallback => "render_cloud",
-        _ => "none"
-    };
+    public string RouteCode => ActiveRoute == ActiveRemoteRoute.TailscaleDirect ? "tailscale_direct" : "none";
 }
+
+public sealed record TailscaleVerificationRow(string Label, bool IsOk, bool IsUnknown, string Detail, string Remedy);
+
+public sealed record TailscaleVerificationResult(
+    bool IsReady,
+    string Summary,
+    string? DirectAddress,
+    IReadOnlyList<TailscaleVerificationRow> Rows);
 
 public sealed class TailscaleDirectConfigStore
 {
@@ -123,9 +124,5 @@ public sealed class TailscaleDirectConfigStore
 
     public static TailscaleDirectSettings Normalize(TailscaleDirectSettings raw) => new(
         Enabled: raw.Enabled,
-        Port: Math.Clamp(raw.Port, TailscaleDirectSettings.MinPort, TailscaleDirectSettings.MaxPort),
-        PreferDirectWhenAvailable: raw.PreferDirectWhenAvailable,
-        // Con il servizio diretto attivo, HTTPS via tailscale serve è parte del
-        // percorso dashboard: loopback sempre consentito (migrazione config vecchie).
-        AllowLoopbackForServe: raw.AllowLoopbackForServe || raw.Enabled);
+        Port: Math.Clamp(raw.Port, TailscaleDirectSettings.MinPort, TailscaleDirectSettings.MaxPort));
 }

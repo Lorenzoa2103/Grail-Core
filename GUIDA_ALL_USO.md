@@ -705,43 +705,20 @@ In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza 
 - Premi **Controlla ora** per verificare 7 aree: **Chiavi AI** (solo se presenti, senza mai mostrarle), **Backend online**, **Dashboard web**, **Collegamenti MCP**, **Voce**, **Permessi e cartelle** e **Spazio su disco**.
 - Per ogni area che richiede attenzione compare un pulsante **Ripara** con i passi guidati uno per uno e il salto diretto alla scheda giusta. Grail non esegue mai riparazioni silenziose rischiose.
 
-## 14. Voce sempre pronta ("Hey Grail") (Task 38)
+## 14. Voce solo Gemini Live
 
-Puoi parlare con Grail senza aprire prima la finestra e senza inviare audio su internet finché non lo chiami. Tutto si configura in **Impostazioni → 14. Voce sempre pronta** (oppure dalla voce **13. Voce sempre pronta** nel menu rapido dell'ingranaggio).
+La voce di Grail è solo **Gemini Live**: entrata e uscita audio native in streaming, pensata per cuffie. Unica icona microfono: **verde acceso** (sessione attiva o in avvio), **rosso spento** (microfono chiuso, nessun audio esce dal PC). Niente wake word, niente trascrizione locale, niente voce sintetica locale e **nessun fallback**: senza chiave Gemini, quota o rete la voce non parte e Grail dichiara il motivo; la chat testuale resta.
 
-### Parola d'attivazione "Hey Grail" (locale e spenta di default)
-- **Opt-in spento di default**: Grail non accende mai il microfono finché non attivi tu l'interruttore **Ascolta sempre "Hey Grail" in locale** o premi il microfono.
-- **Motori gratuiti sul PC**: in modalità **Automatico** Grail usa **openWakeWord** (Apache-2.0, se installato in Python con `pip install openwakeword`) e, se non presente, passa automaticamente a **Windows SAPI** offline integrato in Windows.
-- **Badge sempre visibile**: quando il microfono è attivo (anche solo in attesa di *"Hey Grail"*), vedi sempre il badge nella barra in alto dell'app, nella tray di Windows e un piccolo pallino sull'orbe volante.
-- **Sensibilità e silenzio**: puoi regolare la **sensibilità** (10%–95%) e il **timeout di silenzio** (2–20 secondi, default 6s). Se dopo *"Hey Grail"* non dici nulla, Grail chiude l'ascolto in modo pulito.
-- **Stop immediato**: lo **Stop di emergenza** (`Ctrl+Alt+K`) taglia subito microfono e audio in uscita.
-
-### Microfono in Grail Chat e mini-chat widget
-- Trovi il pulsante **microfono** sia nella barra di invio di **Grail Chat** (accanto a *Invia*) sia nella **mini-chat** dell'orbe volante.
-- **Scorciatoia globale**: premi **`Ctrl+Alt+V`** da qualsiasi programma per avviare o fermare la voicechat.
-- Stati chiari: **Microfono spento**, **MICROFONO ATTIVO · Hey Grail** (in attesa locale), **IN ASCOLTO** (sta registrando il comando), **ELABORAZIONE** (trascrizione e risposta), **STA PARLANDO**, **MUTO** (pulsante dedicato quando attivo).
-- Quando parli, Grail mostra la **trascrizione** del comando sopra la casella di testo e lo esegue nello stesso loop agente della chat, con le **stesse regole e conferme**.
-
-### Modalità voicechat e notifiche senza doppioni
-- **Voicechat attiva (`Voce + testo`)**: Grail risponde sia a voce (sintesi vocale offline Windows, es. *Microsoft Elsa Desktop*) sia per iscritto.
-- **Voicechat disattiva (`Solo testo`)**: Grail risponde solo per iscritto.
-- **Notifiche**: le notifiche vocali partono **solo** per attività in background o quando la finestra di Grail è chiusa/ridotta a icona, e **non vengono mai duplicate** con il popup Windows per lo stesso evento (o voce, o notifica).
-- Per chi vuole l'audio diretto con **Gemini Live** (Task 8), il pulsante dedicato resta disponibile nella scheda **14. Voce sempre pronta** (con pausa automatica del wake word locale durante la sessione).
-
-### Privacy: cosa resta sul tuo PC
-- Il rilevamento di *"Hey Grail"* e la trascrizione del comando avvengono **solo sul tuo PC**: nessun audio viene inviato fuori prima della wake word.
-- **Nessuna registrazione audio viene salvata** su disco (il buffer in memoria viene azzerato subito dopo l'uso).
-- Il registro salva **solo metadati** (data/ora, motore, stato, durata, punteggio): mai audio, mai parole dette, mai segreti.
+Durante la sessione l'audio va a Google e consuma quota/credito a minuti audio. Puoi interrompere Grail parlando sopra (barge-in) e chiedere azioni come "sospendi": passano dagli stessi strumenti tipizzati e dalle stesse conferme della chat. Lo Stop emergenza (`Ctrl+Alt+K`) taglia subito microfono e audio.
 
 ---
 
 ## 15. Occhi co-pilota (contesto schermo con pausa privacy)
 
-Gli **Occhi co-pilota** permettono a Grail di capire quale programma e quale finestra stai guardando per aiutarti subito, senza spiare né salvare schermate sul computer.
+Gli **Occhi co-pilota** sono **sempre attivi finché Grail è aperto**: capiscono quale programma e quale finestra stai guardando, senza salvare schermate sul computer. Per fermarli chiudi Grail; lo Stop emergenza li blocca subito.
 
 ### Come si attiva
-- **Spento di default**: per privacy, alla prima apertura gli Occhi co-pilota sono spenti.
-- Puoi attivarli quando vuoi in **Impostazioni → 15. Occhi co-pilota**, cliccando sull'interruttore **Attiva monitoraggio continuo dello schermo**, oppure dal menu dell'icona Grail vicino all'orologio (**Occhi co-pilota: attiva / spegni**).
+- **Nessun interruttore**: aprendo Grail gli occhi sono attivi e impliciti; la scheda Occhi mostra solo lo stato e la privacy.
 - Quando è attivo, in alto compare sempre il badge **Sta guardando lo schermo** (e un piccolo indicatore sull'orbe volante).
 
 ### Pausa privacy automatica (oscuramento su campi sensibili)
@@ -937,7 +914,7 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 - **Muse e Dashboard**: Muse nella tua stessa tailnet può inviare comandi diretti a `http://<nome-pc>.tailXXXX.ts.net:18470/agentlink/commands` usando l'header **`X-Api-Key`** (la chiave nell'URL viene **sempre rifiutata** con errore `400`). In Dashboard Web puoi inserire opzionalmente l'**URL diretto Tailscale** nel pannello di connessione: se raggiungibile lo usa in automatico, altrimenti passa trasparente a Render.
   - *Dashboard HTTPS*: Grail attiva da solo `tailscale serve` in HTTPS sul nome MagicDNS (443, o 8443/10000 se occupate da altri programmi, senza toccarle). In dashboard incolla il nome MagicDNS anche senza `https://` e senza porta; se il PC segnala una porta alternativa, la dashboard la adotta da sola. Serve solo che in Tailscale siano attivi MagicDNS e certificati HTTPS.
 - **Stessa sicurezza su entrambe le strade**: ogni comando via Tailscale passa esattamente dallo stesso `RemoteCommandExecutor`, `PolicyEngine`, livelli di conferma, anti-replay, Kill Switch e audit log di Render.
-- **Nota onesta sulla proiezione schermo**: senza Tailscale la proiezione schermo in dashboard via cloud è **limitata e lenta** (~1 fotogramma ogni 2-3 secondi). Per controllare bene il PC da telefono usa **RustDesk** o attiva **Tailscale**.
+- **Proiezione schermo**: solo **Tailscale diretto** in dashboard, oppure **RustDesk** da telefono per il controllo vero. Senza Tailscale la proiezione non parte e non c'è una strada di riserva: configura il blocco Tailscale in fondo alla scheda Dashboard di Grail (guida MagicDNS/certificati HTTPS, verifica con errori separati, copia indirizzo).
 
 
 ---
@@ -945,7 +922,7 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 ## 23. Potatura, semplificazione, dipendenze automatiche e correzioni (Task 49)
 
 - **Occhi co-pilota più affidabili**: quando gli **Occhi co-pilota** sono attivi, il contesto della finestra viene iniettato **anche** in modalità emergenza quota (es. fallback su Gemini 3.5 Flash-Lite). Prima di chiamare il modello Grail riconosce domande naturali come *"vedi il mio schermo?"*, *"cosa vedi?"*, *"hai gli occhi attivi?"* o *"che app ho aperto?"*: se il contesto è assente o è in primo piano solo Grail, risponde in modo onesto senza mai negare la funzione o attribuirlo alla privacy. Anche in caso di risposta errata del modello, una guardia deterministica la sostituisce con i dati reali letti in memoria.
-- **Centro dipendenze automatiche (`Impostazioni → Dipendenze e avvio`)**: raccoglie in un unico posto stato e installazione assistita/automatica di tutti gli strumenti esterni gratuiti e ufficiali: **openWakeWord** (ambiente Python isolato `.venv`), **Playwright MCP + estensione browser**, **Ollama** (pulsante **Scarica e aggiungi** che sceglie il modello consigliato per la RAM e lo configura senza API key), **n8n locale** (preinstallabile con `scripts/prepare-runtime.ps1`), **RustDesk** e **Tailscale**. All'utente restano solo chiavi API e scelte personali.
+- **Centro dipendenze automatiche (`Impostazioni → Dipendenze e avvio`)**: raccoglie in un unico posto stato e installazione assistita/automatica di tutti gli strumenti esterni gratuiti e ufficiali: **Playwright MCP + estensione browser**, **Ollama** (pulsante **Scarica e aggiungi** che sceglie il modello consigliato per la RAM e lo configura senza API key), **n8n locale** (preinstallabile con `scripts/prepare-runtime.ps1`), **RustDesk** e **Tailscale**. All'utente restano solo chiavi API e scelte personali.
 - **Segnalazione crash anonima Sentry (opt-in)**: spenta di default (`0 RAM`, `0 rete`). Usa l'SDK ufficiale **Sentry** (`getsentry/sentry-dotnet`, MIT) con `SendDefaultPii = false`, nessun nome PC/IP/utente/file e redazione automatica dei segreti. Si attiva in `Impostazioni → Dipendenze e avvio` o nel primo avvio guidato (con DSN HTTPS opzionale o variabile `GRAIL_SENTRY_DSN`).
 - **Interfaccia semplificata e toggle immediati**:
   - La sidebar mette in primo piano **Grail Chat**, **Dashboard Web** e **Impostazioni Windows**, raggruppando **Report GitHub**, **agente di coding (Codice)** e **Muse / AgentLink** in **Strumenti avanzati** (espandibile con un clic; si apre automaticamente se richiamato).
@@ -955,7 +932,7 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 - **Primo avvio guidato**: al primo avvio (quando non è ancora configurato alcun provider AI e non si parte con `--background`) si apre una guida in 4 passi — tutti saltabili — per inserire una chiave Gemini/Groq o scaricare Ollama locale, leggere i limiti trasparenti dei piani gratuiti e scegliere Sentry. Riapribile in qualsiasi momento da `Impostazioni → Dipendenze e avvio`.
 - **Coda assenza implicita da chat e voce**: puoi scrivere o dire direttamente *"Hey Grail, tra un'ora controlla lo stato del PC"*, *"tra mezz'ora fai un report"*, *"quando non ci sono..."* senza aprire sezioni dedicate. Invii, pagamenti ed eliminazioni restano sempre bloccati automaticamente.
 - **Contatore token stimato per provider**: in `Impostazioni → 1. Modelli AI` vedi il conteggio stimato locale (input/output, oggi e totale) suddiviso per provider (`Gemini`, `Groq`, `OpenRouter`, `Ollama (locale)`), insieme a una nota trasparente sui limiti dei piani gratuiti.
-- **Zero RAM quando inutilizzati e chiusura pulita**: cambiando l'operaio delegato da n8n a Zapier, n8n viene fermato subito; spegnendo la wake word, il worker Python di openWakeWord viene chiuso; il timer di controllo online si attiva solo se AgentLink o la Dashboard Web sono configurati. All'uscita di Grail tutti i servizi vengono chiusi in parallelo con timeout limitato fuori dal thread UI per evitare blocchi o processi orfani.
+- **Zero RAM quando inutilizzati e chiusura pulita**: cambiando l'operaio delegato da n8n a Zapier, n8n viene fermato subito; il timer di controllo online si attiva solo se AgentLink o la Dashboard Web sono configurati. All'uscita di Grail tutti i servizi vengono chiusi in parallelo con timeout limitato fuori dal thread UI per evitare blocchi o processi orfani.
 
 
 ---
@@ -1078,13 +1055,13 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Scheda `RustDesk` dedicata in `Strumenti`**:
   - Nella barra laterale sotto **Strumenti** trovi ora **RustDesk**, con interruttore **Controllo desktop RustDesk**, ID dispositivo, copia rapida, installazione/apertura, link alle istruzioni mobile iOS/Android e pulsante **Apri impostazioni Controllo remoto** che apre direttamente la sezione avanzata dedicata (server personale, password cifrata DPAPI e Tailscale).
 - **Stato reale sui pulsanti `Installa`**:
-  - In *Dipendenze e avvio*, *Controllo remoto* e scheda *RustDesk*, quando uno strumento (`openWakeWord`, `Playwright MCP`, `Ollama`, `n8n`, `RustDesk`, `Tailscale`) è già installato e sano, il pulsante **Installa** diventa grigio non cliccabile con **spunta verde** (*Installato*); se invece risulta **corrotto** o **versione troppo vecchia**, diventa grigio non cliccabile con **X rossa** e mostra il motivo nel testo/tooltip.
+  - In *Dipendenze e avvio*, *Controllo remoto* e scheda *RustDesk*, quando uno strumento (`Playwright MCP`, `Ollama`, `n8n`, `RustDesk`, `Tailscale`) è già installato e sano, il pulsante **Installa** diventa grigio non cliccabile con **spunta verde** (*Installato*); se invece risulta **corrotto** o **versione troppo vecchia**, diventa grigio non cliccabile con **X rossa** e mostra il motivo nel testo/tooltip.
 - **Cartelle autorizzate — opzione `Tutte`**:
   - In *Impostazioni → Cartelle autorizzate* puoi attivare l'interruttore **Tutte (accesso ai dischi locali fissi)** (`AllowAllFolders`): Grail consente l'esplorazione su tutti i dischi locali fissi (`C:\`, `D:\`, ecc.) mantenendo comunque bloccate le cartelle di sistema/sensibili (`Windows`, `.ssh`, `.env`, token, credential store), i percorsi `..`, le condivisioni di rete UNC e i symlink fuori radice.
 - **Osservatore PC — profili e modalità `Personalizzato (custom)`**:
   - In *Impostazioni → Osservatore PC* puoi scegliere tra i profili pronti **Bilanciato**, **Silenzioso**, **Attento** oppure **Personalizzato (custom)** (che permette di regolare liberamente avvio automatico con Windows, intervallo, ore di attesa `CooldownHours` e soglie disco/RAM).
 - **Riferimenti generici `Muse`**: uniformati i testi nell'app e nella guida verso il nome generico **Muse**.
-- **Riuso componenti open source**: controlli WPF-UI (`lepoco/wpfui`, MIT), controllo desktop `rustdesk/rustdesk` (AGPL-3.0), rete privata `tailscale/tailscale` (BSD-3-Clause), AI locale `ollama/ollama` (MIT), automazioni `n8n-io/n8n`, browser `microsoft/playwright-mcp` e wake word `dscripka/openWakeWord` (Apache-2.0).
+- **Riuso componenti open source**: controlli WPF-UI (`lepoco/wpfui`, MIT), controllo desktop `rustdesk/rustdesk` (AGPL-3.0), rete privata `tailscale/tailscale` (BSD-3-Clause), AI locale `ollama/ollama` (MIT), automazioni `n8n-io/n8n`, browser `microsoft/playwright-mcp`.
 
 ---
 
@@ -1101,7 +1078,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 
 - **Sentry DSN**: in Dipendenze trovi spiegato cos'è, il pulsante per aprire Sentry gratuito e i passi per creare il progetto .NET e incollare il DSN. È opzionale e gratuito.
 - **Occhi dal widget**: apri la mini-chat sopra Chrome o un'altra app e chiedi «cosa sto guardando?»: Grail guarda l'app sotto il widget, senza dover cliccare via in fretta. Pausa privacy automatica sui campi sensibili.
-- **Voce Piper**: per la voce moderna scarica Piper e una voce italiana `.onnx` in `%LOCALAPPDATA%\Grail\piper` (oppure `runtime\piper` accanto all'exe). Senza Piper, Grail usa la voce Windows integrata.
+- **Voce**: solo Gemini Live, nessun download voce locale.
 - **Browser co-pilota**: «compila questa pagina» compila subito i campi sicuri con Playwright, senza autorizzazione bloccante e senza limite di secondi. Non invia mai il modulo: invia, paga, elimina e download chiedono ancora conferma. Password, carte, codici e CAPTCHA restano bloccati.
 
 
@@ -1122,7 +1099,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   gratuiti, scelte personali), riapribile da Impostazioni → Dipendenze e
   avvio, non si riapre da solo con chiave già configurata.
 - **Dipendenze**: pulsanti **Installa** già presenti e verificati per
-  openWakeWord, Playwright MCP, Ollama (Scarica e aggiungi), n8n, RustDesk,
+  Playwright MCP, Ollama (Scarica e aggiungi), n8n, RustDesk,
   Tailscale e Sentry opzionale, con spunta verde se installato e X rossa con
   motivo se corrotto o vecchio. Strumenti spenti a 0 RAM.
 - **Prova PC pulito**: checklist in Impostazioni → **Accedi agli strumenti
@@ -1132,15 +1109,9 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   fuori da Windows sono state fatte solo verifiche statiche.
 
 
-## Dashboard: Tailscale, cifrato via Render e Fotocamera (fix-2)
 
-- **Indirizzo Tailscale senza https**: nella barra di connessione incolla l'indirizzo copiato dall'app Tailscale anche senza `https://` (es. `mio-pc.tailXXXX.ts.net`): Grail lo completa da solo.
-- **Interruttore strada**: nella scheda **Schermo del PC** scegli **Tailscale diretto** oppure **Cifrato via Render**. Lo stato dice sempre quale strada è attiva; se scegli Tailscale ma non risponde, la dashboard dichiara il fallback a cifrato via Render invece di farlo in silenzio.
-- **Apri Fotocamera**: comando rapido in dashboard. Grail chiede conferma in dashboard perché usa la webcam, poi apre l'app Fotocamera di Windows sul PC con il suo protocollo ufficiale. Nessuna foto viene scattata o inviata da Grail. La lista delle app consentite vive nell'exe Grail sul PC: dopo un aggiornamento dashboard con nuovi comandi, ricostruisci e riavvia anche l'exe, altrimenti può rispondere `BlockedNotInAllowlist`. Non è una decisione del backend o di Gemini.
+## Dashboard: Tailscale diretto e Fotocamera
 
-
-## Fix-4: avvio e Tailscale
-A ogni avvio Grail ascolta Muse da solo, senza ritoccare il toggle. Se Tailscale diretto non risponde, dashboard e scheda Tailscale mostrano il motivo reale di Serve (certificati HTTPS, permessi o porta) e intanto usano il fallback cifrato via Render dichiarato.
-
-## Fix-5: proiezione diretta
-Con **Tailscale diretto** la proiezione dice **In diretta (Tailscale)** e aggiorna i fotogrammi in fretta; con **Cifrato via Render** dice **In diretta (cifrato)** e va più lenta. Cambiare interruttore a proiezione avviata sposta subito la proiezione sulla strada scelta. Se il diretto fallisce, la dashboard dichiara il motivo vero e usa il fallback cifrato.
+- **Indirizzo Tailscale senza https**: incolla l'indirizzo copiato dal blocco Tailscale in fondo alla scheda Dashboard di Grail anche senza `https://`: la dashboard lo completa da sola.
+- **Schermo solo diretto**: niente interruttore strada e niente fotogrammi via Render. Se Tailscale non risponde, la proiezione si ferma con motivo e rimedio; dati/comandi possono usare Render, per controllare il PC usa RustDesk.
+- **Apri Fotocamera**: comando rapido in dashboard con conferma; apre l'app Fotocamera di Windows sul PC, nessuna foto scattata o inviata da Grail.

@@ -93,7 +93,6 @@ public partial class GuidedSettingsSectionView : UserControl
         McpClientService? mcpClientService = null,
         PerceptionService? perceptionService = null,
         SafeAutonomyService? safeAutonomyService = null,
-        Grail.Core.Voice.VoiceReadyCoordinator? voiceReadyCoordinator = null,
         Grail.Core.Voice.VoiceSessionService? liveVoiceService = null,
         Grail.Core.Vision.CopilotEyesCoordinator? copilotEyesCoordinator = null,
         Grail.Core.BrowserCopilot.BrowserCopilotService? browserCopilotService = null,
@@ -133,7 +132,7 @@ public partial class GuidedSettingsSectionView : UserControl
         SkillsAndMcpPanel.Initialize(skillService, mcpClientService, chatService);
         PerceptionPanel.Initialize(perceptionService);
         SafeAutonomyPanel.Initialize(safeAutonomyService);
-        VoiceReadyPanel.Initialize(voiceReadyCoordinator, liveVoiceService);
+        GeminiLivePanel.Initialize(liveVoiceService);
         CopilotEyesPanel.Initialize(copilotEyesCoordinator);
         BrowserCopilotPanel.Initialize(browserCopilotService);
         DelegatedWorkerPanel.Initialize(delegatedWorkerService);
@@ -165,7 +164,6 @@ public partial class GuidedSettingsSectionView : UserControl
         ShowAdvancedSettingsToggle.IsChecked = showAdv;
         _suppressImmediateSave = false;
         RebuildSettingsNavigation(showAdv);
-        VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         CopilotEyesPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         BrowserCopilotPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         DelegatedWorkerPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -218,8 +216,8 @@ public partial class GuidedSettingsSectionView : UserControl
         }
     }
 
-    public void UpdateVoiceReadySnapshot(Grail.Core.Voice.VoiceReadySnapshot snapshot) =>
-        VoiceReadyPanel.UpdateSnapshot(snapshot);
+    public void UpdateVoiceSnapshot(Grail.Core.Voice.VoiceStateSnapshot snapshot) =>
+        GeminiLivePanel.UpdateSnapshot(snapshot);
 
     public void UpdateCopilotEyesSnapshot(Grail.Core.Vision.CopilotEyesSnapshot snapshot) =>
         CopilotEyesPanel.UpdateSnapshot(snapshot);
@@ -243,7 +241,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private void RefreshAllFieldsCore(bool prefillDetectedValues)
     {
         SafeAutonomyPanel.RefreshUi();
-        VoiceReadyPanel.RefreshUi();
+        GeminiLivePanel.RefreshUi();
         CopilotEyesPanel.RefreshUi();
         BrowserCopilotPanel.RefreshUi();
         DelegatedWorkerPanel.RefreshUi();
@@ -1109,24 +1107,6 @@ public partial class GuidedSettingsSectionView : UserControl
             return;
         }
 
-        ObserverSettings s = _observerService.GetSettings();
-        ObserverEnabledToggle.IsChecked = s.Enabled;
-        ObserverNotifyWindowsToggle.IsChecked = s.NotifyWindows;
-        ObserverNotifyAgentLinkToggle.IsChecked = s.NotifyAgentLink;
-        ObserverRunOnStartupToggle.IsChecked = s.RunOnStartup;
-        SelectObserverProfileCombo(s.Profile);
-        ObserverProfileDescriptionText.Text = ObserverPresets.DescribeProfile(s.Profile);
-        ObserverCustomFieldsGrid.IsEnabled = s.Profile == ObserverProfile.Custom;
-        ObserverRunOnStartupToggle.IsEnabled = s.Profile == ObserverProfile.Custom;
-        SaveObserverSettingsButton.IsEnabled = s.Profile == ObserverProfile.Custom;
-        ObserverIntervalMinutesBox.Text = s.IntervalMinutes.ToString(CultureInfo.InvariantCulture);
-        ObserverDiskPercentBox.Text = s.DiskFreePercentThreshold.ToString(CultureInfo.InvariantCulture);
-        ObserverDiskGbBox.Text = s.DiskFreeGbThreshold.ToString(CultureInfo.InvariantCulture);
-        ObserverCooldownHoursBox.Text = s.CooldownHours.ToString(CultureInfo.InvariantCulture);
-        ObserverRamPercentBox.Text = s.RamUsedPercentThreshold.ToString(CultureInfo.InvariantCulture);
-        ObserverEventErrorsBox.Text = s.EventLogErrorsThreshold.ToString(CultureInfo.InvariantCulture);
-        ObserverFailedLoginsBox.Text = s.FailedLoginsThreshold.ToString(CultureInfo.InvariantCulture);
-
         if (_observerService.LastResult is not null)
         {
             UpdateObserverLastCheckDisplay(_observerService.LastResult);
@@ -1160,142 +1140,11 @@ public partial class GuidedSettingsSectionView : UserControl
         nameof(ObserverRunOutcome.BaselineInitialized) => "Stato iniziale salvato",
         nameof(ObserverRunOutcome.AlertsRaised) => "Avviso inviato",
         nameof(ObserverRunOutcome.AlertsSuppressed) => "Già segnalato (nessun nuovo avviso)",
-        nameof(ObserverRunOutcome.SkippedDisabled) => "Saltato (disattivato)",
+        nameof(ObserverRunOutcome.SkippedDisabled) => "Saltato",
         nameof(ObserverRunOutcome.BlockedByKillSwitch) => "Bloccato (stop emergenza attivo)",
         nameof(ObserverRunOutcome.Failed) => "Errore durante il controllo",
         _ => "Completato"
     };
-
-    private void SelectObserverProfileCombo(ObserverProfile profile)
-    {
-        string targetTag = profile.ToString();
-        foreach (object item in ObserverProfileCombo.Items)
-        {
-            if (item is ComboBoxItem cbi && string.Equals(cbi.Tag as string, targetTag, StringComparison.OrdinalIgnoreCase))
-            {
-                ObserverProfileCombo.SelectedItem = cbi;
-                return;
-            }
-        }
-
-        ObserverProfileCombo.SelectedIndex = 0;
-    }
-
-    private ObserverProfile ReadSelectedObserverProfile()
-    {
-        if (ObserverProfileCombo.SelectedItem is ComboBoxItem cbi &&
-            cbi.Tag is string raw &&
-            Enum.TryParse<ObserverProfile>(raw, ignoreCase: true, out ObserverProfile parsed))
-        {
-            return parsed;
-        }
-
-        return ObserverProfile.Balanced;
-    }
-
-    private void ObserverProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_suppressImmediateSave || _observerService is null)
-        {
-            return;
-        }
-
-        ObserverProfile selected = ReadSelectedObserverProfile();
-        ObserverSettings current = _observerService.GetSettings();
-        ObserverSettings updated = ObserverPresets.ApplyProfile(selected, current);
-        ObserverSettings saved = _observerService.UpdateSettings(updated, "ui_profile");
-
-        _suppressImmediateSave = true;
-        try
-        {
-            RefreshObserverInfo();
-        }
-        finally
-        {
-            _suppressImmediateSave = false;
-        }
-
-        ObserverFeedbackText.Text = selected == ObserverProfile.Custom
-            ? "Modalità Personalizzato (custom) selezionata: modifica i parametri qui sotto e premi 'Salva impostazioni custom'."
-            : $"Profilo applicato subito: {ObserverPresets.DescribeProfile(saved.Profile)}";
-        SettingsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void SaveObserverSettings_Click(object sender, RoutedEventArgs e)
-    {
-        if (_observerService is null)
-        {
-            return;
-        }
-
-        ObserverProfile selectedProfile = ReadSelectedObserverProfile();
-        ObserverSettings current = _observerService.GetSettings();
-
-        ObserverSettings updated;
-        if (selectedProfile == ObserverProfile.Custom)
-        {
-            if (!int.TryParse(ObserverIntervalMinutesBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int intervalMin) ||
-                !int.TryParse(ObserverDiskPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskPct) ||
-                !int.TryParse(ObserverDiskGbBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskGb) ||
-                !int.TryParse(ObserverCooldownHoursBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cooldownHours) ||
-                !int.TryParse(ObserverRamPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int ramPct) ||
-                !int.TryParse(ObserverEventErrorsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int eventErr) ||
-                !int.TryParse(ObserverFailedLoginsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int failedLogins))
-            {
-                ObserverFeedbackText.Text = "Inserisci solo numeri interi validi per cadenza, anti-spam e soglie.";
-                return;
-            }
-
-            updated = current with
-            {
-                Enabled = ObserverEnabledToggle.IsChecked == true,
-                NotifyWindows = ObserverNotifyWindowsToggle.IsChecked == true,
-                NotifyAgentLink = ObserverNotifyAgentLinkToggle.IsChecked == true,
-                RunOnStartup = ObserverRunOnStartupToggle.IsChecked == true,
-                Profile = ObserverProfile.Custom,
-                IntervalMinutes = intervalMin,
-                DiskFreePercentThreshold = diskPct,
-                DiskFreeGbThreshold = diskGb,
-                CooldownHours = cooldownHours,
-                RamUsedPercentThreshold = ramPct,
-                EventLogErrorsThreshold = eventErr,
-                FailedLoginsThreshold = failedLogins
-            };
-        }
-        else
-        {
-            updated = current with
-            {
-                Enabled = ObserverEnabledToggle.IsChecked == true,
-                NotifyWindows = ObserverNotifyWindowsToggle.IsChecked == true,
-                NotifyAgentLink = ObserverNotifyAgentLinkToggle.IsChecked == true,
-                Profile = selectedProfile
-            };
-        }
-
-        try
-        {
-            ObserverSettings saved = _observerService.UpdateSettings(updated, "ui");
-            _suppressImmediateSave = true;
-            try
-            {
-                RefreshObserverInfo();
-            }
-            finally
-            {
-                _suppressImmediateSave = false;
-            }
-
-            ObserverFeedbackText.Text = saved.Enabled
-                ? $"Impostazioni salvate ({saved.Profile}). Osservatore attivo ogni {saved.IntervalMinutes} minuti."
-                : "Impostazioni salvate. Osservatore automatico disattivato.";
-            SettingsChanged?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception ex)
-        {
-            ObserverFeedbackText.Text = $"Errore durante il salvataggio: {ex.Message}";
-        }
-    }
 
     private async void RunObserverNow_Click(object sender, RoutedEventArgs e)
     {
@@ -2062,7 +1911,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "skills" => SkillsMcpTab,
             "perception" => PerceptionTab,
             "autonomy" => AutonomyTab,
-            "voice" => VoiceReadyTab,
+            "voice" => GeminiLiveTab,
             "eyes" => CopilotEyesTab,
             "browser" => BrowserCopilotTab,
             "worker" => DelegatedWorkerTab,
@@ -2164,12 +2013,6 @@ public partial class GuidedSettingsSectionView : UserControl
     {
         if (_suppressImmediateSave) return;
         SaveAgentLinkConfig_Click(sender, e);
-    }
-
-    private void ImmediateObserverToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_suppressImmediateSave) return;
-        SaveObserverSettings_Click(sender, e);
     }
 
     private void ImmediatePresenceToggle_Changed(object sender, RoutedEventArgs e)

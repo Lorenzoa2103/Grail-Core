@@ -127,7 +127,7 @@ export interface Pc2TelemetryDto {
   rustdesk_id?: string | null;
   rustdesk_server_mode?: 'public' | 'custom' | string | null;
   rustdesk_summary?: string | null;
-  remote_route_active?: 'tailscale_direct' | 'render_cloud' | 'none' | string | null;
+  remote_route_active?: 'tailscale_direct' | 'none' | string | null;
   tailscale_direct_active?: boolean;
   tailscale_direct_url?: string | null;
   tailscale_dns_name?: string | null;
@@ -139,14 +139,12 @@ export interface Pc2OverviewDto {
   device_status: DevicePowerStatusDto | null;
   remote_status: RemoteChannelStatusDto;
   telemetry: Pc2TelemetryDto | null;
-  screen_status: Pc2ScreenStatusDto;
   latest_report: EncryptedReportMetadataDto | null;
 }
 
 export interface Pc2KillSwitchResponseDto {
   device_id: string;
   kill_switch_requested: boolean;
-  screen_cleared: boolean;
   command: RemoteCommandRecordDto | null;
   message: string;
 }

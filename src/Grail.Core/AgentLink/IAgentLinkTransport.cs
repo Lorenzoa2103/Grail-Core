@@ -77,13 +77,6 @@ public interface IAgentLinkTransport
         CancellationToken cancellationToken = default) =>
         Task.FromResult(new AgentLinkOperationResult(true, AgentLinkErrorKind.None, "OK"));
 
-    Task<AgentLinkOperationResult> UploadPc2ScreenFrameAsync(
-        string baseUrl,
-        string apiKey,
-        Pc2ScreenFrameUploadPayload payload,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new AgentLinkOperationResult(true, AgentLinkErrorKind.None, "OK"));
-
     Task<AgentLinkOperationResult> SendPc2TelemetryAsync(
         string baseUrl,
         string apiKey,

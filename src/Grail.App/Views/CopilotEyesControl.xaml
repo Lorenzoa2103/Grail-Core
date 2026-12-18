@@ -1,16 +1,13 @@
 <UserControl x:Class="Grail.App.Views.CopilotEyesControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:controls="clr-namespace:Grail.App.Controls">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
         <StackPanel>
-            <TextBlock Text="Passo 15 — Occhi co-pilota (contesto schermo con pausa privacy)" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Text="Occhi co-pilota — sempre attivi con Grail aperto" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Permette a Grail di capire che programma e finestra stai usando per rispondere a domande come &quot;cosa sto guardando?&quot;, &quot;riassumi questa pagina&quot; o &quot;dove clicco per...?&quot;. Spento di default, si attiva solo su tua scelta."
+            <TextBlock Text="Gli occhi capiscono che programma e finestra stai usando, così puoi chiedere in chat o a voce &quot;cosa sto guardando?&quot;, &quot;riassumi questa pagina&quot; o &quot;dove clicco per...?&quot;. Non c'è un interruttore: aprendo Grail gli occhi sono attivi, per fermarli chiudi Grail. Lo Stop emergenza li blocca subito."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
-
-            <!-- Stato live & controlli rapidi -->
             <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
@@ -18,144 +15,41 @@
                                 Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon x:Name="StatusIcon" Symbol="Eye20" FontSize="13" Foreground="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="StatusBadgeText" Text="Occhi spenti" FontSize="11.5" FontWeight="SemiBold"
+                                <TextBlock x:Name="StatusBadgeText" Text="Occhi attivi" FontSize="11.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
                         <TextBlock Text="Stato attuale" FontSize="14" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
-
                     <TextBlock x:Name="StatusDetailText" FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
-
                     <TextBlock x:Name="ContextSummaryText" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8"
-                               Text="Finestra attiva: nessuna (monitoraggio spento)" />
-
-                    <WrapPanel Margin="0,0,0,8">
-                        <ui:Button x:Name="ToggleEyesButton" Content="Attiva occhi co-pilota" Appearance="Primary"
-                                   Icon="{ui:SymbolIcon Eye20}" Padding="12,6" Margin="0,0,8,4"
-                                   Click="ToggleEyes_Click" />
-                        <ui:Button x:Name="RefreshSampleButton" Content="Aggiorna contesto ora" Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,0,4"
-                                   Click="RefreshSample_Click" />
-                    </WrapPanel>
-
+                               Text="Finestra attiva: in attesa del primo rilevamento." />
+                    <ui:Button x:Name="RefreshSampleButton" Content="Aggiorna contesto ora" Appearance="Secondary"
+                               Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,8"
+                               Click="RefreshSample_Click" />
                     <TextBlock x:Name="ResourceMetricText" FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="CPU occhi co-pilota: 0,00% · Cadenza attuale: 2,0 s · Screenshot salvati su disco: MAI" />
-                </StackPanel>
-            </Border>
-
-            <!-- Preferenze e limiti risorse -->
-            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="Preferenze e risparmio risorse" FontSize="14" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,10" />
-
-                    <DockPanel Margin="0,0,0,12">
-                        <controls:SquashToggleSwitch x:Name="EnabledToggle" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                     Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed" />
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="Attiva monitoraggio continuo dello schermo (spento di default)" FontSize="13.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Quando è attivo compare sempre il badge &quot;Sta guardando lo schermo&quot; in alto, che diventa subito &quot;Pausa privacy&quot; davanti a password, carte o codici."
-                                       FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <DockPanel Margin="0,0,0,12">
-                        <controls:SquashToggleSwitch x:Name="AgentContextToggle" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                     Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed" />
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="Condividi app attiva e controlli principali con la chat" FontSize="13.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Invia solo il nome dell'app, il titolo ripulito dai segreti e i pulsanti principali. Il testo della pagina viene letto solo quando lo chiedi tu."
-                                       FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <DockPanel Margin="0,0,0,12">
-                        <controls:SquashToggleSwitch x:Name="PauseSelfWindowToggle" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                     Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed" />
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="Metti in pausa quando Grail è in primo piano" FontSize="13.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Riduce lavoro e consumo CPU mentre stai già scrivendo o leggendo dentro Grail."
-                                       FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="14" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="14" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="ActiveIntervalValueText" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource GrailAccentBrush}" Text="2,0 s" />
-                                <TextBlock Text="Cadenza attiva:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </DockPanel>
-                            <Slider x:Name="ActiveIntervalSlider" Minimum="1" Maximum="15" Value="2" TickFrequency="1" IsSnapToTickEnabled="True"
-                                    ValueChanged="Slider_ValueChanged" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2">
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="IdleIntervalValueText" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource GrailAccentBrush}" Text="8 s" />
-                                <TextBlock Text="Cadenza schermo fermo:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </DockPanel>
-                            <Slider x:Name="IdleIntervalSlider" Minimum="3" Maximum="60" Value="8" TickFrequency="1" IsSnapToTickEnabled="True"
-                                    ValueChanged="Slider_ValueChanged" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="4">
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="CpuCapValueText" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource GrailAccentBrush}" Text="3,0%" />
-                                <TextBlock Text="Tetto massimo CPU:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </DockPanel>
-                            <Slider x:Name="CpuCapSlider" Minimum="0.5" Maximum="10" Value="3" TickFrequency="0.5" IsSnapToTickEnabled="True"
-                                    ValueChanged="Slider_ValueChanged" />
-                        </StackPanel>
-                    </Grid>
-
-                    <WrapPanel Margin="0,4,0,4">
-                        <ui:Button Content="Salva preferenze" Appearance="Primary" Padding="14,6" Click="SaveSettings_Click" />
-                    </WrapPanel>
+                               Text="Screenshot salvati su disco: MAI" />
                     <TextBlock x:Name="FeedbackText" FontSize="11.5" TextWrapping="Wrap"
                                Foreground="{DynamicResource GrailAccentBrush}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
-
-            <!-- Privacy e comandi naturali -->
             <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <ui:SymbolIcon Symbol="ShieldCheckmark20" FontSize="16" Foreground="{DynamicResource GrailAccentBrush}" Margin="0,0,6,0" />
-                        <TextBlock Text="Privacy, oscuramento automatico e comandi utili" FontSize="14" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <TextBlock Text="Privacy e limiti" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="19">
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Stop automatico su campi sensibili:" /><Run Text=" davanti a password, campi mascherati, carte di pagamento, codici di verifica, gestori password o finestre private Grail cancella il contesto in memoria, mostra &quot;Pausa privacy&quot; e non scatta né legge nulla; riprende da solo quando cambi finestra o campo." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Sola lettura:" /><Run Text=" gli occhi leggono app attiva, titolo ripulito dai segreti e controlli principali. Per agire Grail usa solo gli strumenti tipizzati con le loro conferme, o il browser Playwright; non esiste un percorso libero occhi → clic." />
                         <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Nessuno screenshot salvato su disco:" /><Run Text=" il monitoraggio continuo usa solo la struttura dei controlli di Windows. Eventuali immagini vengono create solo in memoria e solo quando servono a un modello con visione." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Pausa privacy automatica:" /><Run Text=" davanti a password, carte, codici o gestori password il contesto viene cancellato dalla memoria e non viene letto nulla finché non cambi finestra o campo. Non è un interruttore tuo: è una protezione automatica." />
                         <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Registro solo metadati:" /><Run Text=" il log locale annota solo orario, app, stato, pausa privacy e consumo CPU, mai testi della pagina, titoli completi o segreti." />
-                        <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Comandi in chat o a voce:" /><Run Text=" prova &quot;Cosa sto guardando?&quot;, &quot;Riassumi questa pagina&quot; oppure &quot;Dove clicco per...?&quot;." />
-                        <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Stop immediato:" /><Run Text=" lo Stop di emergenza (Ctrl+Alt+K) spegne subito gli occhi co-pilota." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Cosa esce dal PC:" /><Run Text=" solo quando chiedi qualcosa in chat o a voce, il contesto ripulito (app, titolo ripulito, controlli principali; testo pagina solo se lo chiedi) va al provider AI della cascata attiva. Nessuno screenshot viene salvato su disco." />
                     </TextBlock>
                 </StackPanel>
             </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
-

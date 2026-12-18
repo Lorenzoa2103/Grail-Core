@@ -178,7 +178,7 @@ public sealed record MemoryAuditEntry(
 /// <summary>
 /// Local SQLite store (outside the repository) for chat history and non-sensitive API call audit logs.
 /// </summary>
-public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, IVoiceReadyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink, IOsCopilotAuditSink, IDelegatedWorkerAuditSink
+public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink, IObserverAuditSink, IMemoryAuditSink, IAgentAuditSink, IPerceptionAuditSink, IAutonomyAuditSink, ICopilotEyesAuditSink, IBrowserCopilotAuditSink, IOsCopilotAuditSink, IDelegatedWorkerAuditSink
 {
     private readonly string _connectionString;
 
@@ -753,75 +753,6 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
                 RiskLevel: reader.GetString(4),
                 Decision: reader.GetString(5),
                 ReasonCode: reader.GetString(6)));
-        }
-
-        return entries;
-    }
-
-    public void AppendVoiceReadyAudit(
-        string eventKind,
-        string engineName,
-        string stateAfter,
-        double sensitivity,
-        double? confidence,
-        int? durationMs,
-        bool hadTranscript,
-        bool voiceChatMode,
-        string reasonCode)
-    {
-        string nowIso = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-
-        using SqliteConnection connection = OpenConnection();
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO voice_ready_audit_log (
-                timestamp_utc, event_kind, engine_name, state_after,
-                sensitivity, confidence, duration_ms, had_transcript, voice_chat_mode, reason_code)
-            VALUES ($ts, $kind, $engine, $state, $sens, $conf, $dur, $had, $vcm, $reason);
-            """;
-        cmd.Parameters.AddWithValue("$ts", nowIso);
-        cmd.Parameters.AddWithValue("$kind", eventKind);
-        cmd.Parameters.AddWithValue("$engine", engineName);
-        cmd.Parameters.AddWithValue("$state", stateAfter);
-        cmd.Parameters.AddWithValue("$sens", sensitivity);
-        cmd.Parameters.AddWithValue("$conf", confidence.HasValue ? confidence.Value : DBNull.Value);
-        cmd.Parameters.AddWithValue("$dur", durationMs.HasValue ? Math.Max(0, durationMs.Value) : DBNull.Value);
-        cmd.Parameters.AddWithValue("$had", hadTranscript ? 1 : 0);
-        cmd.Parameters.AddWithValue("$vcm", voiceChatMode ? 1 : 0);
-        cmd.Parameters.AddWithValue("$reason", reasonCode);
-        cmd.ExecuteNonQuery();
-    }
-
-    public IReadOnlyList<VoiceReadyAuditEntry> GetRecentVoiceReadyAuditEntries(int limit = 20)
-    {
-        var entries = new List<VoiceReadyAuditEntry>();
-
-        using SqliteConnection connection = OpenConnection();
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, timestamp_utc, event_kind, engine_name, state_after,
-                   sensitivity, confidence, duration_ms, had_transcript, voice_chat_mode, reason_code
-            FROM voice_ready_audit_log
-            ORDER BY id DESC
-            LIMIT $limit;
-            """;
-        cmd.Parameters.AddWithValue("$limit", Math.Max(1, limit));
-
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        while (reader.Read())
-        {
-            entries.Add(new VoiceReadyAuditEntry(
-                Id: reader.GetInt64(0),
-                TimestampUtc: DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                EventKind: reader.GetString(2),
-                EngineName: reader.GetString(3),
-                StateAfter: reader.GetString(4),
-                Sensitivity: reader.GetDouble(5),
-                Confidence: reader.IsDBNull(6) ? null : reader.GetDouble(6),
-                DurationMs: reader.IsDBNull(7) ? null : reader.GetInt32(7),
-                HadTranscript: reader.GetInt32(8) != 0,
-                VoiceChatMode: reader.GetInt32(9) != 0,
-                ReasonCode: reader.GetString(10)));
         }
 
         return entries;
@@ -2512,23 +2443,6 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
             CREATE INDEX IF NOT EXISTS idx_voice_session_audit_log_ts
                 ON voice_session_audit_log(started_utc DESC, id DESC);
-
-            CREATE TABLE IF NOT EXISTS voice_ready_audit_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp_utc TEXT NOT NULL,
-                event_kind TEXT NOT NULL,
-                engine_name TEXT NOT NULL,
-                state_after TEXT NOT NULL,
-                sensitivity REAL NOT NULL,
-                confidence REAL NULL,
-                duration_ms INTEGER NULL,
-                had_transcript INTEGER NOT NULL,
-                voice_chat_mode INTEGER NOT NULL,
-                reason_code TEXT NOT NULL
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_voice_ready_audit_log_ts
-                ON voice_ready_audit_log(timestamp_utc DESC, id DESC);
 
             CREATE TABLE IF NOT EXISTS copilot_eyes_audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

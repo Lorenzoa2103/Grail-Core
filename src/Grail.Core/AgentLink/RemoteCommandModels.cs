@@ -56,8 +56,7 @@ public sealed record AgentLinkLongPollResponseDto(
     [property: JsonPropertyName("commands")] IReadOnlyList<RemoteCommandEnvelope>? Commands,
     [property: JsonPropertyName("replies")] IReadOnlyList<AgentLinkReply>? Replies,
     [property: JsonPropertyName("server_utc")] DateTimeOffset? ServerUtc,
-    [property: JsonPropertyName("has_more")] bool HasMore,
-    [property: JsonPropertyName("screen_lease_active")] bool ScreenLeaseActive = false);
+    [property: JsonPropertyName("has_more")] bool HasMore);
 
 public sealed record AgentLinkLongPollResult(
     bool IsSuccess,
@@ -66,8 +65,7 @@ public sealed record AgentLinkLongPollResult(
     IReadOnlyList<RemoteCommandEnvelope> Commands,
     IReadOnlyList<AgentLinkReply> Replies,
     int? HttpStatusCode = null,
-    int? RetryAfterSeconds = null,
-    bool ScreenLeaseActive = false);
+    int? RetryAfterSeconds = null);
 
 public sealed record RemoteCommandResultPayload(
     [property: JsonPropertyName("status")] string Status,

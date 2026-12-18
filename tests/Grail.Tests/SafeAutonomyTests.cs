@@ -336,7 +336,7 @@ public sealed class SafeAutonomyTests : IDisposable
             McpConnectedServers: 0,
             McpAllowlistCount: 0,
             VoiceSupported: true,
-            VoiceReady: false,
+            GeminiLiveReady: false,
             VoiceStatusNote: "Manca chiave Gemini",
             AuthorizedFoldersCount: 2,
             MissingAuthorizedFoldersCount: 1,

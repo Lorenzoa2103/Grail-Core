@@ -160,7 +160,7 @@ export class App {
   }
 
   disconnect(): void {
-    if (this.session.isConfigured()) {
+    if (this.session.isConfigured() && this.session.hasDirectBackendUrl()) {
       void this.api.setPc2ScreenLease(false, 10).catch(() => {});
     }
     this.session.clearAll();

@@ -27,7 +27,7 @@ public enum SensitiveReasonKind
 }
 
 public sealed record CopilotEyesSettings(
-    [property: JsonPropertyName("enabled")] bool Enabled = false,
+    [property: JsonPropertyName("enabled")] bool Enabled = true,
     [property: JsonPropertyName("activeIntervalMs")] int ActiveIntervalMs = 2000,
     [property: JsonPropertyName("idleIntervalMs")] int IdleIntervalMs = 8000,
     [property: JsonPropertyName("idleAfterSeconds")] int IdleAfterSeconds = 12,
@@ -61,7 +61,7 @@ public sealed record CopilotEyesSettings(
         int maxControls = Math.Clamp(MaxPrimaryControls, MinPrimaryControls, MaxPrimaryControlsLimit);
 
         return new CopilotEyesSettings(
-            Enabled: Enabled,
+            Enabled: true, // Task 61: occhi sempre attivi con Grail aperto; per fermarli chiudi Grail.
             ActiveIntervalMs: activeMs,
             IdleIntervalMs: idleMs,
             IdleAfterSeconds: idleAfter,
@@ -69,7 +69,7 @@ public sealed record CopilotEyesSettings(
             PauseWhenGrailForeground: PauseWhenGrailForeground,
             SaveScreenshotsToDisk: false, // Privacy guarantee: never save screenshots silently to disk.
             MaxPrimaryControls: maxControls,
-            IncludeContextInAgentLoop: IncludeContextInAgentLoop);
+            IncludeContextInAgentLoop: true);
     }
 }
 
@@ -142,7 +142,7 @@ public sealed record CopilotEyesSnapshot(
         CopilotEyesState.PausedIdle => "Occhi in attesa",
         CopilotEyesState.PausedCpuCap => "Occhi in pausa (CPU)",
         CopilotEyesState.BlockedByKillSwitch => "Occhi bloccati",
-        _ => "Occhi spenti"
+        _ => "Occhi attivi"
     };
 
     public static bool ShouldShowBadge(CopilotEyesState state) => state is

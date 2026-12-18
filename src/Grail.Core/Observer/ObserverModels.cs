@@ -60,78 +60,30 @@ public sealed record ObserverSettings(
 {
     public static ObserverSettings Default { get; } = new();
 
+    // Task 61: osservatore sempre attivo e implicito con Grail aperto.
+    // Niente toggle, profili o custom: una sola configurazione bilanciata.
     public ObserverSettings Normalize() => new(
-        Enabled: Enabled,
-        RunOnStartup: RunOnStartup,
-        IntervalMinutes: Math.Clamp(IntervalMinutes, ObserverDefaults.MinIntervalMinutes, ObserverDefaults.MaxIntervalMinutes),
-        DiskFreePercentThreshold: Math.Clamp(DiskFreePercentThreshold, ObserverDefaults.MinDiskFreePercentThreshold, ObserverDefaults.MaxDiskFreePercentThreshold),
-        DiskFreeGbThreshold: Math.Clamp(DiskFreeGbThreshold, ObserverDefaults.MinDiskFreeGbThreshold, ObserverDefaults.MaxDiskFreeGbThreshold),
-        RamUsedPercentThreshold: Math.Clamp(RamUsedPercentThreshold, ObserverDefaults.MinRamUsedPercentThreshold, ObserverDefaults.MaxRamUsedPercentThreshold),
-        EventLogErrorsThreshold: Math.Clamp(EventLogErrorsThreshold, ObserverDefaults.MinEventLogErrorsThreshold, ObserverDefaults.MaxEventLogErrorsThreshold),
-        FailedLoginsThreshold: Math.Clamp(FailedLoginsThreshold, ObserverDefaults.MinFailedLoginsThreshold, ObserverDefaults.MaxFailedLoginsThreshold),
-        CooldownHours: Math.Clamp(CooldownHours, ObserverDefaults.MinCooldownHours, ObserverDefaults.MaxCooldownHours),
-        NotifyWindows: NotifyWindows,
-        NotifyAgentLink: NotifyAgentLink,
-        Profile: Enum.IsDefined(Profile) ? Profile : ObserverProfile.Balanced);
+        Enabled: true,
+        RunOnStartup: true,
+        IntervalMinutes: ObserverDefaults.DefaultIntervalMinutes,
+        DiskFreePercentThreshold: ObserverDefaults.DefaultDiskFreePercentThreshold,
+        DiskFreeGbThreshold: ObserverDefaults.DefaultDiskFreeGbThreshold,
+        RamUsedPercentThreshold: ObserverDefaults.DefaultRamUsedPercentThreshold,
+        EventLogErrorsThreshold: ObserverDefaults.DefaultEventLogErrorsThreshold,
+        FailedLoginsThreshold: ObserverDefaults.DefaultFailedLoginsThreshold,
+        CooldownHours: ObserverDefaults.DefaultCooldownHours,
+        NotifyWindows: true,
+        NotifyAgentLink: true,
+        Profile: ObserverProfile.Balanced);
 }
 
 public static class ObserverPresets
 {
-    public static ObserverSettings ApplyProfile(ObserverProfile profile, ObserverSettings? current = null)
-    {
-        ObserverSettings baseCfg = current ?? ObserverSettings.Default;
-        return profile switch
-        {
-            ObserverProfile.Silent => baseCfg with
-            {
-                Profile = ObserverProfile.Silent,
-                RunOnStartup = false,
-                IntervalMinutes = 120,
-                DiskFreePercentThreshold = 5,
-                DiskFreeGbThreshold = 8,
-                RamUsedPercentThreshold = 95,
-                EventLogErrorsThreshold = 25,
-                FailedLoginsThreshold = 10,
-                CooldownHours = 48
-            },
-            ObserverProfile.Attentive => baseCfg with
-            {
-                Profile = ObserverProfile.Attentive,
-                RunOnStartup = true,
-                IntervalMinutes = 30,
-                DiskFreePercentThreshold = 15,
-                DiskFreeGbThreshold = 25,
-                RamUsedPercentThreshold = 82,
-                EventLogErrorsThreshold = 5,
-                FailedLoginsThreshold = 3,
-                CooldownHours = 12
-            },
-            ObserverProfile.Custom => baseCfg with
-            {
-                Profile = ObserverProfile.Custom
-            },
-            _ => baseCfg with
-            {
-                Profile = ObserverProfile.Balanced,
-                RunOnStartup = true,
-                IntervalMinutes = ObserverDefaults.DefaultIntervalMinutes,
-                DiskFreePercentThreshold = ObserverDefaults.DefaultDiskFreePercentThreshold,
-                DiskFreeGbThreshold = ObserverDefaults.DefaultDiskFreeGbThreshold,
-                RamUsedPercentThreshold = ObserverDefaults.DefaultRamUsedPercentThreshold,
-                EventLogErrorsThreshold = ObserverDefaults.DefaultEventLogErrorsThreshold,
-                FailedLoginsThreshold = ObserverDefaults.DefaultFailedLoginsThreshold,
-                CooldownHours = ObserverDefaults.DefaultCooldownHours
-            }
-        };
-    }
+    public static ObserverSettings ApplyProfile(ObserverProfile profile, ObserverSettings? current = null) =>
+        ObserverSettings.Default.Normalize();
 
-    public static string DescribeProfile(ObserverProfile profile) => profile switch
-    {
-        ObserverProfile.Silent => "Silenzioso: controlla ogni 2 ore e avvisa solo per soglie critiche (anti-spam 48 ore).",
-        ObserverProfile.Attentive => "Attento: controlla all'avvio e ogni 30 minuti con soglie prudenti (anti-spam 12 ore).",
-        ObserverProfile.Custom => "Personalizzato (custom): imposti liberamente cadenza, controllo all'avvio, tutte le soglie e ore di attesa.",
-        _ => "Bilanciato (consigliato): controlla all'avvio e ogni 60 minuti con soglie equilibrate (anti-spam 24 ore)."
-    };
+    public static string DescribeProfile(ObserverProfile profile) =>
+        "Sempre attivo con Grail aperto: controlla all'avvio e ogni 60 minuti con soglie equilibrate (anti-spam 24 ore). Per fermarlo chiudi Grail.";
 }
 
 public sealed record DiskMetric(

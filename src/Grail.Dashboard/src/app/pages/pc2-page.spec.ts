@@ -80,15 +80,6 @@ describe('Pc2Page', () => {
         tailscale_summary: 'Tailscale non è installato su questo PC.',
         updated_utc: '2026-12-17T17:49:50Z',
       },
-      screen_status: {
-        device_id: 'primary-pc',
-        lease_active: false,
-        frame_available: false,
-        privacy_paused: false,
-        privacy_reason: null,
-        last_frame_seq: null,
-        last_frame_utc: null,
-      },
       latest_report: null,
     });
 
@@ -104,9 +95,8 @@ describe('Pc2Page', () => {
     expect(text).toContain('Non installato');
     expect(text).toContain('Pausa privacy');
     expect(text).toContain('RustDesk');
-    expect(text).toContain('limitata e lenta');
-    expect(text).toContain('Tailscale diretto');
-    expect(text).toContain('Cifrato via Render');
+    expect(text).toContain('solo via Tailscale diretto');
+    expect(text).not.toContain('Cifrato via Render');
     expect(text).toContain('Apri Fotocamera');
 
     // Trigger Kill Switch
@@ -116,7 +106,6 @@ describe('Pc2Page', () => {
     ksReq.flush({
       device_id: 'primary-pc',
       kill_switch_requested: true,
-      screen_cleared: true,
       command: null,
       message: 'Stop emergenza inviato al PC.',
     });
@@ -140,15 +129,6 @@ describe('Pc2Page', () => {
         recent_commands: [],
       },
       telemetry: null,
-      screen_status: {
-        device_id: 'primary-pc',
-        lease_active: false,
-        frame_available: false,
-        privacy_paused: false,
-        privacy_reason: null,
-        last_frame_seq: null,
-        last_frame_utc: null,
-      },
       latest_report: null,
     });
 

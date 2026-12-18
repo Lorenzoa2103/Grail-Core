@@ -180,7 +180,7 @@ describe('BackendApiService', () => {
     expect(res.recent_commands[0].tool_name).toBe('get_system_status');
   });
 
-  it('calls PC2 chat, screen lease, and killswitch endpoints with X-Api-Key header', async () => {
+  it('calls PC2 chat and killswitch via Render; screen lease without direct address fails declared', async () => {
     const chatP = api.sendPc2Chat('Stato disco?', 15);
     const chatReq = httpMock.expectOne('https://api.example.test/api/pc2/chat');
     expect(chatReq.request.method).toBe('POST');
@@ -210,19 +210,9 @@ describe('BackendApiService', () => {
     const chatRes = await chatP;
     expect(chatRes.dashboard_detail).toContain('120 GB');
 
-    const leaseP = api.setPc2ScreenLease(true, 45);
-    const leaseReq = httpMock.expectOne('https://api.example.test/api/pc2/screen/lease');
-    expect(leaseReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
-    leaseReq.flush({
-      device_id: 'workstation-1',
-      lease_active: true,
-      frame_available: false,
-      privacy_paused: false,
-      privacy_reason: null,
-      last_frame_seq: null,
-      last_frame_utc: null,
+    await expect(api.setPc2ScreenLease(true, 45)).rejects.toMatchObject({
+      errorCode: 'tailscale_direct_required',
     });
-    expect((await leaseP).lease_active).toBe(true);
 
     const ksP = api.engagePc2KillSwitch('Test');
     const ksReq = httpMock.expectOne('https://api.example.test/api/pc2/killswitch');
@@ -230,14 +220,13 @@ describe('BackendApiService', () => {
     ksReq.flush({
       device_id: 'workstation-1',
       kill_switch_requested: true,
-      screen_cleared: true,
       command: null,
       message: 'Stop emergenza attivato.',
     });
     expect((await ksP).kill_switch_requested).toBe(true);
   });
 
-  it('tries Tailscale direct URL first and transparently falls back to Render cloud on network failure', async () => {
+  it('screen lease is Tailscale-direct only: direct failure never calls Render', async () => {
     session.configure({
       backendUrl: 'https://api.example.test',
       directBackendUrl: 'https://my-pc.tail1234.ts.net',
@@ -248,28 +237,9 @@ describe('BackendApiService', () => {
 
     const leaseP = api.setPc2ScreenLease(false);
     const directReq = httpMock.expectOne('https://my-pc.tail1234.ts.net/api/pc2/screen/lease');
-    expect(directReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
     directReq.error(new ProgressEvent('error'));
-
-    await Promise.resolve();
-    await Promise.resolve();
-
-    const cloudReq = httpMock.expectOne('https://api.example.test/api/pc2/screen/lease');
-    expect(cloudReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
-    cloudReq.flush({
-      device_id: 'workstation-1',
-      lease_active: false,
-      frame_available: false,
-      privacy_paused: false,
-      privacy_reason: null,
-      last_frame_seq: null,
-      last_frame_utc: null,
-    });
-
-    expect((await leaseP).lease_active).toBe(false);
-    expect(session.activeRoute()).toBe('cloud');
-    expect(session.routeFallbackUsed()).toBe(true);
-    // Il motivo del fallback non deve essere cancellato dal successo cloud.
+    await expect(leaseP).rejects.toBeTruthy();
+    httpMock.expectNone('https://api.example.test/api/pc2/screen/lease');
     expect(session.directRouteError()).toContain('irraggiungibile');
   });
 
@@ -311,15 +281,6 @@ describe('BackendApiService', () => {
         recent_commands: [],
       },
       telemetry: null,
-      screen_status: {
-        device_id: 'workstation-1',
-        lease_active: false,
-        frame_available: false,
-        privacy_paused: false,
-        privacy_reason: null,
-        last_frame_seq: null,
-        last_frame_utc: null,
-      },
       latest_report: null,
     });
 

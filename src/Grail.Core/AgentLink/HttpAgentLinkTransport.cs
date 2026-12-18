@@ -153,8 +153,7 @@ public sealed class HttpAgentLinkTransport(HttpClient httpClient) : IAgentLinkTr
                 Message: "Canale istantaneo connesso.",
                 Commands: dto?.Commands ?? [],
                 Replies: dto?.Replies ?? [],
-                HttpStatusCode: statusCode,
-                ScreenLeaseActive: dto?.ScreenLeaseActive ?? false);
+                HttpStatusCode: statusCode);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -181,15 +180,6 @@ public sealed class HttpAgentLinkTransport(HttpClient httpClient) : IAgentLinkTr
     {
         string path = $"/agentlink/commands/{Uri.EscapeDataString(commandId.Trim())}/result";
         return PostJsonForResourceAsync(baseUrl, path, apiKey, payload, cancellationToken);
-    }
-
-    public Task<AgentLinkOperationResult> UploadPc2ScreenFrameAsync(
-        string baseUrl,
-        string apiKey,
-        Pc2ScreenFrameUploadPayload payload,
-        CancellationToken cancellationToken = default)
-    {
-        return PostJsonForResourceAsync(baseUrl, "/api/pc2/screen/frame", apiKey, payload, cancellationToken);
     }
 
     public Task<AgentLinkOperationResult> SendPc2TelemetryAsync(

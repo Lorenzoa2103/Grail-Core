@@ -131,7 +131,7 @@
                         MouseLeftButtonUp="MicBadge_Click">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="MicBadgeDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="MicBadgeText" Text="MICROFONO ATTIVO" FontSize="11.5" FontWeight="SemiBold" Foreground="#DC2626" />
+                        <TextBlock x:Name="MicBadgeText" Text="Microfono spento" FontSize="11.5" FontWeight="SemiBold" Foreground="#DC2626" />
                     </StackPanel>
                 </Border>
             </WrapPanel>

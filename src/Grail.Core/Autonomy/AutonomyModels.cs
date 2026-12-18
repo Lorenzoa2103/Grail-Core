@@ -280,7 +280,7 @@ public sealed record DiagnosticsSnapshotInput(
     int McpConnectedServers,
     int McpAllowlistCount,
     bool VoiceSupported,
-    bool VoiceReady,
+    bool GeminiLiveReady,
     string VoiceStatusNote,
     int AuthorizedFoldersCount,
     int MissingAuthorizedFoldersCount,

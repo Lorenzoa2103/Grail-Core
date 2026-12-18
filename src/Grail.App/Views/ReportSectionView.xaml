@@ -63,15 +63,13 @@
                         </StackPanel>
                     </WrapPanel>
 
-                    <controls:SquashToggleSwitch x:Name="SendSummaryToMuseToggle"
-                                                 Content="Invia anche un riepilogo sicuro a Muse dopo l'acquisizione"
-                                                 Margin="0,2,0,0"
-                                                 ToolTip="Quando è attivo, invia a Muse un breve riepilogo privo di dati privati subito dopo aver creato il report (Muse ti avvisa su WhatsApp a ogni report ricevuto, anche quando è tutto ok)." />
+                    <TextBlock Text="Un solo report: backup GitHub, backend/dashboard e riepilogo Muse partono insieme dallo stesso report cifrato."
+                               FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                     <TextBlock x:Name="MuseOptionHintText"
                                FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"
-                               Margin="54,3,0,0"
+                               Margin="0,3,0,0"
                                Text="Muse non è ancora collegato: puoi configurarlo dalle Impostazioni." />
                 </StackPanel>
             </Border>

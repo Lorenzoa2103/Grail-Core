@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using Grail.Core.BrowserCopilot;
 using Grail.Core.DelegatedWorker;
 using Grail.Core.Integrations;
-using Grail.Tools.Voice;
 
 namespace Grail.App.Views;
 
@@ -42,7 +41,6 @@ public partial class DependenciesControl : UserControl
         _ = RefreshAllAsync();
     }
 
-    private DependencyHealthResult _owwHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
     private DependencyHealthResult _playwrightHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
     private DependencyHealthResult _ollamaHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
     private DependencyHealthResult _n8nHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
@@ -54,23 +52,6 @@ public partial class DependenciesControl : UserControl
         SetBanner("Controllo stato dipendenze in corso...");
         try
         {
-            // 1. openWakeWord
-            string bundledOww = OpenWakeWordInstaller.GetBundledVenvPythonPath();
-            string managedOww = OpenWakeWordInstaller.GetManagedVenvPythonPath();
-            string? owwPython = File.Exists(bundledOww) ? bundledOww : (File.Exists(managedOww) ? managedOww : null);
-            _owwHealth = DependencyHealthEvaluator.EvaluatePythonVenvPackage(
-                "openWakeWord",
-                owwPython,
-                "openwakeword",
-                DependencyHealthEvaluator.MinPythonVersion,
-                notInstalledReason: "Non ancora installato nell'ambiente isolato. Premi \"Installa openWakeWord\" per configurarlo in automatico.");
-            DependencyInstallButtonHelper.Apply(InstallOwwButton, _owwHealth, "Installa openWakeWord");
-            OwwStatusText.Text = _owwHealth.State == DependencyInstallState.InstalledOk
-                ? (File.Exists(bundledOww)
-                    ? "Pronto (preinstallato nel pacchetto Grail)."
-                    : "Pronto (ambiente Python isolato in Grail).")
-                : _owwHealth.Reason;
-
             // 2. Playwright MCP
             if (_browserService is not null)
             {
@@ -176,7 +157,7 @@ public partial class DependenciesControl : UserControl
                     t.ExecutablePath,
                     DependencyHealthEvaluator.MinTailscaleVersion,
                     runtimeError: t.State == TailscaleConnectionState.Error ? "tailscale.exe non risponde al controllo di stato." : null,
-                    notInstalledReason: "Non installato (opzionale). Premi \"Installa / Apri guida\" per rete privata veloce.");
+                    notInstalledReason: "Non installato: necessario per la proiezione schermo in dashboard. Premi \"Installa / Apri guida\".");
                 DependencyInstallButtonHelper.Apply(InstallTailscaleButton, _tailscaleHealth, "Installa / Apri guida");
                 TailscaleStatusText.Text = _tailscaleHealth.IsBrokenOrOutdated
                     ? _tailscaleHealth.Reason
@@ -228,23 +209,6 @@ public partial class DependenciesControl : UserControl
 
     private void RefreshAll_Click(object sender, RoutedEventArgs e) =>
         _ = RefreshAllAsync();
-
-    private async void InstallOww_Click(object sender, RoutedEventArgs e)
-    {
-        InstallOwwButton.IsEnabled = false;
-        try
-        {
-            var progress = new Progress<string>(msg => Dispatcher.Invoke(() => SetBanner(msg)));
-            OpenWakeWordInstallResult res = await OpenWakeWordInstaller.InstallAsync(progress);
-            SetBanner(res.Message);
-            await RefreshAllAsync();
-            DependencyChanged?.Invoke(this, EventArgs.Empty);
-        }
-        finally
-        {
-            DependencyInstallButtonHelper.Apply(InstallOwwButton, _owwHealth, "Installa openWakeWord");
-        }
-    }
 
     private async void InstallPlaywright_Click(object sender, RoutedEventArgs e)
     {

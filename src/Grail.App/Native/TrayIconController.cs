@@ -17,7 +17,6 @@ public sealed class TrayIconController : IDisposable
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripMenuItem _widgetItem;
     private readonly WinForms.ToolStripMenuItem _voiceItem;
-    private readonly WinForms.ToolStripMenuItem _eyesItem;
     private readonly WinForms.ToolStripMenuItem _observerItem;
     private readonly WinForms.ToolStripMenuItem _killSwitchItem;
     private readonly WinForms.ToolStripMenuItem _onlineStatusItem;
@@ -37,9 +36,7 @@ public sealed class TrayIconController : IDisposable
         Action onExit,
         Action? onToggleWidget = null,
         Action? onRunObserverNow = null,
-        Action? onOpenObserverSettings = null,
-        Action? onToggleVoice = null,
-        Action? onToggleCopilotEyes = null)
+        Action? onToggleVoice = null)
     {
         _menu = new WinForms.ContextMenuStrip();
 
@@ -58,7 +55,7 @@ public sealed class TrayIconController : IDisposable
             _menu.Items.Add(_widgetItem);
         }
 
-        _voiceItem = new WinForms.ToolStripMenuItem("Voce: avvia (Ctrl+Alt+V)")
+        _voiceItem = new WinForms.ToolStripMenuItem("Gemini Live: avvia, microfono rosso (Ctrl+Alt+V)")
         {
             Visible = onToggleVoice is not null
         };
@@ -68,16 +65,6 @@ public sealed class TrayIconController : IDisposable
             _menu.Items.Add(_voiceItem);
         }
 
-        _eyesItem = new WinForms.ToolStripMenuItem("Occhi co-pilota: attiva")
-        {
-            Visible = onToggleCopilotEyes is not null
-        };
-        if (onToggleCopilotEyes is not null)
-        {
-            _eyesItem.Click += (_, _) => onToggleCopilotEyes();
-            _menu.Items.Add(_eyesItem);
-        }
-
         _menu.Items.Add(new WinForms.ToolStripSeparator());
 
         _observerItem = new WinForms.ToolStripMenuItem("Osservatore PC: attivo");
@@ -85,21 +72,14 @@ public sealed class TrayIconController : IDisposable
         observerRunItem.Click += (_, _) => onRunObserverNow?.Invoke();
         observerRunItem.Visible = onRunObserverNow is not null;
 
-        var observerSettingsItem = new WinForms.ToolStripMenuItem("Impostazioni osservatore");
-        observerSettingsItem.Click += (_, _) => onOpenObserverSettings?.Invoke();
-        observerSettingsItem.Visible = onOpenObserverSettings is not null;
 
-        if (onRunObserverNow is not null || onOpenObserverSettings is not null)
+        if (onRunObserverNow is not null)
         {
             if (observerRunItem.Visible)
             {
                 _observerItem.DropDownItems.Add(observerRunItem);
             }
 
-            if (observerSettingsItem.Visible)
-            {
-                _observerItem.DropDownItems.Add(observerSettingsItem);
-            }
 
             _menu.Items.Add(_observerItem);
         }
@@ -187,7 +167,7 @@ public sealed class TrayIconController : IDisposable
         RefreshTooltip();
     }
 
-    public void UpdateVoiceReadyState(bool isMicrophoneActive, bool isVoiceActive, string? shortStatus)
+    public void UpdateVoiceState(bool isMicrophoneActive, bool isVoiceActive, string? shortStatus)
     {
         if (_disposed)
         {
@@ -196,7 +176,7 @@ public sealed class TrayIconController : IDisposable
 
         _isMicrophoneActive = isMicrophoneActive;
         _voiceTooltipOverride = isMicrophoneActive || isVoiceActive ? shortStatus : null;
-        _voiceItem.Text = isVoiceActive ? "Voce: ferma (Ctrl+Alt+V)" : "Voce: avvia (Ctrl+Alt+V)";
+        _voiceItem.Text = isVoiceActive ? "Gemini Live: ferma, microfono verde (Ctrl+Alt+V)" : "Gemini Live: avvia, microfono rosso (Ctrl+Alt+V)";
         RefreshTooltip();
     }
 
@@ -208,7 +188,7 @@ public sealed class TrayIconController : IDisposable
         }
 
         _eyesTooltipOverride = isMonitoringEnabled && !string.IsNullOrWhiteSpace(badgeText) ? badgeText : null;
-        _eyesItem.Text = isMonitoringEnabled ? "Occhi co-pilota: spegni" : "Occhi co-pilota: attiva";
+        // Occhi sempre attivi e impliciti con app aperta: nessuna voce di spegnimento.
         RefreshTooltip();
     }
 

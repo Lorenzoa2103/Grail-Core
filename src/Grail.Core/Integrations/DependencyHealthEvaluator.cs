@@ -22,7 +22,7 @@ public sealed record DependencyHealthResult(
 }
 
 /// <summary>
-/// Deterministic health and version evaluator for external dependencies (openWakeWord, Playwright MCP,
+/// Deterministic health and version evaluator for external dependencies (Playwright MCP,
 /// Ollama, n8n, RustDesk, Tailscale). Distinguishes clean install, missing, corrupted, and outdated/too-old.
 /// </summary>
 public static class DependencyHealthEvaluator

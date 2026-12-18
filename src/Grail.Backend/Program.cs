@@ -1253,8 +1253,7 @@ app.MapGet("/agentlink/commands/poll", async (
     }
 
     DateTimeOffset pollEndUtc = DateTimeOffset.UtcNow;
-    bool screenLeaseActive = pc2Hub.IsScreenLeaseActive(resolvedDeviceId, pollEndUtc);
-    return Results.Ok(new RemoteLongPollResponseDto(commands, replies, pollEndUtc, hasMore, screenLeaseActive));
+    return Results.Ok(new RemoteLongPollResponseDto(commands, replies, pollEndUtc, hasMore));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.MapPost("/agentlink/commands/{id}/result", async (
@@ -1456,7 +1455,7 @@ app.MapGet("/agentlink/remote/status", async (
         recent));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
-// --- Dashboard PC2 Remoto API (Task 44 — Client role, zero cleartext screen storage, RAM-only relay) ---
+// --- Dashboard PC2 API: dati/comandi/report via Render; proiezione schermo solo Tailscale diretto sul PC ---
 
 app.MapGet("/api/pc2/overview", async (
     HttpContext context,
@@ -1491,7 +1490,6 @@ app.MapGet("/api/pc2/overview", async (
         reports = await store.ListEncryptedReportsAsync(null, 1, cancellationToken);
     }
     var telemetry = pc2Hub.GetTelemetry(resolvedDeviceId);
-    var screenStatus = pc2Hub.GetScreenStatus(resolvedDeviceId, nowUtc);
 
     var remoteStatus = new RemoteChannelStatusDto(
         resolvedDeviceId,
@@ -1509,7 +1507,7 @@ app.MapGet("/api/pc2/overview", async (
         caller.Role,
         StatusCodes.Status200OK,
         "pc2_overview_read",
-        $"PC2 overview device={resolvedDeviceId} connected={presence.IsConnected} screen_lease={screenStatus.LeaseActive}.",
+        $"PC2 overview device={resolvedDeviceId} connected={presence.IsConnected}.",
         cancellationToken);
 
     return Results.Ok(new Pc2OverviewDto(
@@ -1518,7 +1516,6 @@ app.MapGet("/api/pc2/overview", async (
         deviceStatus,
         remoteStatus,
         telemetry,
-        screenStatus,
         reports.FirstOrDefault()));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
@@ -1602,144 +1599,6 @@ app.MapPost("/api/pc2/telemetry", async (
         cancellationToken);
 
     return Results.Ok(stored);
-}).RequireRateLimiting(ApiRateLimitPolicy);
-
-app.MapPost("/api/pc2/screen/lease", async (
-    HttpContext context,
-    BackendSqliteStore store,
-    RemoteCommandSignalHub signalHub,
-    Pc2RemoteHub pc2Hub,
-    Pc2ScreenLeaseRequest? request,
-    CancellationToken cancellationToken) =>
-{
-    var caller = GetCaller(context);
-    if (!IsRole(caller, ApiKeyRoles.Client))
-    {
-        return await ForbiddenAsync(context, store, caller, "Client role required to manage PC2 screen lease.", cancellationToken);
-    }
-
-    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request?.DeviceId);
-    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
-    if (!deviceCheck.IsValid)
-    {
-        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
-    }
-
-    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-    bool active = request?.Active ?? false;
-    int leaseSeconds = Math.Clamp(request?.LeaseSeconds ?? 45, 10, Pc2RemoteHub.MaxLeaseSeconds);
-
-    Pc2ScreenStatusDto status = pc2Hub.SetScreenLease(resolvedDeviceId, active, leaseSeconds, nowUtc);
-    // Wake the PC long-poll loop immediately so screen projection starts or stops right away.
-    signalHub.NotifyDevice(resolvedDeviceId, nowUtc);
-
-    await store.RecordAuditAsync(
-        context.Request.Method,
-        context.Request.Path.Value ?? "/api/pc2/screen/lease",
-        caller.KeyId,
-        caller.Role,
-        StatusCodes.Status200OK,
-        active ? "pc2_screen_lease_started" : "pc2_screen_lease_stopped",
-        $"Screen lease device={resolvedDeviceId} active={active}.",
-        cancellationToken);
-
-    return Results.Ok(status);
-}).RequireRateLimiting(ApiRateLimitPolicy);
-
-app.MapPost("/api/pc2/screen/frame", async (
-    HttpContext context,
-    BackendSqliteStore store,
-    Pc2RemoteHub pc2Hub,
-    Pc2ScreenFrameDto? request,
-    CancellationToken cancellationToken) =>
-{
-    var caller = GetCaller(context);
-    if (!IsRole(caller, ApiKeyRoles.Client))
-    {
-        return await ForbiddenAsync(context, store, caller, "Client role required to upload encrypted screen frame.", cancellationToken);
-    }
-
-    if (request is null)
-    {
-        return await BadRequestAsync(context, store, caller, "invalid_request", "Screen frame payload is required.", cancellationToken);
-    }
-
-    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(request.DeviceId);
-    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
-    if (!deviceCheck.IsValid)
-    {
-        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
-    }
-
-    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(
-        request.ActiveWindowTitle,
-        request.PrivacyReason);
-    if (!secretCheck.IsValid)
-    {
-        return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
-    }
-
-    if (!request.PrivacyPaused)
-    {
-        if (!string.Equals(request.Algorithm, Grail.Core.Remote.Pc2ScreenCrypto.CipherAlgorithm, StringComparison.Ordinal))
-        {
-            return await BadRequestAsync(context, store, caller, "invalid_cipher", "Only AES-256-GCM encrypted screen frames are accepted.", cancellationToken);
-        }
-
-        if (string.IsNullOrWhiteSpace(request.NonceBase64) ||
-            string.IsNullOrWhiteSpace(request.CiphertextBase64) ||
-            string.IsNullOrWhiteSpace(request.TagBase64))
-        {
-            return await BadRequestAsync(context, store, caller, "missing_cipher_fields", "Encrypted screen frame requires nonce_base64, ciphertext_base64, and tag_base64.", cancellationToken);
-        }
-
-        try
-        {
-            byte[] nonce = Convert.FromBase64String(request.NonceBase64);
-            byte[] tag = Convert.FromBase64String(request.TagBase64);
-            byte[] cipher = Convert.FromBase64String(request.CiphertextBase64);
-            if (nonce.Length != Grail.Core.Remote.Pc2ScreenCrypto.NonceSizeBytes ||
-                tag.Length != Grail.Core.Remote.Pc2ScreenCrypto.TagSizeBytes ||
-                cipher.Length == 0 ||
-                cipher.Length > PayloadSecurityGuard.MaxCiphertextBytes)
-            {
-                return await BadRequestAsync(context, store, caller, "invalid_cipher_sizes", "Invalid encrypted screen frame sizes.", cancellationToken);
-            }
-        }
-        catch (FormatException)
-        {
-            return await BadRequestAsync(context, store, caller, "invalid_base64", "Invalid Base64 in encrypted screen frame.", cancellationToken);
-        }
-    }
-
-    DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-    Pc2ScreenStatusDto status = pc2Hub.StoreEncryptedFrame(resolvedDeviceId, request with { DeviceId = resolvedDeviceId }, nowUtc);
-
-    return Results.Ok(status);
-}).RequireRateLimiting(ApiRateLimitPolicy);
-
-app.MapGet("/api/pc2/screen/frame", async (
-    HttpContext context,
-    BackendSqliteStore store,
-    Pc2RemoteHub pc2Hub,
-    string? deviceId,
-    CancellationToken cancellationToken) =>
-{
-    var caller = GetCaller(context);
-    if (!IsRole(caller, ApiKeyRoles.Client))
-    {
-        return await ForbiddenAsync(context, store, caller, "Client role required to view encrypted screen frame.", cancellationToken);
-    }
-
-    var resolvedDeviceId = PayloadSecurityGuard.NormalizeDeviceId(deviceId);
-    var deviceCheck = PayloadSecurityGuard.ValidateDeviceId(resolvedDeviceId);
-    if (!deviceCheck.IsValid)
-    {
-        return await BadRequestAsync(context, store, caller, deviceCheck.ErrorCode!, deviceCheck.ErrorMessage!, cancellationToken);
-    }
-
-    Pc2ScreenFrameResponseDto response = pc2Hub.GetLatestFrame(resolvedDeviceId, DateTimeOffset.UtcNow);
-    return Results.Ok(response);
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.MapPost("/api/pc2/commands", async (
@@ -2043,7 +1902,6 @@ app.MapPost("/api/pc2/killswitch", async (
     return Results.Ok(new Pc2KillSwitchResponseDto(
         resolvedDeviceId,
         KillSwitchRequested: true,
-        ScreenCleared: true,
         Command: created,
         Message: "Stop emergenza inviato al PC e proiezione schermo azzerata."));
 }).RequireRateLimiting(ApiRateLimitPolicy);

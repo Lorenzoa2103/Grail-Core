@@ -5,9 +5,9 @@
              xmlns:controls="clr-namespace:Grail.App.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14">
         <StackPanel>
-            <TextBlock Text="Passo 18 — Controllo remoto vero (RustDesk e Tailscale)" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Text="Passo 18 — Controllo remoto vero (RustDesk)" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Usa RustDesk per controllare davvero il PC dal telefono come TeamViewer, e Tailscale per parlare in modo diretto tra telefono, Muse e PC senza passare da Render. Ogni interruttore ha effetto immediato; gli strumenti spenti non consumano RAM né CPU."
+            <TextBlock Text="Usa RustDesk per controllare davvero il PC dal telefono. Tailscale e la proiezione schermo si configurano in un unico blocco in fondo alla scheda Dashboard. Gli strumenti spenti non consumano RAM né CPU."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,14" />
 
             <!-- 1. RustDesk -->
@@ -24,7 +24,7 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
 
-                    <TextBlock Text="Il controllo vero del PC (mouse fluido, tastiera del telefono, tasti speciali) avviene dall'app gratuita RustDesk sul tuo telefono, non dentro la dashboard. La proiezione schermo attuale in dashboard resta comunque disponibile."
+                    <TextBlock Text="Il controllo vero del PC (mouse fluido, tastiera del telefono, tasti speciali) avviene dall'app gratuita RustDesk sul tuo telefono, non dentro la dashboard. La proiezione schermo in dashboard va solo via Tailscale diretto (scheda Dashboard, blocco in fondo)."
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <controls:SquashToggleSwitch x:Name="RustDeskEnabledToggle"
@@ -178,81 +178,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- 2. Tailscale diretto -->
-            <Border Style="{StaticResource GrailCardStyle}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,6">
-                        <Border x:Name="RouteBadge" DockPanel.Dock="Right"
-                                CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
-                                Background="{DynamicResource ControlFillColorSecondaryBrush}">
-                            <TextBlock x:Name="RouteBadgeText" Text="Cloud Render" FontSize="11.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        </Border>
-                        <TextBlock Text="Connessione diretta privata — Tailscale" FontSize="14.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                    </DockPanel>
-
-                    <TextBlock Text="Quando è attivo, Grail apre un piccolo servizio locale raggiungibile SOLO sulla tua rete privata Tailscale (mai su internet né sul Wi-Fi di casa) e lo espone in HTTPS sul nome MagicDNS con tailscale serve automatico: in dashboard incolla quel nome anche senza https:// e senza porta. Così Muse e la dashboard parlano diretto col PC senza passare da Render. Stessa chiave X-Api-Key (mai in URL), stesse conferme e stesso audit."
-                               FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
-
-                    <controls:SquashToggleSwitch x:Name="TailscaleDirectEnabledToggle"
-                                                 Content="Attiva servizio diretto su rete privata Tailscale (spento = 0 RAM/CPU)"
-                                                 FontWeight="SemiBold" Margin="0,0,0,8"
-                                                 Checked="TailscaleDirectToggle_Changed"
-                                                 Unchecked="TailscaleDirectToggle_Changed" />
-
-                    <controls:SquashToggleSwitch x:Name="PreferDirectToggle"
-                                                 Content="Una strada alla volta: ferma il polling Render quando Tailscale è attivo"
-                                                 Margin="0,0,0,8"
-                                                 Checked="TailscaleDirectToggle_Changed"
-                                                 Unchecked="TailscaleDirectToggle_Changed" />
-
-                    <controls:SquashToggleSwitch x:Name="AllowLoopbackServeToggle"
-                                                 Content="HTTPS automatico per la dashboard (tailscale serve, consigliato: si attiva col servizio diretto)"
-                                                 Margin="0,0,0,10"
-                                                 Checked="TailscaleDirectToggle_Changed"
-                                                 Unchecked="TailscaleDirectToggle_Changed" />
-
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Porta locale (1024-65535):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="TailscalePortBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="18470" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Indirizzo HTTPS Tailscale per la dashboard (copialo così com'è):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="TailscaleDirectUrlBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" IsReadOnly="True" FontFamily="Consolas" />
-                        </StackPanel>
-                        <ui:Button x:Name="CopyTailscaleUrlButton" Grid.Column="4" Content="Copia URL"
-                                   Appearance="Secondary" Padding="10,6" VerticalAlignment="Bottom" IsEnabled="False"
-                                   Click="CopyTailscaleUrl_Click" />
-                    </Grid>
-
-                    <WrapPanel Margin="0,0,0,8">
-                        <ui:Button x:Name="ReconcileRouteButton" Content="Verifica e applica ora"
-                                   Appearance="Primary" Padding="12,6" Margin="0,0,8,4"
-                                   Click="ReconcileRoute_Click" />
-                        <ui:Button x:Name="InstallTailscaleButton" Content="Installa Tailscale"
-                                   Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
-                                   Click="InstallTailscale_Click" />
-                    </WrapPanel>
-
-                    <TextBlock x:Name="RouteStatusText" TextWrapping="Wrap" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Stato percorso remoto non ancora verificato." />
-
-                    <Border Background="#1EF59E0B" BorderBrush="#55F59E0B" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
-                        <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="Nota onesta: senza Tailscale (o a PC spento) Grail usa automaticamente Render e Cloudflare come fallback. Senza Tailscale la proiezione schermo in dashboard è limitata e lenta (~1 fotogramma ogni 2-3 secondi). Per usare bene il PC da telefono usa RustDesk o attiva Tailscale." />
-                    </Border>
-                </StackPanel>
-            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

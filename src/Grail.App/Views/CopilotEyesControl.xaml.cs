@@ -6,10 +6,10 @@ using Wpf.Ui.Controls;
 
 namespace Grail.App.Views;
 
+/// <summary>Occhi sempre attivi e impliciti con Grail aperto: solo stato, nessuna impostazione.</summary>
 public partial class CopilotEyesControl : UserControl
 {
     private CopilotEyesCoordinator? _coordinator;
-    private bool _suppressEvents;
 
     public event EventHandler? SettingsChanged;
 
@@ -30,24 +30,6 @@ public partial class CopilotEyesControl : UserControl
         {
             StatusDetailText.Text = "Servizio occhi co-pilota non inizializzato.";
             return;
-        }
-
-        CopilotEyesSettings settings = _coordinator.Settings;
-        _suppressEvents = true;
-        try
-        {
-            EnabledToggle.IsChecked = settings.Enabled;
-            AgentContextToggle.IsChecked = settings.IncludeContextInAgentLoop;
-            PauseSelfWindowToggle.IsChecked = settings.PauseWhenGrailForeground;
-
-            ActiveIntervalSlider.Value = Math.Round(settings.ActiveIntervalMs / 1000.0);
-            IdleIntervalSlider.Value = Math.Round(settings.IdleIntervalMs / 1000.0);
-            CpuCapSlider.Value = settings.CpuCapPercent;
-            UpdateSliderLabels();
-        }
-        finally
-        {
-            _suppressEvents = false;
         }
 
         UpdateSnapshot(_coordinator.CurrentSnapshot);
@@ -71,9 +53,7 @@ public partial class CopilotEyesControl : UserControl
         }
         else
         {
-            ContextSummaryText.Text = snapshot.IsMonitoringEnabled
-                ? "Finestra attiva: in attesa del primo rilevamento."
-                : "Finestra attiva: nessuna (monitoraggio spento)";
+            ContextSummaryText.Text = "Finestra attiva: in attesa del primo rilevamento.";
         }
 
         ResourceMetricText.Text = string.Format(
@@ -103,12 +83,7 @@ public partial class CopilotEyesControl : UserControl
                 break;
         }
 
-        bool isBlocked = snapshot.State == CopilotEyesState.BlockedByKillSwitch;
-        ToggleEyesButton.IsEnabled = !isBlocked;
-        RefreshSampleButton.IsEnabled = !isBlocked && snapshot.IsMonitoringEnabled;
-        ToggleEyesButton.Content = _coordinator?.Settings.Enabled == true
-            ? "Spegni occhi co-pilota"
-            : "Attiva occhi co-pilota";
+        RefreshSampleButton.IsEnabled = snapshot.State != CopilotEyesState.BlockedByKillSwitch;
     }
 
     private void ApplyBadge(
@@ -121,70 +96,6 @@ public partial class CopilotEyesControl : UserControl
         StatusBadge.BorderBrush = border;
         StatusIcon.Foreground = iconBrush;
         StatusBadgeText.Foreground = text;
-    }
-
-    private void UpdateSliderLabels()
-    {
-        if (ActiveIntervalValueText is null || IdleIntervalValueText is null || CpuCapValueText is null)
-        {
-            return;
-        }
-
-        CultureInfo it = CultureInfo.GetCultureInfo("it-IT");
-        ActiveIntervalValueText.Text = string.Format(it, "{0:0.0} s", ActiveIntervalSlider.Value);
-        IdleIntervalValueText.Text = string.Format(it, "{0:0} s", IdleIntervalSlider.Value);
-        CpuCapValueText.Text = string.Format(it, "{0:0.0}%", CpuCapSlider.Value);
-    }
-
-    private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
-        UpdateSliderLabels();
-
-    private void SettingsControl_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!_suppressEvents)
-        {
-            ApplyAndSave();
-        }
-    }
-
-    private void SaveSettings_Click(object sender, RoutedEventArgs e) => ApplyAndSave();
-
-    private void ApplyAndSave()
-    {
-        if (_coordinator is null)
-        {
-            return;
-        }
-
-        CopilotEyesSettings updated = _coordinator.Settings with
-        {
-            Enabled = EnabledToggle.IsChecked == true,
-            IncludeContextInAgentLoop = AgentContextToggle.IsChecked == true,
-            PauseWhenGrailForeground = PauseSelfWindowToggle.IsChecked == true,
-            ActiveIntervalMs = (int)Math.Round(ActiveIntervalSlider.Value * 1000.0),
-            IdleIntervalMs = (int)Math.Round(IdleIntervalSlider.Value * 1000.0),
-            CpuCapPercent = Math.Round(CpuCapSlider.Value, 1),
-            SaveScreenshotsToDisk = false
-        };
-
-        CopilotEyesSnapshot snap = _coordinator.UpdateSettings(updated);
-        UpdateSnapshot(snap);
-        FeedbackText.Text = "Preferenze occhi co-pilota salvate su questo PC.";
-        SettingsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void ToggleEyes_Click(object sender, RoutedEventArgs e)
-    {
-        if (_coordinator is null)
-        {
-            return;
-        }
-
-        bool nextEnabled = !_coordinator.Settings.Enabled;
-        CopilotEyesSnapshot snap = _coordinator.SetEnabled(nextEnabled);
-        RefreshUi();
-        UpdateSnapshot(snap);
-        SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async void RefreshSample_Click(object sender, RoutedEventArgs e)
@@ -200,11 +111,11 @@ public partial class CopilotEyesControl : UserControl
             CopilotEyesSnapshot snap = await _coordinator.SampleOnceAsync();
             UpdateSnapshot(snap);
             FeedbackText.Text = snap.StatusMessage;
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
-            RefreshSampleButton.IsEnabled = _coordinator.Settings.Enabled && _coordinator.State != CopilotEyesState.BlockedByKillSwitch;
+            RefreshSampleButton.IsEnabled = _coordinator.State != CopilotEyesState.BlockedByKillSwitch;
         }
     }
 }
-
