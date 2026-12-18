@@ -287,3 +287,18 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 - Osservatore PC sempre attivo/implicito con app aperta, senza impostazioni/profili/toggle/pausa in UI, senza notifiche doppie; privacy dichiarata in guida/primo avvio, pausa solo su futura richiesta esplicita del maintainer.
 - Build Release 0 warning, test .NET e Angular verdi, documenti aggiornati, Task 61 in `review`, push e stop per review Muse; merge al maintainer.
 
+## Fase fix post-refactoring (audio maintainer, 2026-12-18)
+
+Un task per ogni audio del maintainer. Solo segnare finché il maintainer non dà il via all'implementazione.
+
+### Task 62 — Dashboard da telefono: impossibile raggiungere il backend (CORS)
+- [ ] 62. `todo`
+
+**Segnalazione:** da telefono la dashboard dice impossibile raggiungere il backend, verifica che il server sia avviato, l'URL è corretto e l'origine della dashboard sia autorizzata in Grail Backend Cors Allowed Origins. Ipotesi maintainer: origine dashboard da mobile non approvata.
+
+**Interventi:**
+1. Verificare CORS backend: origini consentite includono dominio dashboard Cloudflare, varianti workers.dev/pages.dev e accesso da telefono; niente wildcard insicura con chiave.
+2. Distinguere in dashboard errore CORS, backend spento, URL sbagliato e chiave errata con messaggio chiaro.
+3. Prova live da telefono dopo redeploy backend e dashboard.
+
+**Criteri di accettazione:** dashboard da telefono raggiunge backend con origine autorizzata, errore residuo dichiarato col motivo vero.
