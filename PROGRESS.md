@@ -3,6 +3,32 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Task 66/67 in review (branch task/66-67-email-playwright)
+
+- Task 66: guide passo passo in Impostazioni → Email e calendario (Gmail password app
+  con verifica in due passaggi + pulsanti Google; Google Calendar indirizzo segreto iCal
+  vs pubblico + pulsante impostazioni), errori email/calendario separati in parole normali
+  (`EmailCalendarDiagnostics`, mai generico `AuthenticationException`), stato segreti
+  salvati senza mostrarli, sostituzione/rimozione singola, Prova email/calendario con
+  esiti separati. Riuso MailKit/Ical.NET esistenti (MIT, 1k+).
+- Task 67: meccanismo ufficiale verificato (microsoft/playwright-mcp): token per profilo
+  mostrato dall'estensione, variabile `PLAYWRIGHT_MCP_EXTENSION_TOKEN` nell'ambiente del
+  processo figlio con `--extension`. Collega al browser lo chiede una volta sola, salvato
+  DPAPI, riusato a ogni avvio, sostituisci/rimuovi, errori separati (estensione assente,
+  token mancante/rifiutato, Chrome chiuso/profilo sbagliato, MCP non avviato); token mai
+  in URL/argomenti/config/log/report/dashboard, incluso in redazione segreti.
+  Aggancio Task 68: scheda browser semplificata in Strumenti riusa servizio/snapshot
+  esistenti, nessun secondo flusso token.
+- File: Integrations (diagnostica/servizio/provider), GuidedSettings XAML+code,
+  BrowserCopilot (token store/diagnostica/servizio/modelli/controllo), Mcp (ambiente
+  runtime trasporto), MainWindow, GUIDA_ALL_USO, test `Task6667EmailPlaywrightTests`.
+  Conflitti possibili: GuidedSettings/BrowserCopilotControl/MainWindow con filoni
+  62-64/68/69; McpClientService/Stdio transport condivisi.
+- Verifiche statiche (niente build/script repo da istruzioni): XAML parse XML ok,
+  handler XAML presenti, riferimenti simboli ok, nessun segreto reale in test.
+  Resta prova live: Gmail+Calendar reali; Chrome reale primo collegamento con token,
+  riavvio Grail e secondo collegamento senza reinserirlo, navigazione/lettura.
+
 ## Stato al 2026-12-19 (notte)
 
 - `master` a `04f9122`: Task 1–61 `done`, refactoring tagli netti mergiato (PR #69),
