@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Grail.Core.AgentLink;
 using Grail.Core.Policy;
 using Grail.Core.Security;
 using Grail.Core.Storage;
@@ -22,15 +21,15 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
 {
     public const int DefaultMaxWidth = 1024;
     public const int DefaultMaxHeight = 576;
-    private static readonly TimeSpan ActiveCaptureInterval = TimeSpan.FromMilliseconds(2200);
-    private static readonly TimeSpan FastDirectCaptureInterval = TimeSpan.FromMilliseconds(650);
+    // Solo Tailscale diretto: intervallo unico, nessuna strada cloud lenta.
+    private static readonly TimeSpan DirectCaptureInterval = TimeSpan.FromMilliseconds(650);
     private static readonly TimeSpan StaticCaptureInterval = TimeSpan.FromMilliseconds(4500);
     private static readonly TimeSpan IdleStandbyInterval = TimeSpan.FromMilliseconds(2500);
 
     private readonly IUiAutomationBackend _uiBackend;
     private readonly Func<SensitiveScreenDetection> _sensitivityChecker;
     private readonly Func<string?> _activeWindowTitleProvider;
-    private readonly Func<Pc2ScreenFrameUploadPayload, CancellationToken, Task<AgentLinkOperationResult>> _frameUploader;
+    private readonly Func<Pc2ScreenFrameUploadPayload, CancellationToken, Task<bool>> _frameUploader;
     private readonly Func<(string DeviceId, string? ApiKey)> _credentialsProvider;
     private readonly KillSwitch _killSwitch;
     private readonly SqliteChatStore? _auditStore;
@@ -42,7 +41,6 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
     private Pc2ScreenProjectionStatus _status = Pc2ScreenProjectionStatus.Off;
     private bool _enabled;
     private bool _viewerLeaseActive;
-    private bool _fastDirectMode;
     private long _frameSeq;
     private string? _lastFrameSha256;
     private bool _lastSentPrivacyPaused;
@@ -78,7 +76,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
         IUiAutomationBackend uiBackend,
         Func<SensitiveScreenDetection> sensitivityChecker,
         Func<string?> activeWindowTitleProvider,
-        Func<Pc2ScreenFrameUploadPayload, CancellationToken, Task<AgentLinkOperationResult>> frameUploader,
+        Func<Pc2ScreenFrameUploadPayload, CancellationToken, Task<bool>> frameUploader,
         Func<(string DeviceId, string? ApiKey)> credentialsProvider,
         KillSwitch killSwitch,
         SqliteChatStore? auditStore = null,
@@ -134,7 +132,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     Enabled: true,
                     State: _viewerLeaseActive ? Pc2ScreenProjectionState.Streaming : Pc2ScreenProjectionState.StandbyWaitingViewer,
                     Message: _viewerLeaseActive
-                        ? "Proiezione schermo cifrata attiva verso la Dashboard PC2 (solo in RAM)."
+                        ? "Proiezione schermo attiva via Tailscale diretto (cifrata, solo in RAM)."
                         : "Pronta: la proiezione parte solo quando la attivi nella Dashboard PC2 (nessuno screenshot salvato)."));
             }
         }
@@ -151,14 +149,6 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
 
         PublishStatus(snapshot);
         return snapshot;
-    }
-
-    public void SetFastDirectMode(bool enabled)
-    {
-        lock (_gate)
-        {
-            _fastDirectMode = enabled;
-        }
     }
 
     public void SetViewerLeaseActive(bool active)
@@ -184,7 +174,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     Enabled: true,
                     State: active ? Pc2ScreenProjectionState.Streaming : Pc2ScreenProjectionState.StandbyWaitingViewer,
                     Message: active
-                        ? "Proiezione schermo cifrata attiva verso la Dashboard PC2 (solo in RAM)."
+                        ? "Proiezione schermo attiva via Tailscale diretto (cifrata, solo in RAM)."
                         : "In attesa di visualizzazione dalla Dashboard PC2 (nessuno screenshot salvato).",
                     FramesSent: _status.FramesSent,
                     LastFrameUtc: _status.LastFrameUtc));
@@ -296,8 +286,8 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                 CiphertextBase64: null,
                 TagBase64: null);
 
-            AgentLinkOperationResult pauseRes = await _frameUploader(privacyPayload, cancellationToken).ConfigureAwait(false);
-            if (pauseRes.IsSuccess)
+            bool pauseStored = await _frameUploader(privacyPayload, cancellationToken).ConfigureAwait(false);
+            if (pauseStored)
             {
                 lock (_gate)
                 {
@@ -308,14 +298,14 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
             _auditStore?.RecordAgentLinkAudit(
                 operation: "pc2_screen_privacy_pause",
                 triggerSource: "pc2_screen",
-                isSuccess: pauseRes.IsSuccess,
-                httpStatusCode: pauseRes.HttpStatusCode,
+                isSuccess: pauseStored,
+                httpStatusCode: null,
                 messageId: null,
                 outcome: "privacy_paused",
                 itemsCount: 0,
                 summary: $"Reason={sensitivity.Reason}");
 
-            return pauseRes.IsSuccess;
+            return pauseStored;
         }
 
         // 2. Capture screen strictly in memory (never written to disk).
@@ -382,8 +372,8 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                 CiphertextBase64: cipherB64,
                 TagBase64: tagB64);
 
-            AgentLinkOperationResult uploadRes = await _frameUploader(payload, cancellationToken).ConfigureAwait(false);
-            if (!uploadRes.IsSuccess)
+            bool uploadStored = await _frameUploader(payload, cancellationToken).ConfigureAwait(false);
+            if (!uploadStored)
             {
                 return false;
             }
@@ -399,7 +389,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
             PublishAndSetStatus(new Pc2ScreenProjectionStatus(
                 Enabled: true,
                 State: Pc2ScreenProjectionState.Streaming,
-                Message: "Proiezione schermo cifrata attiva (solo in RAM, mai salvata su disco).",
+                Message: "Proiezione schermo attiva via Tailscale diretto (cifrata, solo in RAM, mai salvata su disco).",
                 FramesSent: sentCount,
                 LastFrameUtc: nowUtc));
 
@@ -449,14 +439,8 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     // Resilient loop: keep going on transient network error.
                 }
 
-                bool fastDirect;
-                lock (_gate)
-                {
-                    fastDirect = _fastDirectMode;
-                }
-
                 unchangedStreak = uploaded ? 0 : Math.Min(unchangedStreak + 1, 10);
-                TimeSpan activeDelay = fastDirect ? FastDirectCaptureInterval : ActiveCaptureInterval;
+                TimeSpan activeDelay = DirectCaptureInterval;
                 TimeSpan delay = unchangedStreak >= 2 ? StaticCaptureInterval : activeDelay;
                 await Task.Delay(delay, _timeProvider, cancellationToken).ConfigureAwait(false);
             }
@@ -494,7 +478,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     Enabled: true,
                     State: _viewerLeaseActive ? Pc2ScreenProjectionState.Streaming : Pc2ScreenProjectionState.StandbyWaitingViewer,
                     Message: _viewerLeaseActive
-                        ? "Proiezione schermo cifrata attiva (solo in RAM)."
+                        ? "Proiezione schermo attiva via Tailscale diretto (cifrata, solo in RAM)."
                         : "Pronta: in attesa di visualizzazione dalla Dashboard PC2.",
                     FramesSent: _status.FramesSent,
                     LastFrameUtc: _status.LastFrameUtc));

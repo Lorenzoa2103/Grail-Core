@@ -245,7 +245,7 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
     }
 
     [Fact]
-    public async Task TailscaleRouteCoordinator_OneActiveRouteAtATimeWithTransparentFallback()
+    public async Task TailscaleRouteCoordinator_DirectOnlyScreenNoRenderRoute()
     {
         var ks = new KillSwitch();
         var registry = new ToolRegistry([new EchoReadOnlyTool()]);
@@ -254,7 +254,7 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
         var tsRunner = new FakeTailscaleRunner { Connected = true };
         var tsService = new TailscaleService(tsRunner);
         var store = new TailscaleDirectConfigStore(_tempDir);
-        store.SaveSettings(new TailscaleDirectSettings(Enabled: true, Port: 0, PreferDirectWhenAvailable: true));
+        store.SaveSettings(new TailscaleDirectSettings(Enabled: true, Port: 0));
 
         bool renderPollingActive = false;
         await using var server = new TailscaleDirectServer(
@@ -275,19 +275,19 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
             killSwitch: ks,
             useTestLoopbackBind: true);
 
-        // Connected -> TailscaleDirect active, Render polling STAYS ON (fix-4):
-        // è il canale comandi Muse e il fallback; spegnerlo lasciava lo
-        // stato arancione a ogni avvio finché l'utente non ritoccava il toggle.
+        // Connected -> TailscaleDirect active; Render polling stays on only
+        // as Muse command/report channel, never as screen route.
         RemoteRouteStatusSnapshot s1 = await coordinator.ReconcileAsync();
         Assert.Equal(ActiveRemoteRoute.TailscaleDirect, s1.ActiveRoute);
         Assert.True(server.IsRunning);
         Assert.True(renderPollingActive);
-        Assert.False(s1.RenderPollingPausedByDirect);
+        Assert.Equal("tailscale_direct", s1.RouteCode);
 
-        // Tailscale drops -> Direct server stopped (0 RAM), Render polling resumed transparently.
+        // Tailscale drops -> direct server stopped, no Render screen route.
         tsRunner.Connected = false;
         RemoteRouteStatusSnapshot s2 = await coordinator.ReconcileAsync();
-        Assert.Equal(ActiveRemoteRoute.RenderCloudFallback, s2.ActiveRoute);
+        Assert.Equal(ActiveRemoteRoute.None, s2.ActiveRoute);
+        Assert.Equal("none", s2.RouteCode);
         Assert.False(server.IsRunning);
         Assert.True(renderPollingActive);
     }
@@ -307,11 +307,12 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
     }
 
     [Fact]
-    public void TailscaleDirectSettings_EnabledMigratesLoopbackServeOn()
+    public void TailscaleDirectSettings_NormalizeClampsPortOnly()
     {
         var normalized = TailscaleDirectConfigStore.Normalize(
-            new TailscaleDirectSettings(Enabled: true, AllowLoopbackForServe: false));
-        Assert.True(normalized.AllowLoopbackForServe);
+            new TailscaleDirectSettings(Enabled: true, Port: 0));
+        Assert.True(normalized.Enabled);
+        Assert.Equal(TailscaleDirectSettings.MinPort, normalized.Port);
     }
 
     private sealed class FakeServeRunner : ITailscaleProcessRunner

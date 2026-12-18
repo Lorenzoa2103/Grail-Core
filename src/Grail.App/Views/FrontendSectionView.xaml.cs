@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.AgentLink;
@@ -15,6 +16,7 @@ public partial class FrontendSectionView : UserControl
     private Func<Task<OnlineBackendHealthResult>>? _checkBackendHealthAsync;
     private Pc2ScreenProjectionService? _pc2ScreenService;
     private TailscaleService? _tailscaleService;
+    private TailscaleRouteCoordinator? _routeCoordinator;
     private bool _suppressScreenToggle;
     private string? _lastError;
 
@@ -32,13 +34,15 @@ public partial class FrontendSectionView : UserControl
         AgentLinkBridgeService agentLinkService,
         Func<Task<OnlineBackendHealthResult>> checkBackendHealthAsync,
         Pc2ScreenProjectionService? pc2ScreenService = null,
-        TailscaleService? tailscaleService = null)
+        TailscaleService? tailscaleService = null,
+        TailscaleRouteCoordinator? routeCoordinator = null)
     {
         _endpointsStore = endpointsStore;
         _agentLinkService = agentLinkService;
         _checkBackendHealthAsync = checkBackendHealthAsync;
         _pc2ScreenService = pc2ScreenService;
         _tailscaleService = tailscaleService;
+        _routeCoordinator = routeCoordinator;
 
         RefreshUiState();
         if (_pc2ScreenService is not null)
@@ -89,7 +93,7 @@ public partial class FrontendSectionView : UserControl
 
         ScreenProjectionBadgeText.Text = status.State switch
         {
-            Pc2ScreenProjectionState.Streaming => "In diretta (cifrata)",
+            Pc2ScreenProjectionState.Streaming => "In diretta (Tailscale)",
             Pc2ScreenProjectionState.PausedPrivacy => "Oscurata per privacy",
             Pc2ScreenProjectionState.BlockedKillSwitch => "Stop emergenza",
             Pc2ScreenProjectionState.StandbyWaitingViewer => "Pronta",
@@ -134,16 +138,149 @@ public partial class FrontendSectionView : UserControl
         }
 
         CheckTailscaleButton.IsEnabled = false;
-        TailscaleStatusText.Text = "Controllo stato Tailscale su questo PC...";
+        TailscaleStatusText.Text = "Verifica Tailscale e dashboard in corso...";
         try
         {
-            TailscaleStatusSnapshot status = await _tailscaleService.CheckStatusAsync();
-            UpdateTailscaleStatus(status);
+            TailscaleVerificationResult result = await VerifyTailscaleAsync();
+            TailscaleStatusText.Text = result.Summary;
+            TailscaleVerificationText.Text = string.Join("\n", result.Rows.Select(r =>
+                $"{(r.IsOk ? "✓" : r.IsUnknown ? "?" : "✗")} {r.Label}: {r.Detail}" +
+                (r.IsOk ? string.Empty : $" Rimediо: {r.Remedy}").Replace("Rimediо", "Rimedio")));
+            TailscaleBadgeText.Text = result.IsReady ? "Pronto" : "Da sistemare";
+            if (!string.IsNullOrWhiteSpace(result.DirectAddress))
+            {
+                TailscaleAddressTextBox.Text = result.DirectAddress;
+                CopyTailscaleAddressButton.IsEnabled = true;
+            }
+            else
+            {
+                TailscaleAddressTextBox.Text = "Non pronto: completa i passaggi segnati ✗ qui sopra.";
+                CopyTailscaleAddressButton.IsEnabled = false;
+            }
+
             Pc2StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            TailscaleStatusText.Text = $"Verifica non riuscita: {ex.Message}";
         }
         finally
         {
             CheckTailscaleButton.IsEnabled = true;
+        }
+    }
+
+    private async Task<TailscaleVerificationResult> VerifyTailscaleAsync()
+    {
+        var rows = new List<TailscaleVerificationRow>();
+        TailscaleStatusSnapshot ts = await _tailscaleService!.CheckStatusAsync();
+        UpdateTailscaleStatus(ts);
+
+        rows.Add(new TailscaleVerificationRow(
+            "Tailscale installato", ts.IsInstalled, false,
+            ts.IsInstalled ? "presente su questo PC." : "non trovato su questo PC.",
+            "premi Installa Tailscale qui sopra, poi accedi col tuo account."));
+        rows.Add(new TailscaleVerificationRow(
+            "Connesso / accesso fatto", ts.IsConnected, false,
+            ts.IsConnected ? "rete privata attiva." : ts.Summary,
+            "apri Tailscale nella barra di sistema, accedi con lo stesso account del telefono e attiva la connessione."));
+
+        bool magicOk = !string.IsNullOrWhiteSpace(ts.DeviceDnsName) || !string.IsNullOrWhiteSpace(ts.MagicDnsSuffix);
+        rows.Add(new TailscaleVerificationRow(
+            "MagicDNS", magicOk, !magicOk && ts.IsConnected,
+            magicOk ? $"nome del PC: {ts.DeviceDnsName ?? ts.MagicDnsSuffix}." : "non determinabile dal PC o non attivo.",
+            "apri login.tailscale.com/admin/dns e attiva MagicDNS, poi ripeti la verifica."));
+
+        bool? cert = ts.HttpsCertificatesEnabled;
+        rows.Add(new TailscaleVerificationRow(
+            "Certificati HTTPS", cert == true, cert is null,
+            cert == true ? "attivi per la tua rete." : cert == false ? "non attivi." : "non determinabile dal PC.",
+            "in login.tailscale.com/admin/dns attiva HTTPS Certificates → Enable HTTPS e conferma, poi ripeti la verifica."));
+
+        RemoteRouteStatusSnapshot? route = null;
+        if (_routeCoordinator is not null && ts.IsConnected)
+        {
+            TailscaleDirectSettings settings = _routeCoordinator.GetSettings();
+            route = await _routeCoordinator.UpdateSettingsAndReconcileAsync(settings with { Enabled = true });
+        }
+
+        bool serveOk = !string.IsNullOrWhiteSpace(route?.DirectDnsUrl);
+        rows.Add(new TailscaleVerificationRow(
+            "Ponte HTTPS (tailscale serve)", serveOk, false,
+            serveOk ? $"attivo su {route!.DirectDnsUrl}." : route?.ServeMessage ?? route?.Summary ?? "servizio diretto non avviato.",
+            "controlla MagicDNS e certificati HTTPS qui sopra; Grail non ruba porte occupate da altri programmi."));
+
+        bool localOk = _routeCoordinator?.DirectServerStatus.IsRunning == true;
+        string localDetail = localOk ? "in ascolto sulla rete privata." : "non in ascolto.";
+        if (localOk && _routeCoordinator is not null)
+        {
+            int port = _routeCoordinator.DirectServerStatus.Port;
+            localOk = await ProbeHealthAsync($"http://127.0.0.1:{port}/health");
+            localDetail = localOk ? $"risponde in locale (porta {port})." : $"non risponde in locale (porta {port}).";
+        }
+
+        rows.Add(new TailscaleVerificationRow(
+            "Servizio Grail sul PC", localOk, false, localDetail,
+            "riavvia Grail; se resta fermo controlla lo Stop emergenza."));
+
+        bool httpsOk = serveOk && await ProbeHealthAsync(route!.DirectDnsUrl!.TrimEnd('/') + "/health");
+        DateTimeOffset? lastDashboard = _routeCoordinator?.LastDashboardRequestUtc;
+        bool dashboardSeen = lastDashboard.HasValue;
+        rows.Add(new TailscaleVerificationRow(
+            "Dashboard arriva al PC", httpsOk && dashboardSeen, httpsOk && !dashboardSeen,
+            !httpsOk
+                ? "l'indirizzo HTTPS non risponde dal PC."
+                : dashboardSeen
+                    ? $"ultima richiesta della dashboard: {lastDashboard!.Value.ToLocalTime():HH:mm:ss}."
+                    : "indirizzo HTTPS pronto, ma la dashboard non è ancora arrivata fin qui.",
+            "copia l'indirizzo qui sotto, incollalo nella dashboard web nel campo indirizzo diretto e apri la pagina PC2; telefono e PC devono essere nella stessa rete Tailscale."));
+
+        bool ready = rows.Take(6).All(r => r.IsOk);
+        string summary = ready
+            ? dashboardSeen
+                ? "Tutto pronto: proiezione schermo via Tailscale diretto attiva e dashboard già arrivata al PC."
+                : "Pronto dal lato PC: copia l'indirizzo qui sotto nella dashboard web per completare il giro."
+            : "Proiezione schermo non disponibile finché i passaggi segnati ✗ non sono a posto. Dati e comandi possono usare Render; per controllare il PC usa RustDesk da telefono.";
+        return new TailscaleVerificationResult(ready, summary, serveOk ? route!.DirectDnsUrl : null, rows);
+    }
+
+    private static async Task<bool> ProbeHealthAsync(string url)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+            using HttpResponseMessage response = await http.GetAsync(url);
+            return response.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void OpenTailscaleAdmin_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "https://login.tailscale.com/admin/dns",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            TailscaleStatusText.Text = $"Impossibile aprire il browser: {ex.Message} Apri a mano login.tailscale.com/admin/dns.";
+        }
+    }
+
+    private void CopyTailscaleAddress_Click(object sender, RoutedEventArgs e)
+    {
+        string address = TailscaleAddressTextBox.Text.Trim();
+        if (address.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            Clipboard.SetText(address);
+            TailscaleStatusText.Text = "Indirizzo copiato: incollalo nella dashboard web nel campo indirizzo diretto Tailscale.";
         }
     }
 
@@ -163,6 +300,7 @@ public partial class FrontendSectionView : UserControl
             TailscaleStatusText.Text = result.Message;
             TailscaleStatusSnapshot status = await _tailscaleService.CheckStatusAsync();
             UpdateTailscaleStatus(status);
+            TailscaleStatusText.Text = result.Message + " Ora accedi a Tailscale e premi Verifica Tailscale e dashboard.";
             Pc2StateChanged?.Invoke(this, EventArgs.Empty);
         }
         finally

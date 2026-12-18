@@ -1,0 +1,25 @@
+<UserControl x:Class="Grail.App.Views.GeminiLiveControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel Margin="4">
+        <TextBlock Text="Voce — solo Gemini Live" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="La voce di Grail è solo Gemini Live nativo, in entrata e in uscita. Nessuna wake word, nessuna trascrizione locale, nessuna sintesi vocale locale e nessun fallback: senza chiave Gemini, quota o rete la voce non parte e Grail dichiara il motivo. La chat testuale resta disponibile." />
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="Unico controllo: icona microfono. Verde = sessione Gemini Live accesa, rosso = spenta. A riposo il microfono è chiuso e nessun audio esce dal PC. Durante la sessione l'audio va a Google e consuma quota/credito a minuti di audio in entrata e uscita." />
+        <Border x:Name="StatusBadge" CornerRadius="12" Padding="10,5" Margin="0,0,0,12"
+                Background="#20EF4444" BorderBrush="#4DEF4444" BorderThickness="1" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="#EF4444" Margin="0,0,7,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusBadgeText" Text="Microfono spento" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <ui:Button x:Name="ToggleGeminiLiveButton" Content="Avvia Gemini Live" Appearance="Danger"
+                   Icon="{ui:SymbolIcon MicOff20}" MinHeight="42" Padding="16,8" HorizontalAlignment="Left"
+                   ToolTip="Microfono spento (rosso): clicca per avviare Gemini Live. Verde = sessione attiva."
+                   Click="ToggleGeminiLive_Click" />
+        <TextBlock x:Name="StatusDetailText" TextWrapping="Wrap" Margin="0,12,0,0" />
+        <TextBlock x:Name="FeedbackText" TextWrapping="Wrap" Margin="0,6,0,0" />
+    </StackPanel>
+</UserControl>

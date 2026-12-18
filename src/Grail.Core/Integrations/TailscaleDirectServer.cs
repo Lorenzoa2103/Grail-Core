@@ -76,6 +76,7 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
     private Pc2ScreenFrameUploadPayload? _latestFrame;
     private DateTimeOffset? _frameStoredUtc;
     private DateTimeOffset? _lastCommandUtc;
+    private DateTimeOffset? _lastDashboardRequestUtc;
     private bool _disposed;
 
     public event EventHandler<TailscaleDirectServerStatus>? StatusChanged;
@@ -112,6 +113,11 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
     }
 
     public bool IsRunning => Status.IsRunning;
+
+    public DateTimeOffset? LastDashboardRequestUtc
+    {
+        get { lock (_stateGate) { return _lastDashboardRequestUtc; } }
+    }
 
     public bool IsScreenLeaseActive()
     {
@@ -320,6 +326,11 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
                     return;
                 }
 
+                if (context.Connection.RemoteIpAddress is { } remoteIp && !IPAddress.IsLoopback(remoteIp))
+                {
+                    lock (_stateGate) { _lastDashboardRequestUtc = _timeProvider.GetUtcNow(); }
+                }
+
                 await next().ConfigureAwait(false);
             });
 
@@ -440,7 +451,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             DateTimeOffset nowUtc = _timeProvider.GetUtcNow();
             Pc2TelemetryPayload telemetry = _telemetryProvider();
             string deviceId = telemetry.DeviceId;
-            object screenStatus = BuildScreenStatusDto(deviceId, nowUtc);
             object[] recent = _recentCommands.ToArray().Reverse().Take(20).ToArray();
 
             DateTimeOffset? lastCmd;
@@ -474,7 +484,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
                     recent_commands = recent
                 },
                 telemetry,
-                screen_status = screenStatus,
                 latest_report = (object?)null
             }, JsonOptions);
         });
@@ -533,7 +542,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             {
                 device_id = deviceId,
                 kill_switch_requested = true,
-                screen_cleared = true,
                 command = (object?)null,
                 message = "Stop emergenza inviato ed eseguito direttamente via Tailscale."
             }, JsonOptions);

@@ -5,9 +5,6 @@ const SESSION_KEY_DIRECT_URL = 'grail_dashboard_direct_backend_url';
 const SESSION_KEY_API_KEY = 'grail_dashboard_api_key';
 const SESSION_KEY_DEVICE_ID = 'grail_dashboard_device_id';
 const SESSION_KEY_PERSIST_SESSION = 'grail_dashboard_persist_session';
-const SESSION_KEY_ROUTE_PREFERENCE = 'grail_dashboard_route_preference';
-
-export type DashboardRoutePreference = 'tailscale' | 'cloud';
 
 /** Completa un indirizzo Tailscale copiato senza schema (es. mio-pc.tailXXXX.ts.net). */
 export function normalizeDirectBackendUrl(raw: string): string {
@@ -65,9 +62,6 @@ export class SessionConfigService {
   readonly defaultBackendUrl = signal<string>('');
   readonly backendUrl = signal<string>(this.readSessionValue(SESSION_KEY_BACKEND_URL) ?? '');
   readonly directBackendUrl = signal<string>(normalizeDirectBackendUrl(this.readSessionValue(SESSION_KEY_DIRECT_URL) ?? ''));
-  readonly routePreference = signal<DashboardRoutePreference>(
-    this.readSessionValue(SESSION_KEY_ROUTE_PREFERENCE) === 'cloud' ? 'cloud' : 'tailscale',
-  );
   readonly routeFallbackUsed = signal<boolean>(false);
   readonly directRouteError = signal<string>('');
   readonly activeRoute = signal<'direct' | 'cloud' | 'none'>('none');
@@ -237,16 +231,6 @@ export class SessionConfigService {
     this.activeRoute.set(route);
     this.routeFallbackUsed.set(fallbackUsed);
     this.directRouteError.set(route === 'direct' ? '' : directError);
-  }
-
-  setRoutePreference(preference: DashboardRoutePreference): void {
-    this.routePreference.set(preference);
-    this.routeFallbackUsed.set(false);
-    this.directRouteError.set('');
-    this.activeRoute.set('none');
-    if (this.persistInSessionStorage()) {
-      this.writeSessionValue(SESSION_KEY_ROUTE_PREFERENCE, preference);
-    }
   }
 
   setRecoveryPassphrase(passphrase: string): void {

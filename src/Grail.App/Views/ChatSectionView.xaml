@@ -174,22 +174,11 @@
                           ToolTip="Quando è attiva, Grail analizza in sola lettura e ti mostra un piano da approvare prima di fare modifiche."
                           Checked="PlanModeCheckBox_Changed"
                           Unchecked="PlanModeCheckBox_Changed" />
-                <ui:Button x:Name="VoiceChatModeButton"
-                           Content="Solo testo"
-                           Appearance="Secondary"
-                           Icon="{ui:SymbolIcon SpeakerMute20}"
-                           Height="30"
-                           Padding="9,4"
-                           Margin="0,0,8,6"
-                           FontSize="11.5"
-                           VerticalAlignment="Center"
-                           ToolTip="Cambia modalità risposta: Voce + testo oppure Solo testo."
-                           Click="VoiceChatModeToggle_Click" />
                 <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="0,0,0,6"
-                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center"
+                        Background="#20EF4444" BorderBrush="#4DEF4444" BorderThickness="1" VerticalAlignment="Center"
                         ToolTip="Indica se il microfono è acceso o spento. Usa l'icona microfono accanto a Invia (o Ctrl+Alt+V).">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="MicIndicatorDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <Ellipse x:Name="MicIndicatorDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="MicIndicatorText" Text="Microfono spento" FontSize="11.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
@@ -387,7 +376,6 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="MessageInputBox"
                          Grid.Column="0"
@@ -455,27 +443,16 @@
                 </Popup>
                 <ui:Button x:Name="ChatMicButton"
                            Grid.Column="1"
-                           Appearance="Secondary"
-                           Icon="{ui:SymbolIcon Mic20}"
+                           Appearance="Danger"
+                           Icon="{ui:SymbolIcon MicOff20}"
                            Margin="8,0,0,0"
                            MinWidth="46"
                            MinHeight="46"
                            Padding="0"
-                           ToolTip="Avvia o ferma la voicechat (Ctrl+Alt+V)."
+                           ToolTip="Microfono spento (rosso): clicca per avviare Gemini Live. Verde = sessione attiva. (Ctrl+Alt+V)"
                            Click="VoiceToggle_Click" />
-                <ui:Button x:Name="ChatMuteButton"
-                           Grid.Column="2"
-                           Appearance="Secondary"
-                           Icon="{ui:SymbolIcon MicOff20}"
-                           Visibility="Collapsed"
-                           Margin="6,0,0,0"
-                           MinWidth="42"
-                           MinHeight="46"
-                           Padding="0"
-                           ToolTip="Muta o riattiva il microfono."
-                           Click="VoiceMute_Click" />
                 <ui:Button x:Name="SendButton"
-                           Grid.Column="3"
+                           Grid.Column="2"
                            Content="Invia"
                            Appearance="Primary"
                            Icon="{ui:SymbolIcon Send20}"

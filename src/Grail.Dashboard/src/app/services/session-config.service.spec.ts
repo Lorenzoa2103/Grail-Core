@@ -31,9 +31,7 @@ describe('SessionConfigService Tailscale address', () => {
     });
     expect(result.ok).toBe(true);
     expect(session.directBackendUrl()).toBe('https://mio-pc.tail1234.ts.net');
-    expect(session.routePreference()).toBe('tailscale');
-    session.setRoutePreference('cloud');
-    expect(session.routePreference()).toBe('cloud');
+    expect(session.hasDirectBackendUrl()).toBe(true);
     // URL HTTPS segnalato dal PC con porta alternativa: adottato per stesso host.
     session.adoptDirectBackendUrl('https://mio-pc.tail1234.ts.net:8443');
     expect(session.directBackendUrl()).toBe('https://mio-pc.tail1234.ts.net:8443');

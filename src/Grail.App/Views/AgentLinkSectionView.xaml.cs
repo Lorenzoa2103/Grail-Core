@@ -287,26 +287,26 @@ public partial class AgentLinkSectionView : UserControl
                 return;
             }
 
-            AgentLinkOperationResult result = await _agentLinkService.SendRedactedSnapshotSummaryAsync(
-                latestSnapshot,
-                latestEntry,
-                severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
-                triggerSource: "ui_send_report");
-
-            string dashboardNote = string.Empty;
-            if (result.IsSuccess && _syncService is not null)
+            UnifiedReportPublishResult publish;
+            if (_syncService is not null)
             {
-                BackendReportEncryptionResult backendEnc = await _syncService
-                    .TryEncryptSnapshotForBackendAsync(_snapshotService, latestEntry.SnapshotId);
-                if (backendEnc.IsReady && backendEnc.Envelope is not null)
-                {
-                    AgentLinkOperationResult dashRes = await _agentLinkService
-                        .SendEncryptedReportAsync(backendEnc.Envelope, triggerSource: "ui_send_report");
-                    dashboardNote = dashRes.IsSuccess
-                        ? " Report cifrato inviato anche alla Dashboard Web."
-                        : $" Invio alla Dashboard Web non riuscito: {dashRes.Message}";
-                }
+                publish = await new UnifiedReportPipelineService(_syncService, _agentLinkService)
+                    .PublishSnapshotAsync(_snapshotService, latestEntry.SnapshotId, triggerSource: "ui_send_report");
             }
+            else
+            {
+                AgentLinkOperationResult summary = await _agentLinkService.SendRedactedSnapshotSummaryAsync(
+                    latestSnapshot, latestEntry,
+                    severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
+                    triggerSource: "ui_send_report");
+                publish = new UnifiedReportPublishResult(false, false, false, false, true, summary.IsSuccess, 0, summary.Message);
+            }
+
+            var result = new AgentLinkOperationResult(
+                !publish.HasPartialFailure && publish.MuseSummarySucceeded,
+                AgentLinkErrorKind.None,
+                publish.Message);
+            string dashboardNote = string.Empty;
 
             if (result.IsSuccess)
             {

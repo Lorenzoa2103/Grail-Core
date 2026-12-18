@@ -168,7 +168,7 @@ interface PendingRiskyConfirmation {
       } @else {
         <!-- Griglia principale responsive: Schermo PC + Grail Chat & Comandi -->
         <div class="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
-          <!-- 1. Proiezione Schermo PC (cifrata in RAM, pausa privacy Task 39) -->
+          <!-- 1. Proiezione Schermo PC: solo Tailscale diretto, pausa privacy -->
           <article class="grail-card flex flex-col gap-3.5 p-4 sm:p-5">
             <div class="flex flex-col gap-2.5">
               <div class="flex w-full min-w-0 items-start gap-2.5">
@@ -184,35 +184,14 @@ interface PendingRiskyConfirmation {
                   <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
                     Cifrato sul PC e aperto solo qui in memoria. Nessuno screenshot viene salvato.
                   </p>
-                  @if (session.activeRoute() !== 'direct') {
+                  @if (!session.hasDirectBackendUrl()) {
                     <p class="m-0 mt-1 text-xs text-[var(--warn)]">
-                      Senza Tailscale la proiezione via cloud è limitata e lenta (~1 fotogramma ogni 2-3 secondi). Per controllare bene il PC da telefono usa l'app RustDesk o attiva Tailscale.
+                      Proiezione solo via Tailscale diretto: senza indirizzo Tailscale non parte e non c'è strada di riserva. Attiva Tailscale nel blocco in fondo alla scheda Dashboard di Grail sul PC, oppure controlla il PC da telefono con RustDesk.
                     </p>
                   }
                 </div>
               </div>
-              <div class="flex w-full flex-wrap items-center gap-1.5" role="group" aria-label="Strada proiezione schermo">
-                <button
-                  class="grail-chip"
-                  type="button"
-                  [class.grail-chip-active]="session.routePreference() === 'tailscale'"
-                  [disabled]="!session.hasDirectBackendUrl()"
-                  (click)="setRoutePreference('tailscale')"
-                >
-                  <ng-icon name="lucideNetwork" size="13" aria-hidden="true" />
-                  <span>Tailscale diretto</span>
-                </button>
-                <button
-                  class="grail-chip"
-                  type="button"
-                  [class.grail-chip-active]="session.routePreference() === 'cloud'"
-                  (click)="setRoutePreference('cloud')"
-                >
-                  <ng-icon name="lucideFileLock2" size="13" aria-hidden="true" />
-                  <span>Cifrato via Render</span>
-                </button>
-                <span class="basis-full text-xs text-[var(--fg-secondary)] sm:basis-auto">{{ routeStatusLabel() }}</span>
-              </div>
+              <p class="m-0 text-xs text-[var(--fg-secondary)]">{{ routeStatusLabel() }}</p>
               <span
                 class="badge self-start"
                 [class.badge-ok]="screenBadgeKind() === 'ok'"
@@ -232,7 +211,7 @@ interface PendingRiskyConfirmation {
                 <button
                   class="grail-btn grail-btn-primary"
                   type="button"
-                  [disabled]="!session.isConfigured() || screenBusy() || killSwitchTriggered()"
+                  [disabled]="!session.isConfigured() || !session.hasDirectBackendUrl() || screenBusy() || killSwitchTriggered()"
                   (click)="startScreenProjection()"
                 >
                   <ng-icon name="lucidePlay" size="15" aria-hidden="true" />
@@ -293,7 +272,7 @@ interface PendingRiskyConfirmation {
                 <div class="flex w-full flex-col gap-2">
                   <img
                     [src]="imgUrl"
-                    alt="Proiezione schermo cifrata del PC"
+                    alt="Proiezione schermo del PC via Tailscale"
                     draggable="false"
                     class="mx-auto max-h-[420px] w-full rounded-xl border border-[var(--border)] object-contain select-none"
                   />
@@ -315,7 +294,7 @@ interface PendingRiskyConfirmation {
                   <app-grail-orb size="lg" state="busy" />
                   <p class="m-0 text-sm font-semibold text-[var(--fg-primary)]">In attesa del primo fotogramma dal PC...</p>
                   <p class="m-0 text-xs text-[var(--fg-secondary)]">
-                    Assicurati che in Grail sul PC sia attivo l'interruttore <em>Proiezione schermo verso Dashboard PC2</em> nella scheda Dashboard Web.
+                    Assicurati che in Grail sul PC, scheda Dashboard, il blocco Tailscale in fondo risulti pronto e la proiezione schermo sia attiva.
                   </p>
                 </div>
               } @else {
@@ -949,9 +928,7 @@ export class Pc2Page implements OnDestroy {
     if (this.screenKillSwitchActive() || this.killSwitchTriggered()) return 'Stop emergenza';
     if (this.screenPrivacyPaused()) return 'Oscurato per privacy';
     if (this.screenWatching() && this.screenImageUrl()) {
-      return this.session.activeRoute() === 'direct'
-        ? 'In diretta (Tailscale)'
-        : 'In diretta (cifrato)';
+      return 'In diretta (Tailscale)';
     }
     if (this.screenWatching()) return 'In attesa dal PC';
     return 'Spento';
@@ -1209,30 +1186,17 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
-  setRoutePreference(preference: 'tailscale' | 'cloud'): void {
-    this.session.setRoutePreference(preference);
-    void this.refreshOverview();
-    // A proiezione avviata la lease vive sulla vecchia strada: senza riavvio
-    // i fotogrammi restano cifrati via Render anche scegliendo Tailscale.
-    if (this.screenWatching()) {
-      void this.startScreenProjection();
-    }
-  }
-
   routeStatusLabel(): string {
     if (!this.session.hasDirectBackendUrl()) {
-      return 'Strada attiva: cifrato via Render (indirizzo Tailscale non inserito).';
-    }
-    if (this.session.routePreference() === 'cloud') {
-      return 'Strada attiva: cifrato via Render (scelta tua).';
+      return 'Schermo: serve indirizzo Tailscale diretto. Dati e comandi possono usare Render; lo schermo no.';
     }
     if (this.session.activeRoute() === 'direct') {
-      return 'Strada attiva: Tailscale diretto.';
+      return 'Schermo: Tailscale diretto.';
     }
-    if (this.session.routeFallbackUsed()) {
-      return `Fallback dichiarato: Tailscale non ha risposto (${this.session.directRouteError() || 'motivo non segnalato'}), uso cifrato via Render. Controlla in Grail sul PC lo stato Tailscale: lì ora leggi il motivo Serve reale.`;
+    if (this.session.directRouteError()) {
+      return `Schermo fermo: Tailscale non ha risposto (${this.session.directRouteError()}). Controlla il blocco Tailscale in fondo alla scheda Dashboard di Grail sul PC, oppure usa RustDesk da telefono.`;
     }
-    return 'Strada scelta: Tailscale diretto, fallback cifrato via Render se non risponde.';
+    return 'Schermo: solo Tailscale diretto, nessuna strada di riserva.';
   }
 
   formatDeviceState(state: string): string {
@@ -1301,10 +1265,10 @@ export class Pc2Page implements OnDestroy {
   formatActiveRouteLabel(): string {
     const route = this.session.activeRoute();
     if (route === 'direct') return 'Diretta privata Tailscale';
-    if (this.session.routeFallbackUsed()) return 'Cifrato via Render (fallback da Tailscale)';
+    if (this.session.routeFallbackUsed()) return 'Dati/comandi via Render (Tailscale non ha risposto)';
     const pcRoute = this.overview()?.telemetry?.remote_route_active;
     if (pcRoute === 'tailscale_direct') return 'Cloud Render (PC pronto su Tailscale)';
-    return 'Cloud Render / Cloudflare (fallback)';
+    return 'Dati/comandi via Render';
   }
 
   async copyRustDeskId(): Promise<void> {
@@ -1424,9 +1388,9 @@ export class Pc2Page implements OnDestroy {
     this.lastDecryptedSeq = -1;
   }
 
-  /** Intervallo fotogrammi per strada: diretto Tailscale veloce, cloud lento. */
+  /** Fotogrammi solo via Tailscale diretto. */
   screenPollIntervalMs(): number {
-    return this.session.activeRoute() === 'direct' ? 700 : 2500;
+    return 700;
   }
 
   private armScreenPollTimer(): void {

@@ -26,18 +26,6 @@
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
             </Border>
 
-            <!-- 1. openWakeWord -->
-            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,10">
-                <DockPanel>
-                    <ui:Button x:Name="InstallOwwButton" DockPanel.Dock="Right" Content="Installa openWakeWord" Appearance="Primary"
-                               Padding="12,6" VerticalAlignment="Center" Click="InstallOww_Click" />
-                    <StackPanel Margin="0,0,12,0">
-                        <TextBlock Text="openWakeWord — Parola d'attivazione locale &quot;Hey Grail&quot;" FontSize="13.5" FontWeight="SemiBold" />
-                        <TextBlock x:Name="OwwStatusText" Text="Verifica in corso..." FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-
             <!-- 2. Playwright MCP -->
             <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,10">
                 <DockPanel>

@@ -1068,14 +1068,13 @@ public sealed partial class SafeAutonomyService(
                 bool ok = _setObserverEnabled?.Invoke(true) ?? false;
                 Audit("chat_config", "EnableObserver", ok ? "Applied" : "NotAvailable", null, "chat");
                 return Task.FromResult(new ConversationalConfigResult(true, Applied: ok,
-                    UserReply: ok ? "Fatto: Osservatore PC attivato." : "Osservatore PC non è collegato in questo momento."));
+                    UserReply: "L'Osservatore PC è già sempre attivo finché Grail è aperto."));
             }
             case ConversationalConfigActionKind.DisableObserver:
             {
-                bool ok = _setObserverEnabled?.Invoke(false) ?? false;
-                Audit("chat_config", "DisableObserver", ok ? "Applied" : "NotAvailable", null, "chat");
-                return Task.FromResult(new ConversationalConfigResult(true, Applied: ok,
-                    UserReply: ok ? "Fatto: Osservatore PC disattivato." : "Osservatore PC non è collegato in questo momento."));
+                Audit("chat_config", "DisableObserver", "RefusedAlwaysOn", null, "chat");
+                return Task.FromResult(new ConversationalConfigResult(true, Applied: false,
+                    UserReply: "L'Osservatore PC è sempre attivo finché Grail è aperto e non ha un interruttore: per fermarlo chiudi Grail."));
             }
             case ConversationalConfigActionKind.EnableSilenceUntilTomorrow:
             {
@@ -1255,7 +1254,7 @@ public sealed partial class SafeAutonomyService(
             McpConnectedServers: 0,
             McpAllowlistCount: 0,
             VoiceSupported: OperatingSystem.IsWindows(),
-            VoiceReady: false,
+            GeminiLiveReady: false,
             VoiceStatusNote: "Chiave Gemini non presente",
             AuthorizedFoldersCount: folders.Count,
             MissingAuthorizedFoldersCount: folders.Count(f => !f.ExistsOnDisk),
@@ -1401,7 +1400,7 @@ public sealed partial class SafeAutonomyService(
                 null, null, []);
         }
 
-        if (!i.VoiceReady)
+        if (!i.GeminiLiveReady)
         {
             return new CapabilityCheckItem(
                 "voice", "Voce", DiagnosticSeverity.Warning, "Non pronta",

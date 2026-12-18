@@ -4,15 +4,9 @@ using Grail.Core.Storage;
 namespace Grail.Core.Integrations;
 
 /// <summary>
-/// Coordinates the two remote command routes enforcing Lorenzo's rule:
-/// "One active route at a time, unused tools stopped with zero RAM/CPU impact."
-/// - When Tailscale direct is enabled AND Tailscale is connected: starts TailscaleDirectServer
-///   on 100.64.0.0/10 for the dashboard. Render long polling stays ON: it is the
-///   Muse command/report channel and the declared fallback if the direct
-///   dashboard probe fails. Pausing it at startup left AgentLink amber/deaf
-///   until the user toggled the Muse connection off and on (fix-4).
-/// - When Tailscale is unavailable, disabled, or KillSwitch engages: stops TailscaleDirectServer
-///   immediately (0 RAM); Render long polling keeps running unless KillSwitch is engaged.
+/// Servizio diretto Tailscale per dashboard e proiezione schermo.
+/// Lo schermo è solo Tailscale diretto (+ RustDesk mobile): nessuna riserva Render.
+/// Render long polling resta canale comandi/report Muse e dati dashboard.
 /// </summary>
 public sealed class TailscaleRouteCoordinator : IAsyncDisposable
 {
@@ -65,7 +59,6 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
             TailscaleDirectEnabled: _configStore.LoadSettings().Enabled,
             TailscaleConnected: false,
             DirectServerRunning: false,
-            RenderPollingPausedByDirect: false,
             DirectDnsUrl: null,
             DirectHttpUrlForLocal: null,
             TailscaleDnsName: null,
@@ -76,6 +69,10 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
     }
 
     public TailscaleDirectSettings GetSettings() => _configStore.LoadSettings();
+
+    public TailscaleDirectServerStatus DirectServerStatus => _directServer.Status;
+
+    public DateTimeOffset? LastDashboardRequestUtc => _directServer.LastDashboardRequestUtc;
 
     public RemoteRouteStatusSnapshot Status
     {
@@ -121,7 +118,6 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                     TailscaleDirectEnabled: settings.Enabled,
                     TailscaleConnected: _tailscaleService.LastKnownStatus?.IsConnected ?? false,
                     DirectServerRunning: false,
-                    RenderPollingPausedByDirect: false,
                     DirectDnsUrl: null,
                     DirectHttpUrlForLocal: null,
                     TailscaleDnsName: _tailscaleService.LastKnownStatus?.DeviceDnsName,
@@ -136,7 +132,7 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                 {
                     TailscaleDirectServerStatus serverStatus = _useTestLoopbackBind
                         ? await _directServer.StartForTestsAsync("127.0.0.1", 0, ts.DeviceDnsName, cancellationToken).ConfigureAwait(false)
-                        : await _directServer.StartAsync(ts.TailscaleIpv4, settings.Port, ts.DeviceDnsName, settings.AllowLoopbackForServe, cancellationToken).ConfigureAwait(false);
+                        : await _directServer.StartAsync(ts.TailscaleIpv4, settings.Port, ts.DeviceDnsName, true, cancellationToken).ConfigureAwait(false);
 
                     if (serverStatus.IsRunning)
                     {
@@ -153,10 +149,8 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                                 ? $"https://{dns}"
                                 : $"https://{dns}:{serve.HttpsPort}";
                         }
-                        // fix-4: mai spegnere il polling Render per il diretto.
-                        // PreferDirectWhenAvailable è solo la preferenza di
-                        // strada della dashboard, non un interruttore AgentLink.
-                        bool pausedRender = false;
+                        // Il polling Render resta il canale comandi/report Muse;
+                        // lo schermo invece è solo Tailscale diretto, senza riserva.
                         if (renderEnabled)
                         {
                             _startRenderPolling();
@@ -168,14 +162,15 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                             TailscaleDirectEnabled: true,
                             TailscaleConnected: true,
                             DirectServerRunning: true,
-                            RenderPollingPausedByDirect: pausedRender,
                             // fix-4: pubblicizza l'URL HTTPS solo se tailscale serve è davvero riuscito.
                             DirectDnsUrl: httpsDirectUrl,
                             DirectHttpUrlForLocal: serverStatus.DirectHttpUrlForLocal,
                             TailscaleDnsName: ts.DeviceDnsName,
                             Summary: !serve.IsSuccess
-                                ? $"Servizio diretto attivo, ma dashboard HTTPS non pronta: {serve.Message} Intanto la dashboard usa il fallback cifrato via Render."
-                                : $"Strada attiva: diretta privata Tailscale, HTTPS automatico pronto per la dashboard ({httpsDirectUrl}). Ascolto Muse via Render sempre attivo come canale comandi e fallback dichiarato.",
+                                ? $"Servizio diretto attivo, ma proiezione schermo non disponibile: dashboard HTTPS non pronta. {serve.Message} Dati e comandi possono usare Render; lo schermo no, usa RustDesk da telefono finché non sistemi Tailscale."
+                                : $"Proiezione schermo pronta via Tailscale diretto HTTPS ({httpsDirectUrl}). Render resta solo per dati, comandi e report.",
+                            ServeMessage: serve.Message,
+                            ServeHttpsPort: serve.HttpsPort,
                             UpdatedUtc: nowUtc));
                     }
                 }
@@ -188,15 +183,14 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                 {
                     _startRenderPolling();
                     return PublishIfChanged(new RemoteRouteStatusSnapshot(
-                        ActiveRoute: ActiveRemoteRoute.RenderCloudFallback,
+                        ActiveRoute: ActiveRemoteRoute.None,
                         TailscaleDirectEnabled: true,
                         TailscaleConnected: ts.IsConnected,
                         DirectServerRunning: false,
-                        RenderPollingPausedByDirect: false,
                         DirectDnsUrl: null,
                         DirectHttpUrlForLocal: null,
                         TailscaleDnsName: ts.DeviceDnsName,
-                        Summary: "Tailscale non disponibile ora: attivo fallback automatico su Render/Cloudflare (proiezione schermo limitata e lenta).",
+                        Summary: "Tailscale non disponibile ora: proiezione schermo non disponibile finché non sistemi Tailscale; dati e comandi possono usare Render, per controllare il PC usa RustDesk da telefono.",
                         UpdatedUtc: nowUtc));
                 }
 
@@ -205,7 +199,6 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                     TailscaleDirectEnabled: true,
                     TailscaleConnected: ts.IsConnected,
                     DirectServerRunning: false,
-                    RenderPollingPausedByDirect: false,
                     DirectDnsUrl: null,
                     DirectHttpUrlForLocal: null,
                     TailscaleDnsName: ts.DeviceDnsName,
@@ -221,15 +214,14 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
             {
                 _startRenderPolling();
                 return PublishIfChanged(new RemoteRouteStatusSnapshot(
-                    ActiveRoute: ActiveRemoteRoute.RenderCloudFallback,
+                    ActiveRoute: ActiveRemoteRoute.None,
                     TailscaleDirectEnabled: false,
                     TailscaleConnected: _tailscaleService.LastKnownStatus?.IsConnected ?? false,
                     DirectServerRunning: false,
-                    RenderPollingPausedByDirect: false,
                     DirectDnsUrl: null,
                     DirectHttpUrlForLocal: null,
                     TailscaleDnsName: _tailscaleService.LastKnownStatus?.DeviceDnsName,
-                    Summary: "Strada attiva: cloud Render/Cloudflare (servizio diretto Tailscale spento, 0 RAM).",
+                    Summary: "Servizio diretto Tailscale spento: proiezione schermo non disponibile; dati e comandi possono usare Render.",
                     UpdatedUtc: nowUtc));
             }
 
@@ -238,7 +230,6 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                 TailscaleDirectEnabled: false,
                 TailscaleConnected: _tailscaleService.LastKnownStatus?.IsConnected ?? false,
                 DirectServerRunning: false,
-                RenderPollingPausedByDirect: false,
                 DirectDnsUrl: null,
                 DirectHttpUrlForLocal: null,
                 TailscaleDnsName: _tailscaleService.LastKnownStatus?.DeviceDnsName,

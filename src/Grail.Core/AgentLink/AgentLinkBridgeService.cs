@@ -46,7 +46,6 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     public event EventHandler<AgentLinkPollResult>? RepliesPolled;
     public event EventHandler<RemoteChannelStatus>? ChannelStatusChanged;
     public event EventHandler<RemoteCommandExecutionEvent>? RemoteCommandExecuted;
-    public event EventHandler<bool>? ScreenLeaseActiveChanged;
 
     public RemoteChannelStatus ChannelStatus
     {
@@ -1008,8 +1007,6 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             NextRetrySeconds = null
         });
 
-        ScreenLeaseActiveChanged?.Invoke(this, result.ScreenLeaseActive);
-
         // 1. Process legacy replies (guidance + suspend_pc:suspend/lock) without breaking existing behavior.
         if (result.Replies.Count > 0)
         {
@@ -1061,24 +1058,6 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         }
 
         return result;
-    }
-
-    public async Task<AgentLinkOperationResult> UploadPc2ScreenFrameAsync(
-        Pc2ScreenFrameUploadPayload payload,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(payload);
-        (AgentLinkOperationResult? preflightFailure, AgentLinkSettings settings, string? apiKey) =
-            PreflightCheck("pc2_screen_frame", "pc2_screen");
-        if (preflightFailure is not null)
-        {
-            return preflightFailure;
-        }
-
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _policyEngine.KillSwitch.Token);
-        return await _transport
-            .UploadPc2ScreenFrameAsync(settings.BackendBaseUrl, apiKey!, payload, linkedCts.Token)
-            .ConfigureAwait(false);
     }
 
     public async Task<AgentLinkOperationResult> SendPc2TelemetryAsync(

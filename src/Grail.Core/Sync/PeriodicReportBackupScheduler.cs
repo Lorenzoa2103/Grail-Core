@@ -173,51 +173,30 @@ public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
             return snapFailed;
         }
 
-        SyncUploadOperationResult syncResult = await _syncService
-            .EnqueueAndSyncSnapshotAsync(
-                _snapshotService,
-                snapshotId: snapshotResult.SnapshotId,
-                triggerSource: triggerSource,
-                cancellationToken: linkedCts.Token)
-            .ConfigureAwait(false);
-
         AgentLinkBridgeService? agentLink;
-        lock (_syncLock)
-        {
-            agentLink = _agentLinkService;
-        }
-
-        if (agentLink is not null &&
-            GuidedSetupHelper.EvaluateAgentLinkStatus(agentLink).State == FeatureHealthState.Active)
-        {
-            try
-            {
-                BackendReportEncryptionResult encrypted = await _syncService
-                    .TryEncryptSnapshotForBackendAsync(_snapshotService, snapshotResult.SnapshotId, linkedCts.Token)
-                    .ConfigureAwait(false);
-                if (encrypted.IsReady && encrypted.Envelope is not null)
-                {
-                    await agentLink
-                        .SendEncryptedReportAsync(encrypted.Envelope, triggerSource, linkedCts.Token)
-                        .ConfigureAwait(false);
-                }
-            }
-            catch
-            {
-                // Best-effort dashboard upload; GitHub sync outcome remains authoritative for backup scheduler.
-            }
-        }
+        lock (_syncLock) { agentLink = _agentLinkService; }
+        var pipeline = new UnifiedReportPipelineService(_syncService, agentLink);
+        UnifiedReportPublishResult publish = await pipeline
+            .PublishSnapshotAsync(_snapshotService, snapshotResult.SnapshotId, triggerSource, sendMuseSummary: true, linkedCts.Token)
+            .ConfigureAwait(false);
+        var syncResult = new SyncUploadOperationResult(
+            IsSuccess: publish.GitHubSucceeded && !publish.HasPartialFailure,
+            UploadedCount: publish.GitHubSucceeded ? 1 : 0,
+            PendingCount: publish.PendingGitHubCount,
+            LastHttpStatusCode: null,
+            Summary: publish.Message,
+            ErrorMessage: publish.HasPartialFailure ? publish.Message : null);
 
         PeriodicBackupRunResult outcome = syncResult.IsSuccess
             ? new PeriodicBackupRunResult(
                 PeriodicBackupOutcome.Succeeded,
-                $"Backup automatico completato ({syncResult.UploadedCount} report inviati).",
+                $"Report unico pubblicato: {publish.Message}",
                 UploadedCount: syncResult.UploadedCount,
                 PendingCount: syncResult.PendingCount,
                 CompletedUtc: _timeProvider.GetUtcNow())
             : new PeriodicBackupRunResult(
                 PeriodicBackupOutcome.SyncDeferredOrFailed,
-                syncResult.ErrorMessage ?? $"Backup in attesa ({syncResult.PendingCount} in coda).",
+                publish.Message,
                 UploadedCount: syncResult.UploadedCount,
                 PendingCount: syncResult.PendingCount,
                 CompletedUtc: _timeProvider.GetUtcNow());

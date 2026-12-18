@@ -147,7 +147,7 @@ export class BackendApiService {
       params = params.set('deviceId', deviceId);
     }
 
-    return this.executeWithDirectFallback<Pc2OverviewDto>((baseUrl) =>
+    return this.executePc2<Pc2OverviewDto>((baseUrl) =>
       firstValueFrom(
         this.http.get<Pc2OverviewDto>(`${baseUrl}/api/pc2/overview`, {
           headers,
@@ -161,14 +161,14 @@ export class BackendApiService {
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    return this.executeWithDirectFallback<Pc2ScreenStatusDto>((baseUrl) =>
+    return this.executePc2<Pc2ScreenStatusDto>((baseUrl) =>
       firstValueFrom(
         this.http.post<Pc2ScreenStatusDto>(
           `${baseUrl}/api/pc2/screen/lease`,
           { device_id: deviceId, active, lease_seconds: leaseSeconds },
           { headers },
         ),
-      ),
+      ), false,
     );
   }
 
@@ -180,13 +180,13 @@ export class BackendApiService {
       params = params.set('deviceId', deviceId);
     }
 
-    return this.executeWithDirectFallback<Pc2ScreenFrameResponseDto>((baseUrl) =>
+    return this.executePc2<Pc2ScreenFrameResponseDto>((baseUrl) =>
       firstValueFrom(
         this.http.get<Pc2ScreenFrameResponseDto>(`${baseUrl}/api/pc2/screen/frame`, {
           headers,
           params,
         }),
-      ),
+      ), false,
     );
   }
 
@@ -194,7 +194,7 @@ export class BackendApiService {
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    return this.executeWithDirectFallback<RemoteCommandRecordDto>((baseUrl) =>
+    return this.executePc2<RemoteCommandRecordDto>((baseUrl) =>
       firstValueFrom(
         this.http.post<RemoteCommandRecordDto>(
           `${baseUrl}/api/pc2/chat`,
@@ -214,7 +214,7 @@ export class BackendApiService {
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    return this.executeWithDirectFallback<RemoteCommandRecordDto>((baseUrl) =>
+    return this.executePc2<RemoteCommandRecordDto>((baseUrl) =>
       firstValueFrom(
         this.http.post<RemoteCommandRecordDto>(
           `${baseUrl}/api/pc2/commands`,
@@ -235,7 +235,7 @@ export class BackendApiService {
     const headers = this.requireAuthHeaders();
     const deviceId = this.session.deviceId().trim() || null;
 
-    return this.executeWithDirectFallback<Pc2KillSwitchResponseDto>((baseUrl) =>
+    return this.executePc2<Pc2KillSwitchResponseDto>((baseUrl) =>
       firstValueFrom(
         this.http.post<Pc2KillSwitchResponseDto>(
           `${baseUrl}/api/pc2/killswitch`,
@@ -247,17 +247,16 @@ export class BackendApiService {
   }
 
   /**
-   * Tries the optional private Tailscale direct URL first when configured.
+   * Dati/comandi: diretto Tailscale prima, fallback Render dichiarato. Schermo: diretto-solo.
    * On any direct failure (network/CORS/timeout or HTTP error from the direct
    * service) it falls back to the Render cloud URL, declaring the real reason
    * in session.directRouteError so the UI never stays encrypted in silence.
    */
-  private async executeWithDirectFallback<T>(call: (baseUrl: string) => Promise<T>): Promise<T> {
+  private async executePc2<T>(call: (baseUrl: string) => Promise<T>, allowCloudFallback = true): Promise<T> {
     const directUrl = this.session.directBackendUrl().trim();
     const cloudUrl = this.session.backendUrl().trim();
 
     if (
-      this.session.routePreference() === 'tailscale' &&
       directUrl &&
       this.session.isValidHttpUrl(directUrl)
     ) {
@@ -273,6 +272,15 @@ export class BackendApiService {
         this.session.setActiveRoute('direct', false);
         return result;
       } catch (err) {
+        if (!allowCloudFallback) {
+          // Proiezione schermo: solo Tailscale diretto, mai fallback Render.
+          const status = err instanceof HttpErrorResponse ? err.status : 0;
+          this.session.setActiveRoute('none', false,
+            status === 0
+              ? 'indirizzo HTTPS Tailscale irraggiungibile dal browser (Serve non attivo, certificati HTTPS Tailscale spenti, o dispositivo fuori tailnet)'
+              : `risposta HTTP ${status} dal servizio diretto`);
+          throw this.normalizeError(err);
+        }
         if (!cloudUrl || !this.session.isValidHttpUrl(cloudUrl)) {
           throw this.normalizeError(err);
         }
@@ -290,13 +298,23 @@ export class BackendApiService {
       }
     }
 
+    if (!allowCloudFallback) {
+      throw {
+        kind: 'network',
+        status: 0,
+        errorCode: 'tailscale_direct_required',
+        message: 'Proiezione schermo solo via Tailscale diretto: inserisci l\'indirizzo Tailscale e attiva il servizio diretto in Grail, oppure usa RustDesk da telefono.',
+        retryAfterSeconds: null,
+      } as NormalizedApiError;
+    }
+
     const baseUrl = this.requireBackendUrl();
     try {
       const result = await call(baseUrl);
       // Non cancellare il motivo del fallback appena dichiarato: prima il
       // successo cloud azzerava directRouteError e la dashboard diceva
       // «motivo non segnalato» anche quando il motivo era noto.
-      const fallback = this.session.routePreference() === 'tailscale' && !!directUrl;
+      const fallback = !!directUrl;
       this.session.setActiveRoute(
         'cloud',
         fallback,

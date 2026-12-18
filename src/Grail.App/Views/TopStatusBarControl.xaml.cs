@@ -137,26 +137,16 @@ public partial class TopStatusBarControl : UserControl
         VisionBadge.Visibility = Visibility.Collapsed;
     }
 
-    public void SetVoiceReadyState(VoiceReadySnapshot snapshot)
+    public void SetVoiceState(VoiceStateSnapshot snapshot)
     {
-        if (!snapshot.ShowAlwaysVisibleMicBadge && snapshot.State != VoiceReadyState.Muted)
-        {
-            MicBadge.Visibility = Visibility.Collapsed;
-            return;
-        }
-
+        bool on = snapshot.State is VoiceSessionState.Connecting or VoiceSessionState.Listening;
         MicBadge.Visibility = Visibility.Visible;
-        MicBadgeText.Text = snapshot.BadgeText;
-        MicBadge.ToolTip = $"{snapshot.StatusMessage} (Clicca per impostazioni voce · Ctrl+Alt+V)";
-
-        StatusDotTone tone = snapshot.State switch
-        {
-            VoiceReadyState.CommandListening => StatusDotTone.Red,
-            VoiceReadyState.WakeListening or VoiceReadyState.Processing => StatusDotTone.Amber,
-            VoiceReadyState.Speaking => StatusDotTone.Green,
-            _ => StatusDotTone.Gray
-        };
-        ApplyPill(MicBadge, MicBadgeDot, MicBadgeText, tone, MicBadge.ToolTip.ToString() ?? string.Empty);
+        MicBadgeText.Text = on ? "Gemini Live attivo" : "Microfono spento";
+        string tooltip = on
+            ? "Microfono acceso (verde): Gemini Live attivo. Ctrl+Alt+V per fermare."
+            : "Microfono spento (rosso): Gemini Live non attivo. Ctrl+Alt+V per avviare.";
+        ApplyPill(MicBadge, MicBadgeDot, MicBadgeText,
+            on ? StatusDotTone.Green : StatusDotTone.Red, tooltip);
     }
 
     public void SetKillSwitchState(bool isEngaged)

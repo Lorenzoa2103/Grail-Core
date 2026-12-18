@@ -201,7 +201,7 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 ## Fase voce nativa (2026-12-18)
 
 ### Task 60 — Voce Gemini Live nativa (input e output, rimozione voce attuale)
-- [ ] 60. `todo` — Voce Gemini Live nativa (branch `task/60-voce-gemini-live`, da creare da `master` aggiornato quando il maintainer dà il via; un task alla volta).
+- [x] 60. `done` — Voce solo Gemini Live implementata su branch `fix-refactoring` e mergiata in `master` su autorizzazione del maintainer (2026-12-18): niente fallback, microfono verde/rosso, wake word/Piper/SAPI/trascrizione rimossi. Restano prove live Windows: sessione Gemini Live, barge-in, "sospendi", costi/minuti.
 
 **Obiettivo in parole normali:** sostituire completamente la voce Grail attuale, input e output, con una conversazione audio nativa in streaming stile voice chat Gemini, pensata per cuffie tipo JARVIS: si parla con Grail in continuo, Grail risponde subito a voce e si interrompe se l'utente parla sopra (barge-in). **Niente fallback**: la vecchia pipeline voce viene rimossa dal prodotto, non tenuta come riserva.
 
@@ -248,7 +248,7 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 ## Fase refactoring tagli netti (2026-12-18)
 
 ### Task 61 — Refactoring tagli netti: una strada per funzione
-- [ ] 61. `todo` — Refactoring tagli netti (branch `task/61-refactoring-tagli-netti`, da creare da `master` aggiornato quando il maintainer dà il via; nessuna implementazione prima del via). Il Task 60 resta il task voce Gemini Live; il Task 61 coordina i tagli strutturali senza duplicarlo: ordine consigliato tagli non-voce e unificazione pipeline, poi Task 60, poi verifica finale rimozioni e collaudo. Se il maintainer cambia ordine, aggiornare qui prima di partire.
+- [x] 61. `done` — Refactoring tagli netti implementato su branch `fix-refactoring` dopo mappa doppioni (`docs/REFACTORING_MAP.md`) e mergiato in `master` su autorizzazione del maintainer (2026-12-18): proiezione solo Tailscale diretto + RustDesk mobile, occhi/osservatore sempre attivi impliciti, report unico GitHub/backend/dashboard/Muse, blocco Tailscale unico in fondo scheda Dashboard, un catalogo comandi/una policy. Restano prove live Windows elencate in PROGRESS.md.
 
 **Obiettivo in parole normali:** Grail è cresciuto a strati e la stessa cosa si può fare da troppe strade, con policy, conferme ed errori diversi. Taglio netto: **una funzione, una strada, una policy**. Via doppioni e codice morto; resta ciò che serve davvero. Niente compatibilità col vecchio se non chiesta, niente fallback silenziosi, niente funzioni nascoste invece che rimosse.
 

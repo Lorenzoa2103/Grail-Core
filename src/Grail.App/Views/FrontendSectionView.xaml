@@ -90,7 +90,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- Dashboard PC2: Proiezione schermo cifrata (attivabile manualmente, pausa privacy Task 39) -->
+            <!-- Dashboard PC2: proiezione schermo solo Tailscale diretto, pausa privacy -->
             <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,6">
@@ -104,7 +104,7 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
 
-                    <TextBlock Text="Consenti alla tua Dashboard PC2 di vedere lo schermo del PC cifrato in RAM. Si oscura automaticamente su password, carte e codici e non salva mai screenshot su disco."
+                    <TextBlock Text="Consenti alla tua Dashboard PC2 di vedere lo schermo del PC solo via Tailscale diretto, cifrato in RAM. Si oscura automaticamente su password, carte e codici e non salva mai screenshot su disco."
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <ui:ToggleSwitch x:Name="EnableScreenProjectionToggle"
@@ -117,11 +117,11 @@
                                Text="Proiezione schermo spenta (nessuno screenshot salvato su disco)." />
                     <TextBlock TextWrapping="Wrap" FontSize="11.5" Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Nota onesta: senza Tailscale la proiezione via cloud è limitata e lenta (~1 fotogramma ogni 2-3 secondi). Per il controllo desktop vero dal telefono o la connessione diretta Tailscale, vai in Impostazioni → 18. Controllo remoto." />
+                               Text="Senza Tailscale la proiezione schermo non parte: non c'è una strada di riserva. Configura Tailscale nel blocco qui sotto, oppure controlla il PC da telefono con RustDesk." />
                 </StackPanel>
             </Border>
 
-            <!-- Rete privata Tailscale (strumento esterno gratuito) -->
+            <!-- Tailscale: unico blocco, in fondo alla scheda Dashboard -->
             <Border Style="{StaticResource GrailCardStyle}" Margin="0,12,0,0">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,6">
@@ -131,26 +131,48 @@
                             <TextBlock x:Name="TailscaleBadgeText" Text="Da verificare" FontSize="11.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </Border>
-                        <TextBlock Text="Rete privata Tailscale (accesso PC e telefono)" FontSize="14.5" FontWeight="SemiBold"
+                        <TextBlock Text="Tailscale — proiezione schermo e dashboard diretta" FontSize="14.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
 
-                    <TextBlock Text="Tailscale è gratuito per uso personale e collega PC e telefono in una rete privata cifrata senza aprire porte su internet. Se non è installato, la dashboard resta comunque protetta dalla tua chiave su HTTPS."
-                               FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="19" Margin="0,0,0,10">
+                        <Run FontWeight="SemiBold" Text="Guida passo passo. " />
+                        <Run Text="1) Installa e avvia Tailscale su questo PC e sul telefono, accedi con lo stesso account su entrambi. " />
+                        <Run Text="2) Apri login.tailscale.com/admin/dns e attiva MagicDNS. " />
+                        <Run Text="3) Nella stessa pagina attiva HTTPS Certificates → Enable HTTPS e conferma. " />
+                        <Run Text="4) Torna qui e premi Verifica Tailscale e dashboard: Grail avvia il servizio diretto e attiva da solo tailscale serve in HTTPS sul nome MagicDNS, senza rubare porte già usate da altri programmi (se la 443 è occupata usa 8443 o 10000). " />
+                        <Run Text="Tailscale crea la rete privata tra PC e telefono, ma la dashboard è una pagina HTTPS: per parlarle serve quel ponte HTTPS verso il servizio locale di Grail. Senza certificati HTTPS la proiezione diretta non parte e non c'è una proiezione di riserva: resta RustDesk da telefono." />
+                    </TextBlock>
 
                     <WrapPanel Margin="0,0,0,8">
-                        <ui:Button x:Name="CheckTailscaleButton" Content="Verifica Tailscale"
-                                   Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
+                        <ui:Button x:Name="CheckTailscaleButton" Content="Verifica Tailscale e dashboard"
+                                   Appearance="Primary" Padding="12,6" Margin="0,0,8,4"
                                    Click="CheckTailscale_Click" />
                         <ui:Button x:Name="InstallTailscaleButton" Content="Installa Tailscale (automatico)"
-                                   Appearance="Primary" Padding="12,6" Margin="0,0,8,4"
+                                   Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
                                    ToolTip="Avvia l'installazione ufficiale tramite winget oppure apre la pagina di download di Tailscale."
                                    Click="InstallTailscale_Click" />
+                        <ui:Button x:Name="OpenTailscaleAdminButton" Content="Apri admin Tailscale (MagicDNS e HTTPS)"
+                                   Appearance="Secondary" Padding="12,6" Margin="0,0,0,4"
+                                   Click="OpenTailscaleAdmin_Click" />
                     </WrapPanel>
 
                     <TextBlock x:Name="TailscaleStatusText" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                               Text="Clicca 'Verifica Tailscale' per controllare lo stato reale su questo PC." />
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,6"
+                               Text="Premi Verifica Tailscale e dashboard: ogni controllo ha il suo esito e il suo rimedio." />
+                    <TextBlock x:Name="TailscaleVerificationText" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" LineHeight="19" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Indirizzo Tailscale da incollare nella dashboard web (campo indirizzo diretto):" FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                    <DockPanel>
+                        <ui:Button x:Name="CopyTailscaleAddressButton" DockPanel.Dock="Right" Content="Copia indirizzo"
+                                   Appearance="Secondary" Padding="12,6" Margin="8,0,0,0" IsEnabled="False"
+                                   Click="CopyTailscaleAddress_Click" />
+                        <TextBox x:Name="TailscaleAddressTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
+                                 IsReadOnly="True" FontFamily="Consolas"
+                                 Text="Non pronto: completa la verifica qui sopra." />
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

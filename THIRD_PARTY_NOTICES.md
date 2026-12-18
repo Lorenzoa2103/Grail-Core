@@ -38,8 +38,6 @@ da Grail:
 | Tailscale | client BSD-3-Clause, servizio dell'utente |
 | Ollama | MIT |
 | Playwright e Playwright MCP | Apache-2.0 |
-| openWakeWord | Apache-2.0; verificare licenza dei modelli scaricati |
-| Piper | MIT; verificare licenza della voce scaricata |
 | n8n | fair-code, Sustainable Use License: non è open source OSI |
 | Zapier | servizio proprietario opzionale |
 | Sentry | servizio opzionale con DSN dell'utente |

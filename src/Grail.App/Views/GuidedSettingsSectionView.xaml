@@ -958,143 +958,33 @@
 
             <!-- 7) Osservatore PC in background -->
             <TabItem x:Name="ObserverTab" Header="Osservatore PC"
-                     ToolTip="Controllo leggero in sola lettura di salute e sicurezza del PC all'avvio e ogni ora, con avvisi rari e anti-spam.">
+                     ToolTip="Sempre attivo con Grail aperto: controllo leggero in sola lettura, avvisi rari anti-spam.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Osservatore PC in background" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                        <TextBlock Text="Osservatore PC — sempre attivo con Grail aperto" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Grail controlla in sola lettura lo stato del PC (disco, RAM, errori recenti, aggiornamenti in attesa, nuovi programmi all'avvio, nuove app, nuovi servizi e accessi falliti se leggibili) e ti avvisa solo quando c'è qualcosa di importante. Non esegue mai azioni autonome."
+                        <TextBlock Text="Grail controlla in sola lettura lo stato del PC all'avvio e ogni 60 minuti: RAM alta, disco pieno, errori recenti, aggiornamenti in attesa, nuovi programmi all'avvio, nuove app e nuovi servizi. Ti avvisa solo quando c'è qualcosa di importante, con anti-spam di 24 ore, e alimenta il report unico. Non c'è un interruttore né un profilo da scegliere: per fermarlo chiudi Grail. Non esegue mai azioni autonome."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
-
                         <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock Text="Attivazione e canali di avviso" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
-
-                                <controls:SquashToggleSwitch x:Name="ObserverEnabledToggle"
-                                                             Content="Attiva osservatore automatico (all'avvio e periodico)"
-                                                             Margin="0,0,0,8"
-                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
-                                <controls:SquashToggleSwitch x:Name="ObserverNotifyWindowsToggle"
-                                                             Content="Mostra notifica Windows sul PC"
-                                                             Margin="0,0,0,8"
-                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
-                                <controls:SquashToggleSwitch x:Name="ObserverNotifyAgentLinkToggle"
-                                                             Content="Invia riepilogo essenziale a Muse (solo se il collegamento è attivo)"
-                                                             Margin="0,0,0,4"
-                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
-                                <TextBlock Text="I riepiloghi inviati a Muse contengono solo valori aggregati e conteggi: mai nomi di file personali, messaggi completi del registro o segreti."
+                                <TextBlock Text="Privacy" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="Gli avvisi e i riepiloghi a Muse contengono solo valori aggregati e conteggi: mai nomi di file personali, messaggi completi del registro o segreti."
                                            FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
-
-                        <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock Text="Profilo e parametri osservatore" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-
-                                <TextBlock Text="Modalità:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <ComboBox x:Name="ObserverProfileCombo" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,6"
-                                          ToolTip="Scegli un profilo preimpostato oppure Personalizzato (custom) per modificare tutte le soglie a mano."
-                                          SelectionChanged="ObserverProfileCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Bilanciato (consigliato — ogni 60 min)" Tag="Balanced" />
-                                    <ComboBoxItem Content="Silenzioso (solo problemi gravi — ogni 120 min)" Tag="Silent" />
-                                    <ComboBoxItem Content="Attento (controlli frequenti — ogni 30 min)" Tag="Attentive" />
-                                    <ComboBoxItem Content="Personalizzato (custom)" Tag="Custom" />
-                                </ComboBox>
-                                <TextBlock x:Name="ObserverProfileDescriptionText" FontSize="11.5" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
-
-                                <controls:SquashToggleSwitch x:Name="ObserverRunOnStartupToggle"
-                                                             Content="Esegui un controllo automatico all'avvio di Grail"
-                                                             Margin="0,0,0,10"
-                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
-
-                                <Grid x:Name="ObserverCustomFieldsGrid" Margin="0,0,0,8">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Grid Grid.Row="0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Cadenza (min, 15-1440):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverIntervalMinutesBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Disco libero min (%):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverDiskPercentBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="4">
-                                            <TextBlock Text="Disco libero min (GB):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverDiskGbBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="6">
-                                            <TextBlock Text="Anti-spam (ore, 1-168):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverCooldownHoursBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <Grid Grid.Row="2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="RAM usata massima (%):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverRamPercentBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Errori registro eventi:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverEventErrorsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="4">
-                                            <TextBlock Text="Accessi falliti recenti:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                            <TextBox x:Name="ObserverFailedLoginsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Grid>
-
-                                <TextBlock Text="Anti-spam attivo: lo stesso problema non viene ripetuto a ogni controllo; viene segnalato di nuovo solo se peggiora o trascorse le ore di attesa."
-                                           FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
-
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:Button x:Name="SaveObserverSettingsButton" Content="Salva impostazioni custom" Appearance="Primary"
-                                               Padding="14,8" Margin="0,0,10,0"
-                                               Click="SaveObserverSettings_Click" />
-                                    <ui:Button x:Name="RunObserverNowButton" Content="Controlla ora" Appearance="Secondary"
-                                               Icon="{ui:SymbolIcon ArrowClockwise20}" Padding="14,8"
-                                               ToolTip="Esegue subito un controllo in sola lettura di salute e sicurezza."
-                                               Click="RunObserverNow_Click" />
-                                </StackPanel>
-
-                                <TextBlock x:Name="ObserverFeedbackText" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,8,0,0" />
-                            </StackPanel>
-                        </Border>
-
                         <Border Style="{StaticResource GrailCardStyle}">
                             <StackPanel>
                                 <TextBlock Text="Ultimo controllo" FontSize="13" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
                                 <TextBlock x:Name="ObserverLastCheckText" Text="Nessun controllo ancora eseguito."
-                                           FontSize="12.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="ObserverLastSummaryText" Text=""
-                                           FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" />
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                                <ui:Button x:Name="RunObserverNowButton" Content="Controlla ora" Appearance="Secondary"
+                                           Padding="12,6" HorizontalAlignment="Left" Click="RunObserverNow_Click" />
+                                <TextBlock x:Name="ObserverFeedbackText" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1412,9 +1302,9 @@
                 <views:SafeAutonomyControl x:Name="SafeAutonomyPanel" />
             </TabItem>
 
-            <TabItem x:Name="VoiceReadyTab" Header="Voce"
-                     ToolTip="Wake word locale &quot;Hey Grail&quot;, modalità voicechat, sensibilità, timeout silenzio e privacy.">
-                <views:VoiceReadyControl x:Name="VoiceReadyPanel" />
+            <TabItem x:Name="GeminiLiveTab" Header="Voce"
+                     ToolTip="Voce solo Gemini Live: microfono verde acceso, rosso spento. Nessun fallback locale.">
+                <views:GeminiLiveControl x:Name="GeminiLivePanel" />
             </TabItem>
 
             <TabItem x:Name="CopilotEyesTab" Header="Occhi"
@@ -1438,7 +1328,7 @@
             </TabItem>
 
             <TabItem x:Name="DependenciesTab" Header="Dipendenze e avvio"
-                     ToolTip="Installazione automatica strumenti esterni (openWakeWord, Playwright MCP, Ollama, n8n, RustDesk, Tailscale), Sentry anonimo opzionale e primo avvio guidato.">
+                     ToolTip="Installazione automatica strumenti esterni (Playwright MCP, Ollama, n8n, RustDesk, Tailscale), Sentry anonimo opzionale e primo avvio guidato.">
                 <views:DependenciesControl x:Name="DependenciesPanel" />
             </TabItem>
 

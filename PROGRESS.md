@@ -522,3 +522,9 @@ Formato:
 - Causa arancione a ogni avvio: con Tailscale diretto attivo il coordinatore spegneva il polling Render; stato collegato ma non in ascolto finché l'utente non disattivava/riattivava Muse. Ora polling sempre attivo all'avvio e durante il diretto: è canale comandi e fallback dichiarato.
 - Tailscale: URL HTTPS pubblicizzato solo se `tailscale serve` verificato nello stato; prova 443/8443/10000; motivo Serve reale in telemetria e dashboard, fallback con errore specifico.
 - Verifiche statiche fuori Windows; build/test e prova live su PC prima del merge.
+
+
+## Task 60/61 refactoring tagli netti (2026-12-18)
+- Fatto su `fix-refactoring`: mappa doppioni, voce solo Gemini Live, proiezione solo Tailscale/RustDesk, occhi/osservatore sempre attivi, report unico, blocco Tailscale Dashboard, policy comandi unica.
+- Verifiche: statiche e Angular in ambiente Linux; build/test .NET e prove live Windows da fare su PC Windows (Gemini Live/barge-in/sospendi, Tailscale diretto da telefono, occhi/osservatore, report end-to-end, Playwright).
+- Merge diretto in `master` autorizzato dal maintainer; rilasciare app+dashboard+backend insieme perché vecchie versioni schermo via Render non sono più supportate.

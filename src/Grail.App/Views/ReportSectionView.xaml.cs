@@ -91,19 +91,19 @@ public partial class ReportSectionView : UserControl
                 MuseStatusText.Text = _syncService?.HasRecoveryKek() == true
                     ? "Collegato (Dashboard Web + Muse pronti)"
                     : "Collegato (manca frase segreta per Dashboard Web)";
-                MuseOptionHintText.Text = "Se attivo, invia a Muse un riepilogo privo di dati sensibili (notifica WhatsApp a ogni report, anche tutto ok).";
+                MuseOptionHintText.Text = "Ogni report manda a Muse il riepilogo dello stesso report (notifica WhatsApp a ogni report, anche tutto ok).";
                 ConfigureMuseButton.Content = "Impostazioni";
             }
             else if (muse.State == FeatureHealthState.Misconfigured)
             {
                 MuseStatusText.Text = "Configurazione incompleta";
-                MuseOptionHintText.Text = "Completa il collegamento Muse per abilitare l'invio del riepilogo.";
+                MuseOptionHintText.Text = "Completa il collegamento Muse per ricevere report e riepiloghi.";
                 ConfigureMuseButton.Content = "Completa";
             }
             else
             {
                 MuseStatusText.Text = "Non collegato";
-                MuseOptionHintText.Text = "Muse non è ancora collegato: se attivi l'opzione, configura prima il collegamento.";
+                MuseOptionHintText.Text = "Muse non è ancora collegato: configuralo dalle Impostazioni.";
                 ConfigureMuseButton.Content = "Configura";
             }
         }
@@ -239,88 +239,11 @@ public partial class ReportSectionView : UserControl
                 DiffSummaryText.Text = "È il primo report salvato: dal prossimo potrai vedere cosa è cambiato.";
             }
 
-            // Invio automatico su GitHub se configurato
-            ReportSyncSettings syncSettings = _syncService.GetSettings();
-            if (syncSettings.Enabled)
-            {
-                SyncUploadOperationResult syncResult = await _syncService.EnqueueAndSyncSnapshotAsync(
-                    _snapshotService,
-                    snapshotId: result.SnapshotId,
-                    triggerSource: "report_view");
-                if (syncResult.IsSuccess)
-                {
-                    notes.Add($"Inviato automaticamente su GitHub ({syncResult.UploadedCount}).");
-                }
-                else
-                {
-                    notes.Add($"Backup GitHub in attesa ({syncResult.PendingCount} in coda): {syncResult.ErrorMessage}");
-                    hasWarning = true;
-                }
-            }
-
-            FeatureStatusReport museStatus = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
-
-            // Invio automatico del report cifrato al backend Render per la Dashboard Web (POST /api/reports)
-            if (museStatus.State == FeatureHealthState.Active)
-            {
-                BackendReportEncryptionResult backendEncryption = await _syncService
-                    .TryEncryptSnapshotForBackendAsync(_snapshotService, result.SnapshotId);
-                if (backendEncryption.IsReady && backendEncryption.Envelope is not null)
-                {
-                    AgentLinkOperationResult dashboardRes = await _agentLinkService
-                        .SendEncryptedReportAsync(backendEncryption.Envelope, triggerSource: "report_view");
-                    if (dashboardRes.IsSuccess)
-                    {
-                        notes.Add("Inviato alla Dashboard Web (cifrato).");
-                    }
-                    else
-                    {
-                        notes.Add($"Invio alla Dashboard Web non riuscito: {dashboardRes.Message}");
-                        hasWarning = true;
-                    }
-                }
-                else if (string.Equals(backendEncryption.ErrorCode, "missing_recovery_passphrase", StringComparison.Ordinal))
-                {
-                    notes.Add("Dashboard Web: imposta la frase segreta di recupero in Backup GitHub per inviare il report cifrato online.");
-                    hasWarning = true;
-                }
-            }
-
-            // Invio opzionale del riepilogo sicuro a Muse
-            if (SendSummaryToMuseToggle.IsChecked == true)
-            {
-                if (museStatus.State != FeatureHealthState.Active)
-                {
-                    notes.Add("Riepilogo a Muse non inviato: completa prima il collegamento nelle Impostazioni.");
-                    hasWarning = true;
-                }
-                else
-                {
-                    IReadOnlyList<SnapshotChainEntry> entries = await _snapshotService.GetChainEntriesAsync();
-                    SnapshotChainEntry? latestEntry = entries.Count > 0 ? entries[^1] : null;
-                    SystemSnapshot? latestSnapshot = latestEntry is not null
-                        ? await _snapshotService.LoadSnapshotByIdAsync(latestEntry.SnapshotId)
-                        : null;
-
-                    if (latestEntry is not null && latestSnapshot is not null)
-                    {
-                        AgentLinkOperationResult museRes = await _agentLinkService.SendRedactedSnapshotSummaryAsync(
-                            latestSnapshot,
-                            latestEntry,
-                            severity: latestSnapshot.RecentErrors.Count > 0 ? "warning" : "info",
-                            triggerSource: "report_view");
-                        if (museRes.IsSuccess)
-                        {
-                            notes.Add("Riepilogo sicuro inviato a Muse.");
-                        }
-                        else
-                        {
-                            notes.Add($"Invio a Muse non riuscito: {museRes.Message}");
-                            hasWarning = true;
-                        }
-                    }
-                }
-            }
+            var pipeline = new UnifiedReportPipelineService(_syncService, _agentLinkService);
+            UnifiedReportPublishResult publish = await pipeline.PublishSnapshotAsync(
+                _snapshotService, result.SnapshotId, triggerSource: "report_view");
+            notes.Add(publish.Message);
+            hasWarning = hasWarning || publish.HasPartialFailure;
 
             string finalMessage = string.Join(" ", notes);
             ActionHeadlineText.Text = hasWarning ? "Report salvato con un avviso" : "Report acquisito correttamente";

@@ -520,46 +520,22 @@ public partial class FloatingWidgetWindow : Window
         MiniMicButton.IsEnabled = !_isKillSwitchEngaged && !_chatService.KillSwitch.IsEngaged;
     }
 
-    public void UpdateVoiceReadyVisuals(VoiceReadySnapshot snapshot)
+    public void UpdateVoiceVisuals(VoiceStateSnapshot snapshot)
     {
-        OrbMicBadge.Visibility = snapshot.ShowAlwaysVisibleMicBadge ? Visibility.Visible : Visibility.Collapsed;
-        switch (snapshot.State)
+        bool on = snapshot.State is VoiceSessionState.Connecting or VoiceSessionState.Listening;
+        OrbMicBadge.Visibility = Visibility.Visible;
+        OrbMicBadge.Background = on ? UiStatusPalette.GreenDot : UiStatusPalette.RedDot;
+        MiniMicButton.Appearance = on
+            ? Wpf.Ui.Controls.ControlAppearance.Success
+            : Wpf.Ui.Controls.ControlAppearance.Danger;
+        MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(
+            on ? Wpf.Ui.Controls.SymbolRegular.Mic20 : Wpf.Ui.Controls.SymbolRegular.MicOff20);
+        MiniMicButton.ToolTip = on
+            ? "Microfono acceso (verde): Gemini Live attivo, clicca per fermare (Ctrl+Alt+V)"
+            : "Microfono spento (rosso): clicca per avviare Gemini Live (Ctrl+Alt+V)";
+        if (!_isBusy && !_isKillSwitchEngaged)
         {
-            case VoiceReadyState.CommandListening:
-                OrbMicBadge.Background = UiStatusPalette.RedDot;
-                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Danger;
-                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Stop20);
-                MiniMicButton.ToolTip = "In ascolto — clicca per fermare (Ctrl+Alt+V)";
-                MiniChatStatusText.Text = "In ascolto...";
-                break;
-            case VoiceReadyState.Speaking:
-                OrbMicBadge.Background = UiStatusPalette.GreenDot;
-                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Success;
-                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Speaker220);
-                MiniMicButton.ToolTip = "Sta parlando — clicca per fermare (Ctrl+Alt+V)";
-                MiniChatStatusText.Text = "Sta parlando...";
-                break;
-            case VoiceReadyState.WakeListening:
-            case VoiceReadyState.Processing:
-                OrbMicBadge.Background = UiStatusPalette.AmberDot;
-                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Caution;
-                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
-                MiniMicButton.ToolTip = $"{snapshot.BadgeText} (Ctrl+Alt+V)";
-                break;
-            case VoiceReadyState.Muted:
-                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
-                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.MicOff20);
-                MiniMicButton.ToolTip = "Muto — clicca per riattivare (Ctrl+Alt+V)";
-                break;
-            default:
-                MiniMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
-                MiniMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
-                MiniMicButton.ToolTip = "Avvia o ferma la voicechat (Ctrl+Alt+V)";
-                if (!_isBusy && !_isKillSwitchEngaged)
-                {
-                    MiniChatStatusText.Text = snapshot.IsVoiceChatModeEnabled ? "Voicechat pronta" : "Pronta";
-                }
-                break;
+            MiniChatStatusText.Text = on ? "Gemini Live attivo" : "Pronta";
         }
     }
 

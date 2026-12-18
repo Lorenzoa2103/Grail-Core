@@ -342,12 +342,12 @@
                         <ui:Button x:Name="MiniMicButton"
                                    Grid.Column="2"
                                    Appearance="Secondary"
-                                   Icon="{ui:SymbolIcon Mic20}"
+                                   Icon="{ui:SymbolIcon MicOff20}"
                                    Height="34"
                                    Width="36"
                                    Padding="0"
                                    VerticalAlignment="Bottom"
-                                   ToolTip="Avvia o ferma la voicechat (Ctrl+Alt+V)"
+                                   ToolTip="Microfono spento (rosso): avvia Gemini Live (Ctrl+Alt+V)"
                                    Click="MiniMicButton_Click" />
 
                         <ui:Button x:Name="MiniSendButton"

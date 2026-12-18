@@ -7,11 +7,8 @@ namespace Grail.App.Views;
 public partial class RemoteAccessControl : UserControl
 {
     private RustDeskService? _rustDeskService;
-    private TailscaleService? _tailscaleService;
-    private TailscaleRouteCoordinator? _routeCoordinator;
     private bool _suppressEvents;
     private string? _currentRustDeskId;
-    private string? _currentTailscaleUrl;
 
     public event EventHandler? SettingsChanged;
 
@@ -26,17 +23,13 @@ public partial class RemoteAccessControl : UserControl
         TailscaleRouteCoordinator? routeCoordinator)
     {
         _rustDeskService = rustDeskService;
-        _tailscaleService = tailscaleService;
-        _routeCoordinator = routeCoordinator;
+        // Tailscale vive solo nel blocco in fondo alla scheda Dashboard.
+        _ = tailscaleService;
+        _ = routeCoordinator;
 
         if (_rustDeskService is not null)
         {
             _rustDeskService.StatusChanged += (_, snap) => Dispatcher.BeginInvoke(() => ApplyRustDeskSnapshot(snap));
-        }
-
-        if (_routeCoordinator is not null)
-        {
-            _routeCoordinator.StatusChanged += (_, snap) => Dispatcher.BeginInvoke(() => ApplyRouteSnapshot(snap));
         }
 
         RefreshUi();
@@ -64,15 +57,6 @@ public partial class RemoteAccessControl : UserControl
                 }
             }
 
-            if (_routeCoordinator is not null)
-            {
-                TailscaleDirectSettings ts = _routeCoordinator.GetSettings();
-                TailscaleDirectEnabledToggle.IsChecked = ts.Enabled;
-                PreferDirectToggle.IsChecked = ts.PreferDirectWhenAvailable;
-                AllowLoopbackServeToggle.IsChecked = ts.AllowLoopbackForServe;
-                TailscalePortBox.Text = ts.Port.ToString();
-                ApplyRouteSnapshot(_routeCoordinator.Status);
-            }
         }
         finally
         {
@@ -103,32 +87,6 @@ public partial class RemoteAccessControl : UserControl
             RustDeskState.BlockedKillSwitch => "Bloccato",
             _ => "Errore"
         };
-    }
-
-    private void ApplyRouteSnapshot(RemoteRouteStatusSnapshot snap)
-    {
-        RouteStatusText.Text = snap.Summary;
-        RouteBadgeText.Text = snap.ActiveRoute switch
-        {
-            ActiveRemoteRoute.TailscaleDirect => "Diretta Tailscale",
-            ActiveRemoteRoute.RenderCloudFallback => "Cloud Render",
-            _ => "Spenta"
-        };
-
-        _currentTailscaleUrl = snap.DirectDnsUrl ?? snap.DirectHttpUrlForLocal;
-        TailscaleDirectUrlBox.Text = _currentTailscaleUrl ?? "Non attivo";
-        CopyTailscaleUrlButton.IsEnabled = !string.IsNullOrWhiteSpace(_currentTailscaleUrl);
-
-        if (_tailscaleService?.LastKnownStatus is { } tsSnap)
-        {
-            DependencyHealthResult tsHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
-                "Tailscale",
-                tsSnap.ExecutablePath,
-                DependencyHealthEvaluator.MinTailscaleVersion,
-                runtimeError: tsSnap.State == TailscaleConnectionState.Error ? "tailscale.exe non risponde al controllo di stato." : null,
-                notInstalledReason: "Installa Tailscale per la connessione privata diretta.");
-            DependencyInstallButtonHelper.Apply(InstallTailscaleButton, tsHealth, "Installa Tailscale");
-        }
     }
 
     private void UpdatePasswordHint(bool hasPassword)
@@ -367,109 +325,6 @@ public partial class RemoteAccessControl : UserControl
             RustDeskServerKeyBox.Text);
         RustDeskStatusText.Text = res.Message;
         SettingsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private async void TailscaleDirectToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_suppressEvents || _routeCoordinator is null)
-        {
-            return;
-        }
-
-        await ApplyTailscaleSettingsAsync();
-    }
-
-    private async void ReconcileRoute_Click(object sender, RoutedEventArgs e)
-    {
-        if (_routeCoordinator is null)
-        {
-            return;
-        }
-
-        ReconcileRouteButton.IsEnabled = false;
-        try
-        {
-            await ApplyTailscaleSettingsAsync();
-        }
-        finally
-        {
-            ReconcileRouteButton.IsEnabled = true;
-        }
-    }
-
-    private async Task ApplyTailscaleSettingsAsync()
-    {
-        if (_routeCoordinator is null)
-        {
-            return;
-        }
-
-        if (!int.TryParse(TailscalePortBox.Text?.Trim(), out int port) ||
-            port < TailscaleDirectSettings.MinPort ||
-            port > TailscaleDirectSettings.MaxPort)
-        {
-            port = TailscaleDirectSettings.DefaultPort;
-            TailscalePortBox.Text = port.ToString();
-        }
-
-        var next = new TailscaleDirectSettings(
-            Enabled: TailscaleDirectEnabledToggle.IsChecked == true,
-            Port: port,
-            PreferDirectWhenAvailable: PreferDirectToggle.IsChecked == true,
-            AllowLoopbackForServe: AllowLoopbackServeToggle.IsChecked == true);
-
-        RouteStatusText.Text = "Aggiornamento percorso remoto in corso...";
-        RemoteRouteStatusSnapshot snap = await _routeCoordinator.UpdateSettingsAndReconcileAsync(next);
-        ApplyRouteSnapshot(snap);
-        SettingsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private async void InstallTailscale_Click(object sender, RoutedEventArgs e)
-    {
-        if (_tailscaleService is null)
-        {
-            return;
-        }
-
-        InstallTailscaleButton.IsEnabled = false;
-        RouteStatusText.Text = "Installazione Tailscale in corso (winget)...";
-        try
-        {
-            TailscaleInstallResult res = await _tailscaleService.InstallGuidedAsync();
-            RouteStatusText.Text = res.Message;
-            if (_routeCoordinator is not null)
-            {
-                await _routeCoordinator.ReconcileAsync();
-            }
-
-            SettingsChanged?.Invoke(this, EventArgs.Empty);
-        }
-        finally
-        {
-            if (_tailscaleService.LastKnownStatus is { } tsLatest)
-            {
-                DependencyHealthResult tsHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
-                    "Tailscale",
-                    tsLatest.ExecutablePath,
-                    DependencyHealthEvaluator.MinTailscaleVersion,
-                    runtimeError: tsLatest.State == TailscaleConnectionState.Error ? "tailscale.exe non risponde al controllo di stato." : null,
-                    notInstalledReason: "Installa Tailscale per la connessione privata diretta.");
-                DependencyInstallButtonHelper.Apply(InstallTailscaleButton, tsHealth, "Installa Tailscale");
-            }
-            else
-            {
-                InstallTailscaleButton.IsEnabled = true;
-            }
-        }
-    }
-
-    private void CopyTailscaleUrl_Click(object sender, RoutedEventArgs e)
-    {
-        if (!string.IsNullOrWhiteSpace(_currentTailscaleUrl))
-        {
-            Clipboard.SetText(_currentTailscaleUrl);
-            RouteStatusText.Text = "Indirizzo privato Tailscale copiato negli appunti.";
-        }
     }
 
     private static string FormatRustDeskId(string raw)
