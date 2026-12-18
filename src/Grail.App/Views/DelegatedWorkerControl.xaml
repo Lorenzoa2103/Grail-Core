@@ -310,9 +310,9 @@
             <!-- 4. Esempi guidati in italiano -->
             <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Esempi guidati pronti in italiano" FontSize="14" FontWeight="SemiBold"
+                    <TextBlock Text="Flussi preconfigurati pronti, senza scriverli" FontSize="14" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Importa un esempio nell'elenco per iniziare subito. Per n8n puoi copiare il JSON già pronto con Webhook protetto e incollarlo direttamente nell'editor n8n (Ctrl+V)."
+                    <TextBlock Text="Premi Aggiungi per mettere subito il flusso nell'elenco, poi Copia JSON n8n e incollalo nell'editor n8n (Ctrl+V): webhook protetto già pronto, nessuna scrittura manuale."
                                FontSize="11.5" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
 
@@ -325,7 +325,7 @@
                                     <StackPanel>
                                         <DockPanel>
                                             <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                                <ui:Button Content="Aggiungi esempio" Appearance="Primary" Padding="10,4" FontSize="11.5" Margin="0,0,6,0"
+                                                <ui:Button Content="Aggiungi" Appearance="Primary" Padding="10,4" FontSize="11.5" Margin="0,0,6,0"
                                                            Tag="{Binding Id}" Click="ImportExample_Click" />
                                                 <ui:Button Content="Copia JSON n8n" Appearance="Secondary" Padding="10,4" FontSize="11.5"
                                                            Tag="{Binding Id}" Click="CopyExampleJson_Click" />

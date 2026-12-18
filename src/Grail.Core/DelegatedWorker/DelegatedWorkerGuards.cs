@@ -228,6 +228,46 @@ public static partial class DelegatedWorkerGuards
     public static IReadOnlyList<DelegatedWorkflowExample> GetGuidedExamples() =>
     [
         new(
+            Id: "esempio-briefing-mattino",
+            Name: "Briefing del mattino",
+            Description: "Ogni mattina prepara impegni, email importanti e promemoria e te li recapita dove vuoi.",
+            DefaultN8nWebhookPath: "grail-briefing-mattino",
+            RiskLevel: ToolRiskLevel.ReversibleWrite,
+            SamplePromptIt: "Prepara il briefing del mattino con l'operaio delegato.",
+            ZapierStepsIt: "In Zapier: Trigger = Catch Hook, Azione = Gmail / Telegram con il testo del briefing."),
+        new(
+            Id: "esempio-email-importante",
+            Name: "Email importante",
+            Description: "Avvisami quando Grail trova una email importante da una persona scelta.",
+            DefaultN8nWebhookPath: "grail-email-importante",
+            RiskLevel: ToolRiskLevel.ReversibleWrite,
+            SamplePromptIt: "Avvisami con il flusso Email importante se arriva posta da quella persona.",
+            ZapierStepsIt: "In Zapier: Trigger = Catch Hook, Azione = Telegram / email di avviso."),
+        new(
+            Id: "esempio-calendario-domani",
+            Name: "Calendario di domani",
+            Description: "La sera prima riassumi gli impegni di domani dal calendario collegato.",
+            DefaultN8nWebhookPath: "grail-calendario-domani",
+            RiskLevel: ToolRiskLevel.ReversibleWrite,
+            SamplePromptIt: "Riassumi gli impegni di domani con il flusso Calendario di domani.",
+            ZapierStepsIt: "In Zapier: Trigger = Catch Hook, Azione = Gmail / Telegram con il riepilogo."),
+        new(
+            Id: "esempio-backup-finito",
+            Name: "Backup finito",
+            Description: "Avvisami quando il backup GitHub cifrato è completato.",
+            DefaultN8nWebhookPath: "grail-backup-finito",
+            RiskLevel: ToolRiskLevel.ReversibleWrite,
+            SamplePromptIt: "Usa il flusso Backup finito per avvisarmi a backup completato.",
+            ZapierStepsIt: "In Zapier: Trigger = Catch Hook, Azione = Telegram / email."),
+        new(
+            Id: "esempio-report-settimanale",
+            Name: "Report settimanale",
+            Description: "Una volta a settimana prepara un riepilogo del PC e dei report.",
+            DefaultN8nWebhookPath: "grail-report-settimanale",
+            RiskLevel: ToolRiskLevel.ReversibleWrite,
+            SamplePromptIt: "Prepara il report settimanale con l'operaio delegato.",
+            ZapierStepsIt: "In Zapier: Trigger = Catch Hook, Azione = Google Sheets / email."),
+        new(
             Id: "esempio-salva-nota",
             Name: "Salva nota o riepilogo",
             Description: "Invia un titolo e un testo breve da Grail per salvarlo su Notion, Google Sheets o in un file.",

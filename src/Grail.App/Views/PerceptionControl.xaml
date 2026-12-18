@@ -33,8 +33,8 @@
                         <TextBlock Text="Osserva percentuale RAM, spazio libero sui dischi fissi e ore di accensione."
                                    FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="4,0,0,10" />
 
-                        <controls:SquashToggleSwitch x:Name="CalendarToggle" Content="Calendario imminente (predisposto)" Margin="0,0,0,2" />
-                        <TextBlock Text="Pronto per una futura versione: nessun account o credenziale richiesta ora. Mostrerà solo numero e orario del prossimo impegno."
+                        <controls:SquashToggleSwitch x:Name="CalendarToggle" Content="Calendario imminente" Margin="0,0,0,2" />
+                        <TextBlock Text="Usa il calendario ICS collegato in Email e calendario. Mostra solo numero e orario del prossimo impegno."
                                    FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="4,0,0,10" />
 
                         <controls:SquashToggleSwitch x:Name="GrowingFoldersToggle" Content="Cartelle che si riempiono" Margin="0,0,0,2" />

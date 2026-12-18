@@ -60,6 +60,7 @@ using Grail.Tools.OsCopilot;
 using Grail.Tools.Perception;
 using Grail.Tools.Elevated;
 using Grail.Tools.FileNavigation;
+using Grail.Tools.Integrations;
 using Grail.Tools.Security;
 using Grail.Tools.Settings;
 using Grail.Tools.Web;
@@ -107,6 +108,7 @@ public partial class MainWindow : FluentWindow
     private readonly AgentLinkBridgeService _agentLinkService;
     private readonly TailscaleService _tailscaleService = new();
     private readonly RustDeskService _rustDeskService;
+    private readonly EmailCalendarService _emailCalendarService;
     private readonly TailscaleDirectServer _tailscaleDirectServer;
     private readonly TailscaleRouteCoordinator _tailscaleRouteCoordinator;
     private readonly Pc2ScreenProjectionService _pc2ScreenService;
@@ -336,6 +338,15 @@ public partial class MainWindow : FluentWindow
             killSwitch,
             auditStore: chatStore);
 
+        var emailCalendarConfigStore = new EmailCalendarConfigStore();
+        var emailCalendarSecretStore = new EmailCalendarSecretStore(dpapiProtector);
+        _emailCalendarService = new EmailCalendarService(
+            emailCalendarConfigStore,
+            emailCalendarSecretStore,
+            new MailKitEmailProvider(emailCalendarConfigStore, emailCalendarSecretStore),
+            new IcalCalendarProvider(emailCalendarConfigStore, emailCalendarSecretStore, SharedHttpClient),
+            killSwitchActive: () => killSwitch.IsEngaged || _sharedKillSwitch.IsEngaged());
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
@@ -352,7 +363,8 @@ public partial class MainWindow : FluentWindow
             _browserCopilotService,
             _osCopilotService,
             _delegatedWorkerService,
-            _rustDeskService);
+            _rustDeskService,
+            _emailCalendarService);
 
         var remoteCommandExecutor = new RemoteCommandExecutor(
             toolRegistry,
@@ -482,7 +494,7 @@ public partial class MainWindow : FluentWindow
         var trayNotifier = new TrayObserverNotifier(this, _trayIcon, () => _voiceReadyCoordinator);
         _perceptionService = new PerceptionService(
             new PerceptionStore(),
-            new WindowsPerceptionProbe(new NullCalendarProvider()),
+            new WindowsPerceptionProbe(_emailCalendarService.CalendarProvider),
             killSwitch,
             sharedKillSwitch: _sharedKillSwitch,
             allowedFoldersProvider: () => _fileNavigationService.GetSettings().AllowedFolders,
@@ -687,6 +699,7 @@ public partial class MainWindow : FluentWindow
         FrontendView.OnlineEndpointsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);
+            BriefingView.RefreshUi();
             _ = CheckOnlineBackendHealthAsync();
             _ = PushPc2TelemetryAsync();
         };
@@ -757,7 +770,14 @@ public partial class MainWindow : FluentWindow
             _tailscaleService,
             _tailscaleRouteCoordinator,
             _ollamaService,
-            _firstRunStore);
+            _firstRunStore,
+            _emailCalendarService);
+        BriefingView.Initialize(_perceptionService, _emailCalendarService);
+        BriefingView.OpenIntegrationsRequested += (_, _) =>
+        {
+            SelectSection("settings");
+            GuidedSettingsView.OpenStep("integrations");
+        };
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.OpenOnboardingRequested += (_, _) => ShowFirstRunWizard(force: true);
         GuidedSettingsView.SettingsChanged += (_, _) =>
@@ -1404,6 +1424,7 @@ public partial class MainWindow : FluentWindow
         ReportView.SetBackToGitHubVisible(false);
         ChatView.Visibility = sectionKey == "chat" ? Visibility.Visible : Visibility.Collapsed;
         ReportView.Visibility = sectionKey == "report" ? Visibility.Visible : Visibility.Collapsed;
+        BriefingView.Visibility = sectionKey == "briefing" ? Visibility.Visible : Visibility.Collapsed;
         GitHubSyncView.Visibility = sectionKey == "github" ? Visibility.Visible : Visibility.Collapsed;
         AgyView.Visibility = sectionKey == "agy" ? Visibility.Visible : Visibility.Collapsed;
         AgentLinkView.Visibility = sectionKey == "agentlink" ? Visibility.Visible : Visibility.Collapsed;
@@ -1414,6 +1435,7 @@ public partial class MainWindow : FluentWindow
 
         NavChatItem.IsActive = sectionKey == "chat";
         NavReportItem.IsActive = sectionKey == "report";
+        NavBriefingItem.IsActive = sectionKey == "briefing";
         NavGitHubItem.IsActive = sectionKey == "github";
         NavAgyItem.IsActive = sectionKey == "agy";
         NavAgentLinkItem.IsActive = sectionKey == "agentlink";
@@ -1422,7 +1444,7 @@ public partial class MainWindow : FluentWindow
         NavFrontendItem.IsActive = sectionKey == "frontend";
         NavSettingsItem.IsActive = sectionKey == "settings";
 
-        if (sectionKey is "github" or "agy" or "agentlink" or "rustdesk")
+        if (sectionKey is "briefing" or "github" or "agy" or "agentlink" or "rustdesk")
         {
             NavToolsGroup.IsExpanded = true;
         }
@@ -1432,6 +1454,10 @@ public partial class MainWindow : FluentWindow
         if (sectionKey == "settings")
         {
             GuidedSettingsView.RefreshAllFields(prefillDetectedValues: true);
+        }
+        else if (sectionKey == "briefing")
+        {
+            BriefingView.RefreshUi();
         }
         else if (sectionKey == "report")
         {
@@ -1953,6 +1979,18 @@ public partial class MainWindow : FluentWindow
         try
         {
             secrets.AddRange(_delegatedWorkerService.CollectLocalSecrets());
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
+        try
+        {
+            if (_emailCalendarService is not null)
+            {
+                secrets.AddRange(_emailCalendarService.CollectSecrets());
+            }
         }
         catch
         {

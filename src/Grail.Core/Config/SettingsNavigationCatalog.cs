@@ -24,7 +24,7 @@ public static class SettingsNavigationCatalog
     public const string GroupEssentials = "Essenziali";
     public const string GroupCopilot = "Co-pilota";
     public const string GroupBackupAndAccess = "Backup e accesso";
-    public const string GroupVerification = "Verifica";
+    public const string GroupVerification = "Accedi agli strumenti sviluppatore";
     public const string GroupAdvanced = "Avanzate";
 
     public static IReadOnlyList<SettingsNavigationItem> All { get; } =
@@ -123,16 +123,6 @@ public static class SettingsNavigationCatalog
             Aliases: ["cartelle", "folders", "file"]),
 
         new(
-            Key: "checklist",
-            Group: GroupVerification,
-            Title: "Collaudo",
-            Description: "Elenco prove guidate locali e remote con misure RAM prima e dopo.",
-            IconName: "ClipboardCheckmark20",
-            IsAdvanced: false,
-            Keywords: ["collaudo", "checklist", "test", "prove", "ram", "verifica", "qa", "pass", "fail"],
-            Aliases: ["collaudo", "test", "qa"]),
-
-        new(
             Key: "agy",
             Group: GroupAdvanced,
             Title: "AGY (Codice)",
@@ -170,12 +160,12 @@ public static class SettingsNavigationCatalog
             Aliases: ["osservatore", "health"]),
         new(
             Key: "integrations",
-            Group: GroupAdvanced,
+            Group: GroupEssentials,
             Title: "Email e calendario",
-            Description: "Preferenze predisposte per future integrazioni email e calendario.",
+            Description: "Email IMAP e calendario ICS privati in sola lettura, per briefing e promemoria.",
             IconName: "Mail20",
-            IsAdvanced: true,
-            Keywords: ["email", "posta", "mail", "calendario", "integrazioni", "appuntamenti"],
+            IsAdvanced: false,
+            Keywords: ["email", "posta", "mail", "imap", "calendario", "ics", "integrazioni", "appuntamenti", "briefing"],
             Aliases: ["email", "calendar", "calendario"]),
         new(
             Key: "skills",
@@ -212,7 +202,16 @@ public static class SettingsNavigationCatalog
             IconName: "Flash20",
             IsAdvanced: true,
             Keywords: ["automazioni", "operaio", "delegato", "n8n", "zapier", "webhook", "flussi", "workflow"],
-            Aliases: ["n8n", "zapier", "automation", "automazioni", "operaio"])
+            Aliases: ["n8n", "zapier", "automation", "automazioni", "operaio"]),
+        new(
+            Key: "checklist",
+            Group: GroupVerification,
+            Title: "Accedi agli strumenti sviluppatore",
+            Description: "Collaudo guidato per sviluppatori: prove locali e remote con misure RAM prima e dopo.",
+            IconName: "ClipboardCheckmark20",
+            IsAdvanced: true,
+            Keywords: ["collaudo", "checklist", "test", "prove", "ram", "verifica", "qa", "pass", "fail", "sviluppatore", "strumenti sviluppatore"],
+            Aliases: ["collaudo", "test", "qa", "developer", "sviluppatore"])
     ];
 
     public static IReadOnlyList<string> GroupOrder { get; } =
