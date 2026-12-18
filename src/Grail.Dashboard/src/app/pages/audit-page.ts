@@ -71,7 +71,7 @@ type StatusFilter = 'all' | 'ok' | 'auth' | 'rate_limit' | 'errors';
             </div>
 
             <input
-              class="grail-input max-w-xs"
+              class="grail-input w-full sm:max-w-xs"
               type="search"
               name="auditSearch"
               [ngModel]="searchText()"

@@ -159,9 +159,9 @@ public partial class App : Application
             res["GrailDangerSoftBrush"] = Freeze(0x28, 0xEF, 0x44, 0x44);
             res["GrailDangerBorderBrush"] = Freeze(0x70, 0xEF, 0x44, 0x44);
             res["GrailDangerFillBrush"] = Freeze(0x66, 0xEF, 0x44, 0x44);
-            res["GrailSidebarBackgroundBrush"] = Freeze(0xB8, 0x16, 0x1C, 0x26);
-            res["GrailTopbarBackgroundBrush"] = Freeze(0xC0, 0x16, 0x1C, 0x26);
-            res["GrailPopupBackgroundBrush"] = Freeze(0xF5, 0x1E, 0x25, 0x32);
+            res["GrailSidebarBackgroundBrush"] = Freeze(0xC2, 0x0B, 0x16, 0x27);
+            res["GrailTopbarBackgroundBrush"] = Freeze(0xC8, 0x0B, 0x16, 0x27);
+            res["GrailPopupBackgroundBrush"] = Freeze(0xF5, 0x0F, 0x1D, 0x33);
             res["GrailCardHighlightBgBrush"] = Freeze(0x26, 0x38, 0xBD, 0xF8);
             res["GrailCardHighlightBorderBrush"] = Freeze(0x60, 0x38, 0xBD, 0xF8);
             res["GrailSkeletonBaseColor"] = Color.FromArgb(0x2A, 0x94, 0xA3, 0xB8);
@@ -169,19 +169,19 @@ public partial class App : Application
         }
         else
         {
-            res["GrailAccentBrush"] = Freeze(0x25, 0x63, 0xEB);
-            res["GrailAccentSoftBrush"] = Freeze(0x1E, 0x25, 0x63, 0xEB);
+            res["GrailAccentBrush"] = Freeze(0x02, 0x84, 0xC7);
+            res["GrailAccentSoftBrush"] = Freeze(0x1E, 0x02, 0x84, 0xC7);
             res["GrailToggleTrackOffBrush"] = Freeze(0xCB, 0xD5, 0xE1);
             res["GrailToggleTrackBorderBrush"] = Freeze(0x94, 0xA3, 0xB8);
             res["GrailDangerBrush"] = Freeze(0xDC, 0x26, 0x26);
             res["GrailDangerSoftBrush"] = Freeze(0x1E, 0xDC, 0x26, 0x26);
             res["GrailDangerBorderBrush"] = Freeze(0x66, 0xDC, 0x26, 0x26);
             res["GrailDangerFillBrush"] = Freeze(0x55, 0xDC, 0x26, 0x26);
-            res["GrailSidebarBackgroundBrush"] = Freeze(0xCC, 0xF8, 0xFA, 0xFC);
-            res["GrailTopbarBackgroundBrush"] = Freeze(0xCC, 0xF8, 0xFA, 0xFC);
+            res["GrailSidebarBackgroundBrush"] = Freeze(0xCC, 0xF1, 0xF6, 0xFB);
+            res["GrailTopbarBackgroundBrush"] = Freeze(0xCC, 0xF1, 0xF6, 0xFB);
             res["GrailPopupBackgroundBrush"] = Freeze(0xFA, 0xFF, 0xFF, 0xFF);
-            res["GrailCardHighlightBgBrush"] = Freeze(0x16, 0x25, 0x63, 0xEB);
-            res["GrailCardHighlightBorderBrush"] = Freeze(0x50, 0x25, 0x63, 0xEB);
+            res["GrailCardHighlightBgBrush"] = Freeze(0x16, 0x02, 0x84, 0xC7);
+            res["GrailCardHighlightBorderBrush"] = Freeze(0x50, 0x02, 0x84, 0xC7);
             res["GrailSkeletonBaseColor"] = Color.FromArgb(0x24, 0x64, 0x74, 0x8B);
             res["GrailSkeletonHighlightColor"] = Color.FromArgb(0x4E, 0x94, 0xA3, 0xB8);
         }

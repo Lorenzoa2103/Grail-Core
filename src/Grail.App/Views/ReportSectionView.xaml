@@ -1,0 +1,276 @@
+<UserControl x:Class="Grail.App.Views.ReportSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Grail.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Left" Margin="0,0,6,18">
+            <!-- Intestazione -->
+            <TextBlock Text="Report del PC"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="Un solo punto per salvare la fotografia dello stato del tuo computer, vedere cosa è cambiato e inviarla in sicurezza."
+                       FontSize="13"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,4,0,16" />
+
+            <!-- Azione principale unica -->
+            <Border Background="{DynamicResource GrailCardHighlightBgBrush}"
+                    BorderBrush="{DynamicResource GrailCardHighlightBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18"
+                    Margin="0,0,0,14">
+                <StackPanel>
+                    <WrapPanel VerticalAlignment="Center" Margin="0,0,0,12">
+                        <ui:Button x:Name="CaptureReportButton"
+                                   Content="Acquisisci report"
+                                   Appearance="Primary"
+                                   Icon="{ui:SymbolIcon DocumentAdd24}"
+                                   Padding="20,10"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,14,8"
+                                   Cursor="Hand"
+                                   ToolTip="Raccoglie subito un nuovo report del PC, verifica l'integrità dei report precedenti e applica l'invio automatico configurato."
+                                   Click="CaptureReport_Click" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,0,8">
+                            <TextBlock x:Name="ActionHeadlineText"
+                                       Text="Pronto per creare un nuovo report"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="ActionSublineText"
+                                       Text="Se il backup su GitHub è attivo, il report viene cifrato e inviato in automatico."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <controls:SquashToggleSwitch x:Name="SendSummaryToMuseToggle"
+                                                 Content="Invia anche un riepilogo sicuro a Muse dopo l'acquisizione"
+                                                 Margin="0,2,0,0"
+                                                 ToolTip="Quando è attivo, invia a Muse un breve riepilogo privo di dati privati subito dopo aver creato il report." />
+                    <TextBlock x:Name="MuseOptionHintText"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="54,3,0,0"
+                               Text="Muse non è ancora collegato: puoi configurarlo dalle Impostazioni." />
+                </StackPanel>
+            </Border>
+
+            <!-- Esito acquisizione / stato -->
+            <Border x:Name="StatusBanner"
+                    Visibility="Collapsed"
+                    CornerRadius="10"
+                    Padding="14,10"
+                    Margin="0,0,0,14"
+                    BorderThickness="1">
+                <DockPanel>
+                    <ui:Button x:Name="SendErrorToChatButton"
+                               DockPanel.Dock="Right"
+                               Content="Chiedi in chat"
+                               Appearance="Secondary"
+                               Padding="10,5"
+                               Margin="10,0,0,0"
+                               Visibility="Collapsed"
+                               VerticalAlignment="Center"
+                               ToolTip="Porta questo messaggio in Grail Chat per fartelo spiegare in modo semplice."
+                               Click="SendErrorToChat_Click" />
+                    <TextBlock x:Name="StatusBannerText"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- Destinazioni attive -->
+            <WrapPanel Margin="0,0,0,14">
+                <Border Style="{StaticResource GrailCardStyle}" Padding="14,11" Margin="0,0,12,8" MinWidth="270">
+                    <DockPanel>
+                        <ui:Button x:Name="ConfigureGitHubButton"
+                                   DockPanel.Dock="Right"
+                                   Content="Configura"
+                                   Appearance="Secondary"
+                                   Padding="10,4"
+                                   FontSize="11.5"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Click="OpenGitHubSettings_Click" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="GitHubStatusDot" Width="9" Height="9" Fill="#94A3B8" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="Backup automatico GitHub" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="GitHubStatusText" Text="Disattivato" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource GrailCardStyle}" Padding="14,11" Margin="0,0,0,8" MinWidth="270">
+                    <DockPanel>
+                        <ui:Button x:Name="ConfigureMuseButton"
+                                   DockPanel.Dock="Right"
+                                   Content="Configura"
+                                   Appearance="Secondary"
+                                   Padding="10,4"
+                                   FontSize="11.5"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Click="OpenMuseSettings_Click" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="MuseStatusDot" Width="9" Height="9" Fill="#94A3B8" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="Riepilogo a Muse" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="MuseStatusText" Text="Non collegato" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </WrapPanel>
+
+            <!-- Ultimo report salvato e modifiche -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Border x:Name="IntegrityBadge"
+                                DockPanel.Dock="Right"
+                                CornerRadius="10"
+                                Padding="10,3"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                            <TextBlock x:Name="IntegrityBadgeText"
+                                       Text="Nessun report"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <TextBlock Text="Ultimo report salvato"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </DockPanel>
+
+                    <TextBlock x:Name="LatestReportMetaText"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="Non hai ancora acquisito alcun report. Premi Acquisisci report per iniziare." />
+
+                    <WrapPanel x:Name="LatestCountsPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                            <StackPanel>
+                                <TextBlock x:Name="CountAppsText" Text="0" FontSize="18" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="App" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                            <StackPanel>
+                                <TextBlock x:Name="CountDriversText" Text="0" FontSize="18" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Driver" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                            <StackPanel>
+                                <TextBlock x:Name="CountServicesText" Text="0" FontSize="18" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Servizi" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                            <StackPanel>
+                                <TextBlock x:Name="CountDisksText" Text="0" FontSize="18" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Dischi" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,8"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                            <StackPanel>
+                                <TextBlock x:Name="CountErrorsText" Text="0" FontSize="18" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Errori recenti" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+
+                    <StackPanel x:Name="DiffSummaryPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                        <TextBlock Text="Cambiamenti rispetto al report precedente"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   Margin="0,0,0,4" />
+                        <TextBlock x:Name="DiffSummaryText"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Spiegazione chiara in italiano -->
+            <Border Style="{StaticResource GrailCardStyle}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <ui:SymbolIcon Symbol="Info20" FontSize="16" Foreground="{DynamicResource GrailAccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Cos'è il report e cosa contiene"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Il report è una scheda di controllo del tuo computer, utile se Windows si blocca o se vuoi capire cosa è cambiato dopo un aggiornamento o un'installazione. Ogni report è firmato per verificare che non sia stato alterato."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,10" />
+                    <TextBlock Text="Cosa include"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Margin="0,0,0,3" />
+                    <TextBlock Text="• Versione di Windows e caratteristiche principali del PC (processore, memoria, dischi).&#x0a;• Elenco di app installate, driver, servizi e programmi all'avvio.&#x0a;• Errori di sistema recenti e riepilogo delle modifiche rispetto al report precedente."
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,10" />
+                    <TextBlock Text="Cosa NON include mai"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Margin="0,0,0,3" />
+                    <TextBlock Text="• Nessuna password, chiave di accesso o codice segreto.&#x0a;• Nessun file personale, foto, documento o conversazione di Grail Chat.&#x0a;• Prima dell'invio su GitHub il report viene cifrato con la tua frase segreta di recupero."
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

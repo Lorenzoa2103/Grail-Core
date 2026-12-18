@@ -446,7 +446,7 @@ public sealed class FileNavigationTests : IDisposable
         // Verify GuidedSettingsSectionView.xaml exposes Step 5 without technical jargon.
         string repoRoot = FindRepoRoot();
         string guidedXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.App", "Views", "GuidedSettingsSectionView.xaml"));
-        Assert.Contains("5. Cartelle autorizzate", guidedXaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"Cartelle autorizzate\"", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("Scegli cartella...", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("+ Documenti", guidedXaml, StringComparison.Ordinal);
     }

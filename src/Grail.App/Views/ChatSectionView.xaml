@@ -2,16 +2,17 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:controls="clr-namespace:Grail.App.Controls">
+             xmlns:controls="clr-namespace:Grail.App.Controls"
+             SizeChanged="ChatSectionView_SizeChanged">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="228" MinWidth="180" />
-            <ColumnDefinition Width="12" />
+            <ColumnDefinition x:Name="SessionsColumn" Width="228" MinWidth="170" />
+            <ColumnDefinition x:Name="SessionsSpacerColumn" Width="12" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Colonna sessioni / cronologia chat -->
-        <Border Grid.Column="0" Style="{StaticResource GrailCardStyle}" Padding="10">
+        <Border x:Name="SessionsPane" Grid.Column="0" Style="{StaticResource GrailCardStyle}" Padding="10">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <ui:Button x:Name="NewChatButton"
@@ -75,79 +76,65 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Intestazione Chat + Voce + Report rapidi -->
-            <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <ui:Button x:Name="SnapshotButton"
-                               Content="Report PC"
-                               Appearance="Secondary"
-                               Padding="10,5"
-                               Margin="0,0,6,0"
-                               ToolTip="Crea un riepilogo aggiornato dello stato del PC (hardware, app, servizi ed errori, senza dati privati)."
-                               Click="Snapshot_Click" />
-                    <ui:Button x:Name="SnapshotDiffButton"
-                               Content="Controlla modifiche"
-                               Appearance="Secondary"
-                               Padding="10,5"
-                               Margin="0,0,6,0"
-                               ToolTip="Controlla che i report salvati siano integri e mostra cosa è cambiato rispetto al precedente."
-                               Click="SnapshotDiff_Click" />
-                    <ui:Button x:Name="VoiceToggleButton"
-                               Content="Avvia voce"
-                               Appearance="Secondary"
-                               Icon="{ui:SymbolIcon Mic20}"
-                               Padding="10,5"
-                               Margin="0,0,6,0"
-                               ToolTip="Avvia o ferma la voicechat locale (scorciatoia: Ctrl+Alt+V)."
-                               Click="VoiceToggle_Click" />
-                    <ui:Button x:Name="VoiceChatModeButton"
-                               Content="Solo testo"
-                               Appearance="Secondary"
-                               Icon="{ui:SymbolIcon SpeakerMute20}"
-                               Padding="9,5"
-                               FontSize="11.5"
-                               ToolTip="Cambia modalità risposta: Voce + testo oppure Solo testo."
-                               Click="VoiceChatModeToggle_Click" />
-                </WrapPanel>
-
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Grail Chat" FontSize="20" FontWeight="Bold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                               VerticalAlignment="Center" />
-                    <ComboBox x:Name="ProviderModeComboBox"
-                              Width="156"
-                              Height="30"
-                              Margin="12,0,0,0"
-                              Padding="8,2"
-                              FontSize="11.5"
-                              VerticalAlignment="Center"
-                              ToolTip="Cambia provider AI al volo senza riavviare. 'Auto' usa Gemini → Groq → OpenRouter."
-                              SelectionChanged="ProviderModeComboBox_SelectionChanged">
-                        <ComboBoxItem Content="Auto (Cascata)" Tag="Auto" />
-                        <ComboBoxItem Content="Gemini" Tag="Gemini" />
-                        <ComboBoxItem Content="Groq" Tag="Groq" />
-                        <ComboBoxItem Content="OpenRouter free" Tag="OpenRouter" />
-                        <ComboBoxItem Content="Custom" Tag="Custom" />
-                    </ComboBox>
-                    <CheckBox x:Name="PlanModeCheckBox"
-                              Content="Modalità piano"
-                              Margin="10,0,0,0"
-                              FontSize="11.5"
-                              VerticalAlignment="Center"
-                              ToolTip="Quando è attiva, Grail analizza in sola lettura e ti mostra un piano da approvare prima di fare modifiche."
-                              Checked="PlanModeCheckBox_Changed"
-                              Unchecked="PlanModeCheckBox_Changed" />
-                    <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="10,0,0,0"
-                            Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center"
-                            ToolTip="Indica se il microfono è acceso o spento.">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse x:Name="MicIndicatorDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="MicIndicatorText" Text="Microfono spento" FontSize="11.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </DockPanel>
+            <!-- Intestazione Chat responsive (nessun pulsante funzione: le funzioni si chiedono in chat o nelle schede dedicate) -->
+            <WrapPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                <ui:Button x:Name="ToggleSessionsButton"
+                           Appearance="Secondary"
+                           Icon="{ui:SymbolIcon PanelLeft20}"
+                           Height="30"
+                           Padding="8,0"
+                           Margin="0,0,8,6"
+                           VerticalAlignment="Center"
+                           ToolTip="Mostra o nascondi l'elenco delle conversazioni."
+                           Click="ToggleSessions_Click" />
+                <TextBlock Text="Grail Chat" FontSize="20" FontWeight="Bold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,6" />
+                <ComboBox x:Name="ProviderModeComboBox"
+                          Width="156"
+                          Height="30"
+                          Margin="0,0,10,6"
+                          Padding="8,2"
+                          FontSize="11.5"
+                          VerticalAlignment="Center"
+                          ToolTip="Cambia provider AI al volo senza riavviare. 'Auto' usa Gemini → Groq → OpenRouter."
+                          SelectionChanged="ProviderModeComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Auto (Cascata)" Tag="Auto" />
+                    <ComboBoxItem Content="Gemini" Tag="Gemini" />
+                    <ComboBoxItem Content="Groq" Tag="Groq" />
+                    <ComboBoxItem Content="OpenRouter free" Tag="OpenRouter" />
+                    <ComboBoxItem Content="Custom" Tag="Custom" />
+                </ComboBox>
+                <CheckBox x:Name="PlanModeCheckBox"
+                          Content="Modalità piano"
+                          Margin="0,0,10,6"
+                          FontSize="11.5"
+                          VerticalAlignment="Center"
+                          ToolTip="Quando è attiva, Grail analizza in sola lettura e ti mostra un piano da approvare prima di fare modifiche."
+                          Checked="PlanModeCheckBox_Changed"
+                          Unchecked="PlanModeCheckBox_Changed" />
+                <ui:Button x:Name="VoiceChatModeButton"
+                           Content="Solo testo"
+                           Appearance="Secondary"
+                           Icon="{ui:SymbolIcon SpeakerMute20}"
+                           Height="30"
+                           Padding="9,4"
+                           Margin="0,0,8,6"
+                           FontSize="11.5"
+                           VerticalAlignment="Center"
+                           ToolTip="Cambia modalità risposta: Voce + testo oppure Solo testo."
+                           Click="VoiceChatModeToggle_Click" />
+                <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="0,0,0,6"
+                        Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center"
+                        ToolTip="Indica se il microfono è acceso o spento. Usa l'icona microfono accanto a Invia (o Ctrl+Alt+V).">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="MicIndicatorDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MicIndicatorText" Text="Microfono spento" FontSize="11.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
 
             <!-- Configurazione rapida Modelli AI (collassabile, aperta solo se manca ogni chiave) -->
             <Expander x:Name="GeminiConfigExpander"
@@ -216,7 +203,7 @@
                                         <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
                                                    FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    VerticalAlignment="Center" />
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                                             <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12.5"
                                                        Foreground="{DynamicResource GrailAccentBrush}"
                                                        VerticalAlignment="Center" />
@@ -240,10 +227,10 @@
                                                        Margin="8,0,0,0"
                                                        VerticalAlignment="Center"
                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       MaxWidth="380"
+                                                       MaxWidth="340"
                                                        TextTrimming="CharacterEllipsis"
                                                        ToolTip="Motivo del passaggio automatico a questo modello." />
-                                        </StackPanel>
+                                        </WrapPanel>
                                     </DockPanel>
                                     <controls:MarkdownMessageView Markdown="{Binding Content}"
                                                                   RenderMarkdown="{Binding RenderMarkdown}" />

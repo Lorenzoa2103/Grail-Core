@@ -45,6 +45,10 @@ public partial class GuidedSettingsSectionView : UserControl
     private readonly EmailCalendarConfigStore _integrationsStore = new();
     private bool _loadingIntegrations;
     private bool _suppressImmediateSave;
+    private bool _settingsPaneAutoCollapsed;
+    private bool _suppressPaneTracking;
+    private string _activeStepKey = SettingsNavigationCatalog.DefaultKey;
+    private readonly Dictionary<string, Wpf.Ui.Controls.NavigationViewItem> _navItemsByKey = new(StringComparer.OrdinalIgnoreCase);
     private OllamaService? _ollamaService;
     private FirstRunConfigStore? _firstRunStore;
     private readonly ReleaseChecklistStore _checklistStore = new();
@@ -64,6 +68,8 @@ public partial class GuidedSettingsSectionView : UserControl
     public GuidedSettingsSectionView()
     {
         InitializeComponent();
+        BuildSettingsNavigationMenu(string.Empty, showAdvanced: false);
+        SelectSettingByKey(SettingsNavigationCatalog.DefaultKey);
         LoadIntegrationsUi();
     }
 
@@ -154,7 +160,7 @@ public partial class GuidedSettingsSectionView : UserControl
         _suppressImmediateSave = true;
         ShowAdvancedSettingsToggle.IsChecked = showAdv;
         _suppressImmediateSave = false;
-        ApplyAdvancedTabsVisibility(showAdv);
+        RebuildSettingsNavigation(showAdv);
         VoiceReadyPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         CopilotEyesPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         BrowserCopilotPanel.SettingsChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -178,32 +184,21 @@ public partial class GuidedSettingsSectionView : UserControl
     public void OpenStep(string stepKey)
     {
         RefreshAllFields(prefillDetectedValues: true);
-        WizardTabs.SelectedItem = stepKey switch
+        string resolvedKey = SettingsNavigationCatalog.ResolveKey(stepKey);
+        SettingsNavigationItem item = SettingsNavigationCatalog.FindByKey(resolvedKey);
+        if (item.IsAdvanced && ShowAdvancedSettingsToggle.IsChecked != true)
         {
-            "github" => GitHubTab,
-            "agy" => AgyTab,
-            "agentlink" => AgentLinkTab,
-            "files" => FilesTab,
-            "wol" => WolTab,
-            "observer" => ObserverTab,
-            "presence" => PresenceTab,
-            "memory" => MemoryTab,
-            "skills" or "mcp" or "subagents" => SkillsMcpTab,
-            "perception" or "briefing" or "reminders" => PerceptionTab,
-            "autonomy" or "diagnostics" or "leases" or "away" => AutonomyTab,
-            "voice" or "voce" or "wake" or "mic" => VoiceReadyTab,
-            "eyes" or "occhi" or "screen" or "schermo" or "vision" => CopilotEyesTab,
-            "browser" or "playwright" => BrowserCopilotTab,
-            "worker" or "n8n" or "zapier" or "automation" or "automazioni" or "operaio" => DelegatedWorkerTab,
-            "remote" or "rustdesk" or "tailscale" or "remoto" or "desktop" => RemoteAccessTab,
-            "deps" or "dependencies" or "dipendenze" or "sentry" or "ollama" => DependenciesTab,
-            "checklist" or "collaudo" or "test" or "qa" => ChecklistTab,
-            _ => GeminiTab
-        };
-        if (WizardTabs.SelectedItem is TabItem selected && selected.Visibility != Visibility.Visible)
-        {
-            selected.Visibility = Visibility.Visible;
+            _suppressImmediateSave = true;
+            ShowAdvancedSettingsToggle.IsChecked = true;
+            _suppressImmediateSave = false;
+            RebuildSettingsNavigation(showAdvanced: true);
         }
+        else if (!string.IsNullOrWhiteSpace(SettingsSearchBox.Text) && !_navItemsByKey.ContainsKey(resolvedKey))
+        {
+            SettingsSearchBox.Text = string.Empty;
+        }
+
+        SelectSettingByKey(resolvedKey);
     }
 
     public void PrefillBackendUrlIfEmpty(string backendUrl)
@@ -1708,7 +1703,7 @@ public partial class GuidedSettingsSectionView : UserControl
     {
         if (_suppressImmediateSave) return;
         bool visible = ShowAdvancedSettingsToggle.IsChecked == true;
-        ApplyAdvancedTabsVisibility(visible);
+        RebuildSettingsNavigation(visible);
         if (_firstRunStore is not null)
         {
             FirstRunState cur = _firstRunStore.Load();
@@ -1716,17 +1711,158 @@ public partial class GuidedSettingsSectionView : UserControl
         }
     }
 
-    private void ApplyAdvancedTabsVisibility(bool showAdvanced)
+    private void SettingsSearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        Visibility v = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
-        TabItem[] advanced = [AgyTab, AgentLinkTab, WolTab, ObserverTab, IntegrationsTab, SkillsMcpTab, PerceptionTab, AutonomyTab, DelegatedWorkerTab];
-        foreach (TabItem tab in advanced)
+        bool showAdv = ShowAdvancedSettingsToggle.IsChecked == true;
+        string query = SettingsSearchBox.Text ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(query) && !SettingsNavigation.IsPaneOpen)
         {
-            tab.Visibility = v;
+            _suppressPaneTracking = true;
+            SettingsNavigation.IsPaneOpen = true;
+            _suppressPaneTracking = false;
         }
-        if (!showAdvanced && WizardTabs.SelectedItem is TabItem cur && cur.Visibility != Visibility.Visible)
+
+        BuildSettingsNavigationMenu(query, showAdv);
+    }
+
+    private void ClearSettingsSearch_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsSearchBox.Text = string.Empty;
+        SettingsSearchBox.Focus();
+    }
+
+    private void SettingsNavigation_Navigating(Wpf.Ui.Controls.NavigationView sender, Wpf.Ui.Controls.NavigatingCancelEventArgs args)
+    {
+        args.Cancel = true;
+    }
+
+    private void SettingsNavigation_ItemInvoked(Wpf.Ui.Controls.NavigationView sender, RoutedEventArgs args)
+    {
+        if (args.OriginalSource is Wpf.Ui.Controls.NavigationViewItem { Tag: string key })
         {
-            WizardTabs.SelectedItem = GeminiTab;
+            SelectSettingByKey(key);
+        }
+        else if (sender.SelectedItem is Wpf.Ui.Controls.NavigationViewItem { Tag: string selectedKey })
+        {
+            SelectSettingByKey(selectedKey);
+        }
+    }
+
+    private void SettingsNavigation_PaneChanged(Wpf.Ui.Controls.NavigationView sender, RoutedEventArgs args)
+    {
+        if (!_suppressPaneTracking)
+        {
+            _settingsPaneAutoCollapsed = !sender.IsPaneOpen;
+        }
+    }
+
+    private void GuidedSettingsSectionView_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool shouldCollapse = e.NewSize.Width < 740;
+        if (shouldCollapse == _settingsPaneAutoCollapsed)
+        {
+            return;
+        }
+
+        _settingsPaneAutoCollapsed = shouldCollapse;
+        _suppressPaneTracking = true;
+        SettingsNavigation.IsPaneOpen = !shouldCollapse;
+        _suppressPaneTracking = false;
+    }
+
+    private void RebuildSettingsNavigation(bool showAdvanced)
+    {
+        BuildSettingsNavigationMenu(SettingsSearchBox.Text ?? string.Empty, showAdvanced);
+    }
+
+    private void BuildSettingsNavigationMenu(string query, bool showAdvanced)
+    {
+        IReadOnlyList<SettingsNavigationItem> matches = SettingsNavigationCatalog.Filter(query, showAdvanced);
+        SettingsNavigation.MenuItems.Clear();
+        _navItemsByKey.Clear();
+
+        foreach (string group in SettingsNavigationCatalog.GroupOrder)
+        {
+            List<SettingsNavigationItem> groupItems = matches.Where(m => m.Group == group).ToList();
+            if (groupItems.Count == 0)
+            {
+                continue;
+            }
+
+            SettingsNavigation.MenuItems.Add(new Wpf.Ui.Controls.NavigationViewItemHeader
+            {
+                Text = group
+            });
+
+            foreach (SettingsNavigationItem entry in groupItems)
+            {
+                var symbol = Enum.TryParse<Wpf.Ui.Controls.SymbolRegular>(entry.IconName, out var parsed)
+                    ? parsed
+                    : Wpf.Ui.Controls.SymbolRegular.Settings20;
+                var navItem = new Wpf.Ui.Controls.NavigationViewItem
+                {
+                    Content = entry.Title,
+                    Icon = new Wpf.Ui.Controls.SymbolIcon(symbol),
+                    Tag = entry.Key,
+                    ToolTip = $"{entry.Title} — {entry.Description}"
+                };
+                string capturedKey = entry.Key;
+                navItem.Click += (_, _) => SelectSettingByKey(capturedKey);
+                SettingsNavigation.MenuItems.Add(navItem);
+                _navItemsByKey[entry.Key] = navItem;
+            }
+        }
+
+        bool isEmpty = matches.Count == 0;
+        SettingsEmptySearchState.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        ActiveSettingHeader.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+        WizardTabs.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!isEmpty)
+        {
+            string targetKey = _navItemsByKey.ContainsKey(_activeStepKey)
+                ? _activeStepKey
+                : matches[0].Key;
+            SelectSettingByKey(targetKey);
+        }
+    }
+
+    private void SelectSettingByKey(string stepKey)
+    {
+        SettingsNavigationItem entry = SettingsNavigationCatalog.FindByKey(stepKey);
+        _activeStepKey = entry.Key;
+
+        WizardTabs.SelectedItem = entry.Key switch
+        {
+            "github" => GitHubTab,
+            "agy" => AgyTab,
+            "agentlink" => AgentLinkTab,
+            "files" => FilesTab,
+            "wol" => WolTab,
+            "observer" => ObserverTab,
+            "presence" => PresenceTab,
+            "memory" => MemoryTab,
+            "integrations" => IntegrationsTab,
+            "skills" => SkillsMcpTab,
+            "perception" => PerceptionTab,
+            "autonomy" => AutonomyTab,
+            "voice" => VoiceReadyTab,
+            "eyes" => CopilotEyesTab,
+            "browser" => BrowserCopilotTab,
+            "worker" => DelegatedWorkerTab,
+            "remote" => RemoteAccessTab,
+            "deps" => DependenciesTab,
+            "checklist" => ChecklistTab,
+            _ => GeminiTab
+        };
+
+        ActiveSettingGroupText.Text = entry.Group;
+        ActiveSettingTitleText.Text = entry.Title;
+        ActiveSettingDescriptionText.Text = entry.Description;
+
+        foreach ((string key, Wpf.Ui.Controls.NavigationViewItem item) in _navItemsByKey)
+        {
+            item.IsActive = string.Equals(key, entry.Key, StringComparison.OrdinalIgnoreCase);
         }
     }
 

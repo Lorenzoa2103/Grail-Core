@@ -54,17 +54,18 @@
                                    Padding="12,6" Margin="0,0,8,6"
                                    ToolTip="Scarica l'ultimo report da GitHub e verifica che sia leggibile e integro usando la tua frase segreta."
                                    Click="RestoreVerify_Click" />
-                        <ui:Button x:Name="CreateSnapshotButton" Content="Crea nuovo report PC"
+                        <ui:Button x:Name="OpenReportSectionButton" Content="Apri scheda Report"
                                    Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,8,6"
-                                   ToolTip="Raccoglie subito un nuovo report aggiornato dello stato del PC."
-                                   Click="CreateSnapshot_Click" />
-                        <ui:Button x:Name="CheckDiffButton" Content="Controlla modifiche"
-                                   Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon DocumentText20}"
                                    Padding="12,6" Margin="0,0,0,6"
-                                   ToolTip="Verifica l'integrità dei report locali e mostra cosa è cambiato rispetto al precedente."
-                                   Click="CheckDiff_Click" />
+                                   ToolTip="Vai alla scheda unica Report per acquisire un nuovo report e vedere le modifiche."
+                                   Click="OpenReportSection_Click" />
                     </WrapPanel>
+                    <TextBlock Text="Per creare un nuovo report o vedere cosa è cambiato rispetto al precedente usa la scheda unica Report."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
 
@@ -79,17 +80,12 @@
                                                  ToolTip="Quando è attivo, Grail crea e salva automaticamente un report protetto a intervalli regolari."
                                                  Click="AutoBackupSettingsChanged_Click" />
                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
-                        <TextBlock Text="Frequenza backup:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12.5"
+                        <TextBlock Text="Frequenza backup:" VerticalAlignment="Center" Margin="0,0,8,4" FontSize="12.5"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <ComboBox x:Name="AutoBackupIntervalComboBox" Width="210" Height="32" Margin="0,0,8,0"
+                        <ComboBox x:Name="AutoBackupIntervalComboBox" Width="210" Height="32" Margin="0,0,8,4"
                                   DisplayMemberPath="Label"
-                                  ToolTip="Scegli ogni quanto tempo creare e salvare un nuovo backup automatico."
+                                  ToolTip="Scegli ogni quanto tempo creare e salvare un nuovo backup automatico. La scelta vale subito."
                                   SelectionChanged="AutoBackupIntervalComboBox_SelectionChanged" />
-                        <ui:Button x:Name="SaveAutoBackupButton" Content="Salva pianificazione"
-                                   Appearance="Secondary"
-                                   Padding="12,6"
-                                   ToolTip="Salva e applica subito l'intervallo scelto per i backup automatici."
-                                   Click="SaveSyncConfig_Click" />
                     </WrapPanel>
                     <TextBlock x:Name="AutoBackupStatusText" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
                                Text="Backup automatici disattivati." />

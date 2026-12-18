@@ -36,8 +36,8 @@ internal static class UiStatusPalette
     public static readonly SolidColorBrush KillSwitchReady = Freeze(0xFF, 0xDC, 0x26, 0x26);
     public static readonly SolidColorBrush KillSwitchEngaged = Freeze(0xFF, 0x16, 0xA3, 0x4A);
 
-    public static readonly SolidColorBrush NavActiveBg = Freeze(0x24, 0x25, 0x63, 0xEB);
-    public static readonly SolidColorBrush NavActiveBorder = Freeze(0x66, 0x3B, 0x82, 0xF6);
+    public static readonly SolidColorBrush NavActiveBg = Freeze(0x22, 0x02, 0x84, 0xC7);
+    public static readonly SolidColorBrush NavActiveBorder = Freeze(0x66, 0x0E, 0xA5, 0xE9);
 
     private static SolidColorBrush Freeze(byte a, byte r, byte g, byte b)
     {

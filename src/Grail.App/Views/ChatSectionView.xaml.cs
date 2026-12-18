@@ -25,8 +25,8 @@ public partial class ChatSectionView : UserControl
     private BrainConfigStore? _brainConfigStore;
     private ChatService? _chatService;
     private VoiceSessionService? _voiceService;
-    private SystemSnapshotService? _snapshotService;
-    private EncryptedReportSyncService? _syncService;
+    private bool _sessionsUserCollapsed;
+    private bool _sessionsAutoCollapsed;
     private AntigravityCliService? _antigravityCliService;
     private string _activeConversationId = string.Empty;
     private bool _suppressSessionSelection;
@@ -54,8 +54,6 @@ public partial class ChatSectionView : UserControl
         GroqApiKeyStore groqKeyStore,
         ChatService chatService,
         VoiceSessionService voiceService,
-        SystemSnapshotService snapshotService,
-        EncryptedReportSyncService syncService,
         AntigravityCliService? antigravityCliService = null,
         BrainConfigStore? brainConfigStore = null)
     {
@@ -75,8 +73,6 @@ public partial class ChatSectionView : UserControl
         _brainConfigStore = brainConfigStore;
         _chatService = chatService;
         _voiceService = voiceService;
-        _snapshotService = snapshotService;
-        _syncService = syncService;
         _antigravityCliService = antigravityCliService;
 
         if (_antigravityCliService is not null)
@@ -289,15 +285,14 @@ public partial class ChatSectionView : UserControl
         NewChatButton.IsEnabled = allow;
         MessageInputBox.IsEnabled = allow;
         TestConnectionButton.IsEnabled = allow;
-        VoiceToggleButton.IsEnabled = _chatService is null || !_chatService.KillSwitch.IsEngaged;
-        ChatMicButton.IsEnabled = VoiceToggleButton.IsEnabled;
-        ChatMuteButton.IsEnabled = VoiceToggleButton.IsEnabled;
+        bool voiceAllowed = _chatService is null || !_chatService.KillSwitch.IsEngaged;
+        ChatMicButton.IsEnabled = voiceAllowed;
+        ChatMuteButton.IsEnabled = voiceAllowed;
     }
 
     public void UpdateVoiceReadyVisuals(VoiceReadySnapshot snapshot)
     {
         bool killBlocked = snapshot.State == VoiceReadyState.BlockedByKillSwitch;
-        VoiceToggleButton.IsEnabled = !killBlocked;
         ChatMicButton.IsEnabled = !killBlocked;
         ChatMuteButton.IsEnabled = !killBlocked;
 
@@ -309,8 +304,6 @@ public partial class ChatSectionView : UserControl
                 MicIndicatorBorder.BorderBrush = UiStatusPalette.RedBorder;
                 MicIndicatorDot.Fill = UiStatusPalette.RedDot;
                 MicIndicatorText.Foreground = UiStatusPalette.RedText;
-                VoiceToggleButton.Content = "Ferma voce";
-                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
                 ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Danger;
                 ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Stop20);
                 ChatMicButton.ToolTip = "In ascolto — clicca per fermare (Ctrl+Alt+V)";
@@ -320,8 +313,6 @@ public partial class ChatSectionView : UserControl
                 MicIndicatorBorder.BorderBrush = UiStatusPalette.GreenBorder;
                 MicIndicatorDot.Fill = UiStatusPalette.GreenDot;
                 MicIndicatorText.Foreground = UiStatusPalette.GreenText;
-                VoiceToggleButton.Content = "Ferma voce";
-                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Speaker220);
                 ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Success;
                 ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Speaker220);
                 ChatMicButton.ToolTip = "Sta parlando — clicca per fermare (Ctrl+Alt+V)";
@@ -332,8 +323,6 @@ public partial class ChatSectionView : UserControl
                 MicIndicatorBorder.BorderBrush = UiStatusPalette.AmberBorder;
                 MicIndicatorDot.Fill = UiStatusPalette.AmberDot;
                 MicIndicatorText.Foreground = UiStatusPalette.AmberText;
-                VoiceToggleButton.Content = snapshot.State == VoiceReadyState.Processing ? "Ferma voce" : "Parla ora";
-                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
                 ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Caution;
                 ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
                 ChatMicButton.ToolTip = $"{snapshot.StatusMessage} (Ctrl+Alt+V)";
@@ -343,8 +332,6 @@ public partial class ChatSectionView : UserControl
                 MicIndicatorBorder.BorderBrush = UiStatusPalette.GrayBorder;
                 MicIndicatorDot.Fill = UiStatusPalette.GrayDot;
                 MicIndicatorText.Foreground = UiStatusPalette.GrayText;
-                VoiceToggleButton.Content = "Avvia voce";
-                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.MicOff20);
                 ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
                 ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.MicOff20);
                 ChatMicButton.ToolTip = "Microfono in muto — clicca per riattivare (Ctrl+Alt+V)";
@@ -354,8 +341,6 @@ public partial class ChatSectionView : UserControl
                 MicIndicatorBorder.BorderBrush = UiStatusPalette.GrayBorder;
                 MicIndicatorDot.Fill = UiStatusPalette.GrayDot;
                 MicIndicatorText.Foreground = UiStatusPalette.GrayText;
-                VoiceToggleButton.Content = "Avvia voce";
-                VoiceToggleButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
                 ChatMicButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
                 ChatMicButton.Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Mic20);
                 ChatMicButton.ToolTip = "Avvia voicechat locale (Ctrl+Alt+V)";
@@ -412,7 +397,7 @@ public partial class ChatSectionView : UserControl
             MicIndicatorDot.Fill = UiStatusPalette.RedDot;
             MicIndicatorText.Text = "MICROFONO ATTIVO";
             MicIndicatorText.Foreground = UiStatusPalette.RedText;
-            VoiceToggleButton.Content = "Ferma voce";
+            ChatMicButton.ToolTip = "Ferma voce (Ctrl+Alt+V)";
         }
         else if (snapshot.State == VoiceSessionState.Connecting)
         {
@@ -421,7 +406,7 @@ public partial class ChatSectionView : UserControl
             MicIndicatorDot.Fill = UiStatusPalette.AmberDot;
             MicIndicatorText.Text = "Connessione voce...";
             MicIndicatorText.Foreground = UiStatusPalette.AmberText;
-            VoiceToggleButton.Content = "Annulla voce";
+            ChatMicButton.ToolTip = "Annulla voce (Ctrl+Alt+V)";
         }
         else
         {
@@ -430,7 +415,7 @@ public partial class ChatSectionView : UserControl
             MicIndicatorDot.Fill = UiStatusPalette.GrayDot;
             MicIndicatorText.Text = "Microfono spento";
             MicIndicatorText.Foreground = UiStatusPalette.GrayText;
-            VoiceToggleButton.Content = "Avvia voce";
+            ChatMicButton.ToolTip = "Avvia voce (Ctrl+Alt+V)";
         }
 
         if (!string.IsNullOrWhiteSpace(snapshot.StatusMessage))
@@ -647,7 +632,7 @@ public partial class ChatSectionView : UserControl
             return;
         }
 
-        VoiceToggleButton.IsEnabled = false;
+        ChatMicButton.IsEnabled = false;
         try
         {
             if (_voiceService.State is VoiceSessionState.Connecting or VoiceSessionState.Listening)
@@ -662,8 +647,37 @@ public partial class ChatSectionView : UserControl
         }
         finally
         {
-            VoiceToggleButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
+            ChatMicButton.IsEnabled = !_chatService.KillSwitch.IsEngaged;
         }
+    }
+
+    private void ChatSectionView_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool shouldAutoCollapse = e.NewSize.Width < 680;
+        if (shouldAutoCollapse == _sessionsAutoCollapsed)
+        {
+            return;
+        }
+
+        _sessionsAutoCollapsed = shouldAutoCollapse;
+        ApplySessionsPaneVisibility();
+    }
+
+    private void ToggleSessions_Click(object sender, RoutedEventArgs e)
+    {
+        bool currentlyVisible = SessionsPane.Visibility == Visibility.Visible;
+        _sessionsUserCollapsed = currentlyVisible;
+        _sessionsAutoCollapsed = false;
+        ApplySessionsPaneVisibility();
+    }
+
+    private void ApplySessionsPaneVisibility()
+    {
+        bool show = !_sessionsUserCollapsed && !_sessionsAutoCollapsed;
+        SessionsPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        SessionsColumn.MinWidth = show ? 170 : 0;
+        SessionsColumn.Width = show ? new GridLength(228) : new GridLength(0);
+        SessionsSpacerColumn.Width = show ? new GridLength(12) : new GridLength(0);
     }
 
     private void VoiceMute_Click(object sender, RoutedEventArgs e) =>
@@ -671,89 +685,6 @@ public partial class ChatSectionView : UserControl
 
     private void VoiceChatModeToggle_Click(object sender, RoutedEventArgs e) =>
         VoiceChatModeToggleRequested?.Invoke(this, EventArgs.Empty);
-
-    private async void Snapshot_Click(object sender, RoutedEventArgs e)
-    {
-        if (_snapshotService is null || _syncService is null)
-        {
-            return;
-        }
-
-        SnapshotButton.IsEnabled = false;
-        ChatStatusText.Text = "Creazione del report dello stato del PC in corso...";
-
-        try
-        {
-            SnapshotGenerationResult result = await _snapshotService.CaptureAndSaveAsync(triggerSource: "manual_ui");
-            if (result.IsSuccess)
-            {
-                ChatStatusText.Text =
-                    $"Report PC creato ({result.FileName}): {result.DriversCount} driver, {result.AppsCount} app, " +
-                    $"{result.ServicesCount} servizi, {result.DisksCount} dischi, {result.RecentErrorsCount} errori recenti.";
-
-                if (_syncService.GetSettings().Enabled)
-                {
-                    SyncUploadOperationResult syncResult = await _syncService.EnqueueAndSyncSnapshotAsync(
-                        _snapshotService,
-                        snapshotId: result.SnapshotId,
-                        triggerSource: "snapshot_ui");
-                    ChatStatusText.Text += syncResult.IsSuccess
-                        ? $" Salvataggio su GitHub riuscito ({syncResult.UploadedCount} inviati)."
-                        : $" Salvataggio su GitHub in attesa ({syncResult.PendingCount} in coda).";
-                }
-
-                StatusChanged?.Invoke(this, EventArgs.Empty);
-            }
-            else
-            {
-                ChatStatusText.Text = result.ErrorMessage ?? "Errore durante la creazione del report PC.";
-            }
-        }
-        finally
-        {
-            SnapshotButton.IsEnabled = true;
-        }
-    }
-
-    private async void SnapshotDiff_Click(object sender, RoutedEventArgs e)
-    {
-        if (_snapshotService is null)
-        {
-            return;
-        }
-
-        SnapshotDiffButton.IsEnabled = false;
-        ChatStatusText.Text = "Controllo integrità e confronto tra gli ultimi report in corso...";
-
-        try
-        {
-            SnapshotChainVerificationResult chain = await _snapshotService.VerifyChainAsync(triggerSource: "manual_ui");
-            string chainStatus = chain.IsValid
-                ? $"Report integri ({chain.VerifiedEntries}/{chain.TotalEntries})"
-                : $"Attenzione: rilevate {chain.Issues.Count} anomalie su {chain.TotalEntries} report";
-
-            if (chain.TotalEntries < 2)
-            {
-                ChatStatusText.Text = $"{chainStatus}. Crea almeno 2 report PC per confrontare le modifiche.";
-                return;
-            }
-
-            SnapshotDiffOperationResult diffResult = await _snapshotService.CompareLatestAsync(triggerSource: "manual_ui");
-            if (diffResult.IsSuccess && diffResult.Diff is not null)
-            {
-                string summary = string.Join(" | ", diffResult.Diff.Highlights.Take(4));
-                ChatStatusText.Text = $"{chainStatus} • Modifiche ({diffResult.Diff.TotalChangesCount}): {summary}";
-            }
-            else
-            {
-                ChatStatusText.Text = $"{chainStatus} • Confronto non disponibile: {diffResult.ErrorMessage}";
-            }
-        }
-        finally
-        {
-            SnapshotDiffButton.IsEnabled = true;
-        }
-    }
 
     private void MessageInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {

@@ -2,21 +2,21 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:Grail.App.Controls">
 
-    <!-- Default Grail semantic resources (aggiornati dinamicamente al cambio tema chiaro/scuro) -->
-    <Color x:Key="GrailAccentColor">#2563EB</Color>
-    <SolidColorBrush x:Key="GrailAccentBrush" Color="#2563EB" />
-    <SolidColorBrush x:Key="GrailAccentSoftBrush" Color="#1F2563EB" />
+    <!-- Default Grail semantic resources (allineati all'orbe Grail/JARVIS e alla dashboard) -->
+    <Color x:Key="GrailAccentColor">#0284C7</Color>
+    <SolidColorBrush x:Key="GrailAccentBrush" Color="#0284C7" />
+    <SolidColorBrush x:Key="GrailAccentSoftBrush" Color="#1F0284C7" />
     <SolidColorBrush x:Key="GrailToggleTrackOffBrush" Color="#CBD5E1" />
     <SolidColorBrush x:Key="GrailToggleTrackBorderBrush" Color="#94A3B8" />
     <SolidColorBrush x:Key="GrailDangerBrush" Color="#DC2626" />
     <SolidColorBrush x:Key="GrailDangerSoftBrush" Color="#22DC2626" />
     <SolidColorBrush x:Key="GrailDangerBorderBrush" Color="#66DC2626" />
     <SolidColorBrush x:Key="GrailDangerFillBrush" Color="#55DC2626" />
-    <SolidColorBrush x:Key="GrailSidebarBackgroundBrush" Color="#CCF8FAFC" />
-    <SolidColorBrush x:Key="GrailTopbarBackgroundBrush" Color="#CCF8FAFC" />
+    <SolidColorBrush x:Key="GrailSidebarBackgroundBrush" Color="#CCF1F6FB" />
+    <SolidColorBrush x:Key="GrailTopbarBackgroundBrush" Color="#CCF1F6FB" />
     <SolidColorBrush x:Key="GrailPopupBackgroundBrush" Color="#F7FFFFFF" />
-    <SolidColorBrush x:Key="GrailCardHighlightBgBrush" Color="#1A2563EB" />
-    <SolidColorBrush x:Key="GrailCardHighlightBorderBrush" Color="#552563EB" />
+    <SolidColorBrush x:Key="GrailCardHighlightBgBrush" Color="#180284C7" />
+    <SolidColorBrush x:Key="GrailCardHighlightBorderBrush" Color="#550284C7" />
     <Color x:Key="GrailSkeletonBaseColor">#248899AA</Color>
     <Color x:Key="GrailSkeletonHighlightColor">#52AABBCC</Color>
 

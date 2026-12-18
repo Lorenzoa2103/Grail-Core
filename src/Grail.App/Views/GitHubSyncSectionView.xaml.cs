@@ -24,6 +24,7 @@ public partial class GitHubSyncSectionView : UserControl
 
     public event EventHandler? StatusChanged;
     public event EventHandler<string>? OpenGuidedSettingsRequested;
+    public event EventHandler? OpenReportSectionRequested;
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public GitHubSyncSectionView()
@@ -326,60 +327,8 @@ public partial class GitHubSyncSectionView : UserControl
         }
     }
 
-    private async void CreateSnapshot_Click(object sender, RoutedEventArgs e)
-    {
-        if (_snapshotService is null)
-        {
-            return;
-        }
-
-        CreateSnapshotButton.IsEnabled = false;
-        SyncStatusText.Text = "Creazione del nuovo report PC in corso...";
-        try
-        {
-            SnapshotGenerationResult result = await _snapshotService.CaptureAndSaveAsync(triggerSource: "sync_panel_ui");
-            SyncStatusText.Text = result.IsSuccess
-                ? $"Nuovo report PC creato ({result.FileName}): {result.AppsCount} app, {result.ServicesCount} servizi, {result.DisksCount} dischi."
-                : result.ErrorMessage ?? "Errore durante la creazione del report PC.";
-        }
-        finally
-        {
-            CreateSnapshotButton.IsEnabled = true;
-        }
-    }
-
-    private async void CheckDiff_Click(object sender, RoutedEventArgs e)
-    {
-        if (_snapshotService is null)
-        {
-            return;
-        }
-
-        CheckDiffButton.IsEnabled = false;
-        SyncStatusText.Text = "Controllo integrità e modifiche in corso...";
-        try
-        {
-            SnapshotChainVerificationResult chain = await _snapshotService.VerifyChainAsync(triggerSource: "sync_panel_ui");
-            string chainStatus = chain.IsValid
-                ? $"Report integri ({chain.VerifiedEntries}/{chain.TotalEntries})"
-                : $"Attenzione: {chain.Issues.Count} anomalie su {chain.TotalEntries} report";
-
-            if (chain.TotalEntries < 2)
-            {
-                SyncStatusText.Text = $"{chainStatus}. Servono almeno 2 report per vedere cosa è cambiato.";
-                return;
-            }
-
-            SnapshotDiffOperationResult diff = await _snapshotService.CompareLatestAsync(triggerSource: "sync_panel_ui");
-            SyncStatusText.Text = diff.IsSuccess && diff.Diff is not null
-                ? $"{chainStatus} • Modifiche rilevate ({diff.Diff.TotalChangesCount}): {string.Join(" | ", diff.Diff.Highlights.Take(4))}"
-                : $"{chainStatus} • Confronto non disponibile: {diff.ErrorMessage}";
-        }
-        finally
-        {
-            CheckDiffButton.IsEnabled = true;
-        }
-    }
+    private void OpenReportSection_Click(object sender, RoutedEventArgs e) =>
+        OpenReportSectionRequested?.Invoke(this, EventArgs.Empty);
 
     private void OpenGuidedGitHub_Click(object sender, RoutedEventArgs e) =>
         OpenGuidedSettingsRequested?.Invoke(this, "github");

@@ -87,6 +87,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   background-color: var(--bg);
   background-image:
     radial-gradient(64rem 34rem at 12% -8%, var(--bg-glow-1), transparent 62%),
@@ -120,6 +121,7 @@ code {
 
 /* Cards & HUD surfaces */
 .grail-card {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -130,6 +132,7 @@ code {
 }
 
 .grail-card-hero {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-accent);
   border-radius: 18px;

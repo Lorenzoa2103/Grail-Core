@@ -3,36 +3,149 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:controls="clr-namespace:Grail.App.Controls"
-             xmlns:views="clr-namespace:Grail.App.Views">
+             xmlns:views="clr-namespace:Grail.App.Views"
+             SizeChanged="GuidedSettingsSectionView_SizeChanged">
+    <UserControl.Resources>
+        <Style x:Key="HeaderlessTabControlStyle" TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter x:Name="PART_SelectedContentHost"
+                                              ContentSource="SelectedContent"
+                                              Margin="{TemplateBinding Padding}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,12">
-            <controls:SquashToggleSwitch x:Name="ShowAdvancedSettingsToggle"
-                                         DockPanel.Dock="Right"
-                                         Content="Mostra opzioni avanzate"
-                                         VerticalAlignment="Center"
-                                         ToolTip="Mostra o nasconde le schede tecniche (AGY, Muse, Osservatore, Skill/MCP, Percezione, Autonomia, n8n/Zapier). Nessuna funzione viene rimossa."
-                                         Checked="ShowAdvancedSettingsToggle_Changed"
-                                         Unchecked="ShowAdvancedSettingsToggle_Changed" />
-            <StackPanel Margin="0,0,12,0">
-                <TextBlock Text="Impostazioni guidate" FontSize="20" FontWeight="Bold"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                <TextBlock Text="Ogni interruttore vale subito. I campi disponibili sul tuo PC vengono compilati automaticamente quando possibile."
-                           FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-            </StackPanel>
-        </DockPanel>
+        <!-- Intestazione responsive con ricerca immediata e toggle opzioni avanzate -->
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <TabControl x:Name="WizardTabs" Grid.Row="1">
+            <WrapPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                <StackPanel Margin="0,0,18,4" MinWidth="240">
+                    <TextBlock Text="Impostazioni" FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Text="Ogni interruttore vale subito. Le opzioni avanzate restano nascoste finché non ti servono."
+                               FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+                <controls:SquashToggleSwitch x:Name="ShowAdvancedSettingsToggle"
+                                             Content="Mostra opzioni avanzate"
+                                             VerticalAlignment="Center"
+                                             Margin="0,4,0,4"
+                                             ToolTip="Mostra o nasconde le sezioni tecniche (AGY, Muse, Osservatore, Skill, Percezione, Autonomia, Automazioni). Nessuna funzione viene rimossa."
+                                             Checked="ShowAdvancedSettingsToggle_Changed"
+                                             Unchecked="ShowAdvancedSettingsToggle_Changed" />
+            </WrapPanel>
+
+            <ui:TextBox x:Name="SettingsSearchBox"
+                        Grid.Row="1"
+                        PlaceholderText="Cerca un'impostazione (es. Ollama, voce, schermo, GitHub, Muse, password)..."
+                        Icon="{ui:SymbolIcon Search20}"
+                        ClearButtonEnabled="True"
+                        MaxWidth="540"
+                        HorizontalAlignment="Stretch"
+                        ToolTip="Filtra subito tutte le impostazioni, comprese quelle avanzate."
+                        TextChanged="SettingsSearchBox_TextChanged" />
+        </Grid>
+
+        <!-- Navigazione laterale WPF-UI Fluent NavigationView + una schermata alla volta -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="12"
+                ClipToBounds="True">
+            <ui:NavigationView x:Name="SettingsNavigation"
+                               PaneDisplayMode="Left"
+                               OpenPaneLength="232"
+                               CompactPaneLength="50"
+                               IsPaneOpen="True"
+                               IsBackButtonVisible="Collapsed"
+                               IsPaneToggleVisible="True"
+                               HeaderVisibility="Collapsed"
+                               Navigating="SettingsNavigation_Navigating"
+                               ItemInvoked="SettingsNavigation_ItemInvoked"
+                               PaneOpened="SettingsNavigation_PaneChanged"
+                               PaneClosed="SettingsNavigation_PaneChanged">
+                <ui:NavigationView.ContentOverlay>
+                    <Grid Margin="14,12,14,10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Intestazione compatta della sezione attiva -->
+                        <StackPanel x:Name="ActiveSettingHeader" Grid.Row="0" Margin="4,0,4,10">
+                            <TextBlock x:Name="ActiveSettingGroupText"
+                                       Text="Essenziali"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource GrailAccentBrush}" />
+                            <TextBlock x:Name="ActiveSettingTitleText"
+                                       Text="Modelli AI"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="ActiveSettingDescriptionText"
+                                       Text="Scegli il motore AI (Gemini, Groq, OpenRouter o Ollama locale) e gestisci le chiavi."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,0" />
+                            <Separator Margin="0,10,0,0" Opacity="0.35" />
+                        </StackPanel>
+
+                        <!-- Stato vuoto quando la ricerca non trova risultati -->
+                        <Border x:Name="SettingsEmptySearchState"
+                                Grid.Row="0"
+                                Grid.RowSpan="2"
+                                Visibility="Collapsed"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Padding="24"
+                                MaxWidth="420">
+                            <StackPanel HorizontalAlignment="Center">
+                                <ui:SymbolIcon Symbol="Search24" FontSize="28" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                                <TextBlock Text="Nessuna impostazione trovata"
+                                           FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           HorizontalAlignment="Center" TextWrapping="Wrap" />
+                                <TextBlock Text="Prova con un'altra parola chiave come AI, voce, schermo, backup, remoto o collaudo."
+                                           FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,14" />
+                                <ui:Button Content="Pulisci ricerca"
+                                           Appearance="Primary"
+                                           HorizontalAlignment="Center"
+                                           Padding="16,6"
+                                           Click="ClearSettingsSearch_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <TabControl x:Name="WizardTabs" Grid.Row="1" Style="{StaticResource HeaderlessTabControlStyle}">
             <!-- 1) Modelli AI (Groq e Gemini) -->
-            <TabItem x:Name="GeminiTab" Header="1. Modelli AI"
+            <TabItem x:Name="GeminiTab" Header="Modelli AI"
                      ToolTip="Configura la scala AI gratuita di Grail Chat: Groq (primo) e Gemini (fallback e voce Gemini Live).">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 1 — Cervello e Scala AI di Grail Chat" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Cervello e Scala AI di Grail Chat" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="In modalità Auto, Grail usa Gemini come cervello principale a contesto pieno (3.8 Flash → 3.5 Flash-Lite), poi Groq come riserva veloce e OpenRouter (:free) come terza gamba. Puoi anche collegare un provider personalizzato OpenAI-compatibile (Qwen/DashScope, DeepSeek, Ollama locale) o cambiare provider al volo senza riavviare. La voce usa sempre Gemini Live."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -89,7 +202,8 @@
                                                ToolTip="Apre nel browser console.groq.com per creare una chiave gratuita Groq."
                                                Click="OpenGroqConsole_Click" />
                                     <TextBlock Text="Groq Free Tier — Riserva veloce (seconda gamba)" FontSize="14.5" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" Margin="0,0,10,0" />
                                 </DockPanel>
 
                                 <TextBlock x:Name="GroqCurrentStatusText" FontSize="12" FontWeight="SemiBold"
@@ -148,7 +262,8 @@
                                                ToolTip="Apre nel browser Google AI Studio per creare la chiave gratuita Gemini."
                                                Click="OpenGoogleAiStudio_Click" />
                                     <TextBlock Text="Gemini Free Tier — Cervello principale (contesto pieno) e Voce Live" FontSize="14.5" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" Margin="0,0,10,0" />
                                 </DockPanel>
 
                                 <TextBlock x:Name="GeminiCurrentStatusText" FontSize="12" FontWeight="SemiBold"
@@ -189,7 +304,8 @@
                                                Padding="12,5"
                                                Click="OpenOpenRouterKeys_Click" />
                                     <TextBlock Text="OpenRouter Free — Terza gamba gratuita (opzionale)" FontSize="14.5" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" Margin="0,0,10,0" />
                                 </DockPanel>
                                 <TextBlock x:Name="OpenRouterStatusText" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
@@ -353,7 +469,7 @@
             </TabItem>
 
             <!-- 2) Backup protetto su GitHub -->
-            <TabItem x:Name="GitHubTab" Header="2. Backup GitHub"
+            <TabItem x:Name="GitHubTab" Header="Backup GitHub"
                      ToolTip="Configura il salvataggio protetto dei report del PC sul tuo repository GitHub privato.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
@@ -362,7 +478,7 @@
                                        Appearance="Secondary" Padding="10,5"
                                        ToolTip="Mostra una spiegazione semplice passo passo su come funziona il backup protetto su GitHub."
                                        Click="ToggleGitHubHelp_Click" />
-                            <TextBlock Text="Passo 2 — Backup protetto dei report su GitHub" FontSize="16" FontWeight="SemiBold"
+                            <TextBlock Text="Backup protetto dei report su GitHub" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                         </DockPanel>
 
@@ -439,11 +555,11 @@
             </TabItem>
 
             <!-- 3) AGY (Codice) -->
-            <TabItem x:Name="AgyTab" Header="3. AGY (Codice)"
+            <TabItem x:Name="AgyTab" Header="AGY (Codice)"
                      ToolTip="Configura AGY con rilevamento automatico del percorso e creazione cartella progetto.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 3 — AGY per scrivere codice e fare domande" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="AGY per scrivere codice e fare domande" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente in Grail Chat (con la stessa conferma prima dell'avvio)."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -545,11 +661,11 @@
             </TabItem>
 
             <!-- 4) Collegamento Muse / AgentLink -->
-            <TabItem x:Name="AgentLinkTab" Header="4. Muse / AgentLink"
+            <TabItem x:Name="AgentLinkTab" Header="Muse e collegamento"
                      ToolTip="Configura il collegamento con Muse (Adolf Muser), genera la chiave e apri le variabili d'ambiente Windows.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 4 — Collegamento Muse / AgentLink" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Collegamento Muse e server" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="Collega Grail al tuo server personale per inviare riepiloghi sicuri a Muse e ricevere indicazioni."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -655,11 +771,11 @@
             </TabItem>
 
             <!-- 5) Cartelle autorizzate (Navigazione file in sola lettura) -->
-            <TabItem x:Name="FilesTab" Header="5. Cartelle autorizzate"
+            <TabItem x:Name="FilesTab" Header="Cartelle autorizzate"
                      ToolTip="Scegli quali cartelle del PC Grail Chat può esplorare in sola lettura o aprire in Esplora file.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 5 — Cartelle autorizzate (sola lettura)" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Cartelle autorizzate (sola lettura)" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="Grail Chat può elencare i file, cercarli per nome, vedere dimensione e data, o aprire una cartella in Esplora file (con tua conferma) solo dentro le cartelle che autorizzi qui. Non legge mai il contenuto dei file e non può modificare, spostare o eliminare nulla."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -715,11 +831,11 @@
             </TabItem>
 
             <!-- 6) Risveglio remoto (Wake-on-LAN) -->
-            <TabItem x:Name="WolTab" Header="6. Risveglio remoto"
+            <TabItem x:Name="WolTab" Header="Risveglio remoto"
                      ToolTip="Dati di rete locali (MAC e IP), stato Wake-on-LAN in Windows e guida per risvegliare il PC da remoto.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 6 — Risveglio remoto (Wake-on-LAN)" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Risveglio remoto (Wake-on-LAN)" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="Quando il PC dorme (ibernazione/sospensione), Grail non è in esecuzione: il segnale di risveglio (Magic Packet) deve partire dall'esterno, dentro la tua rete di casa."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -833,11 +949,11 @@
             </TabItem>
 
             <!-- 7) Osservatore PC in background -->
-            <TabItem x:Name="ObserverTab" Header="7. Osservatore PC"
+            <TabItem x:Name="ObserverTab" Header="Osservatore PC"
                      ToolTip="Controllo leggero in sola lettura di salute e sicurezza del PC all'avvio e ogni ora, con avvisi rari e anti-spam.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 7 — Osservatore PC in background" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Osservatore PC in background" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="Grail controlla in sola lettura lo stato del PC (disco, RAM, errori recenti, aggiornamenti in attesa, nuovi programmi all'avvio, nuove app, nuovi servizi e accessi falliti se leggibili) e ti avvisa solo quando c'è qualcosa di importante. Non esegue mai azioni autonome."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -948,11 +1064,11 @@
             </TabItem>
 
             <!-- 8) Presenza JARVIS: icona tray e widget volante -->
-            <TabItem x:Name="PresenceTab" Header="8. Presenza e widget"
+            <TabItem x:Name="PresenceTab" Header="Presenza e widget"
                      ToolTip="Configura il widget volante (orbe) con mini-chat rapida e come tenere l'icona di Grail sempre visibile vicino all'orologio.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 8 — Presenza e widget volante" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Presenza e widget volante" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="L'orbe volante di Grail resta sempre a portata di clic sul desktop: cliccalo per aprire una mini-chat compatta, usa la freccia per aprire la finestra completa oppure trascinalo dove preferisci (la posizione viene ricordata)."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -1049,11 +1165,11 @@
             </TabItem>
 
             <!-- 9) Memoria locale (4 strati) -->
-            <TabItem x:Name="MemoryTab" Header="9. Memoria"
+            <TabItem x:Name="MemoryTab" Header="Memoria"
                      ToolTip="Gestisci la memoria locale a 4 strati di Grail: persona card, fatti e preferenze, abitudini e privacy.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Passo 9 — Memoria locale di Grail (4 strati)" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="Memoria locale di Grail" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="Tutti i dati di memoria restano solo sul tuo PC in %LOCALAPPDATA%\Grail\memory. Grail non salva mai password, chiavi API o dati sensibili e non invia mai la memoria a provider non selezionati né nei report o su AgentLink senza tuo consenso esplicito. In chat puoi scrivere «ricordati che...»."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
@@ -1172,7 +1288,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem x:Name="IntegrationsTab" Header="10. Email e calendario"
+            <TabItem x:Name="IntegrationsTab" Header="Email e calendario"
                      ToolTip="Predisposizione per collegare email e calendario in una versione futura (spenti di default).">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,8,4,8">
                     <StackPanel MaxWidth="760">
@@ -1218,42 +1334,42 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem x:Name="SkillsMcpTab" Header="11. Skill, MCP e subagenti"
+            <TabItem x:Name="SkillsMcpTab" Header="Skill e strumenti"
                      ToolTip="Gestisci skill locali (SKILL.md), client MCP stdio (con preset Playwright MCP) e subagenti paralleli.">
                 <views:SkillsAndMcpControl x:Name="SkillsAndMcpPanel" />
             </TabItem>
 
-            <TabItem x:Name="PerceptionTab" Header="12. Percezione e avvisi"
+            <TabItem x:Name="PerceptionTab" Header="Percezione e avvisi"
                      ToolTip="Scegli quali segnali locali attivare, imposta budget notifiche, ore silenziose, briefing mattutino e promemoria.">
                 <views:PerceptionControl x:Name="PerceptionPanel" />
             </TabItem>
 
-            <TabItem x:Name="AutonomyTab" Header="13. Autonomia sicura"
+            <TabItem x:Name="AutonomyTab" Header="Autonomia sicura"
                      ToolTip="Permessi a tempo, regole per cartella, coda assenza, autodiagnosi e riparazione guidata.">
                 <views:SafeAutonomyControl x:Name="SafeAutonomyPanel" />
             </TabItem>
 
-            <TabItem x:Name="VoiceReadyTab" Header="14. Voce sempre pronta"
+            <TabItem x:Name="VoiceReadyTab" Header="Voce"
                      ToolTip="Wake word locale &quot;Hey Grail&quot;, modalità voicechat, sensibilità, timeout silenzio e privacy.">
                 <views:VoiceReadyControl x:Name="VoiceReadyPanel" />
             </TabItem>
 
-            <TabItem x:Name="CopilotEyesTab" Header="15. Occhi co-pilota"
+            <TabItem x:Name="CopilotEyesTab" Header="Occhi"
                      ToolTip="Monitoraggio schermo continuo su tua scelta, pausa privacy su campi sensibili e comandi sullo schermo.">
                 <views:CopilotEyesControl x:Name="CopilotEyesPanel" />
             </TabItem>
 
-            <TabItem x:Name="BrowserCopilotTab" Header="16. Browser co-pilota"
+            <TabItem x:Name="BrowserCopilotTab" Header="Browser"
                      ToolTip="Collega Grail al tuo browser reale tramite Playwright MCP ufficiale con estensione, anteprima campi e conferme.">
                 <views:BrowserCopilotControl x:Name="BrowserCopilotPanel" />
             </TabItem>
 
-            <TabItem x:Name="DelegatedWorkerTab" Header="17. Operaio delegato"
+            <TabItem x:Name="DelegatedWorkerTab" Header="Automazioni"
                      ToolTip="Delega catene ripetitive tra servizi a n8n locale (predefinito, gratuito, dati in casa) o Zapier cloud (opzionale).">
                 <views:DelegatedWorkerControl x:Name="DelegatedWorkerPanel" />
             </TabItem>
 
-            <TabItem x:Name="RemoteAccessTab" Header="18. Controllo remoto"
+            <TabItem x:Name="RemoteAccessTab" Header="Controllo remoto"
                      ToolTip="RustDesk ufficiale per controllo desktop fluido dal telefono e connessione diretta privata via Tailscale (fallback automatico Render/Cloudflare).">
                 <views:RemoteAccessControl x:Name="RemoteAccessPanel" />
             </TabItem>
@@ -1267,6 +1383,10 @@
                      ToolTip="Checklist guidata pre build finale per provare ogni funzione locale e remota con esito Pass/Fail, note e misure RAM prima/dopo.">
                 <views:ReleaseChecklistControl x:Name="ReleaseChecklistPanel" />
             </TabItem>
-        </TabControl>
+                        </TabControl>
+                    </Grid>
+                </ui:NavigationView.ContentOverlay>
+            </ui:NavigationView>
+        </Border>
     </Grid>
 </UserControl>

@@ -163,7 +163,7 @@ interface PendingRiskyConfirmation {
           <!-- 1. Proiezione Schermo PC (cifrata in RAM, pausa privacy Task 39) -->
           <article class="grail-card flex flex-col gap-3.5 p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-2.5">
-              <div class="flex items-start gap-2.5">
+              <div class="flex min-w-0 flex-1 items-start gap-2.5">
                 <span
                   class="grail-icon-pill mt-0.5"
                   [class.grail-icon-pill-warn]="screenPrivacyPaused()"
@@ -171,13 +171,13 @@ interface PendingRiskyConfirmation {
                 >
                   <ng-icon [name]="screenPrivacyPaused() ? 'lucideEyeOff' : 'lucideMonitor'" size="16" aria-hidden="true" />
                 </span>
-                <div>
+                <div class="min-w-0">
                   <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Schermo del PC</h3>
                   <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
                     Cifrato sul PC e aperto solo qui in memoria. Nessuno screenshot viene salvato.
                   </p>
                   @if (session.activeRoute() !== 'direct') {
-                    <p class="m-0 mt-1 text-xs text-[var(--warn-fg,#b45309)]">
+                    <p class="m-0 mt-1 text-xs text-[var(--warn)]">
                       Senza Tailscale la proiezione via cloud è limitata e lenta (~1 fotogramma ogni 2-3 secondi). Per controllare bene il PC da telefono usa l'app RustDesk o attiva Tailscale.
                     </p>
                   }

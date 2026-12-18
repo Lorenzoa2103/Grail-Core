@@ -124,6 +124,8 @@ public partial class MainWindow : FluentWindow
 
     private HwndSource? _hwndSource;
     private bool _isExplicitExit;
+    private bool _rootPaneAutoCollapsed;
+    private bool _suppressRootPaneTracking;
 
     public MainWindow()
     {
@@ -171,6 +173,7 @@ public partial class MainWindow : FluentWindow
             Dispatcher.BeginInvoke(() =>
             {
                 GitHubSyncView.OnPeriodicBackupCompleted(result);
+                ReportView.RefreshUiState();
                 RefreshAllTopBarStatuses();
             });
 
@@ -612,7 +615,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.CopilotEyesSettingsRequested += (_, _) => OpenGuidedSettingsStep("eyes");
         TopStatusBar.BrowserCopilotSettingsRequested += (_, _) => OpenGuidedSettingsStep("browser");
 
-        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _snapshotService, _syncService, _antigravityCliService, _brainConfigStore);
+        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _antigravityCliService, _brainConfigStore);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.ConversationChanged += (_, _) => _floatingWidget?.RefreshIfExpanded();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
@@ -621,9 +624,15 @@ public partial class MainWindow : FluentWindow
         ChatView.VoiceChatModeToggleRequested += (_, _) => _voiceReadyCoordinator.SetVoiceChatMode(!_voiceReadyCoordinator.Settings.VoiceChatModeEnabled);
         ChatView.AssistantReplyReceived += (_, reply) => _ = _voiceReadyCoordinator.HandleChatReplyAsync(reply);
 
+        ReportView.Initialize(_snapshotService, _syncService, _agentLinkService);
+        ReportView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
+        ReportView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        ReportView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
+
         GitHubSyncView.Initialize(_syncService, _snapshotService, _backupScheduler);
         GitHubSyncView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         GitHubSyncView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        GitHubSyncView.OpenReportSectionRequested += (_, _) => SelectSection("report");
         GitHubSyncView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         AgyView.Initialize(_antigravityCliService, killSwitch);
@@ -1167,16 +1176,46 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private void NavSection_Click(object sender, RoutedEventArgs e)
+    private void RootNavigation_Navigating(NavigationView sender, NavigatingCancelEventArgs args)
     {
-        if (sender is System.Windows.Controls.Button { Tag: string sectionKey })
+        args.Cancel = true;
+    }
+
+    private void RootNavigation_PaneChanged(NavigationView sender, RoutedEventArgs args)
+    {
+        if (!_suppressRootPaneTracking)
+        {
+            _rootPaneAutoCollapsed = !sender.IsPaneOpen;
+        }
+    }
+
+    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool shouldCollapse = e.NewSize.Width < 960;
+        if (shouldCollapse == _rootPaneAutoCollapsed)
+        {
+            return;
+        }
+
+        if (shouldCollapse || e.NewSize.Width >= 1060)
+        {
+            _rootPaneAutoCollapsed = shouldCollapse;
+            _suppressRootPaneTracking = true;
+            RootNavigation.IsPaneOpen = !shouldCollapse;
+            _suppressRootPaneTracking = false;
+        }
+    }
+
+    private void NavItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string sectionKey })
         {
             CloseOriginAwareSettingsMenu(immediate: true);
             SelectSection(sectionKey);
         }
     }
 
-    private void NavSettingsMenu_Click(object sender, RoutedEventArgs e)
+    private void NavSettingsItem_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement anchor)
         {
@@ -1201,10 +1240,12 @@ public partial class MainWindow : FluentWindow
         SettingsOriginOverlay.Visibility = Visibility.Visible;
         SettingsMenuCard.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-        double cardWidth = SettingsMenuCard.Width;
-        double cardHeight = Math.Max(SettingsMenuCard.DesiredSize.Height, 290);
         double hostWidth = Math.Max(RootHostGrid.ActualWidth, Width);
         double hostHeight = Math.Max(RootHostGrid.ActualHeight, Height);
+        double cardWidth = Math.Min(292, Math.Max(220, hostWidth - 24));
+        SettingsMenuCard.Width = cardWidth;
+        SettingsMenuCard.MaxHeight = Math.Max(280, hostHeight - 64);
+        double cardHeight = Math.Min(SettingsMenuCard.MaxHeight, Math.Max(SettingsMenuCard.DesiredSize.Height, 290));
 
         Point origin = anchor.TransformToAncestor(RootHostGrid).Transform(new Point(0, 0));
         bool fromRight = origin.X > hostWidth * 0.5;
@@ -1308,6 +1349,7 @@ public partial class MainWindow : FluentWindow
     private void SelectSection(string sectionKey)
     {
         ChatView.Visibility = sectionKey == "chat" ? Visibility.Visible : Visibility.Collapsed;
+        ReportView.Visibility = sectionKey == "report" ? Visibility.Visible : Visibility.Collapsed;
         GitHubSyncView.Visibility = sectionKey == "github" ? Visibility.Visible : Visibility.Collapsed;
         AgyView.Visibility = sectionKey == "agy" ? Visibility.Visible : Visibility.Collapsed;
         AgentLinkView.Visibility = sectionKey == "agentlink" ? Visibility.Visible : Visibility.Collapsed;
@@ -1315,17 +1357,18 @@ public partial class MainWindow : FluentWindow
         FrontendView.Visibility = sectionKey == "frontend" ? Visibility.Visible : Visibility.Collapsed;
         GuidedSettingsView.Visibility = sectionKey == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        ApplyNavButtonState(NavChatButton, sectionKey == "chat");
-        ApplyNavButtonState(NavGitHubButton, sectionKey == "github");
-        ApplyNavButtonState(NavAgyButton, sectionKey == "agy");
-        ApplyNavButtonState(NavAgentLinkButton, sectionKey == "agentlink");
-        ApplyNavButtonState(NavWindowsButton, sectionKey == "windows");
-        ApplyNavButtonState(NavFrontendButton, sectionKey == "frontend");
-        ApplyNavButtonState(NavSettingsButton, sectionKey == "settings");
+        NavChatItem.IsActive = sectionKey == "chat";
+        NavReportItem.IsActive = sectionKey == "report";
+        NavGitHubItem.IsActive = sectionKey == "github";
+        NavAgyItem.IsActive = sectionKey == "agy";
+        NavAgentLinkItem.IsActive = sectionKey == "agentlink";
+        NavWindowsItem.IsActive = sectionKey == "windows";
+        NavFrontendItem.IsActive = sectionKey == "frontend";
+        NavSettingsItem.IsActive = sectionKey == "settings";
 
         if (sectionKey is "github" or "agy" or "agentlink")
         {
-            SidebarAdvancedExpander.IsExpanded = true;
+            NavToolsGroup.IsExpanded = true;
         }
 
         AnimateSectionEntrance();
@@ -1333,6 +1376,10 @@ public partial class MainWindow : FluentWindow
         if (sectionKey == "settings")
         {
             GuidedSettingsView.RefreshAllFields(prefillDetectedValues: true);
+        }
+        else if (sectionKey == "report")
+        {
+            ReportView.RefreshUiState();
         }
     }
 
@@ -1459,6 +1506,7 @@ public partial class MainWindow : FluentWindow
         if (syncSectionViews)
         {
             ChatView.RefreshKeyStatus();
+            ReportView.RefreshUiState();
             GitHubSyncView.RefreshUiState();
             AgyView.RefreshUiState();
             AgentLinkView.RefreshUiState();
@@ -1466,13 +1514,6 @@ public partial class MainWindow : FluentWindow
         }
 
         RefreshAllTopBarStatuses();
-    }
-
-    private static void ApplyNavButtonState(System.Windows.Controls.Button button, bool isActive)
-    {
-        button.Background = isActive ? UiStatusPalette.NavActiveBg : Brushes.Transparent;
-        button.BorderBrush = isActive ? UiStatusPalette.NavActiveBorder : Brushes.Transparent;
-        button.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
     }
 
     private void OpenGuideWindow()
@@ -1505,6 +1546,7 @@ public partial class MainWindow : FluentWindow
         _trayIcon.UpdateKillSwitchState(engaged);
         _floatingWidget?.UpdateKillSwitchState(engaged);
         ChatView.SetInputEnabled(!engaged);
+        ReportView.SetActionsEnabled(!engaged);
         AgyView.SetExecutionEnabled(!engaged);
         WindowsSettingsView.SetActionsEnabled(!engaged);
     }
@@ -1544,11 +1586,14 @@ public partial class MainWindow : FluentWindow
         FeatureStatusReport frontend = GuidedSetupHelper.EvaluateOnlineDashboardStatus(_onlineEndpointsStore);
         FeatureStatusReport files = GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService);
 
-        ApplySidebarItemStatus(NavChatButton, NavChatDot, NavChatSub, chat);
-        ApplySidebarItemStatus(NavGitHubButton, NavGitHubDot, NavGitHubSub, github);
-        ApplySidebarItemStatus(NavAgyButton, NavAgyDot, NavAgySub, agy);
-        ApplySidebarItemStatus(NavAgentLinkButton, NavAgentLinkDot, NavAgentLinkSub, agentLink);
-        ApplySidebarItemStatus(NavFrontendButton, NavFrontendDot, NavFrontendSub, frontend);
+        ApplyNavItemTooltip(NavChatItem, "Grail Chat", chat);
+        NavReportItem.ToolTip = github.State == FeatureHealthState.Active
+            ? "Report — Backup automatico su GitHub attivo."
+            : "Report — Acquisisci il report del PC e controlla le modifiche.";
+        ApplyNavItemTooltip(NavGitHubItem, "Backup GitHub", github);
+        ApplyNavItemTooltip(NavAgyItem, "AGY (Codice)", agy);
+        ApplyNavItemTooltip(NavAgentLinkItem, "Muse", agentLink);
+        ApplyNavItemTooltip(NavFrontendItem, "Dashboard Web", frontend);
 
         MenuGeminiDot.Fill = MapHealthDot(chat.State);
         MenuGitHubDot.Fill = MapHealthDot(github.State);
@@ -1567,11 +1612,9 @@ public partial class MainWindow : FluentWindow
         MenuMemoryDot.Fill = MapHealthDot(memory.Enabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
     }
 
-    private static void ApplySidebarItemStatus(System.Windows.Controls.Button button, Ellipse dot, System.Windows.Controls.TextBlock subLabel, FeatureStatusReport report)
+    private static void ApplyNavItemTooltip(NavigationViewItem item, string title, FeatureStatusReport report)
     {
-        subLabel.Text = report.ShortStatusLabel;
-        button.ToolTip = $"{report.ShortStatusLabel} — {report.DetailedReason}";
-        dot.Fill = MapHealthDot(report.State);
+        item.ToolTip = $"{title}: {report.ShortStatusLabel} — {report.DetailedReason}";
     }
 
     private static SolidColorBrush MapHealthDot(FeatureHealthState state) => state switch
@@ -1616,13 +1659,13 @@ public partial class MainWindow : FluentWindow
         {
             TopStatusBar.SetGitHubSyncStatus(
                 StatusDotTone.Red,
-                "Sync GitHub: disattivato.\nAbilitalo nella scheda Report GitHub per salvare copie cifrate.");
+                "Sync GitHub: disattivato.\nAbilitalo in Impostazioni → Backup GitHub per salvare copie cifrate.");
         }
         else
         {
             TopStatusBar.SetGitHubSyncStatus(
                 StatusDotTone.Red,
-                "Sync GitHub: configurazione incompleta.\nControlla repository, token e frase segreta nella scheda Report GitHub.");
+                "Sync GitHub: configurazione incompleta.\nControlla repository, token e frase segreta in Impostazioni → Backup GitHub.");
         }
     }
 
