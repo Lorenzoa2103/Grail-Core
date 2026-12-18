@@ -254,7 +254,7 @@ public sealed class OpenInExplorerTool(FileNavigationService service) : IAgentTo
     public ToolDefinition Definition { get; } = new(
         Name: "open_in_explorer",
         Description: "Apre una cartella autorizzata oppure seleziona un file autorizzato in Esplora file di Windows. " +
-                     "Accetta un percorso autorizzato o un alias autorizzato (es. 'Documenti'). Richiede sempre conferma locale prima di aprire Esplora file.",
+                     "Accetta un percorso autorizzato o un alias autorizzato (es. 'Documenti'). Apre subito Esplora file, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {

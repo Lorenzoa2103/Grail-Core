@@ -85,7 +85,7 @@ public sealed class ModernUiTests
         Assert.True(hasFluentWindow, "MainWindow must use WPF-UI FluentWindow with Mica backdrop.");
         Assert.True(hasOriginAwareMenu, "MainWindow must include the origin-aware Settings menu.");
         Assert.True(hasSquashToggle, "App views must use SquashToggleSwitch.");
-        Assert.True(hasHoldToConfirm, "App views must use HoldToConfirmButton for destructive actions.");
+        Assert.False(hasHoldToConfirm, "No hold-to-confirm anywhere (Task 71).");
         Assert.True(hasChatSkeleton, "ChatSectionView must include SkeletonPlaceholder for waiting state.");
         Assert.True(hasAgySkeleton, "AgySectionView must include SkeletonPlaceholder for waiting state.");
     }

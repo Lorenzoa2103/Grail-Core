@@ -6,7 +6,7 @@ using Grail.Tools.System;
 
 namespace Grail.Tools.Vision;
 
-public sealed class CaptureScreenTool(ScreenVisionService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class CaptureScreenTool(ScreenVisionService service) : IAgentTool
 {
     private readonly ScreenVisionService _service = service ?? throw new ArgumentNullException(nameof(service));
 
@@ -28,11 +28,6 @@ public sealed class CaptureScreenTool(ScreenVisionService service) : IAgentTool,
             }
             """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "CaptureScreenNoBlockingAuthorization";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {

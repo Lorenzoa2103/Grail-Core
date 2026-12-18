@@ -238,20 +238,20 @@ public sealed class UiAutomationService
         UiControlSelector selector,
         string triggerSource = "ui",
         CancellationToken cancellationToken = default) =>
-        ClickControlCoreAsync(windowHandle, selector, triggerSource, requireConfirmation: true, cancellationToken);
+        ClickControlCoreAsync(windowHandle, selector, triggerSource, evaluatePolicy: true, cancellationToken);
 
-    public Task<UiActionResult> ClickControlAfterPolicyApprovalAsync(
+    public Task<UiActionResult> ClickControlAfterPolicyEvaluationAsync(
         long windowHandle,
         UiControlSelector selector,
         string triggerSource = "agent_tool",
         CancellationToken cancellationToken = default) =>
-        ClickControlCoreAsync(windowHandle, selector, triggerSource, requireConfirmation: false, cancellationToken);
+        ClickControlCoreAsync(windowHandle, selector, triggerSource, evaluatePolicy: false, cancellationToken);
 
     private async Task<UiActionResult> ClickControlCoreAsync(
         long windowHandle,
         UiControlSelector selector,
         string triggerSource,
-        bool requireConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken)
     {
         if (IsKillSwitchEngaged())
@@ -296,9 +296,9 @@ public sealed class UiAutomationService
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (requireConfirmation)
+            if (evaluatePolicy)
             {
-                UiActionResult? denied = await ConfirmMutationAsync(
+                UiActionResult? denied = await EvaluatePolicyAsync(
                     ToolClickControl,
                     $"Click UI Automation su controllo stabile ({selectorKind}) nella finestra '{safeProcessName}'.",
                     ToolRiskLevel.ReversibleWrite,
@@ -355,22 +355,22 @@ public sealed class UiAutomationService
         string text,
         string triggerSource = "ui",
         CancellationToken cancellationToken = default) =>
-        SetControlTextCoreAsync(windowHandle, selector, text, triggerSource, requireConfirmation: true, cancellationToken);
+        SetControlTextCoreAsync(windowHandle, selector, text, triggerSource, evaluatePolicy: true, cancellationToken);
 
-    public Task<UiActionResult> SetControlTextAfterPolicyApprovalAsync(
+    public Task<UiActionResult> SetControlTextAfterPolicyEvaluationAsync(
         long windowHandle,
         UiControlSelector selector,
         string text,
         string triggerSource = "agent_tool",
         CancellationToken cancellationToken = default) =>
-        SetControlTextCoreAsync(windowHandle, selector, text, triggerSource, requireConfirmation: false, cancellationToken);
+        SetControlTextCoreAsync(windowHandle, selector, text, triggerSource, evaluatePolicy: false, cancellationToken);
 
     private async Task<UiActionResult> SetControlTextCoreAsync(
         long windowHandle,
         UiControlSelector selector,
         string text,
         string triggerSource,
-        bool requireConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken)
     {
         if (IsKillSwitchEngaged())
@@ -415,11 +415,11 @@ public sealed class UiAutomationService
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (requireConfirmation)
+            if (evaluatePolicy)
             {
                 string? activeKey = _activeApiKeyProvider?.Invoke();
                 string safeTextPreview = ToolOutputSanitizer.Sanitize(text, activeKey, 120).Text;
-                UiActionResult? denied = await ConfirmMutationAsync(
+                UiActionResult? denied = await EvaluatePolicyAsync(
                     ToolSetControlText,
                     $"Inserimento testo UI Automation ({text.Length} caratteri) su controllo stabile ({selectorKind}) in '{safeProcessName}'.",
                     ToolRiskLevel.ReversibleWrite,
@@ -474,31 +474,28 @@ public sealed class UiAutomationService
     public Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackAsync(
         long? windowHandle,
         string reason,
-        bool confirmFallback,
         int maxWidth = DefaultScreenshotMaxWidth,
         int maxHeight = DefaultScreenshotMaxHeight,
         string triggerSource = "ui",
         CancellationToken cancellationToken = default) =>
-        CaptureScreenshotFallbackCoreAsync(windowHandle, reason, confirmFallback, maxWidth, maxHeight, triggerSource, requireConfirmation: true, cancellationToken);
+        CaptureScreenshotFallbackCoreAsync(windowHandle, reason, maxWidth, maxHeight, triggerSource, evaluatePolicy: true, cancellationToken);
 
-    public Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackAfterPolicyApprovalAsync(
+    public Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackAfterPolicyEvaluationAsync(
         long? windowHandle,
         string reason,
-        bool confirmFallback,
         int maxWidth = DefaultScreenshotMaxWidth,
         int maxHeight = DefaultScreenshotMaxHeight,
         string triggerSource = "agent_tool",
         CancellationToken cancellationToken = default) =>
-        CaptureScreenshotFallbackCoreAsync(windowHandle, reason, confirmFallback, maxWidth, maxHeight, triggerSource, requireConfirmation: false, cancellationToken);
+        CaptureScreenshotFallbackCoreAsync(windowHandle, reason, maxWidth, maxHeight, triggerSource, evaluatePolicy: false, cancellationToken);
 
     private async Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackCoreAsync(
         long? windowHandle,
         string reason,
-        bool confirmFallback,
         int maxWidth,
         int maxHeight,
         string triggerSource,
-        bool requireConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken)
     {
         if (IsKillSwitchEngaged())
@@ -509,12 +506,12 @@ public sealed class UiAutomationService
                 "Cattura screenshot fallback bloccata dal kill switch globale.");
         }
 
-        if (!confirmFallback || string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > MaxReasonChars)
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > MaxReasonChars)
         {
             RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, null, null, "fallback_screenshot", true,
                 UiAutomationOutcome.BlockedFallbackNotAcknowledged, false, 0);
             return new UiScreenshotFallbackResult(false, UiAutomationOutcome.BlockedFallbackNotAcknowledged, null, null, 0, 0, 0, null,
-                "Screenshot Computer Use è solo un fallback esplicito: richiede confirm_fallback=true e una motivazione non vuota.");
+                "Screenshot Computer Use è solo un fallback esplicito: richiede una motivazione non vuota.");
         }
 
         if (windowHandle is <= 0)
@@ -547,7 +544,7 @@ public sealed class UiAutomationService
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (requireConfirmation)
+            if (evaluatePolicy)
             {
                 string targetDesc = windowHandle.HasValue
                     ? $"finestra '{safeProcessName}' (handle {windowHandle.Value})"
@@ -637,18 +634,18 @@ public sealed class UiAutomationService
         UiFallbackActionRequest request,
         string triggerSource = "ui",
         CancellationToken cancellationToken = default) =>
-        ExecuteComputerUseFallbackCoreAsync(request, triggerSource, requireConfirmation: true, cancellationToken);
+        ExecuteComputerUseFallbackCoreAsync(request, triggerSource, evaluatePolicy: true, cancellationToken);
 
-    public Task<UiActionResult> ExecuteComputerUseFallbackAfterPolicyApprovalAsync(
+    public Task<UiActionResult> ExecuteComputerUseFallbackAfterPolicyEvaluationAsync(
         UiFallbackActionRequest request,
         string triggerSource = "agent_tool",
         CancellationToken cancellationToken = default) =>
-        ExecuteComputerUseFallbackCoreAsync(request, triggerSource, requireConfirmation: false, cancellationToken);
+        ExecuteComputerUseFallbackCoreAsync(request, triggerSource, evaluatePolicy: false, cancellationToken);
 
     private async Task<UiActionResult> ExecuteComputerUseFallbackCoreAsync(
         UiFallbackActionRequest request,
         string triggerSource,
-        bool requireConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken)
     {
         if (IsKillSwitchEngaged())
@@ -657,11 +654,11 @@ public sealed class UiAutomationService
                 UiAutomationOutcome.BlockedKillSwitch, "Azione Computer Use fallback bloccata dal kill switch globale.");
         }
 
-        if (request is null || !request.ConfirmFallback || string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > MaxReasonChars)
+        if (request is null || string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > MaxReasonChars)
         {
             return RecordAction("ComputerUseFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, null, null, "fallback_coordinates", true,
                 UiAutomationOutcome.BlockedFallbackNotAcknowledged,
-                "Computer Use è solo un fallback esplicito: richiede confirm_fallback=true e una motivazione del perché UI Automation non basta.");
+                "Computer Use è solo un fallback esplicito: richiede una motivazione del perché UI Automation non basta.");
         }
 
         if (request.WindowHandle <= 0)
@@ -703,13 +700,13 @@ public sealed class UiAutomationService
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (requireConfirmation)
+            if (evaluatePolicy)
             {
                 object previewPayload = request.Action == UiFallbackActionKind.ClickAt
                     ? new { action = "click_at", window_handle = request.WindowHandle, process = safeProcessName, x = request.X, y = request.Y, reason = safeReason }
                     : new { action = "type_text", window_handle = request.WindowHandle, process = safeProcessName, text_length = request.Text!.Length, text_preview = ToolOutputSanitizer.Sanitize(request.Text, activeKey, 120).Text, reason = safeReason };
 
-                UiActionResult? denied = await ConfirmMutationAsync(
+                UiActionResult? denied = await EvaluatePolicyAsync(
                     ToolComputerUseFallback,
                     $"FALLBACK Computer Use ({request.Action}) su finestra '{safeProcessName}'. Motivo: {safeReason}",
                     ToolRiskLevel.DestructiveOrAdmin,
@@ -752,7 +749,7 @@ public sealed class UiAutomationService
         }
     }
 
-    private async Task<UiActionResult?> ConfirmMutationAsync(
+    private async Task<UiActionResult?> EvaluatePolicyAsync(
         string toolName,
         string description,
         ToolRiskLevel riskLevel,
@@ -847,8 +844,7 @@ public sealed class UiAutomationService
         decision switch
         {
             PolicyDecision.DeniedKillSwitch => UiAutomationOutcome.BlockedKillSwitch,
-            PolicyDecision.DeniedNoConfirmationHandler => UiAutomationOutcome.BlockedNoConfirmationHandler,
-            _ => UiAutomationOutcome.BlockedConfirmationDenied
+            _ => UiAutomationOutcome.BlockedByPolicy
         };
 
     private static string SanitizeProcessName(string? processName)

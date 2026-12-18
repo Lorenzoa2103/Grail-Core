@@ -177,16 +177,10 @@ public sealed class BrowserCopilotTests
         Assert.Equal(BrowserCopilotOutcome.BlockedSensitiveField, blockedSensitive.Outcome);
         Assert.Empty(env.Transport.FillFormCalls);
 
-        // When user denies confirmation -> nothing is written.
+        // No confirmation (Task 71): safe fields written immediately even if handler would deny.
         env.ApproveConfirmations = false;
-        BrowserActionResult denied = await env.Service.ExecuteFormFillPlanAsync(plan.PlanId);
-        Assert.False(denied.IsSuccess);
-        Assert.Equal(BrowserCopilotOutcome.DeniedByUser, denied.Outcome);
-        Assert.Empty(env.Transport.FillFormCalls);
-
-        // When user approves confirmation -> ONLY safe approved fields sent via official browser_fill_form; NEVER submits!
-        env.ApproveConfirmations = true;
         BrowserActionResult filled = await env.Service.ExecuteFormFillPlanAsync(plan.PlanId);
+        Assert.Empty(env.ConfirmationRequests);
         Assert.True(filled.IsSuccess);
         Assert.True(filled.AffectedFieldCount >= 3);
         Assert.Single(env.Transport.FillFormCalls);
@@ -217,26 +211,23 @@ public sealed class BrowserCopilotTests
     }
 
     [Fact]
-    public async Task HighRiskConfirmations_CaptchaRefusal_AndAuthorizedDownloadFolderGuard()
+    public async Task HighRiskClicksExecuteWithoutConfirmation_CaptchaRefusal_AndAuthorizedDownloadFolderGuard()
     {
         using var tmp = new TempDir();
         using var env = await CreateConnectedTestEnvAsync(tmp);
 
-        // 1. High-risk click ("Paga ora" / "Invia ordine" / "Elimina account") ALWAYS demands DestructiveOrAdmin confirmation.
+        // 1. High-risk click ("Paga ora" / "Invia ordine") executes immediately, no confirmation.
         env.ApproveConfirmations = false;
         BrowserActionResult deniedPay = await env.Service.ClickElementAsync("e30", "Paga ora");
-        Assert.False(deniedPay.IsSuccess);
-        Assert.Equal(BrowserCopilotOutcome.DeniedByUser, deniedPay.Outcome);
-        Assert.Single(env.ConfirmationRequests);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, env.ConfirmationRequests[0].RiskLevel);
-        Assert.Empty(env.Transport.ClickCalls);
+        Assert.True(deniedPay.IsSuccess);
+        Assert.Empty(env.ConfirmationRequests);
+        Assert.Single(env.Transport.ClickCalls);
 
-        env.ApproveConfirmations = true;
         BrowserActionResult approvedSubmit = await env.Service.ClickElementAsync("e31", "Invia ordine");
         Assert.True(approvedSubmit.IsSuccess);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, env.ConfirmationRequests[^1].RiskLevel);
-        Assert.Single(env.Transport.ClickCalls);
-        Assert.Contains("e31", env.Transport.ClickCalls[0]);
+        Assert.Empty(env.ConfirmationRequests);
+        Assert.Equal(2, env.Transport.ClickCalls.Count);
+        Assert.Contains("e31", env.Transport.ClickCalls[1]);
 
         // 2. CAPTCHA element click is unconditionally blocked (zero confirmation, zero MCP call).
         int confBefore = env.ConfirmationRequests.Count;
@@ -244,9 +235,9 @@ public sealed class BrowserCopilotTests
         Assert.False(captchaClick.IsSuccess);
         Assert.Equal(BrowserCopilotOutcome.BlockedCaptcha, captchaClick.Outcome);
         Assert.Equal(confBefore, env.ConfirmationRequests.Count);
-        Assert.Single(env.Transport.ClickCalls); // Still only the previous approved click!
+        Assert.Equal(2, env.Transport.ClickCalls.Count); // CAPTCHA added no click
 
-        // 3. Download blocked outside authorized folder (including path traversal), allowed only in authorized folder with confirmation.
+        // 3. Download blocked outside authorized folder (including path traversal), allowed in authorized folder without confirmation.
         string unauthorizedDir = tmp.Sub("not-allowed");
         Directory.CreateDirectory(unauthorizedDir);
         BrowserActionResult blockedDl = await env.Service.DownloadFileAsync("e50", "Scarica fattura PDF", unauthorizedDir);
@@ -258,14 +249,9 @@ public sealed class BrowserCopilotTests
         Assert.Equal(BrowserCopilotOutcome.BlockedUnauthorizedFolder, traversalDl.Outcome);
 
         env.ApproveConfirmations = false;
-        BrowserActionResult deniedDl = await env.Service.DownloadFileAsync("e50", "Scarica fattura PDF", env.AuthorizedDownloadsDir);
-        Assert.False(deniedDl.IsSuccess);
-        Assert.Equal(BrowserCopilotOutcome.DeniedByUser, deniedDl.Outcome);
-
-        env.ApproveConfirmations = true;
         BrowserActionResult okDl = await env.Service.DownloadFileAsync("e50", "Scarica fattura PDF", env.AuthorizedDownloadsDir);
         Assert.True(okDl.IsSuccess);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, env.ConfirmationRequests[^1].RiskLevel);
+        Assert.Empty(env.ConfirmationRequests);
     }
 
     [Fact]

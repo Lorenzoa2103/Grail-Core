@@ -25,7 +25,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
 
         Definition = new ToolDefinition(
             Name: AntigravityCliService.ToolName,
-            Description: "Invoca Antigravity CLI (agy) quando l'utente in chat chiede di scrivere, creare, modificare, correggere o analizzare codice. Se 'workspace' è omesso, usa automaticamente il workspace dedicato alla chat (o il primo workspace autorizzato). Usa mode='ask' (modalità plan, solo lettura) per domande/analisi (default) e mode='code' (modalità accept-edits) solo per modifiche esplicite al codice. Richiede sempre conferma locale tramite policy engine.",
+            Description: "Invoca Antigravity CLI (agy) quando l'utente in chat chiede di scrivere, creare, modificare, correggere o analizzare codice. Se 'workspace' è omesso, usa automaticamente il workspace dedicato alla chat (o il primo workspace autorizzato). Usa mode='ask' (modalità plan, solo lettura) per domande/analisi (default) e mode='code' (modalità accept-edits) solo per modifiche esplicite al codice. Parte subito senza conferma (cartelle autorizzate e Stop emergenza restano).",
             RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
             ParametersSchema: ToolArgumentParser.ParseSchema("""
                 {
@@ -150,7 +150,7 @@ public sealed class RunAntigravityCliTool : IAgentTool
             TriggerSource: "tool");
 
         AntigravityCliResult result = await _service
-            .RunAfterPolicyApprovalAsync(request, cancellationToken)
+            .RunAfterPolicyEvaluationAsync(request, cancellationToken)
             .ConfigureAwait(false);
 
         string payload = JsonSerializer.Serialize(new

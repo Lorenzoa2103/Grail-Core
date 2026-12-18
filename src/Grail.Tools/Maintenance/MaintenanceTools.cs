@@ -167,7 +167,7 @@ public sealed class CleanFilesToQuarantineTool(MaintenanceService service) : IAg
 
     public ToolDefinition Definition { get; } = new(
         Name: "clean_files_to_quarantine",
-        Description: "Sposta i file temporanei/autorizzati indicati nella quarantena ripristinabile (mai eliminazione definitiva). Richiede conferma locale.",
+        Description: "Sposta i file temporanei/autorizzati indicati nella quarantena ripristinabile (mai eliminazione definitiva). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {

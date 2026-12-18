@@ -208,7 +208,6 @@ export class BackendApiService {
   async sendPc2Command(
     toolName: string,
     args: Record<string, unknown> = {},
-    dashboardConfirmed = false,
     waitSeconds = 15,
   ): Promise<RemoteCommandRecordDto> {
     const headers = this.requireAuthHeaders();
@@ -222,7 +221,6 @@ export class BackendApiService {
             device_id: deviceId,
             tool_name: toolName,
             arguments: args,
-            dashboard_confirmed: dashboardConfirmed,
             wait_seconds: waitSeconds,
           },
           { headers },

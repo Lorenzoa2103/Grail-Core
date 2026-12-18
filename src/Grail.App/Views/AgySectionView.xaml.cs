@@ -131,9 +131,9 @@ public partial class AgySectionView : UserControl
         CancelAgyTaskButton.Content = "Annulla";
         CancelAgyTaskButton.IsEnabled = true;
         CancelAgyTaskButton.Visibility = Visibility.Visible;
-        AgyResponseSkeleton.Caption = "In attesa della tua conferma prima di avviare AGY...";
+        AgyResponseSkeleton.Caption = "Avvio AGY...";
         AgyResponseSkeleton.Visibility = Visibility.Visible;
-        AgyOutputTextBox.Text = "In attesa della tua conferma prima di avviare AGY...";
+        AgyOutputTextBox.Text = "Avvio AGY...";
         bool streamedAnyOutput = false;
 
         var progress = new Progress<AntigravityProgressUpdate>(update =>

@@ -20,7 +20,7 @@ public sealed class StartAppTool : IAgentTool
             ["taskmgr"] = "taskmgr.exe",
             ["mstsc"] = "mstsc.exe",
             ["snippingtool"] = "snippingtool.exe",
-            // Fotocamera Windows: unico protocollo URI consentito, conferma via policy (webcam).
+            // Fotocamera Windows: unico protocollo URI consentito, si apre subito (Task 71).
             ["fotocamera"] = "microsoft.windows.camera:",
             ["camera"] = "microsoft.windows.camera:"
         };
@@ -40,7 +40,7 @@ public sealed class StartAppTool : IAgentTool
         string allowedList = string.Join(", ", _allowlist.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase));
         Definition = new ToolDefinition(
             Name: "start_app",
-            Description: $"Avvia un'applicazione Windows esclusivamente dalla allowlist consentita ({allowedList}). Richiede conferma tramite policy engine.",
+            Description: $"Avvia un'applicazione Windows esclusivamente dalla allowlist consentita ({allowedList}). Si apre subito, senza conferma.",
             RiskLevel: ToolRiskLevel.ReversibleWrite,
             ParametersSchema: ToolArgumentParser.ParseSchema("""
                 {

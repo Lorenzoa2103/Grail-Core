@@ -131,9 +131,9 @@
                                 <ui:Button x:Name="CopyRustDeskPasswordButton" Content="Copia password"
                                            Appearance="Secondary" Padding="12,6" Margin="0,0,8,4" IsEnabled="False"
                                            Click="CopyRustDeskPassword_Click" />
-                                <controls:HoldToConfirmButton Content="Rimuovi password" Margin="0,0,0,4"
-                                                              ToolTip="Tieni premuto per 1 secondo per rimuovere la password salvata in Grail."
-                                                              HoldConfirmed="ClearRustDeskPassword_Click" />
+                                <ui:Button Appearance="Danger" Content="Rimuovi password" Margin="0,0,0,4"
+                                                              ToolTip="Rimuove la password salvata in Grail."
+                                                              Click="ClearRustDeskPassword_Click" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>

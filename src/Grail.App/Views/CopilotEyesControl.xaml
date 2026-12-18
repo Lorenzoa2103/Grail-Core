@@ -42,7 +42,7 @@
                     <TextBlock Text="Privacy e limiti" FontSize="14" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="19">
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Sola lettura:" /><Run Text=" gli occhi leggono app attiva, titolo ripulito dai segreti e controlli principali. Per agire Grail usa solo gli strumenti tipizzati con le loro conferme, o il browser Playwright; non esiste un percorso libero occhi → clic." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Sola lettura:" /><Run Text=" gli occhi leggono app attiva, titolo ripulito dai segreti e controlli principali. Per agire Grail usa solo gli strumenti tipizzati (senza conferme, con blocchi sensibili), o il browser Playwright; non esiste un percorso libero occhi → clic." />
                         <LineBreak />
                         <Run Text="• " /><Run FontWeight="SemiBold" Text="Pausa privacy automatica:" /><Run Text=" davanti a password, carte, codici o gestori password il contesto viene cancellato dalla memoria e non viene letto nulla finché non cambi finestra o campo. Non è un interruttore tuo: è una protezione automatica." />
                         <LineBreak />

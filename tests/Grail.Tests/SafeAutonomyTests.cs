@@ -104,7 +104,7 @@ public sealed class SafeAutonomyTests : IDisposable
     }
 
     [Fact]
-    public async Task FolderRules_DefaultReadOnly_AndRespectConfirmationLeaseAndFreeWrite()
+    public async Task FolderRules_DefaultReadOnly_WritableFoldersWriteWithoutConfirmation()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
         var ks = new KillSwitch();
@@ -133,7 +133,7 @@ public sealed class SafeAutonomyTests : IDisposable
         JsonElement writeWorkArgs = JsonSerializer.SerializeToElement(new { path = fileInWork, content = "ciao" });
         JsonElement writeSubArgs = JsonSerializer.SerializeToElement(new { path = fileInSub, content = "bozza" });
         JsonElement deleteSubArgs = JsonSerializer.SerializeToElement(new { path = fileInSub });
-        JsonElement purgeArgs = JsonSerializer.SerializeToElement(new { quarantine_id = "q1", confirm_permanent = true });
+        JsonElement purgeArgs = JsonSerializer.SerializeToElement(new { quarantine_id = "q1" });
 
         // Default is ReadOnly -> denied by both PolicyEngine and FileOperationsService defense-in-depth.
         Assert.Equal(FolderAccessLevel.ReadOnly, service.GetFolderAccessLevel(fileInWork));
@@ -143,15 +143,15 @@ public sealed class SafeAutonomyTests : IDisposable
         Assert.Equal(0, confirmCalls);
         Assert.False(fileOps.WriteTextFile(fileInWork, "ciao").IsSuccess);
 
-        // WriteWithConfirmation -> fails closed without handler, prompts with handler.
+        // Writable folder (legacy WriteWithConfirmation) -> writes immediately, no handler/prompt.
         Assert.True(service.SetFolderAccessLevel(workDir, FolderAccessLevel.WriteWithConfirmation, out _));
         PolicyEvaluation noHandlerEval = await policyNoConfirm.EvaluateAsync("write_file", writeTool, writeWorkArgs);
-        Assert.False(noHandlerEval.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, noHandlerEval.Decision);
+        Assert.True(noHandlerEval.IsPermitted);
+        Assert.Equal("NoConfirmationRequired", noHandlerEval.ReasonCode);
 
         PolicyEvaluation confirmEval = await policyWithConfirm.EvaluateAsync("write_file", writeTool, writeWorkArgs);
         Assert.True(confirmEval.IsPermitted);
-        Assert.Equal(1, confirmCalls);
+        Assert.Equal(0, confirmCalls);
 
         // Active lease on workDir allows reversible write without confirmation.
         LeaseOperationResult lease = service.GrantLease(LeaseScopeKind.FolderReversibleWrite, workDir, 30);
@@ -160,23 +160,22 @@ public sealed class SafeAutonomyTests : IDisposable
         Assert.True(leaseEval.IsPermitted);
         Assert.Equal("ActiveAuthorizationLease", leaseEval.ReasonCode);
 
-        // Once lease expires, confirmation is required again.
+        // Lease expiry changes nothing: writable folder still writes without confirmation.
         clock.Advance(TimeSpan.FromMinutes(31));
         PolicyEvaluation expiredEval = await policyNoConfirm.EvaluateAsync("write_file", writeTool, writeWorkArgs);
-        Assert.False(expiredEval.IsPermitted);
+        Assert.True(expiredEval.IsPermitted);
 
-        // Longest-prefix rule: subFreeDir = ReversibleWriteFree allows write without confirmation,
-        // but delete_file and purge_quarantined_file (DestructiveOrAdmin) STILL require confirmation.
+        // Longest-prefix rule + destructive tools execute without confirmation when present.
         Assert.True(service.SetFolderAccessLevel(subFreeDir, FolderAccessLevel.ReversibleWriteFree, out _));
         PolicyEvaluation freeEval = await policyNoConfirm.EvaluateAsync("write_file", writeTool, writeSubArgs);
         Assert.True(freeEval.IsPermitted);
         Assert.Equal("FolderRuleReversibleWriteFree", freeEval.ReasonCode);
 
         PolicyEvaluation delEval = await policyNoConfirm.EvaluateAsync("delete_file", deleteTool, deleteSubArgs);
-        Assert.False(delEval.IsPermitted);
+        Assert.True(delEval.IsPermitted);
 
         PolicyEvaluation purgeEval = await policyNoConfirm.EvaluateAsync("purge_quarantined_file", purgeTool, purgeArgs);
-        Assert.False(purgeEval.IsPermitted);
+        Assert.True(purgeEval.IsPermitted);
 
         // Kill switch always overrides free write.
         ks.Engage();
@@ -212,35 +211,32 @@ public sealed class SafeAutonomyTests : IDisposable
         Assert.Equal(AwayTaskStatus.Blocked, payTask.Task!.Status);
         Assert.Equal(AwayTaskStatus.Blocked, delTask.Task!.Status);
 
-        // Write without lease -> PendingConfirmation during processing.
+        // Write in writable folder executes immediately in away queue, no confirmation wait.
         AwayTaskOperationResult needsConfirm = service.EnqueueAwayTask("Aggiorna", "Scrivi bozza", "write_file", filePath);
         Assert.Equal(AwayTaskStatus.Pending, needsConfirm.Task!.Status);
 
         AwayReturnSummary firstPass = await service.ProcessAwayQueueAsync((task, _) =>
             Task.FromResult(new AwayTaskExecutionOutcome(AwayTaskStatus.Completed, "Fatto")));
-        Assert.Equal(1, firstPass.PendingConfirmationCount);
-        Assert.Equal(0, firstPass.CompletedCount);
+        Assert.Equal(1, firstPass.CompletedCount);
 
-        // Grant lease and enqueue another write -> executes and completes.
-        service.GrantLease(LeaseScopeKind.FolderReversibleWrite, workDir, 60);
-        service.EnqueueAwayTask("Aggiorna con permesso", "Scrivi riepilogo", "write_file", filePath);
+        service.EnqueueAwayTask("Aggiorna ancora", "Scrivi riepilogo", "write_file", filePath);
 
         AwayReturnSummary secondPass = await service.ProcessAwayQueueAsync((task, _) =>
             Task.FromResult(new AwayTaskExecutionOutcome(AwayTaskStatus.Completed, "Aggiornato file")));
-        Assert.Equal(1, secondPass.CompletedCount);
-        Assert.Equal(1, secondPass.PendingConfirmationCount);
+        Assert.Equal(2, secondPass.CompletedCount);
+        Assert.Equal(0, secondPass.PendingCount);
         Assert.Equal(3, secondPass.BlockedCount);
 
         // Return summary disables away mode when requested.
         AwayReturnSummary returnSummary = service.BuildReturnSummary(disableAwayMode: true);
         Assert.False(service.GetAwayState().IsAway);
-        Assert.Contains("Completate: 1", returnSummary.PlainTextSummary, StringComparison.Ordinal);
-        Assert.Contains("In attesa di conferma: 1", returnSummary.PlainTextSummary, StringComparison.Ordinal);
+        Assert.Contains("Completate: 2", returnSummary.PlainTextSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain("conferma", returnSummary.PlainTextSummary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Bloccate: 3", returnSummary.PlainTextSummary, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task ConversationalConfig_RequiresPreviewAndConfirmation_RefusesSecrets_AndIsZeroLlm()
+    public async Task ConversationalConfig_AppliesImmediately_RefusesSecrets_AndIsZeroLlm()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 17, 15, 0, 0, TimeSpan.Zero));
         var ks = new KillSwitch();
@@ -272,31 +268,17 @@ public sealed class SafeAutonomyTests : IDisposable
 
         ChatConversation conv = chatStore.CreateConversation("Autonomia");
 
-        // 1) "attiva osservatore" -> preview only, NOT applied yet.
-        ChatTurnResult preview = await chat.SendMessageAsync(conv.Id, "attiva osservatore");
-        Assert.False(observerEnabled);
-        Assert.Contains("conferma", preview.AssistantMessage!.Content, StringComparison.OrdinalIgnoreCase);
-
-        // Confirm -> applied!
-        ChatTurnResult confirmed = await chat.SendMessageAsync(conv.Id, "conferma");
+        // 1) "attiva osservatore" applies immediately, no preview/confirm.
+        ChatTurnResult confirmed = await chat.SendMessageAsync(conv.Id, "attiva osservatore");
         Assert.True(observerEnabled);
         Assert.Contains("attivato", confirmed.AssistantMessage!.Content, StringComparison.OrdinalIgnoreCase);
 
-        // 2) "silenzio fino a domani" -> cancel does NOT apply.
+        // 2) "silenzio fino a domani" applies immediately.
         await chat.SendMessageAsync(conv.Id, "silenzio fino a domani");
-        Assert.False(silenceEnabled);
-        await chat.SendMessageAsync(conv.Id, "annulla");
-        Assert.False(silenceEnabled);
-
-        // Retry and confirm.
-        await chat.SendMessageAsync(conv.Id, "silenzio fino a domani");
-        await chat.SendMessageAsync(conv.Id, "conferma");
         Assert.True(silenceEnabled);
 
-        // 3) "aggiungi cartella Documenti" -> confirm adds in ReadOnly.
+        // 3) "aggiungi cartella Documenti" adds immediately in ReadOnly.
         await chat.SendMessageAsync(conv.Id, "aggiungi cartella Documenti");
-        Assert.Empty(fileCfg.Load().AllowedFolders);
-        await chat.SendMessageAsync(conv.Id, "conferma");
         Assert.Single(fileCfg.Load().AllowedFolders);
         Assert.Equal(FolderAccessLevel.ReadOnly, service.GetFolderAccessLevel(fakeDocs));
 
@@ -386,7 +368,7 @@ public sealed class SafeAutonomyTests : IDisposable
         string content = File.ReadAllText(xamlPath);
         var forbidden = new Regex(@"\b(DPAPI|opt-in|envelope|fail-closed|HKCU|PBKDF2|AES-256-GCM)\b", RegexOptions.IgnoreCase);
         Assert.DoesNotMatch(forbidden, content);
-        Assert.Contains("controls:HoldToConfirmButton", content, StringComparison.Ordinal);
+        Assert.DoesNotContain("HoldToConfirmButton", content, StringComparison.Ordinal);
         Assert.Contains("controls:SquashToggleSwitch", content, StringComparison.Ordinal);
     }
 

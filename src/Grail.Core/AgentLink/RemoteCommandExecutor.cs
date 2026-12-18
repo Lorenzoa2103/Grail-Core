@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Grail.Core.Autonomy;
 using Grail.Core.Policy;
 using Grail.Core.Remote;
 using Grail.Core.Security;
@@ -17,10 +16,9 @@ namespace Grail.Core.AgentLink;
 /// - Strict device_id binding, expiration, and clock-skew checks
 /// - Anti-replay protection (in-memory + persistent SQLite nonces)
 /// - Zero secrets in arguments or returned results
-/// - Fail-closed ToolRegistry lookup and 3-tier confirmation model (maintainer decision 2026-12-17):
-///   1) SafeNoConfirmation (ReadOnly + explicitly safe conditional actions like suspend/lock/media)
-///   2) RiskyWhatsAppConfirmation (ReversibleWrite -> requires whatsapp_confirmed=true via Muse)
-///   3) IrreversibleLocalOnlyConfirmation (DestructiveOrAdmin / unknown -> ALWAYS requires local PC confirmation)
+/// - Fail-closed ToolRegistry lookup and the shared non-interactive PolicyEngine
+///   (Task 71: no local/WhatsApp confirmation; kill switch, allowlist, read-only
+///   folders and sensitive blocks remain; true Windows hibernate is denied remotely)
 /// - Concise WhatsApp summary + rich sanitized Dashboard detail + metadata-only SQLite audit.
 /// </summary>
 public sealed class RemoteCommandExecutor
@@ -34,7 +32,6 @@ public sealed class RemoteCommandExecutor
     private readonly ToolRegistry _toolRegistry;
     private readonly PolicyEngine _policyEngine;
     private readonly SqliteChatStore? _auditStore;
-    private readonly ISafeAutonomyPolicyHook? _autonomyHook;
     private readonly Func<IEnumerable<string?>>? _activeSecretsProvider;
     private readonly TimeProvider _timeProvider;
     private readonly Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? _remoteChatHandler;
@@ -46,7 +43,6 @@ public sealed class RemoteCommandExecutor
         ToolRegistry toolRegistry,
         PolicyEngine policyEngine,
         SqliteChatStore? auditStore = null,
-        ISafeAutonomyPolicyHook? autonomyHook = null,
         Func<IEnumerable<string?>>? activeSecretsProvider = null,
         TimeProvider? timeProvider = null,
         Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? remoteChatHandler = null)
@@ -54,37 +50,9 @@ public sealed class RemoteCommandExecutor
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _policyEngine = policyEngine ?? throw new ArgumentNullException(nameof(policyEngine));
         _auditStore = auditStore;
-        _autonomyHook = autonomyHook;
         _activeSecretsProvider = activeSecretsProvider;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _remoteChatHandler = remoteChatHandler;
-    }
-
-    public static RemoteConfirmationTier ClassifyConfirmationTier(IAgentTool? resolvedTool, JsonElement arguments)
-    {
-        if (resolvedTool is null)
-        {
-            return RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation;
-        }
-
-        if (resolvedTool.Definition.RiskLevel == ToolRiskLevel.ReadOnly)
-        {
-            return RemoteConfirmationTier.SafeNoConfirmation;
-        }
-
-        if (resolvedTool.Definition.RiskLevel == ToolRiskLevel.DestructiveOrAdmin)
-        {
-            return RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation;
-        }
-
-        // ReversibleWrite: check explicit safe conditional tools (e.g. suspend_pc:suspend/lock, os_media_control)
-        if (resolvedTool is IConditionalConfirmationTool conditionalTool &&
-            !conditionalTool.RequiresConfirmation(arguments, out _))
-        {
-            return RemoteConfirmationTier.SafeNoConfirmation;
-        }
-
-        return RemoteConfirmationTier.RiskyWhatsAppConfirmation;
     }
 
     public async Task<(RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event)> ExecuteAsync(
@@ -105,7 +73,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedKillSwitch,
                 "KillSwitchActive",
                 "Comando bloccato: il Kill Switch di Grail è attivo sul PC.",
@@ -120,7 +88,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "InvalidSignature",
                 "Comando remoto rifiutato: firma di sicurezza non valida.",
@@ -135,7 +103,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "DeviceMismatch",
                 "Comando remoto rifiutato: destinato a un altro PC.",
@@ -150,7 +118,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "CommandExpired",
                 "Comando remoto scaduto prima dell'esecuzione.",
@@ -164,7 +132,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "InvalidTimestamp",
                 "Comando remoto rifiutato: timestamp non valido.",
@@ -179,7 +147,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "ReplayDetected",
                 "Comando remoto rifiutato: già ricevuto in precedenza (anti-replay).",
@@ -191,14 +159,14 @@ public sealed class RemoteCommandExecutor
         // 6. Validate arguments JSON & secret guard.
         string rawArgsJson = string.IsNullOrWhiteSpace(command.ArgumentsJson) ? "{}" : command.ArgumentsJson.Trim();
         OutboundGuardResult argSecretCheck = AgentLinkOutboundGuard.ValidateNoSecretsOrCleartext(
-            [safeToolName, rawArgsJson, command.WhatsAppConfirmationRef],
+            [safeToolName, rawArgsJson],
             CollectActiveSecrets());
         if (!argSecretCheck.IsAllowed)
         {
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 argSecretCheck.ReasonCode ?? "SecretBlocked",
                 "Comando remoto bloccato: rilevati dati sensibili negli argomenti.",
@@ -217,7 +185,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "InvalidArgumentsJson",
                 "Comando remoto rifiutato: argomenti JSON non validi.",
@@ -233,7 +201,7 @@ public sealed class RemoteCommandExecutor
                 return BuildDenied(
                     command.Id,
                     safeToolName,
-                    RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                    ToolRiskLevel.DestructiveOrAdmin,
                     PolicyDecision.DeniedByPolicy,
                     "ArgumentsMustBeObject",
                     "Comando remoto rifiutato: gli argomenti devono essere un oggetto JSON.",
@@ -256,14 +224,13 @@ public sealed class RemoteCommandExecutor
 
             // 7. Resolve tool in fail-closed ToolRegistry.
             _toolRegistry.TryGetTool(safeToolName, out IAgentTool? resolvedTool);
-            RemoteConfirmationTier tier = ClassifyConfirmationTier(resolvedTool, argsDoc.RootElement);
 
             if (resolvedTool is null)
             {
                 return BuildDenied(
                     command.Id,
                     safeToolName,
-                    RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                    ToolRiskLevel.DestructiveOrAdmin,
                     PolicyDecision.DeniedToolNotAllowed,
                     "ToolNotInRegistry",
                     $"Strumento '{safeToolName}' non disponibile su questo PC.",
@@ -272,130 +239,30 @@ public sealed class RemoteCommandExecutor
                     nowUtc);
             }
 
-            // 8. Policy & 3-tier confirmation enforcement.
-            PolicyDecision finalDecision;
-            string policyReasonCode;
+            // 8. Shared non-interactive policy (Task 71): no confirmation prompt
+            // locally or via WhatsApp/dashboard. Kill switch, autonomy blocks
+            // (read-only folders, away-mode bans) and the remote ban on true
+            // Windows hibernate are enforced inside PolicyEngine.
+            PolicyEvaluation eval = await _policyEngine
+                .EvaluateAsync(safeToolName, resolvedTool, argsDoc.RootElement, activeApiKey: null, cancellationToken, isRemoteExecution: true)
+                .ConfigureAwait(false);
 
-            if (tier == RemoteConfirmationTier.SafeNoConfirmation)
+            PolicyDecision finalDecision = eval.Decision;
+            string policyReasonCode = eval.ReasonCode;
+            ToolRiskLevel riskLevel = resolvedTool.Definition.RiskLevel;
+
+            if (!eval.IsPermitted)
             {
-                PolicyEvaluation eval = await _policyEngine
-                    .EvaluateAsync(safeToolName, resolvedTool, argsDoc.RootElement, activeApiKey: null, cancellationToken)
-                    .ConfigureAwait(false);
-
-                finalDecision = eval.Decision;
-                policyReasonCode = eval.ReasonCode;
-
-                if (!eval.IsPermitted)
-                {
-                    return BuildDenied(
-                        command.Id,
-                        safeToolName,
-                        tier,
-                        eval.Decision,
-                        eval.ReasonCode,
-                        eval.UserFacingMessage,
-                        $"Policy locale ha negato '{safeToolName}' ({eval.Decision}: {eval.ReasonCode}).",
-                        stopwatch.ElapsedMilliseconds,
-                        nowUtc);
-                }
-            }
-            else if (tier == RemoteConfirmationTier.RiskyWhatsAppConfirmation)
-            {
-                // Autonomy hook still applies (can Deny, never weakens irreversible).
-                if (_autonomyHook is not null)
-                {
-                    AutonomyDecisionResult autonomyDecision = _autonomyHook.EvaluateTool(
-                        safeToolName,
-                        resolvedTool,
-                        argsDoc.RootElement,
-                        isAwayExecution: false);
-                    if (autonomyDecision.Action == AutonomyPolicyAction.Deny)
-                    {
-                        return BuildDenied(
-                            command.Id,
-                            safeToolName,
-                            tier,
-                            PolicyDecision.DeniedByPolicy,
-                            autonomyDecision.ReasonCode,
-                            autonomyDecision.UserFacingMessage ?? $"Azione '{safeToolName}' bloccata dalle regole locali.",
-                            $"Regola autonomia locale ha bloccato '{safeToolName}' ({autonomyDecision.ReasonCode}).",
-                            stopwatch.ElapsedMilliseconds,
-                            nowUtc);
-                    }
-                }
-
-                if (!command.WhatsAppConfirmed)
-                {
-                    string safePreview = ToolOutputSanitizer.Sanitize(rawArgsJson, activeApiKey: null, maxChars: 160).Text;
-                    string waPrompt =
-                        $"Conferma richiesta su WhatsApp per eseguire '{safeToolName}' ({resolvedTool.Definition.Description}). " +
-                        $"Parametri: {safePreview}. Rispondi a Muse per confermare.";
-                    string dashPrompt =
-                        $"Azione rischiosa '{safeToolName}' in attesa di conferma del maintainer su WhatsApp tramite Muse.\n" +
-                        $"Livello: RiskyWhatsAppConfirmation\nParametri: {safePreview}";
-
-                    return BuildOutcome(
-                        command.Id,
-                        safeToolName,
-                        status: "awaiting_whatsapp_confirmation",
-                        tier,
-                        PolicyDecision.DeniedByUser,
-                        reasonCode: "WhatsAppConfirmationRequired",
-                        whatsAppSummary: waPrompt,
-                        dashboardDetail: dashPrompt,
-                        errorCode: "whatsapp_confirmation_required",
-                        durationMs: stopwatch.ElapsedMilliseconds,
-                        nowUtc: nowUtc);
-                }
-
-                // Re-check KillSwitch right before running WhatsApp-confirmed risky action.
-                if (_policyEngine.KillSwitch.IsEngaged)
-                {
-                    return BuildDenied(
-                        command.Id,
-                        safeToolName,
-                        tier,
-                        PolicyDecision.DeniedKillSwitch,
-                        "KillSwitchActive",
-                        "Comando bloccato: il Kill Switch è attivo sul PC.",
-                        "Kill Switch attivo prima dell'esecuzione confermata via WhatsApp.",
-                        stopwatch.ElapsedMilliseconds,
-                        nowUtc);
-                }
-
-                finalDecision = PolicyDecision.ApprovedByUser;
-                policyReasonCode = "ApprovedByWhatsAppRemote";
-            }
-            else
-            {
-                // IrreversibleLocalOnlyConfirmation: NEVER bypass local PC confirmation, even if whatsapp_confirmed == true!
-                PolicyEvaluation eval = await _policyEngine
-                    .EvaluateAsync(safeToolName, resolvedTool, argsDoc.RootElement, activeApiKey: null, cancellationToken)
-                    .ConfigureAwait(false);
-
-                finalDecision = eval.Decision;
-                policyReasonCode = eval.ReasonCode;
-
-                if (!eval.IsPermitted)
-                {
-                    string waMsg = eval.Decision == PolicyDecision.DeniedNoConfirmationHandler
-                        ? $"Azione irreversibile '{safeToolName}' bloccata: richiede conferma diretta sullo schermo del PC."
-                        : $"Azione irreversibile '{safeToolName}' rifiutata sul PC ({eval.ReasonCode}).";
-                    string dashMsg =
-                        $"Azione irreversibile '{safeToolName}' richiede conferma locale sul PC (WhatsApp non sufficiente). " +
-                        $"Esito policy: {eval.Decision} ({eval.ReasonCode}).";
-
-                    return BuildDenied(
-                        command.Id,
-                        safeToolName,
-                        tier,
-                        eval.Decision,
-                        eval.ReasonCode,
-                        waMsg,
-                        dashMsg,
-                        stopwatch.ElapsedMilliseconds,
-                        nowUtc);
-                }
+                return BuildDenied(
+                    command.Id,
+                    safeToolName,
+                    riskLevel,
+                    eval.Decision,
+                    eval.ReasonCode,
+                    eval.UserFacingMessage,
+                    $"Policy locale ha negato '{safeToolName}' ({eval.Decision}: {eval.ReasonCode}).",
+                    stopwatch.ElapsedMilliseconds,
+                    nowUtc);
             }
 
             // 9. Execute registered typed tool with KillSwitch-linked cancellation token.
@@ -410,7 +277,7 @@ public sealed class RemoteCommandExecutor
                 return BuildDenied(
                     command.Id,
                     safeToolName,
-                    tier,
+                    riskLevel,
                     PolicyDecision.DeniedKillSwitch,
                     "KillSwitchEngagedDuringExecution",
                     $"Esecuzione di '{safeToolName}' interrotta dal Kill Switch sul PC.",
@@ -425,7 +292,7 @@ public sealed class RemoteCommandExecutor
                     command.Id,
                     safeToolName,
                     status: "failed",
-                    tier,
+                    riskLevel,
                     finalDecision,
                     reasonCode: policyReasonCode,
                     whatsAppSummary: $"Errore eseguendo '{safeToolName}': {Truncate(safeErr, 260)}",
@@ -452,7 +319,7 @@ public sealed class RemoteCommandExecutor
                 command.Id,
                 safeToolName,
                 status: toolResult.IsSuccess ? "completed" : "failed",
-                tier,
+                riskLevel,
                 finalDecision,
                 reasonCode: policyReasonCode,
                 whatsAppSummary: waSummary,
@@ -504,7 +371,7 @@ public sealed class RemoteCommandExecutor
     private (RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event) BuildDenied(
         string commandId,
         string toolName,
-        RemoteConfirmationTier tier,
+        ToolRiskLevel riskLevel,
         PolicyDecision decision,
         string reasonCode,
         string whatsAppSummary,
@@ -515,7 +382,7 @@ public sealed class RemoteCommandExecutor
             commandId,
             toolName,
             status: "denied",
-            tier,
+            riskLevel,
             decision,
             reasonCode,
             whatsAppSummary,
@@ -528,7 +395,7 @@ public sealed class RemoteCommandExecutor
         string commandId,
         string toolName,
         string status,
-        RemoteConfirmationTier tier,
+        ToolRiskLevel riskLevel,
         PolicyDecision decision,
         string reasonCode,
         string whatsAppSummary,
@@ -540,12 +407,7 @@ public sealed class RemoteCommandExecutor
         string safeWa = Truncate(RedactAllSecrets(whatsAppSummary), MaxWhatsAppSummaryChars);
         string safeDash = Truncate(RedactAllSecrets(dashboardDetail), MaxDashboardDetailChars);
 
-        ToolRiskLevel auditRisk = tier switch
-        {
-            RemoteConfirmationTier.SafeNoConfirmation => ToolRiskLevel.ReadOnly,
-            RemoteConfirmationTier.RiskyWhatsAppConfirmation => ToolRiskLevel.ReversibleWrite,
-            _ => ToolRiskLevel.DestructiveOrAdmin
-        };
+        ToolRiskLevel auditRisk = riskLevel;
 
         _auditStore?.AppendPolicyAuditEntry(
             conversationId: null,
@@ -562,11 +424,10 @@ public sealed class RemoteCommandExecutor
             messageId: commandId,
             outcome: status,
             itemsCount: 1,
-            summary: $"Tool={toolName} Tier={tier} Decision={decision} Reason={reasonCode}");
+            summary: $"Tool={toolName} Risk={riskLevel} Decision={decision} Reason={reasonCode}");
 
         var payload = new RemoteCommandResultPayload(
             Status: status,
-            ConfirmationTier: tier.ToString(),
             PolicyDecision: decision.ToString(),
             WhatsAppSummary: safeWa,
             DashboardDetail: safeDash,
@@ -577,7 +438,6 @@ public sealed class RemoteCommandExecutor
             CommandId: commandId,
             ToolName: toolName,
             Status: status,
-            ConfirmationTier: tier,
             PolicyDecision: decision,
             WhatsAppSummary: safeWa,
             DashboardDetail: safeDash,
@@ -606,7 +466,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2KillSwitchCommandName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "RemoteDisengageForbidden",
                 "Lo Stop emergenza può essere disattivato solo localmente sul PC.",
@@ -628,7 +488,7 @@ public sealed class RemoteCommandExecutor
             commandId,
             Pc2KillSwitchCommandName,
             status: "completed",
-            RemoteConfirmationTier.SafeNoConfirmation,
+            ToolRiskLevel.ReversibleWrite,
             PolicyDecision.Allowed,
             "Pc2KillSwitchEngaged",
             "Stop emergenza attivato sul PC: tutte le azioni e proiezioni sono state fermate.",
@@ -652,7 +512,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2ChatCommandName,
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.DeniedByPolicy,
                 "MissingChatMessage",
                 "Messaggio chat vuoto.",
@@ -667,7 +527,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2ChatCommandName,
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.DeniedByPolicy,
                 "ChatMessageTooLong",
                 "Messaggio troppo lungo (massimo 2000 caratteri).",
@@ -682,7 +542,7 @@ public sealed class RemoteCommandExecutor
                 commandId,
                 Pc2ChatCommandName,
                 status: "failed",
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.Allowed,
                 "ChatHandlerUnavailable",
                 "Grail Chat remota non è collegata in questa sessione.",
@@ -704,7 +564,7 @@ public sealed class RemoteCommandExecutor
                 commandId,
                 Pc2ChatCommandName,
                 status: reply.IsSuccess ? "completed" : "failed",
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.Allowed,
                 reply.IsSuccess ? "Pc2ChatCompleted" : (reply.ErrorCode ?? "Pc2ChatFailed"),
                 BuildWhatsAppSummary("Grail Chat", reply.IsSuccess, reply.ReplyText),
@@ -718,7 +578,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2ChatCommandName,
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.DeniedKillSwitch,
                 "KillSwitchActive",
                 "Chat remota interrotta dallo Stop emergenza.",
@@ -732,7 +592,7 @@ public sealed class RemoteCommandExecutor
                 commandId,
                 Pc2ChatCommandName,
                 status: "failed",
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.Allowed,
                 "Pc2ChatException",
                 "Errore durante la risposta di Grail Chat.",

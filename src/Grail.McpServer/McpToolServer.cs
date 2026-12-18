@@ -10,7 +10,7 @@ namespace Grail.McpServer;
 
 /// <summary>
 /// Local-only MCP JSON-RPC 2.0 server over stdio exposing the closed ToolRegistry
-/// through the exact same PolicyEngine, confirmation handler, KillSwitch, output sanitizer, and SQLite audit log.
+/// through the exact same PolicyEngine (no confirmation dialogs, Task 71), KillSwitch, output sanitizer, and SQLite audit log.
 /// </summary>
 public sealed class McpToolServer
 {
@@ -30,6 +30,7 @@ public sealed class McpToolServer
     private readonly SqliteChatStore _auditStore;
     private readonly SharedKillSwitchState? _sharedKillSwitch;
     private readonly Func<string?>? _activeApiKeyProvider;
+    private readonly bool _readOnlyMode;
     private readonly string _auditConversationId;
     private bool _engagedBySharedState;
 
@@ -41,13 +42,15 @@ public sealed class McpToolServer
         SqliteChatStore auditStore,
         SharedKillSwitchState? sharedKillSwitch = null,
         Func<string?>? activeApiKeyProvider = null,
-        string? sessionId = null)
+        string? sessionId = null,
+        bool readOnlyMode = false)
     {
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _policyEngine = policyEngine ?? throw new ArgumentNullException(nameof(policyEngine));
         _auditStore = auditStore ?? throw new ArgumentNullException(nameof(auditStore));
         _sharedKillSwitch = sharedKillSwitch;
         _activeApiKeyProvider = activeApiKeyProvider;
+        _readOnlyMode = readOnlyMode;
         SessionId = string.IsNullOrWhiteSpace(sessionId)
             ? $"mcp-{Guid.NewGuid():N}"[..16]
             : sessionId.Trim();
@@ -408,6 +411,16 @@ public sealed class McpToolServer
         _toolRegistry.TryGetTool(requestedToolName, out IAgentTool? tool);
         string? activeApiKey = TryResolveActiveApiKey();
 
+        if (_readOnlyMode && tool is not null && tool.Definition.RiskLevel != ToolRiskLevel.ReadOnly)
+        {
+            _auditStore.AppendMcpAuditEntry(
+                SessionId, "tools/call", safeToolName, tool.Definition.RiskLevel,
+                PolicyDecision.DeniedByPolicy.ToString(), isSuccess: false,
+                wasTruncated: false, outputLength: 0, summary: "ReadOnlyModeBlocked");
+            return BuildToolCallResponse(idNode,
+                "Server MCP in sola lettura: strumenti di scrittura bloccati.", isError: true);
+        }
+
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             _policyEngine.KillSwitch.Token);
@@ -425,7 +438,7 @@ public sealed class McpToolServer
                 IsPermitted: false,
                 Decision: PolicyDecision.DeniedKillSwitch,
                 RiskLevel: tool?.Definition.RiskLevel ?? ToolRiskLevel.DestructiveOrAdmin,
-                ReasonCode: "KillSwitchEngagedDuringConfirmation",
+                ReasonCode: "KillSwitchEngaged",
                 UserFacingMessage: "Azione bloccata dal kill switch globale.");
         }
 

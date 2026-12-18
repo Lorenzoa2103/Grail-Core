@@ -11,7 +11,6 @@ public static class OsCopilotDefaults
     public const int MaxMediaTextChars = 140;
     public const int MaxSnippetChars = 320;
     public const int MaxNaturalWriteChars = 256 * 1024;
-    public const int PendingPreviewTtlMinutes = 5;
     public const string BadgeLabel = "Grail · Co-pilota OS";
 
     /// <summary>
@@ -118,7 +117,6 @@ public sealed record OsAppEntry(
     string ProcessName,
     string[] Aliases,
     string[] AdditionalProcessNames,
-    bool RequireConfirmationToOpen = false,
     string? LaunchUri = null);
 
 public static class OsAppCatalog
@@ -131,15 +129,15 @@ public static class OsAppCatalog
         new("explorer", "Esplora file", "explorer.exe", "explorer", ["explorer", "esplora file", "esplora risorse", "file explorer"], []),
         new("taskmgr", "Gestione attività", "taskmgr.exe", "taskmgr", ["taskmgr", "task manager", "gestione attività", "gestione attivita"], []),
         new("snippingtool", "Strumento di cattura", "snippingtool.exe", "snippingtool", ["snippingtool", "snipping tool", "strumento di cattura", "cattura schermo"], ["screenclippinghost"]),
-        new("mstsc", "Desktop remoto", "mstsc.exe", "mstsc", ["mstsc", "desktop remoto", "remote desktop"], [], RequireConfirmationToOpen: true),
+        new("mstsc", "Desktop remoto", "mstsc.exe", "mstsc", ["mstsc", "desktop remoto", "remote desktop"], []),
         new("edge", "Microsoft Edge", "msedge.exe", "msedge", ["edge", "microsoft edge", "msedge"], []),
         new("chrome", "Google Chrome", "chrome.exe", "chrome", ["chrome", "google chrome"], []),
         new("spotify", "Spotify", "Spotify.exe", "spotify", ["spotify"], []),
         new("vscode", "Visual Studio Code", "Code.exe", "code", ["vscode", "vs code", "visual studio code", "code"], []),
         new("word", "Microsoft Word", "WINWORD.EXE", "winword", ["word", "microsoft word", "winword"], []),
         new("excel", "Microsoft Excel", "EXCEL.EXE", "excel", ["excel", "microsoft excel"], []),
-        // Fotocamera Windows: protocollo ufficiale microsoft.windows.camera:, conferma obbligatoria (webcam).
-        new("fotocamera", "Fotocamera", "microsoft.windows.camera:", "WindowsCamera", ["fotocamera", "camera", "webcam", "windows camera"], [], RequireConfirmationToOpen: true, LaunchUri: "microsoft.windows.camera:")
+        // Fotocamera Windows: protocollo ufficiale microsoft.windows.camera:, si apre subito (Task 71).
+        new("fotocamera", "Fotocamera", "microsoft.windows.camera:", "WindowsCamera", ["fotocamera", "camera", "webcam", "windows camera"], [], LaunchUri: "microsoft.windows.camera:")
     ];
 
     public static bool TryResolve(string? query, out OsAppEntry? entry)
@@ -257,7 +255,7 @@ public sealed record OsWindowActionResult(
     OsWindowAction Action,
     OsWindowSnapshot? TargetWindow,
     OsWindowSnapshot? SecondaryWindow,
-    bool RequiredConfirmation,
+    bool SensitiveClose,
     bool HadUnsavedWarning,
     string OfficialApiUsed,
     string Message);
@@ -296,7 +294,7 @@ public interface IOsFileOpenerBackend
     OsFileOpenBackendResult OpenDocumentFile(string canonicalFilePath);
 }
 
-public sealed record OsFileEditPreview(
+public sealed record OsFileWritePlan(
     string ProposalId,
     string ConversationId,
     OsFileWriteMode Mode,
@@ -308,9 +306,7 @@ public sealed record OsFileEditPreview(
     string BeforeSnippetRedacted,
     string AfterSnippetRedacted,
     bool OpenAfterWrite,
-    bool RequiresConfirmation,
-    DateTimeOffset CreatedUtc,
-    DateTimeOffset ExpiresUtc);
+    DateTimeOffset CreatedUtc);
 
 public sealed record OsFileActionResult(
     bool IsSuccess,
@@ -320,8 +316,6 @@ public sealed record OsFileActionResult(
     string? UndoRunId,
     bool UndoAvailable,
     bool OpenedAfter,
-    bool PendingConfirmation,
-    OsFileEditPreview? Preview,
     IReadOnlyList<string>? CandidateDisplayPaths,
     string OfficialApiUsed,
     string Message);
@@ -338,8 +332,6 @@ public enum OsNaturalCommandKind
     WriteOrAppendFile,
     CreateDocument,
     RenameFile,
-    ConfirmPendingFileEdit,
-    CancelPendingFileEdit,
     UndoLastAction
 }
 

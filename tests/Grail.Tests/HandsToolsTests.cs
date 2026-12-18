@@ -111,10 +111,9 @@ public sealed class HandsToolsTests : IDisposable
         Assert.True(svc.RestoreQuarantinedFile(del.QuarantineId!).IsSuccess);
         Assert.True(File.Exists(movedPath));
 
-        // Delete again and test purge guard
+        // Delete again and purge immediately (no confirm flag, Task 71)
         FileMutationResult del2 = svc.DeleteFileToQuarantine(movedPath);
-        Assert.False(svc.PurgeQuarantinedFile(del2.QuarantineId!, confirmPermanent: false).IsSuccess);
-        Assert.True(svc.PurgeQuarantinedFile(del2.QuarantineId!, confirmPermanent: true).IsSuccess);
+        Assert.True(svc.PurgeQuarantinedFile(del2.QuarantineId!).IsSuccess);
         Assert.Empty(svc.ListQuarantinedFiles());
 
         // Outside allowlist, traversal, sensitive file blocked

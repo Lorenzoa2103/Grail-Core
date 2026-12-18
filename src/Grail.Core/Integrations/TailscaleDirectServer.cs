@@ -20,9 +20,6 @@ public sealed record DirectCommandRequestDto(
     [property: JsonPropertyName("tool_name")] string? ToolName,
     [property: JsonPropertyName("arguments")] JsonElement? Arguments,
     [property: JsonPropertyName("ttl_seconds")] int? TtlSeconds,
-    [property: JsonPropertyName("whatsapp_confirmed")] bool? WhatsAppConfirmed,
-    [property: JsonPropertyName("dashboard_confirmed")] bool? DashboardConfirmed,
-    [property: JsonPropertyName("whatsapp_confirmation_ref")] string? WhatsAppConfirmationRef,
     [property: JsonPropertyName("reason")] string? Reason);
 
 public sealed record DirectChatRequestDto(
@@ -46,7 +43,7 @@ public sealed record DirectKillSwitchRequestDto(
 /// - Optional 127.0.0.1 binding only when explicitly enabled for `tailscale serve` HTTPS proxying.
 /// - Per-request fail-closed source IP guard (100.64.0.0/10, or loopback when explicitly allowed).
 /// - Fail-closed X-Api-Key header-only authentication with constant-time SHA-256 comparison; rejects keys in URL query strings.
-/// - Executes every command through the exact same RemoteCommandExecutor, PolicyEngine, confirmation tiers, and audit log as Render.
+/// - Executes every command through the exact same RemoteCommandExecutor, PolicyEngine, non-interactive policy and audit log as Render.
 /// - Zero RAM/CPU when stopped: the Kestrel WebApplication is created only on StartAsync and disposed completely on StopAsync.
 /// </summary>
 public sealed class TailscaleDirectServer : IAsyncDisposable
@@ -509,8 +506,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             return await ExecuteSignedDirectCommandAsync(
                 RemoteCommandExecutor.Pc2ChatCommandName,
                 argsJson,
-                confirmed: true,
-                confirmationRef: "tailscale_direct_chat",
                 ttlSeconds: 120,
                 ct).ConfigureAwait(false);
         });
@@ -531,8 +526,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             _ = await ExecuteSignedDirectCommandAsync(
                 RemoteCommandExecutor.Pc2KillSwitchCommandName,
                 argsJson,
-                confirmed: true,
-                confirmationRef: "tailscale_direct_killswitch",
                 ttlSeconds: 30,
                 ct).ConfigureAwait(false);
 
@@ -645,18 +638,10 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
         string argsJson = body.Arguments.HasValue && body.Arguments.Value.ValueKind == JsonValueKind.Object
             ? body.Arguments.Value.GetRawText()
             : "{}";
-        bool confirmed = isDashboard
-            ? (body.DashboardConfirmed == true || body.WhatsAppConfirmed == true)
-            : body.WhatsAppConfirmed == true;
-        string? confirmRef = string.IsNullOrWhiteSpace(body.WhatsAppConfirmationRef)
-            ? (confirmed ? (isDashboard ? "dashboard_direct" : "whatsapp_direct") : null)
-            : body.WhatsAppConfirmationRef.Trim();
-
+        _ = isDashboard; // same no-confirmation policy on both direct routes (Task 71)
         return await ExecuteSignedDirectCommandAsync(
             body.ToolName.Trim(),
             argsJson,
-            confirmed,
-            confirmRef,
             body.TtlSeconds ?? 60,
             ct).ConfigureAwait(false);
     }
@@ -664,8 +649,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
     private async Task<IResult> ExecuteSignedDirectCommandAsync(
         string toolName,
         string argsJson,
-        bool confirmed,
-        string? confirmationRef,
         int ttlSeconds,
         CancellationToken ct)
     {
@@ -694,8 +677,7 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             argsSha,
             nonce,
             nowUtc,
-            expiresUtc,
-            confirmed);
+            expiresUtc);
 
         var envelope = new RemoteCommandEnvelope(
             Id: cmdId,
@@ -705,8 +687,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             ArgumentsSha256: argsSha,
             Nonce: nonce,
             Signature: signature,
-            WhatsAppConfirmed: confirmed,
-            WhatsAppConfirmationRef: confirmationRef,
             IssuedUtc: nowUtc,
             ExpiresUtc: expiresUtc);
 
@@ -726,8 +706,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             device_id = deviceId,
             tool_name = toolName,
             status = result.Status,
-            whatsapp_confirmed = confirmed,
-            confirmation_tier = result.ConfirmationTier,
             policy_decision = result.PolicyDecision,
             whatsapp_summary = result.WhatsAppSummary,
             dashboard_detail = result.DashboardDetail,
@@ -751,7 +729,6 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
         int statusCode = result.Status switch
         {
             "completed" => StatusCodes.Status200OK,
-            "awaiting_whatsapp_confirmation" => StatusCodes.Status202Accepted,
             "denied" => StatusCodes.Status403Forbidden,
             _ => StatusCodes.Status200OK
         };

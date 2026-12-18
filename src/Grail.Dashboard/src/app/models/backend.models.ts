@@ -41,9 +41,7 @@ export interface RemoteCommandRecordDto {
   id: string;
   device_id: string;
   tool_name: string;
-  status: 'pending' | 'dispatched' | 'completed' | 'failed' | 'denied' | 'awaiting_whatsapp_confirmation' | 'expired' | string;
-  whatsapp_confirmed: boolean;
-  confirmation_tier: string | null;
+  status: 'pending' | 'dispatched' | 'completed' | 'failed' | 'denied' | 'expired' | string;
   policy_decision: string | null;
   whatsapp_summary: string | null;
   dashboard_detail: string | null;

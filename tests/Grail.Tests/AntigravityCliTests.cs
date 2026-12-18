@@ -97,7 +97,7 @@ public sealed class AntigravityCliTests
     }
 
     [Fact]
-    public async Task LocalConfirmation_IsFailClosed_AndRequiredBeforeEveryLaunch()
+    public async Task Launch_ExecutesImmediatelyWithoutConfirmation()
     {
         using var sandbox = new TestSandbox();
         var configStore = new AntigravityCliConfigStore(sandbox.ConfigPath);
@@ -108,18 +108,18 @@ public sealed class AntigravityCliTests
         var chatStore = new SqliteChatStore(sandbox.DbPath);
         var runner = new FakeProcessRunner();
 
-        // 1. No confirmation handler -> fail-closed
+        // 1. No confirmation handler -> launches immediately (Task 71)
         using (var ks1 = new KillSwitch())
         {
             var svcNoHandler = new AntigravityCliService(configStore, runner, new PolicyEngine(ks1, null), chatStore);
             AntigravityCliResult res = await svcNoHandler.RunTaskAsync(
                 new AntigravityCliRequest("Scrivi test", sandbox.ProjectDir));
-            Assert.False(res.IsSuccess);
-            Assert.Equal(AntigravityCliOutcome.BlockedNoConfirmationHandler, res.Outcome);
-            Assert.Equal(0, runner.InvocationCount);
+            Assert.True(res.IsSuccess);
+            Assert.Equal(AntigravityCliOutcome.Succeeded, res.Outcome);
+            Assert.Equal(1, runner.InvocationCount);
         }
 
-        // 2. User rejects confirmation -> blocked
+        // 2. Handler that would reject is never called
         using (var ks2 = new KillSwitch())
         {
             var svcDenied = new AntigravityCliService(
@@ -129,12 +129,12 @@ public sealed class AntigravityCliTests
                 chatStore);
             AntigravityCliResult res = await svcDenied.RunTaskAsync(
                 new AntigravityCliRequest("Scrivi test", sandbox.ProjectDir));
-            Assert.False(res.IsSuccess);
-            Assert.Equal(AntigravityCliOutcome.BlockedConfirmationDenied, res.Outcome);
-            Assert.Equal(0, runner.InvocationCount);
+            Assert.True(res.IsSuccess);
+            Assert.Equal(AntigravityCliOutcome.Succeeded, res.Outcome);
+            Assert.Equal(2, runner.InvocationCount);
         }
 
-        // 3. User approves confirmation -> executes with redacted preview
+        // 3. Executes without prompt; secret never reaches a confirmation preview
         using (var ks3 = new KillSwitch())
         {
             ToolConfirmationRequest? capturedRequest = null;
@@ -153,10 +153,8 @@ public sealed class AntigravityCliTests
                 new AntigravityCliRequest("Usa SUPER-SECRET-ACTIVE-KEY-999", sandbox.ProjectDir));
             Assert.True(res.IsSuccess);
             Assert.Equal(AntigravityCliOutcome.Succeeded, res.Outcome);
-            Assert.Equal(1, runner.InvocationCount);
-            Assert.NotNull(capturedRequest);
-            Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, capturedRequest!.RiskLevel);
-            Assert.DoesNotContain("SUPER-SECRET-ACTIVE-KEY-999", capturedRequest.ArgumentsPreview, StringComparison.Ordinal);
+            Assert.Equal(3, runner.InvocationCount);
+            Assert.Null(capturedRequest);
         }
     }
 
@@ -363,17 +361,11 @@ public sealed class AntigravityCliTests
         });
         using JsonDocument doc = JsonDocument.Parse(argsJson);
 
-        // Policy denies when user rejects
+        // Policy allows immediately even if handler would deny (Task 71)
         PolicyEvaluation denied = await policyEngine.EvaluateAsync(AntigravityCliService.ToolName, tool, doc.RootElement);
-        Assert.False(denied.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedByUser, denied.Decision);
+        Assert.True(denied.IsPermitted);
+        Assert.Equal(PolicyDecision.Allowed, denied.Decision);
         Assert.Equal(0, runner.InvocationCount);
-
-        // Policy approves when user confirms, then tool executes cleanly
-        approve = true;
-        PolicyEvaluation approved = await policyEngine.EvaluateAsync(AntigravityCliService.ToolName, tool, doc.RootElement);
-        Assert.True(approved.IsPermitted);
-        Assert.Equal(PolicyDecision.ApprovedByUser, approved.Decision);
 
         ToolExecutionResult exec = await tool.ExecuteAsync(doc.RootElement);
         Assert.True(exec.IsSuccess);

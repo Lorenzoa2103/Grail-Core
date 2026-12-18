@@ -27,8 +27,8 @@ public interface IAgentTool
 }
 
 /// <summary>
-/// Optional policy hook for tools where only a strictly explicit, product-approved action
-/// may bypass local interactive confirmation (KillSwitch and audit remain mandatory).
+/// Optional policy hook: return true only for the single action that still asks a
+/// local yes/no confirmation (Task 71: true Windows hibernate only; denied remotely).
 /// </summary>
 public interface IConditionalConfirmationTool
 {

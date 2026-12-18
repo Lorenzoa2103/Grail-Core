@@ -33,7 +33,7 @@ public sealed class ElevatedHelperTests
     }
 
     [Fact]
-    public async Task MutatingOperation_RequiresConfirmation_AndAuditsMetadataOnly()
+    public async Task MutatingOperation_ExecutesWithoutConfirmation_AndAuditsMetadataOnly()
     {
         using var sandbox = new ElevatedTestSandbox();
         var store = new SqliteChatStore(sandbox.DbPath);
@@ -42,14 +42,14 @@ public sealed class ElevatedHelperTests
         var denied = new ElevatedHelperClientService(
             transport, new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => false)), store);
         ElevatedOperationResult blocked = await denied.ExecuteAsync("RestartService", "spooler", "ui");
-        Assert.Equal(ElevatedOperationOutcome.BlockedConfirmationDenied, blocked.Outcome);
-        Assert.Equal(0, transport.Calls);
+        Assert.True(blocked.IsSuccess); // handler that would deny is never called
+        Assert.Equal(1, transport.Calls);
 
         var approved = new ElevatedHelperClientService(
             transport, new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => true)), store);
         ElevatedOperationResult ok = await approved.ExecuteAsync("RestartService", "spooler", "ui");
         Assert.True(ok.IsSuccess);
-        Assert.Equal(1, transport.Calls);
+        Assert.Equal(2, transport.Calls);
 
         IReadOnlyList<ElevatedAuditEntry> audit = store.GetRecentElevatedAuditEntries(10);
         Assert.Equal(2, audit.Count);

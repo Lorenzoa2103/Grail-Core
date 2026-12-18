@@ -7,8 +7,8 @@ namespace Grail.Tools.Actions;
 
 /// <summary>
 /// Closed-list Windows power tool: suspend (standby), lock (screen lock), hibernate.
-/// Product exception approved by the maintainer (2026-12-16, extended 2026-12-17): 'suspend' and 'lock' bypass local
-/// interactive confirmation so both can be triggered remotely via AgentLink; 'hibernate' still requires confirmation.
+/// Task 71: 'suspend' and 'lock' run with no confirmation, also remotely;
+/// only true Windows 'hibernate' asks locally and is denied from remote channels.
 /// Maintainer terminology: 'ibernazione' means suspend (PC sleeps), 'standby/sospensione' means lock (lock screen).
 /// KillSwitch and metadata-only audit remain mandatory for all actions.
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class SuspendPcTool : IAgentTool, IConditionalConfirmationTool
 
         Definition = new ToolDefinition(
             Name: SystemPowerService.ToolName,
-            Description: "Esegue un'azione di alimentazione Windows da lista chiusa: 'suspend' (ibernazione nella terminologia del maintainer: il PC dorme, non richiede conferma locale, salva prima stato e report cifrato), 'lock' (standby/sospensione: schermata di blocco, non richiede conferma locale) o 'hibernate' (ibernazione, richiede conferma locale). Rispetta sempre kill switch e audit.",
+            Description: "Esegue un'azione di alimentazione Windows da lista chiusa: 'suspend' (ibernazione nella terminologia del maintainer: il PC dorme, nessuna conferma, anche da remoto), 'lock' (standby/sospensione: schermata di blocco, nessuna conferma) o 'hibernate' (ibernazione Windows vera: conferma locale obbligatoria e mai da remoto). Rispetta sempre kill switch e audit.",
             RiskLevel: ToolRiskLevel.ReversibleWrite,
             ParametersSchema: ToolArgumentParser.ParseSchema("""
                 {
@@ -49,18 +49,11 @@ public sealed class SuspendPcTool : IAgentTool, IConditionalConfirmationTool
 
     public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
     {
-        if (arguments.ValueKind == JsonValueKind.Object &&
-            arguments.TryGetProperty("action", out JsonElement actionProp) &&
-            actionProp.ValueKind == JsonValueKind.String &&
-            (string.Equals(actionProp.GetString()?.Trim(), "suspend", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(actionProp.GetString()?.Trim(), "lock", StringComparison.OrdinalIgnoreCase)))
-        {
-            bypassReasonCode = SuspendBypassReasonCode;
-            return false;
-        }
-
-        bypassReasonCode = string.Empty;
-        return true;
+        bypassReasonCode = SuspendBypassReasonCode;
+        return arguments.ValueKind == JsonValueKind.Object &&
+               arguments.TryGetProperty("action", out JsonElement actionProp) &&
+               actionProp.ValueKind == JsonValueKind.String &&
+               string.Equals(actionProp.GetString()?.Trim(), "hibernate", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)

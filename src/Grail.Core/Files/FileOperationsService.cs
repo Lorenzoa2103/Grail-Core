@@ -424,14 +424,14 @@ public sealed class FileOperationsService(
         return new FileMutationResult(result.IsSuccess, outcome, "restore_quarantined_file", null, result.RedactedTarget, null, quarantineId, result.Message);
     }
 
-    public FileMutationResult PurgeQuarantinedFile(string quarantineId, bool confirmPermanent)
+    public FileMutationResult PurgeQuarantinedFile(string quarantineId)
     {
         if (IsKillSwitchEngaged())
         {
             return BlockedMutation("purge_quarantined_file", FileNavigationOutcome.BlockedKillSwitch, "Operazione bloccata dallo Stop emergenza.");
         }
 
-        QuarantineOperationResult result = _quarantine.PurgeFile(quarantineId, confirmPermanent);
+        QuarantineOperationResult result = _quarantine.PurgeFile(quarantineId);
         FileNavigationOutcome outcome = result.IsSuccess ? FileNavigationOutcome.Succeeded : FileNavigationOutcome.BlockedInvalidArguments;
         Audit("purge_quarantined_file", outcome, result.IsSuccess ? 1 : 0, false, false, result.IsSuccess ? "Purged" : "Rejected");
         return new FileMutationResult(result.IsSuccess, outcome, "purge_quarantined_file", result.RedactedTarget, null, null, quarantineId, result.Message);

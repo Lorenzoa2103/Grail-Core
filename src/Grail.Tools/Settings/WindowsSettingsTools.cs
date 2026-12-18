@@ -49,7 +49,7 @@ public sealed class SetWindowsSettingTool(ReversibleSettingsService service) : I
 
     public ToolDefinition Definition { get; } = new(
         Name: ReversibleSettingsService.SetToolName,
-        Description: "Modifica un'impostazione Windows reversibile della lista chiusa (salva il valore precedente, annullabile con undo_windows_setting; richiede conferma locale).",
+        Description: "Modifica un'impostazione Windows reversibile della lista chiusa (salva il valore precedente, annullabile con undo_windows_setting; senza conferma).",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: BuildSchema());
 
@@ -62,7 +62,7 @@ public sealed class SetWindowsSettingTool(ReversibleSettingsService service) : I
         }
 
         SettingsOperationResult result = await _service
-            .ApplyAfterPolicyApprovalAsync(setting, value, "agent_tool", cancellationToken)
+            .ApplyAfterPolicyEvaluationAsync(setting, value, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
         return ToToolResult(result);
     }
@@ -111,7 +111,7 @@ public sealed class UndoWindowsSettingTool(ReversibleSettingsService service) : 
 
     public ToolDefinition Definition { get; } = new(
         Name: ReversibleSettingsService.UndoToolName,
-        Description: "Annulla una modifica di impostazione Windows ripristinando il valore precedente salvato (ultima modifica se change_id è omesso; richiede conferma locale).",
+        Description: "Annulla una modifica di impostazione Windows ripristinando il valore precedente salvato (ultima modifica se change_id è omesso; senza conferma).",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -130,7 +130,7 @@ public sealed class UndoWindowsSettingTool(ReversibleSettingsService service) : 
         }
 
         SettingsOperationResult result = await _service
-            .UndoAfterPolicyApprovalAsync(changeId, "agent_tool", cancellationToken)
+            .UndoAfterPolicyEvaluationAsync(changeId, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
         return SetWindowsSettingTool.ToToolResult(result);
     }

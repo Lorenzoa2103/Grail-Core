@@ -7,7 +7,7 @@
         <StackPanel>
             <TextBlock Text="Passo 17 — Operaio delegato (catene ripetitive tra servizi)" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Grail decide cosa fare e delega le catene ripetitive tra app e servizi a un motore vero: n8n locale (predefinito, gratuito, dati in casa) oppure Zapier cloud (opzionale). Ogni interruttore e cambio motore vale subito, senza pulsante &quot;Salva configurazione&quot;. Regole di sicurezza, conferme, Stop emergenza e registro solo metadati restano identici su entrambi i motori."
+            <TextBlock Text="Grail decide cosa fare e delega le catene ripetitive tra app e servizi a un motore vero: n8n locale (predefinito, gratuito, dati in casa) oppure Zapier cloud (opzionale). Ogni interruttore e cambio motore vale subito, senza pulsante &quot;Salva configurazione&quot;. Regole di sicurezza, Stop emergenza e registro solo metadati restano identici su entrambi i motori."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
             <!-- 1. Stato generale e attivazione immediata -->
@@ -167,9 +167,9 @@
                                 <ui:Button Content="Copia segreto webhook" Appearance="Secondary"
                                            Padding="10,5" Margin="0,0,8,0"
                                            Click="CopyWebhookSecret_Click" />
-                                <controls:HoldToConfirmButton Content="Rigenera segreto"
-                                                              ToolTip="Tieni premuto 1 secondo per generare un nuovo segreto. Dovrai aggiornarlo in n8n."
-                                                              HoldConfirmed="RotateWebhookSecret_Click" />
+                                <ui:Button Appearance="Danger" Content="Rigenera segreto"
+                                                              ToolTip="Genera un nuovo segreto. Dovrai aggiornarlo in n8n."
+                                                              Click="RotateWebhookSecret_Click" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -194,7 +194,7 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </Border>
 
-                    <TextBlock Text="Come collegarlo (usabile anche da Muse): in Zapier crea uno Zap con trigger &quot;Webhooks by Zapier → Catch Hook&quot;, copia l'URL https://hooks.zapier.com/hooks/catch/... e aggiungilo nella sezione &quot;Flussi autorizzati&quot; qui sotto. Anche Muse potrà invocarlo da remoto passando dalle conferme Grail."
+                    <TextBlock Text="Come collegarlo (usabile anche da Muse): in Zapier crea uno Zap con trigger &quot;Webhooks by Zapier → Catch Hook&quot;, copia l'URL https://hooks.zapier.com/hooks/catch/... e aggiungilo nella sezione &quot;Flussi autorizzati&quot; qui sotto. Anche Muse potrà invocarlo da remoto, senza conferma locale."
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -245,9 +245,9 @@
                                             <ui:Button Content="Copia JSON n8n" Appearance="Secondary" Padding="9,4" FontSize="11.5" Margin="0,0,6,0"
                                                        Visibility="{Binding CopyJsonVisibility}"
                                                        Tag="{Binding Id}" Click="CopyWorkflowJson_Click" />
-                                            <controls:HoldToConfirmButton Content="Rimuovi"
-                                                                          ToolTip="Tieni premuto 1 secondo per rimuovere questo flusso."
-                                                                          Tag="{Binding Id}" HoldConfirmed="RemoveWorkflow_Click" />
+                                            <ui:Button Appearance="Danger" Content="Rimuovi"
+                                                                          ToolTip="Rimuove questo flusso."
+                                                                          Tag="{Binding Id}" Click="RemoveWorkflow_Click" />
                                         </WrapPanel>
                                     </Grid>
                                 </Border>
@@ -275,10 +275,10 @@
                                              ToolTip="Es. Salva nota su Notion" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Livello di conferma:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
+                                    <TextBlock Text="Livello di sensibilità:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
                                     <ComboBox x:Name="NewWorkflowRiskCombo" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center">
-                                        <ComboBoxItem Content="Standard (conferma Grail / WhatsApp)" Tag="ReversibleWrite" IsSelected="True" />
-                                        <ComboBoxItem Content="Sensibile (sempre conferma locale sul PC)" Tag="DestructiveOrAdmin" />
+                                        <ComboBoxItem Content="Standard" Tag="ReversibleWrite" IsSelected="True" />
+                                        <ComboBoxItem Content="Sensibile" Tag="DestructiveOrAdmin" />
                                     </ComboBox>
                                 </StackPanel>
                             </Grid>

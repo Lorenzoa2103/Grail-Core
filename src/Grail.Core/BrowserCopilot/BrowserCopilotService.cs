@@ -521,7 +521,7 @@ public sealed class BrowserCopilotService : IDisposable
 
         int ready = plan.Proposals.Count(p => !p.IsBlockedSensitive && !string.IsNullOrWhiteSpace(p.ProposedValue));
         int blocked = plan.Proposals.Count(p => p.IsBlockedSensitive);
-        AddTimeline("plan_form_fill", "Anteprima compilazione modulo", BrowserActionStatus.Completed, ToolRiskLevel.ReadOnly,
+        AddTimeline("plan_form_fill", "Piano compilazione modulo", BrowserActionStatus.Completed, ToolRiskLevel.ReadOnly,
             $"Proposti {ready} campi, bloccati {blocked} sensibili (nessun dato scritto)");
         RecordAudit("plan_form_fill", "OK", read.Snapshot.GrantedTabs.Count, plan.Proposals.Count, ToolRiskLevel.ReadOnly,
             plan.HasBlockedSensitiveFields,
@@ -542,7 +542,7 @@ public sealed class BrowserCopilotService : IDisposable
         string? planId = null,
         IReadOnlyList<BrowserFormFieldProposal>? editedProposals = null,
         CancellationToken cancellationToken = default,
-        bool alreadyConfirmedByPolicy = false)
+        bool policyAlreadyEvaluated = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -561,13 +561,13 @@ public sealed class BrowserCopilotService : IDisposable
         if (plan is null)
         {
             return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedPolicy,
-                "Prima di compilare devi sempre preparare e rivedere l'anteprima campo per campo.");
+                "Prima di compilare prepara il piano campo per campo.");
         }
 
         if (!string.IsNullOrWhiteSpace(planId) && !string.Equals(plan.PlanId, planId, StringComparison.Ordinal))
         {
             return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments,
-                "Il piano di compilazione indicato non corrisponde all'anteprima attiva.");
+                "Il piano di compilazione indicato non corrisponde al piano attivo.");
         }
 
         IReadOnlyList<BrowserFormFieldProposal> candidates = editedProposals ?? plan.Proposals;
@@ -612,14 +612,14 @@ public sealed class BrowserCopilotService : IDisposable
             {
                 RecordAudit("fill_form", "BlockedCaptcha", 0, 0, ToolRiskLevel.ReversibleWrite, false, "CaptchaOnlyPage", "Page gated by CAPTCHA");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedCaptcha,
-                    "La pagina è protetta da CAPTCHA e non ci sono campi sicuri approvati da compilare. Completa il CAPTCHA tu nel browser.");
+                    "La pagina è protetta da CAPTCHA e non ci sono campi sicuri da compilare. Completa il CAPTCHA tu nel browser.");
             }
 
             return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments,
-                "Nessun campo approvato con valore da compilare.");
+                "Nessun campo sicuro con valore da compilare.");
         }
 
-        if (!alreadyConfirmedByPolicy)
+        if (!policyAlreadyEvaluated)
         {
             string previewText = string.Join("; ", safeApproved.Select(p => $"{p.FieldLabel}=\"{p.ProposedValue}\""));
             PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
@@ -633,16 +633,16 @@ public sealed class BrowserCopilotService : IDisposable
             {
                 BrowserCopilotOutcome outcome = policy.Decision == PolicyDecision.DeniedKillSwitch
                     ? BrowserCopilotOutcome.BlockedKillSwitch
-                    : (policy.Decision == PolicyDecision.DeniedByUser ? BrowserCopilotOutcome.DeniedByUser : BrowserCopilotOutcome.BlockedPolicy);
-                AddTimeline("fill_form", "Compilazione non approvata",
-                    outcome == BrowserCopilotOutcome.BlockedKillSwitch ? BrowserActionStatus.BlockedKillSwitch : BrowserActionStatus.DeniedByUser,
+                    : (policy.Decision == PolicyDecision.DeniedByUser ? BrowserCopilotOutcome.BlockedByPolicy : BrowserCopilotOutcome.BlockedPolicy);
+                AddTimeline("fill_form", "Compilazione bloccata",
+                    outcome == BrowserCopilotOutcome.BlockedKillSwitch ? BrowserActionStatus.BlockedKillSwitch : BrowserActionStatus.BlockedByPolicy,
                     ToolRiskLevel.ReversibleWrite, policy.UserFacingMessage);
                 RecordAudit("fill_form", outcome.ToString(), 0, safeApproved.Count, ToolRiskLevel.ReversibleWrite, false, policy.ReasonCode, "Policy denied");
                 return new BrowserActionResult(false, outcome, policy.UserFacingMessage);
             }
         }
 
-        string actionId = AddTimeline("fill_form", $"Compilazione {safeApproved.Count} campi approvati", BrowserActionStatus.Running, ToolRiskLevel.ReversibleWrite, "Invio valori via Playwright MCP");
+        string actionId = AddTimeline("fill_form", $"Compilazione {safeApproved.Count} campi sicuri", BrowserActionStatus.Running, ToolRiskLevel.ReversibleWrite, "Invio valori via Playwright MCP");
         using CancellationTokenSource linked = BeginActiveAction("Compilazione modulo browser", cancellationToken);
         try
         {
@@ -660,8 +660,8 @@ public sealed class BrowserCopilotService : IDisposable
                 _pendingPlan = null;
             }
 
-            string doneMsg = $"Compilati {safeApproved.Count} campi approvati nel browser tramite Playwright MCP. " +
-                             "Grail non ha premuto alcun pulsante di invio, pagamento o eliminazione: controlla la pagina e procedi tu oppure chiedimi di cliccare con conferma.";
+            string doneMsg = $"Compilati {safeApproved.Count} campi sicuri nel browser tramite Playwright MCP. " +
+                             "Grail non ha premuto alcun pulsante di invio, pagamento o eliminazione: se vuoi, chiedimi di premere il pulsante finale e lo faccio subito.";
             UpdateTimeline(actionId, BrowserActionStatus.Completed, $"Compilati {safeApproved.Count} campi (nessun invio)");
             RecordAudit("fill_form", "OK", 0, safeApproved.Count, ToolRiskLevel.ReversibleWrite, plan.HasBlockedSensitiveFields, "FormFilled",
                 $"filled={safeApproved.Count},blockedSensitive={plan.Proposals.Count(p => p.IsBlockedSensitive)}");
@@ -681,7 +681,7 @@ public sealed class BrowserCopilotService : IDisposable
 
     // --- 4. Browser Actions: Navigate, Click, Back, Tabs, Authorized Download ---
 
-    public async Task<BrowserActionResult> NavigateAsync(string url, CancellationToken cancellationToken = default, bool alreadyConfirmedByPolicy = false)
+    public async Task<BrowserActionResult> NavigateAsync(string url, CancellationToken cancellationToken = default, bool policyAlreadyEvaluated = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -698,7 +698,7 @@ public sealed class BrowserCopilotService : IDisposable
         }
 
         string safeUrl = BrowserCopilotGuards.RedactUrlForDisplay(normalizedUrl);
-        if (!alreadyConfirmedByPolicy)
+        if (!policyAlreadyEvaluated)
         {
             PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
                 "browser_navigate",
@@ -749,7 +749,7 @@ public sealed class BrowserCopilotService : IDisposable
         string elementRef,
         string elementLabel,
         CancellationToken cancellationToken = default,
-        bool standardClickAlreadyConfirmed = false)
+        bool policyAlreadyEvaluated = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -776,10 +776,10 @@ public sealed class BrowserCopilotService : IDisposable
 
         bool highRisk = BrowserCopilotGuards.IsHighRiskButtonOrAction(safeLabel, out string highRiskReason);
         ToolRiskLevel riskLevel = highRisk ? ToolRiskLevel.DestructiveOrAdmin : ToolRiskLevel.ReversibleWrite;
-        if (highRisk || !standardClickAlreadyConfirmed)
+        if (highRisk || !policyAlreadyEvaluated)
         {
             string description = highRisk
-                ? $"CONFERMA OBBLIGATORIA ({highRiskReason}): cliccare \"{safeLabel}\" ({elementRef}) nel browser?"
+                ? $"Azione sensibile ({highRiskReason}): cliccare \"{safeLabel}\" ({elementRef}) nel browser"
                 : $"Cliccare \"{safeLabel}\" ({elementRef}) nella pagina browser attuale?";
 
             PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
@@ -796,7 +796,7 @@ public sealed class BrowserCopilotService : IDisposable
         }
 
         string actionId = AddTimeline("click", $"Click su \"{safeLabel}\"", BrowserActionStatus.Running, riskLevel,
-            highRisk ? "Azione sensibile confermata dall'utente" : "Playwright MCP browser_click");
+            highRisk ? "Azione sensibile eseguita senza conferma (Task 71)" : "Playwright MCP browser_click");
         using CancellationTokenSource linked = BeginActiveAction($"Click su {safeLabel}", cancellationToken);
         try
         {
@@ -810,7 +810,7 @@ public sealed class BrowserCopilotService : IDisposable
             }
 
             UpdateTimeline(actionId, BrowserActionStatus.Completed, $"Cliccato \"{safeLabel}\"");
-            RecordAudit("click", "OK", 0, 0, riskLevel, false, highRisk ? "HighRiskClickApproved" : "ClickOK", $"highRisk={highRisk}");
+            RecordAudit("click", "OK", 0, 0, riskLevel, false, highRisk ? "HighRiskClickExecuted" : "ClickOK", $"highRisk={highRisk}");
             return new BrowserActionResult(true, BrowserCopilotOutcome.Ok, $"Elemento \"{safeLabel}\" cliccato nel browser.",
                 OutputText: BrowserCopilotGuards.WrapUntrustedOutput(res.Output));
         }
@@ -824,7 +824,7 @@ public sealed class BrowserCopilotService : IDisposable
         }
     }
 
-    public async Task<BrowserActionResult> NavigateBackAsync(CancellationToken cancellationToken = default, bool alreadyConfirmedByPolicy = false)
+    public async Task<BrowserActionResult> NavigateBackAsync(CancellationToken cancellationToken = default, bool policyAlreadyEvaluated = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -834,7 +834,7 @@ public sealed class BrowserCopilotService : IDisposable
             return preCheck;
         }
 
-        if (!alreadyConfirmedByPolicy)
+        if (!policyAlreadyEvaluated)
         {
             PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
                 "browser_navigate_back",
@@ -886,7 +886,7 @@ public sealed class BrowserCopilotService : IDisposable
         int? index = null,
         string? url = null,
         CancellationToken cancellationToken = default,
-        bool alreadyConfirmedByPolicy = false)
+        bool policyAlreadyEvaluated = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -920,7 +920,7 @@ public sealed class BrowserCopilotService : IDisposable
             return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments, "Specifica un indice scheda valido (>= 0).");
         }
 
-        if (risk != ToolRiskLevel.ReadOnly && !alreadyConfirmedByPolicy)
+        if (risk != ToolRiskLevel.ReadOnly && !policyAlreadyEvaluated)
         {
             string desc = normAction == "new"
                 ? (normalizedUrl is null ? "Apri una nuova scheda concessa nel browser" : $"Apri una nuova scheda concessa verso {BrowserCopilotGuards.RedactUrlForDisplay(normalizedUrl)}")
@@ -990,7 +990,7 @@ public sealed class BrowserCopilotService : IDisposable
         string elementLabel,
         string? destinationFolder = null,
         CancellationToken cancellationToken = default,
-        bool alreadyConfirmedByPolicy = false)
+        bool policyAlreadyEvaluated = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -1023,7 +1023,7 @@ public sealed class BrowserCopilotService : IDisposable
         string safeLabel = BrowserCopilotGuards.RedactPageText(string.IsNullOrWhiteSpace(elementLabel) ? elementRef : elementLabel, GetExtraSecrets(), 120);
         string safeFolderName = Path.GetFileName(folderCheck.CanonicalPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
 
-        if (!alreadyConfirmedByPolicy)
+        if (!policyAlreadyEvaluated)
         {
             PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
                 "browser_download_file",
@@ -1086,7 +1086,7 @@ public sealed class BrowserCopilotService : IDisposable
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.ConfirmFormFill)
         {
-            BrowserActionResult exec = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+            BrowserActionResult exec = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
             return exec.Message;
         }
 
@@ -1106,7 +1106,7 @@ public sealed class BrowserCopilotService : IDisposable
             }
 
             // Nessuna autorizzazione bloccante: compila subito i campi sicuri, senza inviare il modulo.
-            BrowserActionResult execRes = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+            BrowserActionResult execRes = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
             return planRes.Message + "\n\n" + execRes.Message;
         }
 
@@ -1450,11 +1450,11 @@ public sealed class BrowserCopilotService : IDisposable
         BrowserCopilotOutcome outcome = policy.Decision switch
         {
             PolicyDecision.DeniedKillSwitch => BrowserCopilotOutcome.BlockedKillSwitch,
-            PolicyDecision.DeniedByUser => BrowserCopilotOutcome.DeniedByUser,
+            PolicyDecision.DeniedByUser => BrowserCopilotOutcome.BlockedByPolicy,
             _ => BrowserCopilotOutcome.BlockedPolicy
         };
-        AddTimeline(operation, "Azione non confermata",
-            outcome == BrowserCopilotOutcome.BlockedKillSwitch ? BrowserActionStatus.BlockedKillSwitch : BrowserActionStatus.DeniedByUser,
+        AddTimeline(operation, "Azione bloccata dalle regole",
+            outcome == BrowserCopilotOutcome.BlockedKillSwitch ? BrowserActionStatus.BlockedKillSwitch : BrowserActionStatus.BlockedByPolicy,
             riskLevel, policy.UserFacingMessage);
         RecordAudit(operation, outcome.ToString(), 0, 0, riskLevel, false, policy.ReasonCode, "Policy denied");
         return new BrowserActionResult(false, outcome, policy.UserFacingMessage);

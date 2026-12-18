@@ -14,8 +14,7 @@ public enum ElevatedOperationOutcome
 {
     Succeeded,
     BlockedKillSwitch,
-    BlockedConfirmationDenied,
-    BlockedNoConfirmationHandler,
+    BlockedByPolicy,
     BlockedUnknownOperation,
     BlockedUnknownService,
     BlockedInvalidRequest,

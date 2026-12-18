@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Grail.Core;
 using Grail.Core.Config;
 using Grail.Core.FileNavigation;
@@ -42,7 +42,7 @@ public static class Program
                     $"{AppInfo.Name} MCP Server ({AppInfo.Version}) — local stdio JSON-RPC 2.0 only.\n" +
                     "Options:\n" +
                     "  --stdio      Use local stdio transport (default and only supported transport).\n" +
-                    "  --read-only  Disable interactive confirmation dialogs (fail-closed for non-ReadOnly tools).")
+                    "  --read-only  Block every non-ReadOnly tool (no confirmation dialogs ever; Task 71).")
                     .ConfigureAwait(false);
                 return 0;
             }
@@ -89,19 +89,16 @@ public static class Program
             fileNavigationService: fileNavigationService,
             powerService: powerService);
 
-        IActionConfirmationHandler? confirmationHandler =
-            !readOnlyMode && Environment.UserInteractive
-                ? new Win32ConfirmationHandler()
-                : null;
-
-        var policyEngine = new PolicyEngine(killSwitch, confirmationHandler);
+        // Task 71: nessun dialogo di conferma; hibernate via MCP viene negato.
+        var policyEngine = new PolicyEngine(killSwitch, confirmationHandler: null);
 
         var server = new McpToolServer(
             toolRegistry,
             policyEngine,
             chatStore,
             sharedKillSwitch,
-            activeApiKeyProvider: () => keyStore.ResolveApiKey().ApiKey);
+            activeApiKeyProvider: () => keyStore.ResolveApiKey().ApiKey,
+            readOnlyMode: readOnlyMode);
 
         await server.RunStdioLoopAsync(stdinReader, stdoutWriter, Console.Error, cts.Token).ConfigureAwait(false);
         return 0;

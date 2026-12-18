@@ -126,7 +126,7 @@ public partial class DelegatedWorkerControl : UserControl
             EngineLabel: w.Engine == DelegatedWorkerEngine.N8nLocal ? "n8n locale" : "Zapier cloud",
             EngineBadgeBg: w.Engine == DelegatedWorkerEngine.N8nLocal ? "#2038BDF8" : "#26F59E0B",
             EngineBadgeFg: w.Engine == DelegatedWorkerEngine.N8nLocal ? "#0284C7" : "#B45309",
-            RiskLabel: w.EffectiveRiskLevel == ToolRiskLevel.DestructiveOrAdmin ? "Sensibile · solo PC" : "Standard · conferma",
+            RiskLabel: w.EffectiveRiskLevel == ToolRiskLevel.DestructiveOrAdmin ? "Sensibile" : "Standard",
             RiskBadgeBg: w.EffectiveRiskLevel == ToolRiskLevel.DestructiveOrAdmin ? "#20EF4444" : "#2064748B",
             RiskBadgeFg: w.EffectiveRiskLevel == ToolRiskLevel.DestructiveOrAdmin ? "#DC2626" : "#475569",
             TargetSummary: w.Engine == DelegatedWorkerEngine.N8nLocal
@@ -382,11 +382,11 @@ public partial class DelegatedWorkerControl : UserControl
     private async void TestWorkflow_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null || sender is not FrameworkElement { Tag: string id }) return;
-        FeedbackText.Text = "Esecuzione di prova in corso (con verifica conferma Grail)…";
+        FeedbackText.Text = "Esecuzione di prova in corso…";
         DelegatedWorkflowRunResult res = await _service.RunWorkflowAsync(
             id,
             note: "Test manuale dalle impostazioni Grail",
-            alreadyConfirmedStandardByPolicy: false).ConfigureAwait(true);
+            policyAlreadyEvaluated: false).ConfigureAwait(true);
         FeedbackText.Text = res.Message;
     }
 

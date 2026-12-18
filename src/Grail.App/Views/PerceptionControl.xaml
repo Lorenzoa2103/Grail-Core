@@ -203,10 +203,10 @@
                                    Padding="12,6" Margin="0,0,8,6" Click="SaveSettings_Click" />
                         <ui:Button Content="Esporta metadati (JSON)" Appearance="Secondary"
                                    Padding="10,6" Margin="0,0,8,6" Click="ExportData_Click" />
-                        <controls:HoldToConfirmButton Content="Cancella dati percezione"
-                                                      ToolTip="Tieni premuto per 1 secondo per cancellare eventi, contatori e baseline delle cartelle."
+                        <ui:Button Appearance="Danger" Content="Cancella dati percezione"
+                                                      ToolTip="Cancella eventi, contatori e baseline delle cartelle."
                                                       Margin="0,0,0,6"
-                                                      HoldConfirmed="ClearData_Confirmed" />
+                                                      Click="ClearData_Click" />
                     </WrapPanel>
                     <TextBlock x:Name="StatusText" FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,6,0,0" />

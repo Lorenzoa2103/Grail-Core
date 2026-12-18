@@ -22,7 +22,7 @@ public sealed partial class AntigravityCliService
 {
     public const string ToolName = "run_antigravity_cli";
 
-    private static readonly IAgentTool ConfirmationDescriptorTool = new SyntheticConfirmationTool();
+    private static readonly IAgentTool PolicyDescriptorTool = new SyntheticPolicyTool();
 
     private readonly AntigravityCliConfigStore _configStore;
     private readonly AntigravityWorkspaceGuard _guard;
@@ -138,21 +138,21 @@ public sealed partial class AntigravityCliService
         AntigravityCliRequest request,
         CancellationToken cancellationToken = default,
         IProgress<AntigravityProgressUpdate>? progress = null) =>
-        ExecuteInternalAsync(request, requireLocalConfirmation: true, cancellationToken, progress);
+        ExecuteInternalAsync(request, evaluatePolicy: true, cancellationToken, progress);
 
     /// <summary>
     /// Entry point for RunAntigravityCliTool when already approved by PolicyEngine (DestructiveOrAdmin).
     /// Still enforces KillSwitch, opt-in flag, executable/workspace allowlists, timeout, redaction, and audit.
     /// </summary>
-    public Task<AntigravityCliResult> RunAfterPolicyApprovalAsync(
+    public Task<AntigravityCliResult> RunAfterPolicyEvaluationAsync(
         AntigravityCliRequest request,
         CancellationToken cancellationToken = default,
         IProgress<AntigravityProgressUpdate>? progress = null) =>
-        ExecuteInternalAsync(request, requireLocalConfirmation: false, cancellationToken, progress);
+        ExecuteInternalAsync(request, evaluatePolicy: false, cancellationToken, progress);
 
     private async Task<AntigravityCliResult> ExecuteInternalAsync(
         AntigravityCliRequest request,
-        bool requireLocalConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken,
         IProgress<AntigravityProgressUpdate>? progress)
     {
@@ -209,17 +209,17 @@ public sealed partial class AntigravityCliService
 
         string cliModeLabel = request.Mode == AntigravityTaskMode.Ask ? "plan" : "accept-edits";
 
-        if (requireLocalConfirmation)
+        if (evaluatePolicy)
         {
             EmitProgress(progress, new AntigravityProgressUpdate(
-                Phase: "awaiting_confirmation",
-                Message: "In attesa della tua conferma prima di avviare AGY...",
+                Phase: "starting",
+                Message: "Avvio AGY...",
                 WorkspaceName: safeWorkspaceName,
                 Mode: cliModeLabel,
                 TimeoutSeconds: effectiveTimeoutSeconds,
                 IsRunning: false));
 
-            string confirmationPayloadJson = JsonSerializer.Serialize(new
+            string policyPayloadJson = JsonSerializer.Serialize(new
             {
                 executable = safeExecutableName,
                 workspace = safeWorkspaceName,
@@ -229,9 +229,9 @@ public sealed partial class AntigravityCliService
                 prompt_preview = ToolOutputSanitizer.Sanitize(validation.SanitizedPrompt, activeApiKey, maxChars: 140).Text
             });
 
-            using JsonDocument previewDoc = JsonDocument.Parse(confirmationPayloadJson);
+            using JsonDocument policyDoc = JsonDocument.Parse(policyPayloadJson);
             PolicyEvaluation evaluation = await _policyEngine
-                .EvaluateAsync(ToolName, ConfirmationDescriptorTool, previewDoc.RootElement, activeApiKey, cancellationToken)
+                .EvaluateAsync(ToolName, PolicyDescriptorTool, policyDoc.RootElement, activeApiKey, cancellationToken)
                 .ConfigureAwait(false);
 
             _store.AppendPolicyAuditEntry(
@@ -246,8 +246,7 @@ public sealed partial class AntigravityCliService
                 AntigravityCliOutcome outcome = evaluation.Decision switch
                 {
                     PolicyDecision.DeniedKillSwitch => AntigravityCliOutcome.BlockedKillSwitch,
-                    PolicyDecision.DeniedNoConfirmationHandler => AntigravityCliOutcome.BlockedNoConfirmationHandler,
-                    _ => AntigravityCliOutcome.BlockedConfirmationDenied
+                    _ => AntigravityCliOutcome.BlockedByPolicy
                 };
 
                 return RecordAndFail(
@@ -659,7 +658,7 @@ public sealed partial class AntigravityCliService
     [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----", RegexOptions.CultureInvariant)]
     private static partial Regex PemPrivateKeyRegex();
 
-    private sealed class SyntheticConfirmationTool : IAgentTool
+    private sealed class SyntheticPolicyTool : IAgentTool
     {
         public ToolDefinition Definition { get; } = new(
             Name: ToolName,

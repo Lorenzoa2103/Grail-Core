@@ -74,16 +74,14 @@
                                                        Margin="0,0,2,0"
                                                        ToolTip="Rinomina sessione"
                                                        Click="RenameSession_Click" />
-                                            <controls:HoldToConfirmButton Tag="{Binding Id}"
-                                                                          HoldDuration="0:0:0.5"
-                                                                          ShowHoldHint="False"
+                                            <ui:Button Appearance="Danger" Tag="{Binding Id}"
                                                                           Width="24"
                                                                           Height="24"
                                                                           Padding="0"
-                                                                          ToolTip="Tieni premuto 0,5s per eliminare questa chat"
-                                                                          HoldConfirmed="DeleteSession_HoldConfirmed">
+                                                                          ToolTip="Elimina questa chat"
+                                                                          Click="DeleteSession_Click">
                                                 <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
-                                            </controls:HoldToConfirmButton>
+                                            </ui:Button>
                                         </StackPanel>
 
                                         <TextBlock Text="{Binding Title}"
@@ -207,11 +205,11 @@
                                        Padding="12,6" Margin="0,0,8,4"
                                        ToolTip="Salva la chiave Gemini in modo sicuro sul tuo PC."
                                        Click="SaveKey_Click" />
-                            <controls:HoldToConfirmButton x:Name="ClearKeyButton"
+                            <ui:Button Appearance="Danger" x:Name="ClearKeyButton"
                                                           Content="Rimuovi chiave"
                                                           Margin="0,0,8,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Gemini salvata su questo PC."
-                                                          HoldConfirmed="ClearKey_Click" />
+                                                          ToolTip="Rimuove la chiave Gemini salvata su questo PC."
+                                                          Click="ClearKey_Click" />
                             <ui:Button x:Name="TestConnectionButton" Content="Verifica Gemini"
                                        Appearance="Secondary"
                                        Padding="12,6" Margin="0,0,8,4"

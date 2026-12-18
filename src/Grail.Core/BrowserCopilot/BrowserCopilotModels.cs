@@ -58,11 +58,10 @@ public enum BrowserActionStatus
 {
     Pending,
     Running,
-    WaitingConfirmation,
     Completed,
     BlockedPrivacy,
     BlockedCaptcha,
-    DeniedByUser,
+    BlockedByPolicy,
     StoppedByUser,
     BlockedKillSwitch,
     Failed
@@ -78,7 +77,7 @@ public enum BrowserCopilotOutcome
     BlockedCaptcha,
     BlockedSensitiveField,
     BlockedPolicy,
-    DeniedByUser,
+    BlockedByPolicy,
     BlockedInvalidArguments,
     BlockedUnauthorizedFolder,
     StoppedByUser,

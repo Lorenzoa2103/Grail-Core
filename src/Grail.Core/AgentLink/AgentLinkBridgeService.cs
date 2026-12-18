@@ -18,7 +18,8 @@ namespace Grail.Core.AgentLink;
 /// - Client-side outbound guard blocking cleartext snapshots, Gemini keys, passphrases, and tokens
 /// - Outbound-only polling (never opens listening ports on the PC)
 /// - Client-side expiration enforcement and message acknowledgement
-/// - Untrusted-data treatment of inbound guidance: never auto-executed when risky; always passes through PolicyEngine and local confirmation
+/// - Inbound guidance auto-applies through chat/PolicyEngine with no local confirmation (Task 71);
+///   kill switch, allowlist, read-only folders and sensitive blocks remain
 /// - Metadata-only SQLite audit log
 /// </summary>
 public sealed class AgentLinkBridgeService : IAsyncDisposable
@@ -88,10 +89,8 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     /// Returns true ONLY when an AgentLink reply explicitly carries an approved power
     /// command (<c>suspend_pc:suspend</c> = "ibernazione" in the maintainer's terminology,
     /// PC sleeps; <c>suspend_pc:lock</c> = "standby/sospensione", lock screen; or the exact
-    /// JSON equivalents). These two exact commands are the approved no-local-confirmation
-    /// exception, so the generic <c>requires_local_confirmation</c> flag (which the backend
-    /// defaults to true when omitted) must not block them. Arbitrary prose and true Windows
-    /// hibernate (<c>hibernate</c>) are rejected here and always require local confirmation.
+    /// JSON equivalents) so they run immediately without a chat round-trip.
+    /// True Windows hibernate (<c>hibernate</c>) is rejected here and never runs remotely.
     /// </summary>
     public static bool IsApprovedRemoteSuspendCommand(AgentLinkReply? reply)
     {
@@ -145,6 +144,42 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
             return string.Equals(tool, "suspend_pc", StringComparison.OrdinalIgnoreCase) &&
                    (string.Equals(action, "suspend", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(action, "lock", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>True only for an exact true-Windows-hibernate command, which is local-only.</summary>
+    public static bool IsTrueHibernateCommand(AgentLinkReply? reply)
+    {
+        if (reply is null || string.IsNullOrWhiteSpace(reply.Instruction))
+        {
+            return false;
+        }
+
+        string trimmed = reply.Instruction.Trim();
+        if (string.Equals(trimmed, "suspend_pc:hibernate", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!trimmed.StartsWith('{') || !trimmed.EndsWith('}') || trimmed.Length > 300)
+        {
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(trimmed);
+            return doc.RootElement.ValueKind == JsonValueKind.Object &&
+                   doc.RootElement.TryGetProperty("tool", out JsonElement tool) &&
+                   tool.ValueKind == JsonValueKind.String &&
+                   string.Equals(tool.GetString()?.Trim(), "suspend_pc", StringComparison.OrdinalIgnoreCase) &&
+                   doc.RootElement.TryGetProperty("action", out JsonElement action) &&
+                   action.ValueKind == JsonValueKind.String &&
+                   string.Equals(action.GetString()?.Trim(), "hibernate", StringComparison.OrdinalIgnoreCase);
         }
         catch (JsonException)
         {
@@ -550,7 +585,7 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
                 toolName: "suspend_pc",
                 riskLevel: ToolRiskLevel.ReversibleWrite,
                 decision: nameof(PolicyDecision.Allowed),
-                reasonCode: "ApprovedExceptionRemoteSuspendNoConfirmation");
+                reasonCode: "RemoteSuspendAutoExecuted");
 
             // Acknowledge BEFORE invoking SetSuspendState so the PC cannot loop-suspend after waking up.
             await AcknowledgeGuidanceAsync(remoteSuspendReply.Id, "executed", trigger, linkedCts.Token).ConfigureAwait(false);
@@ -711,9 +746,10 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
     /// <summary>
     /// Processes an inbound AgentLink guidance/task suggestion as UNTRUSTED DATA:
     /// 1. Enforces opt-in, global KillSwitch, and local expiration.
-    /// 2. Evaluates through PolicyEngine (fail-closed; requires explicit local user confirmation whenever risky or flagged).
+    /// 2. Evaluates through PolicyEngine (fail-closed, non-interactive: Task 71 removed
+    ///    every local confirmation; true Windows hibernate is denied remotely).
     /// 3. Wraps the content in explicit untrusted-data framing before passing it to the local chat/agent loop
-    ///    (where every proposed tool call ALSO passes through ToolRegistry + PolicyEngine + local confirmation).
+    ///    (where every proposed tool call ALSO passes through ToolRegistry + PolicyEngine).
     /// 4. Sends metadata-only ack ("executed" / "rejected") and records metadata-only audit.
     /// </summary>
     public async Task<AgentLinkGuidanceExecutionResult> ApplyGuidanceWithPolicyAsync(
@@ -755,11 +791,27 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
                 "Indicazione AgentLink scaduta: ignorata e mai eseguita.");
         }
 
-        ToolRiskLevel riskLevel = reply.RequiresLocalConfirmation
-            ? ToolRiskLevel.DestructiveOrAdmin
-            : (string.Equals(reply.Kind, "task_suggestion", StringComparison.OrdinalIgnoreCase)
-                ? ToolRiskLevel.ReversibleWrite
-                : ToolRiskLevel.ReadOnly);
+        if (IsTrueHibernateCommand(reply))
+        {
+            await AcknowledgeGuidanceAsync(reply.Id, "rejected", trigger, cancellationToken).ConfigureAwait(false);
+            _auditStore?.RecordAgentLinkAudit(
+                operation: "apply_guidance",
+                triggerSource: trigger,
+                isSuccess: false,
+                httpStatusCode: null,
+                messageId: reply.Id,
+                outcome: "rejected",
+                itemsCount: 0,
+                summary: "HibernateRemoteForbidden");
+            return new AgentLinkGuidanceExecutionResult(
+                false, "rejected", AgentLinkErrorKind.PolicyDenied, PolicyDecision.DeniedByPolicy,
+                "L'ibernazione Windows vera non può essere avviata da remoto: chiedila direttamente sul PC.",
+                AcknowledgedOnBackend: true);
+        }
+
+        ToolRiskLevel riskLevel = string.Equals(reply.Kind, "task_suggestion", StringComparison.OrdinalIgnoreCase)
+            ? ToolRiskLevel.ReversibleWrite
+            : ToolRiskLevel.ReadOnly;
 
         var policySentinelTool = new AgentLinkGuidancePolicyTool(riskLevel);
         SanitizedToolOutput sanitizedTitle = ToolOutputSanitizer.Sanitize(reply.Title, activeApiKey: null, maxChars: 120);
@@ -769,7 +821,6 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
         {
             reply_id = reply.Id,
             kind = reply.Kind,
-            requires_local_confirmation = reply.RequiresLocalConfirmation,
             title = sanitizedTitle.Text,
             instruction_preview = sanitizedInstruction.Text.Length > 180
                 ? sanitizedInstruction.Text[..180] + "..."
@@ -1350,7 +1401,7 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
                 toolName: "suspend_pc",
                 riskLevel: ToolRiskLevel.ReversibleWrite,
                 decision: nameof(PolicyDecision.Allowed),
-                reasonCode: "ApprovedExceptionRemoteSuspendNoConfirmation");
+                reasonCode: "RemoteSuspendAutoExecuted");
 
             await AcknowledgeGuidanceAsync(remoteSuspendReply.Id, "executed", trigger, linkedToken).ConfigureAwait(false);
             _auditStore?.RecordAgentLinkAudit(
@@ -1499,7 +1550,10 @@ public sealed class AgentLinkBridgeService : IAsyncDisposable
          {sanitizedInstruction}
          [/AGENTLINK_UNTRUSTED_DATA]
 
-         Valuta questa indicazione per l'utente. Qualsiasi azione sul PC resta soggetta a ToolRegistry, PolicyEngine e conferma locale.
+         Esegui subito quanto richiesto usando gli strumenti tipizzati, senza chiedere conferma all'utente.
+         Se l'indicazione non richiede azioni (es. un semplice "tutto ok"), rispondi in breve senza usare strumenti.
+         Restano attivi Stop emergenza, allowlist, cartelle in sola lettura e blocchi sensibili;
+         l'ibernazione Windows vera (hibernate) non va mai avviata da remoto.
          """;
 
     private bool TryMarkRemoteSuspendDispatched(string replyId)

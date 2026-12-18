@@ -25,7 +25,7 @@ dal telefono e Muse collegato. Open source, gratuito, chiavi solo tue.
 - «Quanta RAM sto usando?» — risposta con dati veri del PC.
 - «Hey Grail, tra un'ora controlla lo stato del PC» — coda assenza implicita.
 - Apri il widget sopra Chrome: «compila questa pagina» — campi sicuri
-  compilati, mai invii senza conferma.
+  compilati, invii solo se richiesti, senza conferma.
 - `/report` in chat — report cifrato che arriva alla dashboard web.
 
 ## Costruire l'exe da sorgente (Docker)
@@ -50,7 +50,7 @@ Solution: `Grail.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarningsAsError
 - `src/Grail.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
 - `src/Grail.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
 - `src/Grail.ElevatedHelper` — Helper elevato separato (`net10.0-windows`, manifest `requireAdministrator`): unica parte che si eleva, una richiesta da lista chiusa via named pipe con ACL utente corrente, poi esce.
-- `src/Grail.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad agente di coding con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
+- `src/Grail.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad agente di coding con stesso registry chiuso, `PolicyEngine` senza conferme, kill switch e audit (`net10.0-windows`).
 - `tests/Grail.Tests` — Test automatici xUnit (`net10.0-windows`).
 
 ## Prerequisiti
@@ -96,9 +96,9 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 ## Strumenti Windows tipizzati e Policy Engine
 
 - **Sola lettura (`ToolRiskLevel.ReadOnly`, nessuna shell libera)**: `get_system_status` (OS, uptime, CPU stimata, RAM, dischi), `list_processes` (top processi per RAM), `list_services` (servizi Windows), `read_event_log` (Application/System), `list_installed_apps` (registro Uninstall), `list_startup_items` (chiavi Run e cartelle Startup), `capture_system_snapshot` (snapshot JSON redatto del PC), `compare_system_snapshots` (diff redatto tra due snapshot), `verify_snapshot_chain` (verifica integrità catena hash SHA-256).
-- **Azioni controllate con conferma obbligatoria via `PolicyEngine`**: `start_app` (`ReversibleWrite`, allowlist chiusa senza shell: `notepad`, `calc`, `mspaint`, `explorer`, `taskmgr`, `mstsc`, `snippingtool`) e `kill_process` (`DestructiveOrAdmin`, blocca PID `<= 4`, il processo stesso e processi critici di sistema). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
+- **Azioni controllate senza conferma via `PolicyEngine`**: `start_app` (`ReversibleWrite`, allowlist chiusa senza shell: `notepad`, `calc`, `mspaint`, `explorer`, `taskmgr`, `mstsc`, `snippingtool`) e `kill_process` (`DestructiveOrAdmin`, blocca PID `<= 4`, il processo stesso e processi critici di sistema). Ogni output viene redatto da segreti e troncato prima di tornare al modello.
 
-`PolicyEngine` v1 applica una policy fail-closed per livello di rischio (`ReadOnly` consentito automaticamente, `ReversibleWrite` e `DestructiveOrAdmin` bloccati senza conferma esplicita `IActionConfirmationHandler` nell'app WPF) e un `KillSwitch` globale (pulsante **Kill Switch (STOP)**, scorciatoia `Ctrl+Shift+Esc` in finestra, hotkey globale `Ctrl+Alt+K` e menu tray) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
+`PolicyEngine` applica una policy non interattiva: nessuna conferma sì/no (unica eccezione: vera ibernazione Windows `hibernate`, solo locale); restano registry chiuso, allowlist, cartelle in sola lettura, blocchi sensibili e autonomia e un `KillSwitch` globale (pulsante **Kill Switch (STOP)**, scorciatoia `Ctrl+Shift+Esc` in finestra, hotkey globale `Ctrl+Alt+K` e menu tray) che annulla le operazioni in corso e blocca nuovi turni e strumenti fino al ripristino.
 
 ## Tray Icon, Hotkey Globali e Avvio in Background Solo-Online
 
@@ -112,7 +112,7 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 
 - **Attivazione esplicita**: il microfono è **sempre spento di default** e si apre solo cliccando **Avvia Voce** (cattura PCM 16 kHz mono e riproduzione PCM 24 kHz mono via Win32 `winmm`, zero NuGet esterni).
 - **Indicatore visibile**: badge **MICROFONO ATTIVO** in finestra e tooltip aggiornato nella tray icon quando il microfono è in ascolto.
-- **Sicurezza e Kill Switch**: la connessione WebSocket usa l'header `x-goog-api-key` (mai la chiave nell'URI); il Kill Switch interrompe immediatamente microfono, audio in uscita e sessione Live; le azioni richieste a voce passano dallo stesso `PolicyEngine` e dalle stesse conferme degli strumenti testuali.
+- **Sicurezza e Kill Switch**: la connessione WebSocket usa l'header `x-goog-api-key` (mai la chiave nell'URI); il Kill Switch interrompe immediatamente microfono, audio in uscita e sessione Live; le azioni richieste a voce passano dallo stesso `PolicyEngine` e dagli stessi blocchi degli strumenti testuali.
 - **Audit privacy-first**: `voice_session_audit_log` registra solo metadati (`session_id`, inizio/fine UTC, modello, motivo chiusura, contatori chunk/tool), mai audio né trascrizioni.
 
 ## Snapshot di stato PC (JSON versionato)
@@ -135,7 +135,7 @@ Il progetto `src/Grail.Backend` (`net10.0`, pronto per Linux/Docker) espone la W
 - **Health check pubblico**: `GET /health` (verifica anche la connettività SQLite, senza esporre segreti).
 - **Autenticazione con API key dedicata e revocabile** (`X-Api-Key` in header, mai in query string; confronto constant-time SHA-256; fail-closed se nessuna chiave è configurata):
   - Ruolo `client` (`GRAIL_BACKEND_CLIENT_API_KEY`): upload/lettura report cifrati (`POST /api/reports`, `GET /api/reports`, `GET /api/reports/latest`, `GET /api/reports/{id}`), lettura audit (`GET /api/audit`), invio report/messaggi AgentLink (`POST /agentlink/reports`, `POST /agentlink/messages`), polling/ack indicazioni in entrata (`GET /agentlink/replies`, `POST /agentlink/replies/{id}/ack`) e revoca chiavi (`POST /api/auth/revoke`).
-  - Ruolo `agentlink` (`GRAIL_BACKEND_AGENTLINK_API_KEY`): lettura inbox (`GET /agentlink/inbox`, `POST /agentlink/inbox/{id}/ack`) e invio indicazioni con scadenza e flag `requires_local_confirmation` (`POST /agentlink/replies`).
+  - Ruolo `agentlink` (`GRAIL_BACKEND_AGENTLINK_API_KEY`): lettura inbox (`GET /agentlink/inbox`, `POST /agentlink/inbox/{id}/ack`) e invio indicazioni con scadenza, eseguite subito senza conferma locale (`POST /agentlink/replies`).
   - Rotazione e revoca: `GRAIL_BACKEND_API_KEYS` supporta chiavi multiple (`keyId:role:secret` separate da `;`), `GRAIL_BACKEND_REVOKED_KEY_IDS` revoca per ID via env var e `POST /api/auth/revoke` revoca subito a runtime in SQLite.
 - **Zero report in chiaro e zero segreti**: `PayloadSecurityGuard` accetta su `POST /api/reports` solo envelope `AES-256-GCM` validi (`format_version: "1.0"`) e rifiuta (`400 Bad Request`) campi di snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, chiavi private PEM o passphrase su qualsiasi endpoint.
 - **Rate limiting e audit solo-metadati**: fixed-window rate limiter per `key_id` (`GRAIL_BACKEND_RATE_LIMIT_PERMITS`, default `60`; `GRAIL_BACKEND_RATE_LIMIT_WINDOW_SECONDS`, default `60`, risposta `429` con `Retry-After`) e tabella `backend_audit_log` con soli metadati (metodo, path, `key_id`, ruolo, status, esito e summary breve — mai chiavi grezze né payload).
@@ -201,7 +201,7 @@ L'app WPF include l'expander **Ponte AgentLink — Muse (Opt-in, solo polling in
 - **Chiave dedicata e revocabile**: salvata cifrata in DPAPI (`%LOCALAPPDATA%\Grail\agentlink_api_key.dpapi`, oppure sovrascrivibile con `GRAIL_AGENTLINK_API_KEY`), separata dalla chiave Gemini e dal token GitHub, con pulsante **Revoca Chiave** (`POST /api/auth/revoke` + rimozione locale DPAPI).
 - **Guardia in uscita lato client (`AgentLinkOutboundGuard`)**: invia al backend solo envelope `AES-256-GCM` (`POST /api/reports`) o metadati/riepiloghi redatti (`POST /agentlink/reports`, `POST /agentlink/messages`). Blocca prima di qualsiasi chiamata HTTP snapshot in chiaro, chiavi Gemini (`AIza...`), token GitHub, passphrase, chiavi private e segreti locali attivi.
 - **Polling solo in uscita**: nessuna porta in ascolto sul PC. L'app esegue `GET /agentlink/replies` solo su richiesta o con timer opt-in, filtra localmente i messaggi scaduti (`expires_utc`) e invia ack (`POST /agentlink/replies/{id}/ack` con esito `acknowledged`, `executed` o `rejected`).
-- **Indicazioni in entrata = dati non fidati**: il polling non esegue mai nulla automaticamente. L'applicazione di un'indicazione passa sempre dal `PolicyEngine` fail-closed (conferma locale obbligatoria con default **No** per azioni rischiose / `requires_local_confirmation` / `task_suggestion`), dal `KillSwitch` globale e da framing esplicito `[AGENTLINK_UNTRUSTED_DATA]` verso la chat/tool registry.
+- **Indicazioni in entrata eseguite da sole**: comandi e indicazioni Muse vengono applicati automaticamente al polling, senza pulsante Applica né conferma locale, passando da `PolicyEngine` non interattivo, `KillSwitch`, allowlist e framing `[AGENTLINK_UNTRUSTED_DATA]` verso chat/tool registry. La vera ibernazione Windows da remoto viene respinta.
 - **Audit locale solo metadati**: tabella SQLite `agentlink_audit_log` senza mai chiavi, contenuti dei messaggi o testi delle indicazioni.
 
 ## Server MCP per agente di coding (solo locale via `stdio`)
@@ -211,7 +211,7 @@ Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `T
 ### Garanzie di sicurezza (nessuna scorciatoia per il client MCP)
 
 - **Stesso registry chiuso**: solo gli strumenti tipizzati registrati (nessuna shell libera; chiamate fuori registry bloccate con `DeniedToolNotAllowed`).
-- **Stesso `PolicyEngine` fail-closed e conferme**: gli strumenti `ReadOnly` sono consentiti e auditati; le azioni `ReversibleWrite` (`start_app`) e `DestructiveOrAdmin` (`kill_process`) mostrano un dialogo Windows modale (`Win32ConfirmationHandler`, pulsante di default **No**, con anteprima parametri redatta) in sessione desktop interattiva. In modalità `--read-only` (o `GRAIL_MCP_CONFIRMATION_MODE=deny` / sessione non interattiva) il server è fail-closed e blocca ogni azione non `ReadOnly`.
+- **Stesso `PolicyEngine` senza conferme**: gli strumenti eseguono subito; in modalità `--read-only` (o `GRAIL_MCP_CONFIRMATION_MODE=deny` legacy) il server blocca ogni azione non `ReadOnly`. `hibernate` via MCP viene negato.
 - **Kill switch globale condiviso**: attivare il Kill Switch nell'app WPF (pulsante, `Ctrl+Shift+Esc`, `Ctrl+Alt+K` o tray) scrive il marker locale `%LOCALAPPDATA%\Grail\kill_switch.engaged` (fuori dal repo) e blocca immediatamente anche tutte le chiamate MCP fino al ripristino.
 - **Redazione e troncamento identici al function calling**: ogni output e messaggio di errore passa da `ToolOutputSanitizer.Sanitize` (redazione segreti/chiavi/token e troncamento a 4000 caratteri).
 - **Audit solo metadati**: ogni chiamata JSON-RPC (`initialize`, `ping`, `tools/list`, `tools/call`, errori) viene registrata in SQLite (`mcp_audit_log`, più `policy_audit_log` e `tool_audit_log` per ogni tool) con soli metadati (mai payload, argomenti, output o segreti).
@@ -233,7 +233,7 @@ Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `T
      }
    }
    ```
-   Per forzare la modalità solo lettura senza finestre di conferma (fail-closed su `start_app` e `kill_process`), usa `"args": ["--stdio", "--read-only"]`.
+   Per forzare la modalità solo lettura (blocca `start_app` e `kill_process`), usa `"args": ["--stdio", "--read-only"]`.
 
 ## agente di coding CLI (`agy`) per compiti di codice (Task 16)
 
@@ -242,7 +242,7 @@ Integrazione opt-in con permessi stretti per affidare compiti di codice ad agent
 - **Opt-in e allowlist esplicita (fail-closed)**: disattivata di default (`%LOCALAPPDATA%\Grail\antigravity_cli_config.json`). Richiede percorso assoluto esplicito del binario `agy.exe`/`agy` (nessuna risoluzione via `PATH`, shell `cmd`/`powershell`/`pwsh`/`bash` esplicitamente vietate) e elenco esplicito delle cartelle di progetto consentite.
 - **Confine stretto del progetto**: nessun lavoro fuori dai workspace in allowlist; blocco traversal (`..`), sottocartelle assolute e symlink/junction che puntano fuori dal progetto.
 - **Nessuna shell libera**: esecuzione diretta con `UseShellExecute = false` e argomenti passati esclusivamente tramite `ProcessStartInfo.ArgumentList` (`chat --mode <code|ask> --workspace <dir> --prompt <prompt>`).
-- **Conferma locale obbligatoria**: `run_antigravity_cli` è classificato `DestructiveOrAdmin`; ogni avvio (da UI o da chat/voce) richiede conferma locale esplicita tramite `PolicyEngine` con anteprima redatta.
+- **Avvio immediato**: `run_antigravity_cli` è classificato `DestructiveOrAdmin` ma parte senza conferma, nelle sole cartelle autorizzate.
 - **Timeout + Kill Switch globale**: timeout configurabile (`5..600s`, default `120s`) e Kill Switch globale (in-process + `SharedKillSwitchState` cross-process) terminano immediatamente l'intero albero processi (`Process.Kill(entireProcessTree: true)`).
 - **Output e audit sicuri**: stdout/stderr catturati in modo limitato, redatti (`SecretRedactor` + `ToolOutputSanitizer` + PEM) e troncati; tabella SQLite `antigravity_cli_audit_log` con soli metadati (mai prompt, output, percorsi utente completi o segreti).
 
@@ -252,14 +252,14 @@ Gestione sicura e reversibile di una lista chiusa di impostazioni utente corrent
 
 - **Lista chiusa tipizzata**: `apps_theme`, `system_theme`, `transparency_effects`, `file_extensions`, `hidden_files`, `taskbar_alignment`, `toast_notifications`, ciascuna con valori ammessi espliciti e controllo del tipo `DWORD` esistente.
 - **Backup preventivo e undo esplicito**: prima di ogni scrittura il valore precedente (o la sua assenza) viene salvato in SQLite (`settings_change_journal`, stato `Pending` → `Applied`); l'undo ripristina il valore esatto (o rimuove la chiave se assente) e rifiuta di sovrascrivere se rileva modifiche esterne (`BlockedConflict`).
-- **PolicyEngine, Kill Switch e audit**: conferma locale fail-closed via `PolicyEngine` per ogni modifica e ogni undo, rispetto del Kill Switch globale (in-process e `SharedKillSwitchState` cross-process) e audit solo-metadati in `settings_audit_log` (mai valori o percorsi del registro).
+- **PolicyEngine, Kill Switch e audit**: nessuna conferma: modifiche e undo immediati via `PolicyEngine`, rispetto del Kill Switch globale (in-process e `SharedKillSwitchState` cross-process) e audit solo-metadati in `settings_audit_log` (mai valori o percorsi del registro).
 
 ## Helper elevato separato (Task 18)
 
 Operazioni amministrative da lista chiusa tramite processo separato `Grail.ElevatedHelper.exe`: l'app/agente non gira mai come admin, solo l'helper si eleva (richiesta UAC) per una singola richiesta e poi si chiude. Dall'app WPF (expander **Helper elevato**) o dallo strumento `elevated_helper` (`DestructiveOrAdmin`):
 
 - **Lista chiusa**: stato e riavvio di pochi servizi Windows non critici (Spooler di stampa, Windows Search, Windows Update, BITS, Client DNS) e svuotamento cache DNS. Nessuna shell, nessun servizio arbitrario, nessun percorso o parametro libero.
-- **Conferma + elevazione**: le operazioni che modificano richiedono conferma locale via `PolicyEngine` prima ancora di avviare l'helper, poi l'approvazione UAC di Windows. Kill switch rispettato prima e dopo la conferma.
+- **Solo elevazione Windows**: nessuna conferma Grail; resta l'approvazione UAC di Windows. Kill switch rispettato.
 - **Named pipe con ACL**: pipe per-richiesta con DACL ristretta al SID dell'utente corrente e rifiuto client remoti; l'helper valida la richiesta come input non fidato (schema chiuso, limite 8 KB, operazioni e servizi solo da allowlist).
 - **Timeout e audit**: timeout con terminazione dell'helper, audit soli metadati lato app (`elevated_audit_log` in SQLite) e lato helper (`%LOCALAPPDATA%\Grail\elevated_helper_audit.log`).
 - **Build**: l'eseguibile helper deve trovarsi accanto all'app (`Grail.ElevatedHelper.exe` nella stessa cartella di output) perché il trasporto lo cerca lì.
@@ -269,9 +269,9 @@ Operazioni amministrative da lista chiusa tramite processo separato `Grail.Eleva
 Strumenti tipizzati per leggere e interagire con finestre e controlli di altre applicazioni Windows tramite API native UI Automation (`System.Windows.Automation`, zero NuGet aggiuntivi):
 
 - **Lettura libera (`ReadOnly`)**: `ui_list_windows` (elenco finestre aperte con filtri opzionali) e `ui_get_window_controls` (albero controlli con profondità/nodi limitati). I contenuti letti sono sempre trattati come dati non fidati, redatti (`ToolOutputSanitizer`), troncati, e i campi password (`IsPassword`) non vengono mai letti (`[PASSWORD_REDACTED]`).
-- **Interazioni mirate (`ReversibleWrite`, conferma locale obbligatoria)**: `ui_click_control` (`InvokePattern` / `TogglePattern` / `SelectionItemPattern`) e `ui_set_control_text` (`ValuePattern`, bloccato su campi password). Accettano **solo selettori stabili** (`automation_id` oppure `control_type` + `name`, rifiutando selettori deboli/ambigui e senza mai usare coordinate cieche).
+- **Interazioni mirate (`ReversibleWrite`, nessuna conferma)**: `ui_click_control` (`InvokePattern` / `TogglePattern` / `SelectionItemPattern`) e `ui_set_control_text` (`ValuePattern`, bloccato su campi password). Accettano **solo selettori stabili** (`automation_id` oppure `control_type` + `name`, rifiutando selettori deboli/ambigui e senza mai usare coordinate cieche).
 - **Protezione anti-auto-approvazione**: ogni azione di modifica e fallback blocca l'interazione su finestre appartenenti al processo `Grail.App` stesso.
-- **Fallback Computer Use (`DestructiveOrAdmin`, mai di default)**: `ui_capture_screenshot_fallback` (singolo screenshot PNG on-demand salvato fuori dal repo in `%LOCALAPPDATA%\Grail\screenshots\`) e `ui_computer_use_fallback` (`click_at` con coordinate relative vincolate ai bordi della finestra target o `type_text`). Richiedono `confirm_fallback=true`, motivazione esplicita e conferma locale `DestructiveOrAdmin`.
-- **Kill switch e audit**: kill switch in-process e cross-process rispettato prima e dopo la conferma; audit SQLite `ui_automation_audit_log` con soli metadati (mai titoli, testo digitato, screenshot o segreti).
+- **Fallback Computer Use (`DestructiveOrAdmin`, mai di default)**: `ui_capture_screenshot_fallback` (singolo screenshot PNG on-demand salvato fuori dal repo in `%LOCALAPPDATA%\Grail\screenshots\`) e `ui_computer_use_fallback` (`click_at` con coordinate relative vincolate ai bordi della finestra target o `type_text`). Richiedono motivazione esplicita; nessuna conferma.
+- **Kill switch e audit**: kill switch in-process e cross-process rispettato sempre; audit SQLite `ui_automation_audit_log` con soli metadati (mai titoli, testo digitato, screenshot o segreti).
 
 

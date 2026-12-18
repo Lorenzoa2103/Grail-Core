@@ -88,7 +88,7 @@ public static class SettingsNavigationCatalog
             Key: "browser",
             Group: GroupCopilot,
             Title: "Browser",
-            Description: "Aiuto guidato sul tuo browser reale con conferma prima di inviare o pagare.",
+            Description: "Aiuto guidato sul tuo browser reale: invia/paga subito se richiesto, password e CAPTCHA bloccati.",
             IconName: "Globe20",
             IsAdvanced: false,
             Keywords: ["browser", "chrome", "edge", "playwright", "estensione", "web", "moduli", "pagine"],

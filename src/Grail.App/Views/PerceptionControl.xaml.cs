@@ -245,7 +245,7 @@ public partial class PerceptionControl : UserControl
         }
     }
 
-    private void ClearData_Confirmed(object sender, RoutedEventArgs e)
+    private void ClearData_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
         int removed = _service.ClearData(includeReminders: false);

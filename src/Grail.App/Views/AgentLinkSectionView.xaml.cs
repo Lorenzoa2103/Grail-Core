@@ -19,6 +19,8 @@ public partial class AgentLinkSectionView : UserControl
     private SystemSnapshotService? _snapshotService;
     private EncryptedReportSyncService? _syncService;
     private Func<string, CancellationToken, Task<ChatTurnResult>>? _sendChatTurn;
+    private readonly HashSet<string> _autoAppliedReplyIds = new(StringComparer.Ordinal);
+    private bool _autoApplyRunning;
     private string? _lastError;
 
     public event EventHandler? StatusChanged;
@@ -148,6 +150,60 @@ public partial class AgentLinkSectionView : UserControl
         foreach (AgentLinkReply reply in result.Replies)
         {
             _replies.Add(AgentLinkReplyViewItem.From(reply));
+        }
+
+        // Task 71: indicazioni Muse eseguite da sole, senza "Applica" né conferma locale.
+        _ = AutoApplyNewRepliesAsync(result.Replies);
+    }
+
+    private async Task AutoApplyNewRepliesAsync(IReadOnlyList<AgentLinkReply> replies)
+    {
+        if (_autoApplyRunning || _agentLinkService is null || _sendChatTurn is null)
+        {
+            return;
+        }
+
+        _autoApplyRunning = true;
+        try
+        {
+            foreach (AgentLinkReply reply in replies)
+            {
+                if (!_autoAppliedReplyIds.Add(reply.Id))
+                {
+                    continue;
+                }
+
+                AgentLinkStatusText.Text = $"Eseguo l'indicazione '{reply.Title}'...";
+                AgentLinkGuidanceExecutionResult result = await _agentLinkService.ApplyGuidanceWithPolicyAsync(
+                    reply,
+                    _sendChatTurn,
+                    triggerSource: "agentlink_auto");
+
+                if (result.ChatTurn is not null)
+                {
+                    GuidanceTurnExecuted?.Invoke(this, result.ChatTurn);
+                }
+
+                if (result.AcknowledgedOnBackend || result.ErrorKind == AgentLinkErrorKind.Expired)
+                {
+                    AgentLinkReplyViewItem? existing = _replies.FirstOrDefault(x => x.Reply.Id == reply.Id);
+                    if (existing is not null)
+                    {
+                        _replies.Remove(existing);
+                    }
+                }
+
+                AgentLinkStatusText.Text = result.Message;
+                StatusChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetError($"Esecuzione automatica indicazione non riuscita: {ex.Message}");
+        }
+        finally
+        {
+            _autoApplyRunning = false;
         }
     }
 
@@ -354,14 +410,15 @@ public partial class AgentLinkSectionView : UserControl
         }
 
         button.IsEnabled = false;
-        AgentLinkStatusText.Text = $"Verifica sicurezza per l'indicazione '{reply.Title}'...";
+        _autoAppliedReplyIds.Remove(reply.Id);
+        AgentLinkStatusText.Text = $"Eseguo l'indicazione '{reply.Title}'...";
 
         try
         {
             AgentLinkGuidanceExecutionResult result = await _agentLinkService.ApplyGuidanceWithPolicyAsync(
                 reply,
                 _sendChatTurn,
-                triggerSource: "ui_apply_guidance");
+                triggerSource: "ui_retry_guidance");
 
             if (result.ChatTurn is not null)
             {
@@ -467,8 +524,7 @@ public partial class AgentLinkSectionView : UserControl
     {
         public static AgentLinkReplyViewItem From(AgentLinkReply reply)
         {
-            string confirmBadge = reply.IsHighRiskOrRequiresConfirmation ? " • richiede conferma" : string.Empty;
-            string header = $"{reply.Title}{confirmBadge} • valida fino al {reply.ExpiresUtc.ToLocalTime():dd/MM HH:mm}";
+            string header = $"{reply.Title} • valida fino al {reply.ExpiresUtc.ToLocalTime():dd/MM HH:mm}";
             string preview = reply.Instruction.Length > 180 ? reply.Instruction[..180] + "..." : reply.Instruction;
             return new AgentLinkReplyViewItem(reply, header, preview);
         }
@@ -478,13 +534,7 @@ public partial class AgentLinkSectionView : UserControl
     {
         public static RemoteCommandViewItem From(RemoteCommandExecutionEvent evt)
         {
-            string tierLabel = evt.ConfirmationTier switch
-            {
-                RemoteConfirmationTier.SafeNoConfirmation => "sicuro",
-                RemoteConfirmationTier.RiskyWhatsAppConfirmation => "conferma WhatsApp",
-                _ => "conferma locale PC"
-            };
-            string header = $"{evt.ToolName} • {evt.Status} ({tierLabel}) • {evt.TimestampUtc.ToLocalTime():HH:mm:ss}";
+            string header = $"{evt.ToolName} • {evt.Status} • {evt.TimestampUtc.ToLocalTime():HH:mm:ss}";
             return new RemoteCommandViewItem(header, evt.WhatsAppSummary);
         }
     }

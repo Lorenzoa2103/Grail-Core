@@ -3,6 +3,26 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Task 71 — Niente conferme locali (review, 2026-12-19)
+
+- Fatto su branch `task/71-niente-conferme`: rimossi prompt sì/no, hold-to-confirm
+  (app+dashboard), conferma inline dashboard, tier WhatsApp/locale comandi remoti,
+  pulsante Applica AgentLink (indicazioni auto-applicate), anteprima+conferma
+  browser/file/config conversazionale, attesa conferma coda assenza, dialogo MCP.
+  Chat/voce/widget/dashboard (Fotocamera inclusa)/AgentLink/Tailscale/automazioni
+  eseguono subito. Unica eccezione: vera ibernazione Windows `hibernate` con
+  conferma locale e mai da remoto (`suspend`=PC dorme e `lock`=blocco schermo
+  senza conferma, anche da remoto).
+- Restano protezioni non interattive: cartelle sola lettura, allowlist, blocchi
+  sensibili/CAPTCHA, stop emergenza, pausa privacy password/carte/codici.
+- Verifiche statiche grep (niente build/test eseguiti in questo ambiente):
+  `MessageBoxButton.YesNo` solo hibernate; campi protocollo conferma rimossi
+  (colonne DB backend legacy scritte 0/NULL); test aggiornati a esecuzione
+  immediata. Firma comandi remoti bumpata a `v2`.
+- Aperti: prova live Windows (chat/voce, dashboard Fotocamera, AgentLink
+  Spotify/pausa/ibernazione auto, Tailscale, hibernate locale/remoto negato);
+  cancellazione 3 file morti via connettore (hold WPF/dashboard, Win32 handler).
+
 ## Stato al 2026-12-19 (notte)
 
 - `master` a `04f9122`: Task 1–61 `done`, refactoring tagli netti mergiato (PR #69),

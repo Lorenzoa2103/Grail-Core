@@ -286,11 +286,11 @@ public static partial class DelegatedWorkerGuards
         new(
             Id: "esempio-archivia-riepilogo",
             Name: "Smista e archivia email o allegati",
-            Description: "Attiva una catena che smista o archivia un elemento esterno (azione sensibile: conferma locale sul PC).",
+            Description: "Attiva una catena che smista o archivia un elemento esterno (azione sensibile, eseguita senza conferma).",
             DefaultN8nWebhookPath: "grail-archivia-elemento",
             RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
             SamplePromptIt: "Avvia il flusso di archiviazione per il riepilogo della settimana.",
-            ZapierStepsIt: "In Zapier scegli Trigger = Catch Hook e Azione = Gmail (etichetta/archivia) o Google Drive. Essendo sensibile, Grail chiede sempre conferma locale sul PC.")
+            ZapierStepsIt: "In Zapier scegli Trigger = Catch Hook e Azione = Gmail (etichetta/archivia) o Google Drive. Essendo sensibile resta nel registro; nessuna conferma locale.")
     ];
 
     /// <summary>

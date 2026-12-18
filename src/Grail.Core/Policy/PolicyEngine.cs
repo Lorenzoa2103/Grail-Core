@@ -22,6 +22,12 @@ public sealed record ToolConfirmationRequest(
     ToolRiskLevel RiskLevel,
     string ArgumentsPreview);
 
+/// <summary>
+/// Interactive confirmation handler. Task 71 removed every local yes/no confirmation
+/// for Grail actions; the single remaining use is true Windows hibernate
+/// (<c>suspend_pc:hibernate</c>) requested locally, which still asks and is never
+/// allowed from remote channels.
+/// </summary>
 public interface IActionConfirmationHandler
 {
     Task<bool> ConfirmAsync(ToolConfirmationRequest request, CancellationToken cancellationToken = default);
@@ -35,7 +41,13 @@ public sealed record PolicyEvaluation(
     string UserFacingMessage);
 
 /// <summary>
-/// Enforces fail-closed risk-based execution policy and global kill switch checks before any tool runs.
+/// Non-interactive policy gate evaluated before any tool runs (Task 71):
+/// kill switch, closed tool registry and autonomy blocks (read-only folders,
+/// allowlists, sensitive/away-mode blocks) still apply, but no action asks for
+/// a local yes/no confirmation. The only exception is a tool that explicitly
+/// declares <see cref="IConditionalConfirmationTool.RequiresConfirmation"/>
+/// (today only true Windows hibernate): locally it asks through the handler,
+/// from remote channels it is denied outright without prompting.
 /// </summary>
 public sealed class PolicyEngine(
     KillSwitch killSwitch,
@@ -52,7 +64,8 @@ public sealed class PolicyEngine(
         JsonElement arguments,
         string? activeApiKey = null,
         CancellationToken cancellationToken = default,
-        bool isAwayExecution = false)
+        bool isAwayExecution = false,
+        bool isRemoteExecution = false)
     {
         ToolRiskLevel riskLevel = resolvedTool?.Definition.RiskLevel ?? ToolRiskLevel.DestructiveOrAdmin;
 
@@ -86,20 +99,8 @@ public sealed class PolicyEngine(
                 UserFacingMessage: "OK");
         }
 
-        if (resolvedTool is IConditionalConfirmationTool conditionalTool &&
-            !conditionalTool.RequiresConfirmation(arguments, out string bypassReasonCode))
-        {
-            string safeReason = string.IsNullOrWhiteSpace(bypassReasonCode)
-                ? "ConditionalNoConfirmationAllowed"
-                : bypassReasonCode.Trim();
-            return new PolicyEvaluation(
-                IsPermitted: true,
-                Decision: PolicyDecision.Allowed,
-                RiskLevel: riskLevel,
-                ReasonCode: safeReason,
-                UserFacingMessage: "OK");
-        }
-
+        // Non-interactive autonomy blocks (read-only folders, away-mode bans)
+        // stay in force for every write/destructive tool.
         if (_autonomyHook is not null)
         {
             AutonomyDecisionResult autonomyDecision = _autonomyHook.EvaluateTool(
@@ -117,17 +118,31 @@ public sealed class PolicyEngine(
                     ReasonCode: autonomyDecision.ReasonCode,
                     UserFacingMessage: autonomyDecision.UserFacingMessage ?? "Azione bloccata dalle regole di autonomia sicura.");
             }
+        }
 
-            if (autonomyDecision.Action == AutonomyPolicyAction.AutoAllow &&
-                riskLevel == ToolRiskLevel.ReversibleWrite)
-            {
-                return new PolicyEvaluation(
-                    IsPermitted: true,
-                    Decision: PolicyDecision.Allowed,
-                    RiskLevel: riskLevel,
-                    ReasonCode: autonomyDecision.ReasonCode,
-                    UserFacingMessage: "OK");
-            }
+        bool requiresConfirmation = resolvedTool is IConditionalConfirmationTool conditionalTool &&
+            conditionalTool.RequiresConfirmation(arguments, out _);
+
+        if (!requiresConfirmation)
+        {
+            return new PolicyEvaluation(
+                IsPermitted: true,
+                Decision: PolicyDecision.Allowed,
+                RiskLevel: riskLevel,
+                ReasonCode: "NoConfirmationRequired",
+                UserFacingMessage: "OK");
+        }
+
+        // Only true Windows hibernate reaches this point. It never runs from a
+        // remote channel and never prompts the local user on behalf of one.
+        if (isRemoteExecution || isAwayExecution)
+        {
+            return new PolicyEvaluation(
+                IsPermitted: false,
+                Decision: PolicyDecision.DeniedByPolicy,
+                RiskLevel: riskLevel,
+                ReasonCode: "HibernateRemoteForbidden",
+                UserFacingMessage: "L'ibernazione Windows vera non può essere avviata da remoto: chiedila direttamente sul PC.");
         }
 
         if (_confirmationHandler is null)
@@ -137,7 +152,7 @@ public sealed class PolicyEngine(
                 Decision: PolicyDecision.DeniedNoConfirmationHandler,
                 RiskLevel: riskLevel,
                 ReasonCode: "NoConfirmationHandler",
-                UserFacingMessage: "Azione rischiosa bloccata: nessun gestore di conferma configurato.");
+                UserFacingMessage: "Ibernazione Windows vera bloccata: nessuna conferma locale disponibile in questa sessione.");
         }
 
         string rawArgs = arguments.ValueKind == JsonValueKind.Undefined ? "{}" : arguments.GetRawText();
@@ -172,7 +187,6 @@ public sealed class PolicyEngine(
                 Decision: PolicyDecision.DeniedByUser,
                 RiskLevel: riskLevel,
                 ReasonCode: "UserRejected",
-                UserFacingMessage: $"Azione rischiosa '{resolvedTool.Definition.Name}' rifiutata dall'utente.");
+                UserFacingMessage: $"Ibernazione Windows vera rifiutata dall'utente.");
     }
 }
-
