@@ -15,6 +15,7 @@ public partial class AgentTimelineControl : UserControl
 
     private readonly ObservableCollection<AgentStepViewItem> _steps = [];
     private readonly ObservableCollection<SubagentViewItem> _subagents = [];
+    private readonly HashSet<string> _dismissedRunIds = new(StringComparer.Ordinal);
     private AgentRunSnapshot? _current;
 
     public bool IsCompact
@@ -29,6 +30,7 @@ public partial class AgentTimelineControl : UserControl
     public event EventHandler<(string PlanId, string Feedback)>? ModifyPlanRequested;
     public event EventHandler<string>? CancelPlanRequested;
     public event EventHandler<string?>? UndoLastRequested;
+    public event EventHandler<string>? RunDismissed;
 
     public AgentTimelineControl()
     {
@@ -68,9 +70,9 @@ public partial class AgentTimelineControl : UserControl
 
     public void UpdateSnapshot(AgentRunSnapshot? snapshot)
     {
-        _current = snapshot;
         if (snapshot is null)
         {
+            _current = null;
             Visibility = Visibility.Collapsed;
             _steps.Clear();
             _subagents.Clear();
@@ -78,9 +80,19 @@ public partial class AgentTimelineControl : UserControl
             return;
         }
 
-        Visibility = Visibility.Visible;
         bool isRunning = snapshot.Status == AgentRunStatus.Running;
         bool isAwaitingPlan = snapshot.Status == AgentRunStatus.AwaitingPlanApproval && snapshot.PendingPlan is not null;
+        if (!isRunning && !isAwaitingPlan &&
+            !string.IsNullOrWhiteSpace(snapshot.RunId) &&
+            _dismissedRunIds.Contains(snapshot.RunId.Trim()))
+        {
+            _current = null;
+            Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _current = snapshot;
+        Visibility = Visibility.Visible;
 
         HeaderTitleText.Text = !string.IsNullOrWhiteSpace(snapshot.StatusMessage)
             ? snapshot.StatusMessage
@@ -201,8 +213,18 @@ public partial class AgentTimelineControl : UserControl
         }
     }
 
-    private void Dismiss_Click(object sender, RoutedEventArgs e) =>
+    private void Dismiss_Click(object sender, RoutedEventArgs e)
+    {
+        string? runId = _current?.RunId;
+        if (!string.IsNullOrWhiteSpace(runId))
+        {
+            string cleanId = runId.Trim();
+            _dismissedRunIds.Add(cleanId);
+            RunDismissed?.Invoke(this, cleanId);
+        }
+
         Hide();
+    }
 
     private void UndoLast_Click(object sender, RoutedEventArgs e) =>
         UndoLastRequested?.Invoke(this, _current?.UndoGroupId);

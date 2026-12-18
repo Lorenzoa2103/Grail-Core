@@ -145,6 +145,14 @@ public partial class ReportSectionView : UserControl
         }
     }
 
+    public void StartCaptureReport()
+    {
+        if (CaptureReportButton.IsEnabled)
+        {
+            CaptureReport_Click(this, new RoutedEventArgs());
+        }
+    }
+
     private async void CaptureReport_Click(object sender, RoutedEventArgs e)
     {
         if (_snapshotService is null || _syncService is null || _agentLinkService is null || _isBusy || !_actionsEnabled)

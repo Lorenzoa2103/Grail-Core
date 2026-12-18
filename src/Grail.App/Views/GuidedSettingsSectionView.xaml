@@ -428,7 +428,7 @@
                             <StackPanel>
                                 <TextBlock Text="Agente multi-passo e sicurezza" FontSize="14" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                                <TextBlock Text="Controlla quanti passi consecutivi può fare Grail per completare un lavoro, il tempo massimo e la modalità piano automatica."
+                                <TextBlock Text="Controlla quanti passi consecutivi può fare Grail per completare un lavoro, il tempo massimo e il Plan mode automatico."
                                            FontSize="12" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
 
@@ -451,7 +451,7 @@
                                 </Grid>
 
                                 <CheckBox x:Name="AgentAutoPlanCheck"
-                                          Content="Attiva automaticamente la modalità piano per richieste complesse o rischiose"
+                                          Content="Attiva automaticamente il Plan mode per richieste complesse o rischiose"
                                           FontSize="12" Margin="0,0,0,6" />
                                 <CheckBox x:Name="AgentProgressiveDiscoveryCheck"
                                           Content="Scoperta progressiva strumenti (carica solo il nucleo e cerca gli altri per categoria)"

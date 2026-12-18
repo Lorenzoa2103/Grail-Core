@@ -102,6 +102,7 @@ public sealed class ChatService(
     private readonly Lock _runLock = new();
     private readonly ConcurrentDictionary<string, AgentPendingPlan> _pendingPlans = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeSubagentCts = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _dismissedAgentRunIds = new(StringComparer.Ordinal);
     private CancellationTokenSource? _activeUserCancelCts;
     private AgentSettings? _inMemoryAgentSettings;
     private AgentRunSnapshot? _latestAgentRunSnapshot;
@@ -369,8 +370,68 @@ public sealed class ChatService(
         return null;
     }
 
+    public void DismissAgentRun(string? runId)
+    {
+        if (string.IsNullOrWhiteSpace(runId))
+        {
+            return;
+        }
+
+        string cleanId = runId.Trim();
+        if (_dismissedAgentRunIds.Count >= 200)
+        {
+            _dismissedAgentRunIds.Clear();
+        }
+
+        _dismissedAgentRunIds[cleanId] = 0;
+        lock (_runLock)
+        {
+            if (_latestAgentRunSnapshot is not null &&
+                string.Equals(_latestAgentRunSnapshot.RunId, cleanId, StringComparison.Ordinal) &&
+                _latestAgentRunSnapshot.Status is not AgentRunStatus.Running and not AgentRunStatus.AwaitingPlanApproval)
+            {
+                _latestAgentRunSnapshot = null;
+            }
+        }
+    }
+
+    public bool IsAgentRunDismissed(string? runId) =>
+        !string.IsNullOrWhiteSpace(runId) && _dismissedAgentRunIds.ContainsKey(runId.Trim());
+
+    public IReadOnlyList<SlashCommandItem> GetAvailableSlashCommands() =>
+        SlashCommandCatalog.BuildCatalog(_skillService?.GetActiveSkills());
+
+    public bool RenameConversation(string conversationId, string newTitle) =>
+        _store.UpdateConversationTitle(conversationId, newTitle);
+
+    public bool DeleteConversation(string conversationId)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId))
+        {
+            return false;
+        }
+
+        _pendingPlans.TryRemove(conversationId, out _);
+        lock (_runLock)
+        {
+            if (_latestAgentRunSnapshot is not null &&
+                string.Equals(_latestAgentRunSnapshot.ConversationId, conversationId, StringComparison.Ordinal))
+            {
+                _latestAgentRunSnapshot = null;
+            }
+        }
+
+        return _store.DeleteConversation(conversationId);
+    }
+
     private void PublishAgentSnapshot(AgentRunSnapshot snapshot)
     {
+        bool isTerminal = snapshot.Status is not AgentRunStatus.Running and not AgentRunStatus.AwaitingPlanApproval;
+        if (isTerminal && IsAgentRunDismissed(snapshot.RunId))
+        {
+            return;
+        }
+
         lock (_runLock)
         {
             _latestAgentRunSnapshot = snapshot;
@@ -938,7 +999,7 @@ public sealed class ChatService(
                 PublishAgentSnapshot(runState.BuildSnapshot(
                     AgentRunStatus.Running,
                     statusMessage: runMode == AgentRunMode.PlanModeReadOnly
-                        ? (string.IsNullOrWhiteSpace(planReason) ? "Modalità piano attiva (sola lettura)..." : planReason)
+                        ? (string.IsNullOrWhiteSpace(planReason) ? "Plan mode attivo (sola lettura)..." : planReason)
                         : "Esecuzione del piano approvato..."));
             }
 
@@ -1086,7 +1147,7 @@ public sealed class ChatService(
                 OriginalUserMessage: originalUserMessageForPlan ?? savedUserMessage.Content,
                 PlanText: apiResult.ReplyText,
                 CreatedUtc: DateTimeOffset.UtcNow,
-                ReasonSummary: string.IsNullOrWhiteSpace(planReason) ? "Modalità piano (sola lettura)." : planReason);
+                ReasonSummary: string.IsNullOrWhiteSpace(planReason) ? "Plan mode (sola lettura)." : planReason);
             _pendingPlans[conversation.Id] = pendingPlan;
             finalMsg = "Piano pronto: scegli Approva, Modifica o Annulla.";
         }
@@ -2166,14 +2227,14 @@ public sealed class ChatService(
             // Fail-closed Plan mode enforcement: never execute or prompt for non-ReadOnly tools while planning.
             if (runState.Mode == AgentRunMode.PlanModeReadOnly && (tool is null || tool.Definition.RiskLevel != ToolRiskLevel.ReadOnly))
             {
-                const string planBlockMsg = "Modalità piano attiva (sola lettura): includi questa azione nel piano da far approvare all'utente.";
+                const string planBlockMsg = "Plan mode attivo (sola lettura): includi questa azione nel piano da far approvare all'utente.";
                 _store.AppendPolicyAuditEntry(
                     conversationId,
                     call.Name,
                     tool?.Definition.RiskLevel ?? ToolRiskLevel.DestructiveOrAdmin,
                     "BlockedPlanMode",
                     "PlanModeReadOnly");
-                runState.RecordStep(call.Name, redactedTarget, AgentStepStatus.BlockedPlanMode, 0, "Bloccato (solo lettura in modalità piano)");
+                runState.RecordStep(call.Name, redactedTarget, AgentStepStatus.BlockedPlanMode, 0, "Bloccato (solo lettura in Plan mode)");
                 PublishRunProgress(runState, "Azione di scrittura rimandata al piano.", call.Name);
                 results.Add(new GeminiFunctionResult(call.CallId, call.Name, JsonSerializer.Serialize(new { error = planBlockMsg })));
                 continue;
@@ -2693,17 +2754,84 @@ public sealed class ChatService(
         return false;
     }
 
-    private static string BuildConversationTitle(string message)
+    internal static string BuildConversationTitle(string message)
     {
-        string singleLine = string.Join(
-            ' ',
-            message.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        if (singleLine.Length <= 48)
+        if (string.IsNullOrWhiteSpace(message))
         {
-            return singleLine;
+            return "Nuova chat";
         }
 
-        return singleLine[..47].TrimEnd() + "…";
+        string singleLine = string.Join(
+            ' ',
+            message.Split(['\r', '\n', '\t', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+        if (string.IsNullOrWhiteSpace(singleLine))
+        {
+            return "Nuova chat";
+        }
+
+        // Map known slash commands to friendly titles.
+        if (singleLine.StartsWith('/'))
+        {
+            string lower = singleLine.ToLowerInvariant();
+            if (lower == "/health") return "Stato salute PC";
+            if (lower.StartsWith("/disk", StringComparison.Ordinal)) return "Analisi spazio disco";
+            if (lower == "/clean") return "Pulizia file temporanei";
+            if (lower == "/report") return "Report stato PC";
+            if (lower == "/diagnosi") return "Autodiagnosi Grail";
+            singleLine = singleLine.TrimStart('/').Trim();
+        }
+
+        // Strip common conversational filler prefixes so the title reflects the topic.
+        string[] fillers =
+        [
+            "hey grail,", "hey grail", "ciao grail,", "ciao grail", "ehi grail,", "ehi grail",
+            "grail,", "grail ", "ciao,", "ciao ", "buongiorno,", "buongiorno ", "buonasera,", "buonasera ",
+            "salve,", "salve ", "per favore,", "per favore ", "per piacere ",
+            "mi puoi ", "potresti ", "puoi ", "mi dici ", "dimmi ", "vorrei ", "voglio ", "riesci a "
+        ];
+
+        string cleaned = singleLine;
+        bool stripped;
+        do
+        {
+            stripped = false;
+            foreach (string filler in fillers)
+            {
+                if (cleaned.StartsWith(filler, StringComparison.OrdinalIgnoreCase) && cleaned.Length > filler.Length + 3)
+                {
+                    cleaned = cleaned[filler.Length..].TrimStart(' ', ',', ':', '-', '–');
+                    stripped = true;
+                    break;
+                }
+            }
+        }
+        while (stripped);
+
+        // Strip basic markdown markers and extra whitespace.
+        cleaned = cleaned.Replace("**", string.Empty, StringComparison.Ordinal)
+                         .Replace("__", string.Empty, StringComparison.Ordinal)
+                         .Replace('`', ' ')
+                         .Trim();
+        cleaned = string.Join(' ', cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            cleaned = singleLine;
+        }
+
+        cleaned = char.ToUpper(cleaned[0], System.Globalization.CultureInfo.CurrentCulture) + cleaned[1..];
+        if (cleaned.Length <= 44)
+        {
+            return cleaned;
+        }
+
+        int cut = cleaned.LastIndexOf(' ', 43);
+        if (cut < 20)
+        {
+            cut = 43;
+        }
+
+        return cleaned[..cut].TrimEnd(' ', ',', ';', ':') + "…";
     }
 
     private sealed record ModelAttemptFailure(string Label, string Reason, bool IsMissingKey);

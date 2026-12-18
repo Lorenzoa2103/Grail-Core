@@ -34,7 +34,7 @@ public static class AgentDefaults
         "e verifica l'esito finale prima di rispondere in modo chiaro con cosa è stato fatto e cosa no.";
 
     public const string PlanModeSystemGuidance =
-        "MODALITÀ PIANO ATTIVA (SOLA LETTURA). " +
+        "PLAN MODE ATTIVO (SOLA LETTURA). " +
         "Puoi usare SOLO strumenti di sola lettura per raccogliere informazioni. " +
         "NON eseguire modifiche, scritture, chiusure di processi o cambiamenti di impostazioni. " +
         "Al termine dell'analisi, presenta all'utente un piano chiaro e numerato con: " +

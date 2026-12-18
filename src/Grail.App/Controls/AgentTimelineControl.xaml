@@ -64,7 +64,7 @@
                 </StackPanel>
             </DockPanel>
 
-            <!-- Barra approvazione piano (solo in modalità piano) -->
+            <!-- Barra approvazione piano (solo in Plan mode) -->
             <Border x:Name="PlanApprovalPanel"
                     Visibility="Collapsed"
                     Margin="0,7,0,0"

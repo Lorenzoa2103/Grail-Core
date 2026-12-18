@@ -28,7 +28,9 @@ public sealed record ChatConversation(
     string Title,
     string? LastInteractionId,
     DateTimeOffset CreatedUtc,
-    DateTimeOffset UpdatedUtc);
+    DateTimeOffset UpdatedUtc,
+    string? LastMessagePreview = null,
+    int MessageCount = 0);
 
 public sealed record ChatMessage(
     long Id,
@@ -263,9 +265,11 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         using SqliteConnection connection = OpenConnection();
         using SqliteCommand cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT id, title, last_interaction_id, created_utc, updated_utc
-            FROM conversations
-            ORDER BY updated_utc DESC, rowid DESC
+            SELECT c.id, c.title, c.last_interaction_id, c.created_utc, c.updated_utc,
+                   (SELECT m.content FROM chat_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_preview,
+                   (SELECT COUNT(*) FROM chat_messages m WHERE m.conversation_id = c.id) AS msg_count
+            FROM conversations c
+            ORDER BY c.updated_utc DESC, c.rowid DESC
             LIMIT $limit;
             """;
         cmd.Parameters.AddWithValue("$limit", effectiveLimit);
@@ -273,20 +277,32 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         using SqliteDataReader reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            conversations.Add(ReadConversation(reader));
+            conversations.Add(new ChatConversation(
+                Id: reader.GetString(0),
+                Title: reader.GetString(1),
+                LastInteractionId: reader.IsDBNull(2) ? null : reader.GetString(2),
+                CreatedUtc: DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                UpdatedUtc: DateTimeOffset.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                LastMessagePreview: reader.IsDBNull(5) ? null : reader.GetString(5),
+                MessageCount: reader.GetInt32(6)));
         }
 
         return conversations;
     }
 
-    public void UpdateConversationTitle(string conversationId, string title)
+    public bool UpdateConversationTitle(string conversationId, string title)
     {
         if (string.IsNullOrWhiteSpace(conversationId) || string.IsNullOrWhiteSpace(title))
         {
-            return;
+            return false;
         }
 
         string cleanTitle = title.Trim();
+        if (cleanTitle.Length > 80)
+        {
+            cleanTitle = cleanTitle[..80].TrimEnd();
+        }
+
         using SqliteConnection connection = OpenConnection();
         using SqliteCommand cmd = connection.CreateCommand();
         cmd.CommandText = """
@@ -296,7 +312,38 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
             """;
         cmd.Parameters.AddWithValue("$title", cleanTitle);
         cmd.Parameters.AddWithValue("$convId", conversationId);
-        cmd.ExecuteNonQuery();
+        return cmd.ExecuteNonQuery() > 0;
+    }
+
+    public bool DeleteConversation(string conversationId)
+    {
+        if (string.IsNullOrWhiteSpace(conversationId))
+        {
+            return false;
+        }
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteTransaction tx = connection.BeginTransaction();
+
+        using (SqliteCommand deleteMsgs = connection.CreateCommand())
+        {
+            deleteMsgs.Transaction = tx;
+            deleteMsgs.CommandText = "DELETE FROM chat_messages WHERE conversation_id = $convId;";
+            deleteMsgs.Parameters.AddWithValue("$convId", conversationId);
+            deleteMsgs.ExecuteNonQuery();
+        }
+
+        int deleted;
+        using (SqliteCommand deleteConv = connection.CreateCommand())
+        {
+            deleteConv.Transaction = tx;
+            deleteConv.CommandText = "DELETE FROM conversations WHERE id = $convId;";
+            deleteConv.Parameters.AddWithValue("$convId", conversationId);
+            deleted = deleteConv.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return deleted > 0;
     }
 
     public ChatMessage AddMessage(

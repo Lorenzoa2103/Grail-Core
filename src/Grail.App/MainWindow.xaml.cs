@@ -619,6 +619,12 @@ public partial class MainWindow : FluentWindow
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.ConversationChanged += (_, _) => _floatingWidget?.RefreshIfExpanded();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+        ChatView.OpenSectionRequested += (_, section) => SelectSection(section);
+        ChatView.CaptureReportRequested += (_, _) =>
+        {
+            SelectSection("report");
+            ReportView.StartCaptureReport();
+        };
         ChatView.VoiceToggleRequested += (_, _) => _voiceReadyCoordinator.ToggleVoiceChat();
         ChatView.VoiceMuteRequested += (_, _) => _voiceReadyCoordinator.ToggleMute();
         ChatView.VoiceChatModeToggleRequested += (_, _) => _voiceReadyCoordinator.SetVoiceChatMode(!_voiceReadyCoordinator.Settings.VoiceChatModeEnabled);
@@ -799,6 +805,19 @@ public partial class MainWindow : FluentWindow
         };
         _floatingWidget.HideWidgetRequested += (_, _) => SetFloatingWidgetEnabled(false);
         _floatingWidget.VoiceToggleRequested += (_, _) => _voiceReadyCoordinator.ToggleVoiceChat();
+        _floatingWidget.ConversationSelected += (_, convId) => ChatView.SelectConversation(convId);
+        _floatingWidget.NewConversationRequested += (_, _) => ChatView.CreateNewConversation();
+        _floatingWidget.OpenSectionRequested += (_, section) =>
+        {
+            ShowMainWindow();
+            SelectSection(section);
+        };
+        _floatingWidget.CaptureReportRequested += (_, _) =>
+        {
+            ShowMainWindow();
+            SelectSection("report");
+            ReportView.StartCaptureReport();
+        };
         _floatingWidget.TurnCompleted += (_, turn) =>
         {
             ChatView.AppendExternalTurn(turn);

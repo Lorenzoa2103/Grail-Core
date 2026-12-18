@@ -17,7 +17,13 @@ public class HoldToConfirmButton : Button
         nameof(HoldDuration),
         typeof(TimeSpan),
         typeof(HoldToConfirmButton),
-        new PropertyMetadata(TimeSpan.FromSeconds(1)));
+        new PropertyMetadata(TimeSpan.FromSeconds(1), OnHoldDurationChanged));
+
+    public static readonly DependencyProperty ShowHoldHintProperty = DependencyProperty.Register(
+        nameof(ShowHoldHint),
+        typeof(bool),
+        typeof(HoldToConfirmButton),
+        new PropertyMetadata(true));
 
     public static readonly DependencyProperty HoldProgressProperty = DependencyProperty.Register(
         nameof(HoldProgress),
@@ -48,6 +54,12 @@ public class HoldToConfirmButton : Button
         set => SetValue(HoldDurationProperty, value);
     }
 
+    public bool ShowHoldHint
+    {
+        get => (bool)GetValue(ShowHoldHintProperty);
+        set => SetValue(ShowHoldHintProperty, value);
+    }
+
     public double HoldProgress
     {
         get => (double)GetValue(HoldProgressProperty);
@@ -73,6 +85,8 @@ public class HoldToConfirmButton : Button
             new FrameworkPropertyMetadata(typeof(HoldToConfirmButton)));
     }
 
+    private bool _hasCustomToolTip;
+
     public HoldToConfirmButton()
     {
         _timer = new DispatcherTimer(DispatcherPriority.Render)
@@ -80,7 +94,45 @@ public class HoldToConfirmButton : Button
             Interval = TimeSpan.FromMilliseconds(16)
         };
         _timer.Tick += Timer_Tick;
-        ToolTip = "Tieni premuto per 1 secondo per confermare. Rilascia prima per annullare.";
+        UpdateDefaultToolTip();
+    }
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == ToolTipProperty && !_updatingDefaultToolTip)
+        {
+            _hasCustomToolTip = true;
+        }
+    }
+
+    private bool _updatingDefaultToolTip;
+
+    private static void OnHoldDurationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is HoldToConfirmButton btn)
+        {
+            btn.UpdateDefaultToolTip();
+        }
+    }
+
+    private void UpdateDefaultToolTip()
+    {
+        if (_hasCustomToolTip)
+        {
+            return;
+        }
+
+        _updatingDefaultToolTip = true;
+        try
+        {
+            string sec = HoldDuration.TotalSeconds.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
+            ToolTip = $"Tieni premuto per {sec}s per confermare. Rilascia prima per annullare.";
+        }
+        finally
+        {
+            _updatingDefaultToolTip = false;
+        }
     }
 
     public override void OnApplyTemplate()
@@ -108,6 +160,7 @@ public class HoldToConfirmButton : Button
 
         BeginHold();
         CaptureMouse();
+        e.Handled = true;
     }
 
     protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)

@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,6 +21,7 @@ public partial class ChatSectionView : UserControl
 {
     private readonly ObservableCollection<ChatSessionViewItem> _sessions = [];
     private readonly ObservableCollection<ChatMessageViewItem> _messages = [];
+    private readonly ObservableCollection<SlashCommandItem> _slashSuggestions = [];
 
     private GeminiApiKeyStore? _keyStore;
     private GroqApiKeyStore? _groqKeyStore;
@@ -35,6 +38,8 @@ public partial class ChatSectionView : UserControl
     public event EventHandler? StatusChanged;
     public event EventHandler? ConversationChanged;
     public event EventHandler<string>? OpenGuidedSettingsRequested;
+    public event EventHandler<string>? OpenSectionRequested;
+    public event EventHandler? CaptureReportRequested;
     public event EventHandler? VoiceToggleRequested;
     public event EventHandler? VoiceMuteRequested;
     public event EventHandler? VoiceChatModeToggleRequested;
@@ -47,6 +52,7 @@ public partial class ChatSectionView : UserControl
         InitializeComponent();
         SessionsList.ItemsSource = _sessions;
         MessagesList.ItemsSource = _messages;
+        SlashCommandList.ItemsSource = _slashSuggestions;
     }
 
     public void Initialize(
@@ -95,19 +101,24 @@ public partial class ChatSectionView : UserControl
     private void ChatService_AgentProgressChanged(object? sender, AgentRunSnapshot snapshot) =>
         Dispatcher.BeginInvoke(() =>
         {
-            if (string.Equals(snapshot.ConversationId, _activeConversationId, StringComparison.Ordinal))
+            if (string.Equals(snapshot.ConversationId, _activeConversationId, StringComparison.Ordinal) &&
+                !(_chatService?.IsAgentRunDismissed(snapshot.RunId) == true &&
+                  snapshot.Status is not AgentRunStatus.Running and not AgentRunStatus.AwaitingPlanApproval))
             {
                 AgentTimeline.UpdateSnapshot(snapshot);
             }
         });
+
+    private void AgentTimeline_RunDismissed(object? sender, string runId) =>
+        _chatService?.DismissAgentRun(runId);
 
     private void PlanModeCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (_chatService is null) return;
         _chatService.IsManualPlanMode = PlanModeCheckBox.IsChecked == true;
         ChatStatusText.Text = _chatService.IsManualPlanMode
-            ? "Modalità piano attiva: prima solo analisi e piano da approvare."
-            : "Modalità piano manuale disattivata.";
+            ? "Plan mode attivo: prima solo analisi e piano da approvare."
+            : "Plan mode manuale disattivato.";
     }
 
     private void AgentTimeline_CancelSubagentRequested(object? sender, string subagentId) =>
@@ -542,6 +553,164 @@ public partial class ChatSectionView : UserControl
         ConversationChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public void SelectConversation(string conversationId)
+    {
+        if (_chatService is null || string.IsNullOrWhiteSpace(conversationId))
+        {
+            return;
+        }
+
+        if (string.Equals(_activeConversationId, conversationId, StringComparison.Ordinal))
+        {
+            RefreshSessionsList(_activeConversationId);
+            return;
+        }
+
+        ChatConversation? conv = _chatService.GetConversation(conversationId);
+        if (conv is null)
+        {
+            return;
+        }
+
+        _activeConversationId = conv.Id;
+        RefreshSessionsList(_activeConversationId);
+        ReloadMessages();
+        AgentTimeline.Hide();
+        ChatStatusText.Text = $"Sessione aperta: {conv.Title}";
+        ConversationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CreateNewConversation() => NewChat_Click(this, new RoutedEventArgs());
+
+    private void RenameSession_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement { Tag: string id })
+        {
+            BeginInlineRename(id);
+        }
+    }
+
+    private void SessionTitle_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is FrameworkElement { Tag: string id })
+        {
+            e.Handled = true;
+            BeginInlineRename(id);
+        }
+    }
+
+    private void BeginInlineRename(string conversationId)
+    {
+        foreach (ChatSessionViewItem item in _sessions)
+        {
+            item.IsEditing = string.Equals(item.Id, conversationId, StringComparison.Ordinal);
+            if (item.IsEditing)
+            {
+                item.EditTitle = item.Title;
+            }
+        }
+    }
+
+    private void SessionRenameBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is TextBox tb && tb.IsVisible)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            }, System.Windows.Threading.DispatcherPriority.Input);
+        }
+    }
+
+    private void SessionRenameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox tb || tb.Tag is not string id)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            CommitInlineRename(id, tb.Text);
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CancelInlineRename(id);
+        }
+    }
+
+    private void SessionRenameBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox tb && tb.Tag is string id)
+        {
+            CommitInlineRename(id, tb.Text);
+        }
+    }
+
+    private void CommitInlineRename(string conversationId, string candidateTitle)
+    {
+        ChatSessionViewItem? item = _sessions.FirstOrDefault(s => s.Id == conversationId);
+        if (item is null || !item.IsEditing)
+        {
+            return;
+        }
+
+        item.IsEditing = false;
+        string clean = candidateTitle.Trim();
+        if (string.IsNullOrWhiteSpace(clean) || string.Equals(clean, item.Title, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (_chatService?.RenameConversation(conversationId, clean) == true)
+        {
+            item.Title = clean;
+            ChatStatusText.Text = $"Sessione rinominata in \"{clean}\".";
+            ConversationChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void CancelInlineRename(string conversationId)
+    {
+        ChatSessionViewItem? item = _sessions.FirstOrDefault(s => s.Id == conversationId);
+        if (item is not null)
+        {
+            item.EditTitle = item.Title;
+            item.IsEditing = false;
+        }
+    }
+
+    private void DeleteSession_HoldConfirmed(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_chatService is null || sender is not FrameworkElement { Tag: string id } || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        bool wasActive = string.Equals(_activeConversationId, id, StringComparison.Ordinal);
+        if (!_chatService.DeleteConversation(id))
+        {
+            return;
+        }
+
+        if (wasActive)
+        {
+            ChatConversation next = _chatService.EnsureActiveConversation();
+            _activeConversationId = next.Id;
+            AgentTimeline.Hide();
+            ReloadMessages();
+        }
+
+        RefreshSessionsList(_activeConversationId);
+        ChatStatusText.Text = "Conversazione eliminata.";
+        ConversationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void NewChat_Click(object sender, RoutedEventArgs e)
     {
         if (_chatService is null)
@@ -675,8 +844,9 @@ public partial class ChatSectionView : UserControl
     {
         bool show = !_sessionsUserCollapsed && !_sessionsAutoCollapsed;
         SessionsPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ToggleSessionsButton.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         SessionsColumn.MinWidth = show ? 170 : 0;
-        SessionsColumn.Width = show ? new GridLength(228) : new GridLength(0);
+        SessionsColumn.Width = show ? new GridLength(240) : new GridLength(0);
         SessionsSpacerColumn.Width = show ? new GridLength(12) : new GridLength(0);
     }
 
@@ -686,8 +856,113 @@ public partial class ChatSectionView : UserControl
     private void VoiceChatModeToggle_Click(object sender, RoutedEventArgs e) =>
         VoiceChatModeToggleRequested?.Invoke(this, EventArgs.Empty);
 
+    private void MessageInputBox_TextChanged(object sender, TextChangedEventArgs e) =>
+        UpdateSlashPopup();
+
+    private void UpdateSlashPopup()
+    {
+        if (_chatService is null)
+        {
+            SlashCommandPopup.IsOpen = false;
+            return;
+        }
+
+        string text = MessageInputBox.Text;
+        IReadOnlyList<SlashCommandItem> matches = SlashCommandCatalog.Filter(_chatService.GetAvailableSlashCommands(), text);
+        _slashSuggestions.Clear();
+        foreach (SlashCommandItem item in matches)
+        {
+            _slashSuggestions.Add(item);
+        }
+
+        if (_slashSuggestions.Count > 0)
+        {
+            SlashCommandList.SelectedIndex = 0;
+            SlashCommandPopup.IsOpen = true;
+        }
+        else
+        {
+            SlashCommandPopup.IsOpen = false;
+        }
+    }
+
+    private void SlashCommandList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (SlashCommandList.SelectedItem is SlashCommandItem item)
+        {
+            ApplySlashSuggestion(item, executeIfNoArgs: true);
+        }
+    }
+
+    private void ApplySlashSuggestion(SlashCommandItem item, bool executeIfNoArgs)
+    {
+        SlashCommandPopup.IsOpen = false;
+        if (item.AcceptsArguments || !executeIfNoArgs)
+        {
+            MessageInputBox.Text = item.Command + " ";
+            MessageInputBox.CaretIndex = MessageInputBox.Text.Length;
+            MessageInputBox.Focus();
+        }
+        else
+        {
+            MessageInputBox.Text = item.Command;
+            if (SendButton.IsEnabled)
+            {
+                SendMessage_Click(this, new RoutedEventArgs());
+            }
+        }
+    }
+
     private void MessageInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (SlashCommandPopup.IsOpen && _slashSuggestions.Count > 0)
+        {
+            if (e.Key == Key.Down)
+            {
+                e.Handled = true;
+                SlashCommandList.SelectedIndex = (SlashCommandList.SelectedIndex + 1) % _slashSuggestions.Count;
+                SlashCommandList.ScrollIntoView(SlashCommandList.SelectedItem);
+                return;
+            }
+
+            if (e.Key == Key.Up)
+            {
+                e.Handled = true;
+                SlashCommandList.SelectedIndex = (SlashCommandList.SelectedIndex - 1 + _slashSuggestions.Count) % _slashSuggestions.Count;
+                SlashCommandList.ScrollIntoView(SlashCommandList.SelectedItem);
+                return;
+            }
+
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                SlashCommandPopup.IsOpen = false;
+                return;
+            }
+
+            if (e.Key == Key.Tab)
+            {
+                e.Handled = true;
+                if (SlashCommandList.SelectedItem is SlashCommandItem tabItem)
+                {
+                    ApplySlashSuggestion(tabItem, executeIfNoArgs: false);
+                }
+
+                return;
+            }
+
+            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+            {
+                e.Handled = true;
+                if (SlashCommandList.SelectedItem is SlashCommandItem enterItem)
+                {
+                    ApplySlashSuggestion(enterItem, executeIfNoArgs: true);
+                }
+
+                return;
+            }
+        }
+
         if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
         {
             e.Handled = true;
@@ -698,10 +973,115 @@ public partial class ChatSectionView : UserControl
         }
     }
 
+    private async Task<bool> TryExecuteSlashCommandAsync(string text)
+    {
+        if (_chatService is null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<SlashCommandItem> catalog = _chatService.GetAvailableSlashCommands();
+        if (!SlashCommandCatalog.TryParse(text, catalog, out SlashCommandItem? command, out string args) || command is null)
+        {
+            return false;
+        }
+
+        SlashCommandPopup.IsOpen = false;
+
+        switch (command.Kind)
+        {
+            case SlashCommandKind.BuiltInAction:
+                MessageInputBox.Clear();
+                switch (command.Target)
+                {
+                    case "report":
+                        ChatStatusText.Text = "Apertura scheda Report e avvio acquisizione...";
+                        CaptureReportRequested?.Invoke(this, EventArgs.Empty);
+                        return true;
+                    case "plan":
+                        PlanModeCheckBox.IsChecked = PlanModeCheckBox.IsChecked != true;
+                        return true;
+                    case "new":
+                        CreateNewConversation();
+                        return true;
+                    case "rename":
+                        if (string.IsNullOrWhiteSpace(args))
+                        {
+                            BeginInlineRename(_activeConversationId);
+                            ChatStatusText.Text = "Scrivi il nuovo titolo della sessione e premi Invio.";
+                        }
+                        else if (_chatService.RenameConversation(_activeConversationId, args))
+                        {
+                            RefreshSessionsList(_activeConversationId);
+                            ChatStatusText.Text = $"Sessione rinominata in \"{args.Trim()}\".";
+                            ConversationChanged?.Invoke(this, EventArgs.Empty);
+                        }
+
+                        return true;
+                    case "help":
+                        string helpMd = SlashCommandCatalog.BuildHelpMarkdown(catalog);
+                        _messages.Add(new ChatMessageViewItem(
+                            RoleLabel: "Grail",
+                            TimestampText: DateTimeOffset.Now.ToString("HH:mm:ss"),
+                            Content: helpMd,
+                            ModelBadgeText: "Grail · Comandi",
+                            ModelBadgeVisibility: Visibility.Visible,
+                            FallbackReasonText: string.Empty,
+                            FallbackReasonVisibility: Visibility.Collapsed,
+                            RenderMarkdown: true));
+                        ScrollToLatestMessage();
+                        ChatStatusText.Text = "Elenco comandi rapidi mostrato.";
+                        return true;
+                }
+
+                break;
+
+            case SlashCommandKind.Navigation:
+                if (command.Target == "agy" && !string.IsNullOrWhiteSpace(args))
+                {
+                    await SendTextMessageCoreAsync($"Usa AGY CLI per: {args}", emitReplyEvent: true, triggerSource: "slash", CancellationToken.None);
+                    return true;
+                }
+
+                MessageInputBox.Clear();
+                if (!string.IsNullOrWhiteSpace(command.Target))
+                {
+                    OpenSectionRequested?.Invoke(this, command.Target);
+                    ChatStatusText.Text = $"Sezione aperta: {command.Command}.";
+                    return true;
+                }
+
+                break;
+
+            case SlashCommandKind.PromptTemplate:
+                string mapped = command.Command.Equals("/away", StringComparison.OrdinalIgnoreCase) &&
+                                args.Equals("off", StringComparison.OrdinalIgnoreCase)
+                    ? "disattiva modalità assenza"
+                    : (command.Target ?? text);
+                await SendTextMessageCoreAsync(mapped, emitReplyEvent: true, triggerSource: "slash", CancellationToken.None);
+                return true;
+
+            case SlashCommandKind.Skill:
+                string skillPrompt = string.IsNullOrWhiteSpace(args)
+                    ? $"Usa la skill '{command.Target}' e spiegami come procedere."
+                    : $"Usa la skill '{command.Target}': {args}";
+                await SendTextMessageCoreAsync(skillPrompt, emitReplyEvent: true, triggerSource: "slash", CancellationToken.None);
+                return true;
+        }
+
+        // Maintenance commands (/health, /disk, /clean) are handled natively zero-LLM by ChatService.
+        return false;
+    }
+
     private async void SendMessage_Click(object sender, RoutedEventArgs e)
     {
         string text = MessageInputBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        if (await TryExecuteSlashCommandAsync(text))
         {
             return;
         }
@@ -850,12 +1230,102 @@ public partial class ChatSectionView : UserControl
         _antigravityCliService.CancelActiveRun();
     }
 
-    private sealed record ChatSessionViewItem(string Id, string Title, string UpdatedLabel)
+    private sealed class ChatSessionViewItem : INotifyPropertyChanged
     {
-        public static ChatSessionViewItem From(ChatConversation conversation) => new(
-            Id: conversation.Id,
-            Title: string.IsNullOrWhiteSpace(conversation.Title) ? "Nuova chat" : conversation.Title,
-            UpdatedLabel: conversation.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"));
+        private string _title;
+        private string _editTitle;
+        private bool _isEditing;
+
+        public string Id { get; }
+        public string PreviewLabel { get; }
+        public string UpdatedLabel { get; }
+
+        public string Title
+        {
+            get => _title;
+            set
+            {
+                if (_title != value)
+                {
+                    _title = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        public string EditTitle
+        {
+            get => _editTitle;
+            set
+            {
+                if (_editTitle != value)
+                {
+                    _editTitle = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        public bool IsEditing
+        {
+            get => _isEditing;
+            set
+            {
+                if (_isEditing != value)
+                {
+                    _isEditing = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(TitleVisibility));
+                    OnPropertyChanged(nameof(EditVisibility));
+                }
+            }
+        }
+
+        public Visibility TitleVisibility => _isEditing ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility EditVisibility => _isEditing ? Visibility.Visible : Visibility.Collapsed;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private ChatSessionViewItem(string id, string title, string previewLabel, string updatedLabel)
+        {
+            Id = id;
+            _title = title;
+            _editTitle = title;
+            PreviewLabel = previewLabel;
+            UpdatedLabel = updatedLabel;
+        }
+
+        public static ChatSessionViewItem From(ChatConversation conversation)
+        {
+            string title = string.IsNullOrWhiteSpace(conversation.Title) ? "Nuova chat" : conversation.Title;
+            string preview;
+            if (conversation.MessageCount <= 0 || string.IsNullOrWhiteSpace(conversation.LastMessagePreview))
+            {
+                preview = "Nessun messaggio";
+            }
+            else
+            {
+                string oneLine = string.Join(
+                    ' ',
+                    conversation.LastMessagePreview.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                oneLine = oneLine.Replace("**", string.Empty, StringComparison.Ordinal).Replace("`", string.Empty, StringComparison.Ordinal);
+                if (oneLine.Length > 52)
+                {
+                    oneLine = oneLine[..51].TrimEnd() + "…";
+                }
+
+                preview = $"{conversation.MessageCount} msg · {oneLine}";
+            }
+
+            return new ChatSessionViewItem(
+                id: conversation.Id,
+                title: title,
+                previewLabel: preview,
+                updatedLabel: conversation.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"));
+        }
+
+        private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
     internal sealed record ChatMessageViewItem(
