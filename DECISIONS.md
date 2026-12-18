@@ -187,3 +187,14 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 - A riposo: microfono chiuso, nessun audio verso Google, RAM/CPU voce Live a zero fuori sessione.
 - Build Release 0 warning, test verdi, documenti aggiornati, Task 60 in `review`, push e stop per review Muse; merge al maintainer.
 
+## 2026-12-18 — Refactoring tagli netti (Task 61)
+- Principio: una funzione, una strada, una policy. Grail è cresciuto a strati; i doppioni con policy/conferme diverse sono la causa di comportamenti incoerenti tra chat, voce, widget, dashboard, AgentLink, Tailscale e automazioni. Tagli netti, niente compatibilità col vecchio se non chiesta, niente fallback silenziosi.
+- **Voce:** solo Gemini Voice in entrata e uscita (Task 60). Radere wake word, dipendenze voce attuali e codice dipendente. Unica icona microfono: verde acceso, rosso spento.
+- **Proiezione schermo:** solo Tailscale diretto in dashboard e RustDesk per controllo vero da mobile. Rimossa la proiezione cifrata via Render e il toggle strada; se Tailscale non è pronto la dashboard lo dichiara e guida, senza riserva lenta. Render resta per report/comandi/dati dashboard, non per fotogrammi.
+- **Occhi co-pilota:** strumento Grail invocabile da chat o Gemini Voice per vedere lo schermo. Da fissare in implementazione: occhi = sola lettura/percezione; operare solo tramite strumenti tipizzati con policy/conferme o browser Playwright. Playwright da provare live e correggere/dichiarare onestamente se non pronto.
+- **AI chat:** cascata provider resta com'è nel comportamento.
+- **Report:** pipeline unica automatica. Un report cifrato generato una volta: backup GitHub + backend; dashboard e Muse leggono dallo stesso report/backend. Idempotenza e fallimenti parziali dichiarati.
+- **Osservatore PC:** serve a rilevare da solo cambiamenti/problemi (RAM, avvio, nuove app/servizi, errori) per avvisi proattivi. Nel Task 61 va valutato: resta solo se è l'unico rilevatore snello che alimenta la pipeline report senza notifiche doppie, altrimenti si taglia e le rilevazioni utili confluiscono in report/manutenenzione. Decisione finale motivata qui prima di chiudere il task.
+- **Automazioni:** n8n/Zapier, coda assenza, promemoria e briefing restano per ora.
+- Esecuzione: nessuna implementazione finché il maintainer non dà il via; mappa doppioni e tagli approvati prima delle rimozioni grosse; Task 60 resta il task voce, Task 61 coordina i tagli strutturali senza duplicarlo.
+

@@ -205,12 +205,14 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 
 **Obiettivo in parole normali:** sostituire completamente la voce Grail attuale, input e output, con una conversazione audio nativa in streaming stile voice chat Gemini, pensata per cuffie tipo JARVIS: si parla con Grail in continuo, Grail risponde subito a voce e si interrompe se l'utente parla sopra (barge-in). **Niente fallback**: la vecchia pipeline voce viene rimossa dal prodotto, non tenuta come riserva.
 
+**Controllo unico (decisione maintainer 2026-12-18):** la sessione Gemini Voice si attiva/disattiva solo dall'icona microfono: **verde = acceso/in sessione, rosso = spento**. Niente wake word, niente secondo toggle voce, niente stati ambigui: se il microfono è rosso nessun audio esce dal PC; se è verde la sessione Live è attiva o in avvio dichiarato.
+
 **Prova già fatta dal maintainer (2026-12-18):** in una sessione Gemini Voice Live ha detto "sospendi" e il PC è stato sospeso tramite gli strumenti Grail. Il Task 60 porta quella esperienza dentro Grail in modo stabile: voce Gemini Live + strumenti Grail via function calling, obiettivo cuffie JARVIS.
 
 **Da rimuovere completamente (nessun fallback, nessun surrogato silenzioso):**
 - Trascrizione locale input: `WindowsSapiTranscriber` e percorso microfono → testo → `ChatView.SendVoiceCommandAsync`.
 - Output TTS attuale: `PiperTextToSpeech` (`src/Grail.Tools/Voice/PiperTextToSpeech.cs`), `WindowsSapiTextToSpeech`, `CompositeTextToSpeech` in `src/Grail.App/MainWindow.xaml.cs`, download/installazione voce Piper e impostazioni collegate.
-- Wake word locale openWakeWord come innesco voce e relativo worker/installer, se non serve ad altro: a riposo microfono chiuso, sessione avviata da pulsante, hotkey, widget o cuffie.
+- Wake word locale openWakeWord e **tutte le dipendenze e il codice voce dipendenti** (worker, installer, pulsante Installa, impostazioni, test, attribuzioni, file scaricati gestiti da Grail): radere completamente, non disattivare soltanto. A riposo microfono chiuso; sessione avviata/spenta solo dall'icona microfono verde/rosso.
 - Test, guida, dipendenze e attribuzioni relativi a Piper/trascrizione/wake word rimossi o aggiornati; niente voci morte in UI, impostazioni o checklist.
 - Se Gemini Live non è disponibile (niente chiave, quota esaurita, rete giù, modello non accessibile) Grail lo dichiara chiaro e la voce semplicemente non parte: nessun ripiego su Piper, SAPI o trascrizione. La chat testuale resta, la voce è solo Gemini Live.
 
@@ -239,6 +241,44 @@ Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, c
 - "Sospendi" e almeno un altro strumento Grail eseguiti a voce durante la sessione, con conferma se rischioso.
 - Sessione lunga oltre il limite connessione senza cadere (resumption/compressione) o motivo dichiarato.
 - Senza chiave/quota/rete: voce non parte e motivo chiaro in UI, nessun fallback Piper/SAPI/trascrizione presente nel codice o in UI.
+- Icona microfono unica e coerente ovunque compaia la voce: verde acceso, rosso spento; nessun wake word o toggle voce duplicato in UI/impostazioni.
 - A riposo: microfono chiuso, nessun audio verso Google, RAM/CPU voce Live a zero fuori sessione.
 - Build Release 0 warning, test verdi, documenti aggiornati, Task 60 in `review`, push e stop per review Muse; merge al maintainer.
+
+## Fase refactoring tagli netti (2026-12-18)
+
+### Task 61 — Refactoring tagli netti: una strada per funzione
+- [ ] 61. `todo` — Refactoring tagli netti (branch `task/61-refactoring-tagli-netti`, da creare da `master` aggiornato quando il maintainer dà il via; nessuna implementazione prima del via). Il Task 60 resta il task voce Gemini Live; il Task 61 coordina i tagli strutturali senza duplicarlo: ordine consigliato tagli non-voce e unificazione pipeline, poi Task 60, poi verifica finale rimozioni e collaudo. Se il maintainer cambia ordine, aggiornare qui prima di partire.
+
+**Obiettivo in parole normali:** Grail è cresciuto a strati e la stessa cosa si può fare da troppe strade, con policy, conferme ed errori diversi. Taglio netto: **una funzione, una strada, una policy**. Via doppioni e codice morto; resta ciò che serve davvero. Niente compatibilità col vecchio se non chiesta, niente fallback silenziosi, niente funzioni nascoste invece che rimosse.
+
+**Decisioni vincolanti del maintainer (2026-12-18):**
+1. **Voce — solo Gemini Voice:** radere completamente wake word, tutte le dipendenze voce attuali e il codice dipendente (openWakeWord, Piper, SAPI TTS/trascrizione, worker, installer, pulsanti Installa, impostazioni, test e attribuzioni collegati). Entrata e uscita solo Gemini Live nativo (dettaglio in Task 60). Unica icona microfono: **verde acceso / rosso spento**; è l'unico controllo di attivazione/disattivazione della sessione voce.
+2. **Proiezione schermo — solo Tailscale diretto + RustDesk mobile:** rimuovere la proiezione cifrata via Render, il toggle strada e ogni fallback proiezione. Dashboard proietta solo via Tailscale diretto; per controllo vero da telefono resta RustDesk (gratuito per uso mobile/personale secondo le condizioni RustDesk, da riverificare in guida senza promesse assolute). Se Tailscale non è attivo/configurato, la dashboard lo dichiara e guida all'attivazione: nessuna proiezione lenta di riserva. Backend Render resta per report/comandi/dashboard dati, non per i fotogrammi schermo.
+3. **Occhi co-pilota — tool di percezione, non seconda strada comandi:** gli occhi sono uno strumento Grail invocabile da chat testuale o Gemini Voice per **vedere** lo schermo e restituire contesto (screenshot/elementi/testo, con pausa privacy). Chiarimento da verificare e fissare in implementazione: gli occhi da soli sono **sola lettura/percezione**; **operare** avviene solo tramite gli strumenti tipizzati esistenti (finestre, app, file, comandi OS) con le stesse policy e conferme, oppure nel browser tramite Playwright. Vietato creare un percorso occhi→click libero parallelo alle policy. Supporto browser Playwright: **da provare live** (navigazione, lettura pagina, compilazione campi sicuri senza invio, conferme su azioni rischiose); se non funziona, correggerlo o dichiararlo non pronto, niente surrogati.
+4. **AI chat — cascata resta:** Gemini principale, riserve Groq/OpenRouter/custom/Ollama come già deciso. Il refactoring può pulire contesto/strumenti duplicati tra provider, ma non elimina la cascata.
+5. **Report — una sola pipeline automatica:** un unico report cifrato generato da Grail, automaticamente: backup su GitHub + invio al backend; dal backend stesso report alimenta dashboard e riepilogo/inbox per Muse. Niente tre invii separati con contenuti diversi, niente report solo-GitHub o solo-riepilogo che la dashboard non vede. Idempotenza (stesso report reinviato non duplica), esito dichiarato se un passaggio fallisce (GitHub ok/backend ko e viceversa), frase segreta di recupero chiesta una volta e riusata dalla configurazione protetta. Notifica a Muse e indicazione di ritorno restano secondo la regola permanente, ma agganciate a questa pipeline unica.
+6. **Osservatore PC — spiegare e valutare il taglio:** oggi l'osservatore serve a accorgersi da solo di cambiamenti/problemi del PC (RAM alta, nuovi programmi all'avvio, nuove app/servizi, errori recenti) e trasformarli in avvisi/report proattivi. Nel refactoring: inventariare cosa rileva, chi lo consuma e cosa duplica rispetto a report periodico, telemetria dashboard e manutenzione. Esito ammesso solo uno dei due, motivato in `DECISIONS.md`: (a) resta come **unico** rilevatore proattivo, snello, che alimenta la pipeline report unica senza notifiche doppie; oppure (b) viene tagliato e le rilevazioni utili confluiscono nel report unico/manutenenzione. Niente osservatore che resta perché c'è già.
+7. **Automazioni — restano per ora:** n8n/Zapier, coda assenza, promemoria e briefing non si tagliano in questo task; si rimuovono solo eventuali doppioni evidenti di policy/comandi che li attraversano, senza cambiarne il comportamento promesso.
+
+**Interventi:**
+1. **Mappa prima dei tagli:** inventario doppioni per area (comandi/ingressi, voce, proiezione, report/stato, AI, automazioni, impostazioni, backend/dashboard) con file, dipendenze, test e consumatori; ogni voce marcata resta / si unifica / si rimuove, approvata dal maintainer prima delle rimozioni grosse.
+2. **Motore comandi unico:** chat, Gemini Voice, widget, dashboard, AgentLink, Tailscale diretto e automazioni passano dallo stesso catalogo strumenti tipizzati, stessa allowlist, stesse conferme e stesso esito strutturato. Esempio criterio: "apri Fotocamera" e "sospendi" danno lo stesso esito da ogni ingresso.
+3. **Rimozioni proiezione cifrata:** codice fotogrammi via Render, lease cloud, toggle strada, testi/guida/checklist collegati; dashboard Schermo ridotta a Tailscale diretto + accesso RustDesk mobile con guida.
+4. **Pipeline report unica:** generazione, cifratura, GitHub, backend, dashboard e Muse sullo stesso artefatto; test end-to-end con backend/dashboard finti o locali e prova live dichiarata.
+5. **Occhi e Playwright:** contratto tool occhi sola lettura chiarito in codice, guida e test; azioni solo via strumenti tipizzati/Playwright con policy; prova live browser riportata con esito onesto.
+6. **Osservatore:** decisione resta-snello o taglio secondo punto 6, con rimozione codice/impostazioni/test se tagliato, o deduplica notifiche se resta.
+7. **Pulizia finale:** dipendenze, pulsanti Installa, impostazioni, ricerca impostazioni, checklist collaudo, `GUIDA_ALL_USO.md`, `THIRD_PARTY_NOTICES.md`, README e documenti allineati; ricerca nel repo dei nomi rimossi (wake word/openWakeWord/Piper/proiezione cifrata) con zero riferimenti vivi, salvo cronologia/documenti storici dichiarati.
+8. **Riuso obbligatorio:** prima di scrivere codice nuovo valutare repo GitHub affermati 1000+ stelle, licenza compatibile e attribuzione; vietato reinventare ciò che uno strumento maturo fa già. In review Muse verifica rimozioni vere e collegamenti veri, non rinomine.
+
+**File probabili:** `TASKS.md`, `DECISIONS.md`, `PROGRESS.md`, `GUIDA_ALL_USO.md`, `THIRD_PARTY_NOTICES.md`, app WPF (`MainWindow`, viste Voce/Schermo/Report/Dipendenze/Impostazioni), core/tools (comandi, occhi, Playwright, report, osservatore, servizio Tailscale), backend (`Program.cs`, store report), dashboard Angular (pagina PC2/Schermo, report), test .NET e Angular collegati. Elenco esatto da fissare nella mappa del punto 1 prima dei tagli.
+
+**Criteri di accettazione:**
+- Microfono unica icona verde/rosso; wake word e dipendenze voce vecchie assenti da codice, UI, impostazioni e dipendenze (voce completa secondo Task 60).
+- Proiezione solo Tailscale diretto in dashboard e RustDesk mobile per controllo vero; nessuna proiezione cifrata via Render o toggle strada residuo.
+- Occhi invocabili da chat e Gemini Voice in sola lettura; operare solo via strumenti tipizzati/Playwright con policy; prova Playwright live riportata.
+- Cascata AI chat invariata nel comportamento; automazioni invariate per ora.
+- Un report generato una volta arriva a GitHub, backend, dashboard e Muse senza duplicati; fallimenti parziali dichiarati.
+- Osservatore PC: decisione documentata resta-snello o tagliato, senza notifiche doppie in entrambi i casi.
+- Build Release 0 warning, test .NET e Angular verdi, documenti aggiornati, Task 61 in `review`, push e stop per review Muse; merge al maintainer.
 
