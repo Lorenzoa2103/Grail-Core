@@ -1,3 +1,8 @@
+## Fix-5 — Proiezione Tailscale diretto davvero (2026-12-18)
+- Causa: badge schermo fisso «In diretta (cifrato)» anche in diretto; polling fotogrammi fisso 2,5s anche via Tailscale (PC già veloce 650ms sprecato); cambio strada a proiezione avviata non ricreava la lease, quindi fotogrammi restavano via Render; successo cloud cancellava il motivo fallback («motivo non segnalato»); errore HTTP del servizio diretto bloccava invece di ripiegare dichiarato.
+- Fix dashboard: badge per strada reale (Tailscale/cifrato), polling 700ms diretto e 2,5s cloud con riarma al cambio strada, cambio toggle a proiezione attiva riavvia lease sulla strada scelta, fallback dichiarato per qualsiasi errore diretto con motivo HTTP reale preservato, stato azzerato al cambio preferenza.
+- Test: backend-api.service.spec (motivo preservato, fallback HTTP 403 dichiarato). Verifiche statiche fuori Windows; build/test Angular e prova live su PC prima del merge. Nessuna PR su richiesta.
+
 ## Fix-2 — Dashboard Tailscale/cifrato e Fotocamera (2026-12-18)
 
 ## Fix-3 — Schermo dashboard e Tailscale diretto HTTPS (2026-12-18)

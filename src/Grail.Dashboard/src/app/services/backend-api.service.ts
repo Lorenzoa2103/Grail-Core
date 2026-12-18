@@ -248,8 +248,9 @@ export class BackendApiService {
 
   /**
    * Tries the optional private Tailscale direct URL first when configured.
-   * On network/CORS/timeout failure (status === 0), transparently falls back to the Render cloud URL.
-   * Auth/policy/validation errors (4xx/5xx) are NOT swallowed and propagate immediately.
+   * On any direct failure (network/CORS/timeout or HTTP error from the direct
+   * service) it falls back to the Render cloud URL, declaring the real reason
+   * in session.directRouteError so the UI never stays encrypted in silence.
    */
   private async executeWithDirectFallback<T>(call: (baseUrl: string) => Promise<T>): Promise<T> {
     const directUrl = this.session.directBackendUrl().trim();
@@ -272,25 +273,34 @@ export class BackendApiService {
         this.session.setActiveRoute('direct', false);
         return result;
       } catch (err) {
-        const isNetworkFailure = !(err instanceof HttpErrorResponse) || err.status === 0;
-        if (!isNetworkFailure || !cloudUrl || !this.session.isValidHttpUrl(cloudUrl)) {
+        if (!cloudUrl || !this.session.isValidHttpUrl(cloudUrl)) {
           throw this.normalizeError(err);
         }
-        // Fallback dichiarato a Render con motivo reale, non generico.
+        // Fallback dichiarato a Render con motivo reale, non generico:
+        // anche un HTTP 401/403/404/503 dal servizio diretto (chiave diversa,
+        // rete non tailnet, endpoint assente) deve dichiararsi e ripiegare,
+        // mai bloccare la dashboard né restare cifrato in silenzio.
         const status = err instanceof HttpErrorResponse ? err.status : 0;
+        const body = err instanceof HttpErrorResponse ? this.extractApiErrorBody(err.error) : null;
+        const detail = body?.message ? `: ${body.message}` : '';
         this.session.setActiveRoute('cloud', true,
           status === 0
             ? 'indirizzo HTTPS Tailscale irraggiungibile dal browser (Serve non attivo, certificati HTTPS Tailscale spenti, o dispositivo fuori tailnet)'
-            : `risposta HTTP ${status} dal servizio diretto`);
+            : `risposta HTTP ${status} dal servizio diretto${detail}`);
       }
     }
 
     const baseUrl = this.requireBackendUrl();
     try {
       const result = await call(baseUrl);
+      // Non cancellare il motivo del fallback appena dichiarato: prima il
+      // successo cloud azzerava directRouteError e la dashboard diceva
+      // «motivo non segnalato» anche quando il motivo era noto.
+      const fallback = this.session.routePreference() === 'tailscale' && !!directUrl;
       this.session.setActiveRoute(
         'cloud',
-        this.session.routePreference() === 'tailscale' && !!directUrl,
+        fallback,
+        fallback ? this.session.directRouteError() : '',
       );
       return result;
     } catch (err) {

@@ -1141,3 +1141,6 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 
 ## Fix-4: avvio e Tailscale
 A ogni avvio Grail ascolta Muse da solo, senza ritoccare il toggle. Se Tailscale diretto non risponde, dashboard e scheda Tailscale mostrano il motivo reale di Serve (certificati HTTPS, permessi o porta) e intanto usano il fallback cifrato via Render dichiarato.
+
+## Fix-5: proiezione diretta
+Con **Tailscale diretto** la proiezione dice **In diretta (Tailscale)** e aggiorna i fotogrammi in fretta; con **Cifrato via Render** dice **In diretta (cifrato)** e va più lenta. Cambiare interruttore a proiezione avviata sposta subito la proiezione sulla strada scelta. Se il diretto fallisce, la dashboard dichiara il motivo vero e usa il fallback cifrato.

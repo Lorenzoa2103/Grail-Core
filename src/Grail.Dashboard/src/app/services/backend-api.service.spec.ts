@@ -268,6 +268,66 @@ describe('BackendApiService', () => {
 
     expect((await leaseP).lease_active).toBe(false);
     expect(session.activeRoute()).toBe('cloud');
+    expect(session.routeFallbackUsed()).toBe(true);
+    // Il motivo del fallback non deve essere cancellato dal successo cloud.
+    expect(session.directRouteError()).toContain('irraggiungibile');
+  });
+
+  it('falls back declared also on HTTP error from the direct service, with real reason', async () => {
+    session.configure({
+      backendUrl: 'https://api.example.test',
+      directBackendUrl: 'https://my-pc.tail1234.ts.net',
+      apiKey: 'test-client-secret-key',
+      deviceId: 'workstation-1',
+      persistInSessionStorage: false,
+    });
+
+    const ovP = api.getPc2Overview(5);
+    const directReq = httpMock.expectOne(
+      'https://my-pc.tail1234.ts.net/api/pc2/overview?limit=5&deviceId=workstation-1',
+    );
+    directReq.flush(
+      { error: 'forbidden_network', message: 'Accesso consentito solo dalla rete privata Tailscale.' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const cloudReq = httpMock.expectOne(
+      'https://api.example.test/api/pc2/overview?limit=5&deviceId=workstation-1',
+    );
+    cloudReq.flush({
+      device_id: 'workstation-1',
+      server_utc: '2026-12-18T15:30:00Z',
+      device_status: null,
+      remote_status: {
+        device_id: 'workstation-1',
+        connected: true,
+        active_pollers: 1,
+        last_poll_utc: null,
+        last_command_utc: null,
+        pending_commands: 0,
+        recent_commands: [],
+      },
+      telemetry: null,
+      screen_status: {
+        device_id: 'workstation-1',
+        lease_active: false,
+        frame_available: false,
+        privacy_paused: false,
+        privacy_reason: null,
+        last_frame_seq: null,
+        last_frame_utc: null,
+      },
+      latest_report: null,
+    });
+
+    expect((await ovP).device_id).toBe('workstation-1');
+    expect(session.activeRoute()).toBe('cloud');
+    expect(session.routeFallbackUsed()).toBe(true);
+    expect(session.directRouteError()).toContain('HTTP 403');
+    expect(session.directRouteError()).toContain('rete privata Tailscale');
   });
 });
 
