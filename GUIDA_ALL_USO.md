@@ -117,11 +117,14 @@ l'app è ancora viva in tray: chiudila da lì o con
     crashare.
   - **Come usarlo**: da **Grail Chat** (tutta la scala AI Groq/Gemini) o a **voce**
     (es. *"metti il PC in standby"*, *"blocca lo schermo"*).
-  - **Da remoto tramite Muse (AgentLink)**: con AgentLink e controllo automatico attivi,
-    Muse può inviare una reply non scaduta con `requires_local_confirmation: false` e
+  - **Da remoto tramite Muse (AgentLink)**: attivando **Attiva collegamento con Muse**
+    parte anche l'ascolto automatico. Muse può inviare una reply non scaduta con
     istruzione esatta `suspend_pc:suspend` (ibernazione per il maintainer, il PC dorme) o
     `suspend_pc:lock` (standby/sospensione per il maintainer, schermata di blocco), oppure
-    gli equivalenti JSON esatti (prosa libera e `hibernate` sono sempre ignorati).
+    gli equivalenti JSON esatti. Questi due comandi esatti non chiedono conferma locale,
+    anche se il backend imposta `requires_local_confirmation: true` quando il campo manca.
+    Prosa libera e `hibernate` sono sempre ignorati da remoto; l'ibernazione Windows vera
+    resta solo con conferma locale.
     Grail invia l'ACK `executed` prima di eseguire per evitare cicli al risveglio.
   - **Prima della sospensione e al risveglio**: prima di entrare in standby o
     ibernazione Grail salva uno snapshot locale, avvia la sync cifrata (se attiva),
@@ -826,7 +829,8 @@ Quando sei fuori casa o al telefono su **chat**, puoi chiedere a **Muse** di ese
 - **Canale istantaneo in uscita (long polling)**: è sempre Grail dal tuo PC a collegarsi in HTTPS al tuo server personale su **Render**, tenendo aperta una chiamata in attesa fino a 20 secondi. Appena Muse invia un comando, il server sveglia subito Grail e il comando arriva in una frazione di secondo (al posto del vecchio controllo ogni 15 secondi), **senza aprire alcuna porta sul PC né sul router**.
 - **Riconnessione automatica**: se cade la connessione internet o Render si riavvia, Grail si riconnette automaticamente con attese progressive (`1s → 2s → 5s → 10s → 30s`).
 - **Compatibilità totale**: i comandi rapidi di alimentazione già esistenti (`suspend_pc:suspend` = ibernazione/PC dorme e `suspend_pc:lock` = standby/blocco schermo) continuano a funzionare e ora arrivano all'istante.
-- **Stato sempre visibile**: vedi subito se il canale è **Connesso live**, **Riconnessione**, **Kill Switch** o **Chiave revocata** sia nella barra in alto e nella scheda **Muse / AgentLink** dell'app, sia nella card **Controllo remoto Muse (AgentLink)** della Dashboard Web.
+- **Stato sempre visibile**: vedi subito se il canale è **Connesso live**, **Riconnessione**, **Kill Switch** o **Chiave revocata** sia nella barra in alto e nella scheda **Muse / AgentLink** dell'app, sia nella card **Controllo remoto Muse (AgentLink)** della Dashboard Web. Il verde significa connesso **e in ascolto**: se Grail è collegato ma non sta ascoltando, lo stato è ambra con la dicitura **collegato ma non in ascolto**, mai verde.
+- **Un solo interruttore da capire**: **Attiva collegamento con Muse** accende anche **Controlla automaticamente le nuove indicazioni** e avvia il long polling. Non serve ricordarsi un secondo opt-in; spegnendo l'ascolto automatico si spegne anche il collegamento.
 
 ### I 3 livelli di conferma (decisi dal maintainer)
 Ogni comando remoto passa sempre dal registro strumenti e dalle regole locali di Grail (**mai** scorciatoie o bypass):
@@ -845,7 +849,7 @@ Il backend aggiornato è **100% compatibile** con il deploy Render già esistent
 1. Dopo il merge su `master`, apri il tuo servizio **Grail.Backend** su Render e avvia un **Manual Deploy → Deploy latest commit** (oppure lascia partire l'auto-deploy da GitHub).
 2. **Nessuna nuova variabile obbligatoria**: le chiavi esistenti `GRAIL_BACKEND_CLIENT_API_KEY` e `GRAIL_BACKEND_AGENTLINK_API_KEY` bastano già (la chiave di firma comandi viene derivata in automatico in modo sicuro).
 3. *(Opzionale)* Se preferisci una chiave dedicata solo alla firma dei comandi, puoi impostare la stessa variabile `GRAIL_AGENTLINK_COMMAND_SIGNING_KEY` sia su Render sia nelle variabili d'ambiente locali di Windows.
-4. Verifica che `https://<tuo-backend>.onrender.com/health` risponda `healthy` e che nella scheda **Muse / AgentLink** dell'app (con **Controlla automaticamente** attivo) il badge passi a **Connesso live**.
+4. Verifica che `https://<tuo-backend>.onrender.com/health` risponda `healthy` e che nella scheda **Muse / AgentLink** dell'app, con **Attiva collegamento con Muse** attivo, il badge passi a **Connesso live**.
 
 ---
 

@@ -732,12 +732,18 @@ public partial class GuidedSettingsSectionView : UserControl
                 ? parsed
                 : AgentLinkSettings.DefaultPollIntervalSeconds;
 
+            bool agentLinkEnabled = AgentLinkEnabledCheckBox.IsChecked == true;
+            if (agentLinkEnabled)
+            {
+                AgentLinkAutoPollCheckBox.IsChecked = true;
+            }
+
             var updated = new AgentLinkSettings(
-                Enabled: AgentLinkEnabledCheckBox.IsChecked == true,
+                Enabled: agentLinkEnabled,
                 BackendBaseUrl: AgentLinkUrlBox.Text.Trim(),
                 DeviceId: AgentLinkDeviceIdBox.Text.Trim(),
                 PollIntervalSeconds: pollSec,
-                AutoPollEnabled: AgentLinkAutoPollCheckBox.IsChecked == true);
+                AutoPollEnabled: agentLinkEnabled || AgentLinkAutoPollCheckBox.IsChecked == true);
 
             _agentLinkService.UpdateSettings(updated, triggerSource: "guided_ui_save");
             if (_onlineEndpointsStore is not null &&
@@ -751,7 +757,9 @@ public partial class GuidedSettingsSectionView : UserControl
                 _agentLinkService.SaveApiKey(rawKey, triggerSource: "guided_ui_save");
             }
 
-            if (updated.Enabled && updated.AutoPollEnabled)
+            AgentLinkSettings savedAgentLink = _agentLinkService.GetSettings();
+            AgentLinkAutoPollCheckBox.IsChecked = savedAgentLink.AutoPollEnabled;
+            if (savedAgentLink.IsListening)
             {
                 _agentLinkService.StartAutoPolling();
             }

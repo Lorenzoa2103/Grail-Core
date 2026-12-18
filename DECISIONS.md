@@ -131,3 +131,8 @@ Interventi: email e calendario implementati davvero, non più segnati come futur
 File probabili: EmailCalendar settings e provider, sidebar MainWindow, DelegatedWorker esempi n8n, ReleaseChecklistControl.
 
 Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, configurazione Docker e build guidata da Muse, poi Task 51 build finale.
+
+## 2026-12-18 — AgentLink: ascolto automatico e power remoto
+- **Attiva collegamento con Muse** implica ascolto automatico/long polling: niente secondo opt-in dimenticabile e niente stato verde se collegato ma non in ascolto.
+- Terminologia maintainer: **ibernazione** = `suspend_pc:suspend` (PC dorme), **standby/sospensione** = `suspend_pc:lock` (blocco schermo); entrambi da remoto senza conferma locale, anche se il backend mette `requires_local_confirmation=true` di default.
+- **Ibernazione Windows vera** = `hibernate`: sempre conferma locale, mai eseguita da remoto.

@@ -621,12 +621,22 @@ public static partial class GuidedSetupHelper
                 "Manca la chiave di accesso AgentLink: puoi generarne una nelle Impostazioni guidate.");
         }
 
+        if (!settings.IsListening)
+        {
+            return new FeatureStatusReport(
+                "agentlink",
+                "agentlink",
+                FeatureHealthState.Misconfigured,
+                "Non in ascolto",
+                "Collegamento Muse configurato ma ascolto automatico spento: i comandi remoti non arrivano finché non lo riattivi.");
+        }
+
         return new FeatureStatusReport(
             "agentlink",
             "agentlink",
             FeatureHealthState.Active,
             "Attiva",
-            $"Collegata a {settings.BackendBaseUrl}.");
+            $"Collegata e in ascolto automatico su {settings.BackendBaseUrl}.");
     }
 
     public static FeatureStatusReport EvaluateOnlineDashboardStatus(OnlineEndpointsConfigStore endpointsStore)

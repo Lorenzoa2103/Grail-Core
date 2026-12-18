@@ -52,6 +52,14 @@ public sealed record AgentLinkSettings(
         Enabled &&
         HasValidBaseUrl &&
         !string.IsNullOrWhiteSpace(DeviceId);
+
+    /// <summary>
+    /// True only when the connection is enabled and automatic listening is on.
+    /// Persisted settings are normalized so Enabled implies AutoPollEnabled; this
+    /// property keeps status checks honest for any in-memory/manual state too.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsListening => Enabled && AutoPollEnabled;
 }
 
 public enum AgentLinkErrorKind

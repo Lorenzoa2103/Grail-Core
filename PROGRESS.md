@@ -1,3 +1,9 @@
+## Fix AgentLink — conferma standby/ibernazione e ascolto automatico (2026-12-18)
+- Causa: il backend imposta `requires_local_confirmation=true` se il campo manca e `IsApprovedRemoteSuspendCommand` rifiutava anche i comandi esatti approvati; inoltre `AutoPollEnabled` nasceva separato dal toggle principale, quindi AgentLink poteva sembrare attivo/verde senza ascoltare.
+- Fix: `suspend_pc:suspend` (PC dorme) e `suspend_pc:lock` (blocco schermo), inclusi JSON esatti, sono eccezione approvata senza conferma locale indipendentemente dal flag generico; prosa libera e `hibernate` vero restano rifiutati da remoto e `hibernate` richiede sempre conferma locale. Attivare il collegamento Muse implica e avvia l'ascolto automatico, con migrazione delle configurazioni esistenti `Enabled=true/AutoPollEnabled=false`; stato guidato, scheda AgentLink e barra superiore non mostrano verde se collegato ma non in ascolto.
+- File: AgentLinkModels/ConfigStore/BridgeService, GuidedSetupHelper, AgentLinkSectionView, GuidedSettingsSectionView, MainWindow, SuspendPcTool/RemoteCommandExecutor (riferimento generico Muse/maintainer), test PowerTool/AgentLinkBridge, GUIDA_ALL_USO.md, DECISIONS.md.
+- Verifiche: statiche fuori Windows su invariante impostazioni, percorsi poll/long-poll, policy `suspend`/`lock`/`hibernate`, stati UI e riferimenti; build/test WPF da eseguire su Windows prima del merge.
+
 ## Collaudo completo Grail su Windows (2026-12-18)
 - Fatto:
   - **Controllo preliminare**: `git fetch origin`, verificato `master` allineato a `origin/master` (`6958505`), Task 53–57 `done` e PR #59 del Task 58 già mergiata su `master` (`276ceeb` + `6958505`); allineato Task 58 a `done` e creato branch `task/collaudo-finale`.

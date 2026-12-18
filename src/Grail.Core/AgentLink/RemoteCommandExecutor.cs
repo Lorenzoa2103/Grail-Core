@@ -17,7 +17,7 @@ namespace Grail.Core.AgentLink;
 /// - Strict device_id binding, expiration, and clock-skew checks
 /// - Anti-replay protection (in-memory + persistent SQLite nonces)
 /// - Zero secrets in arguments or returned results
-/// - Fail-closed ToolRegistry lookup and 3-tier confirmation model (Lorenzo's decision 2026-12-17):
+/// - Fail-closed ToolRegistry lookup and 3-tier confirmation model (maintainer decision 2026-12-17):
 ///   1) SafeNoConfirmation (ReadOnly + explicitly safe conditional actions like suspend/lock/media)
 ///   2) RiskyWhatsAppConfirmation (ReversibleWrite -> requires whatsapp_confirmed=true via Muse)
 ///   3) IrreversibleLocalOnlyConfirmation (DestructiveOrAdmin / unknown -> ALWAYS requires local PC confirmation)
@@ -331,7 +331,7 @@ public sealed class RemoteCommandExecutor
                         $"Conferma richiesta su WhatsApp per eseguire '{safeToolName}' ({resolvedTool.Definition.Description}). " +
                         $"Parametri: {safePreview}. Rispondi a Muse per confermare.";
                     string dashPrompt =
-                        $"Azione rischiosa '{safeToolName}' in attesa di conferma di Lorenzo su WhatsApp tramite Muse.\n" +
+                        $"Azione rischiosa '{safeToolName}' in attesa di conferma del maintainer su WhatsApp tramite Muse.\n" +
                         $"Livello: RiskyWhatsAppConfirmation\nParametri: {safePreview}";
 
                     return BuildOutcome(
