@@ -479,3 +479,14 @@ Formato:
 - Problemi aperti: Nessuno bloccante. (Nota: `src/GeminiForWindows.App` non ha eseguito un avvio finestra GUI interattivo in sessione headless; verificata compilazione XAML/BAML in Debug e Release).
 - Prossima mossa proposta: Revisione di Muse su `task/1-solution-setup`, approvazione merge di Lorenzo, poi avvio Task 2 (configurazione chiave Gemini API da env/DPAPI e test connessione free tier).
 - Fix compilazione Task 58 (2026-12-18): error inizializzato, CultureInfo global::, Calendar.Load nullable, GetOccurrences Ical.Net 5.x con solo inizio e stop oltre fine periodo.
+
+
+## Task 51 — Build exe containerizzata Docker e build finale (2026-12-18)
+- Fatto: PR #60 collaudo verificata mergiata su master (0c4385b), branch task/51-build-finale da master aggiornato.
+- Dockerfile (container Linux, SDK .NET 10, EnableWindowsTargeting, publish win-x64 single-file self-contained con export BuildKit), Dockerfile.windows (container Windows, percorso garantito WPF), .dockerignore, scripts/build-exe.ps1 (modi Linux/Windows/Local, controlli Docker, SHA256 e zip), docs/BUILD_DOCKER.md passo passo per Lorenzo con fallback e prova PC pulito.
+- README open source riscritto in testa per persona normale: installazione 2 minuti, demo 30 secondi, build Docker; riferimento generico Muse.
+- Primo avvio guidato verificato staticamente (4 passi saltabili, riapribile da Dipendenze) e pulsanti Installa dipendenze verificati presenti con stato spunta verde/X rossa.
+- Checklist Accedi agli strumenti sviluppatore: aggiunte prove 19 docker_exe_build e 20 clean_pc_exe, test aggiornati 18→20.
+- Riuso: immagini ufficiali dotnet/dotnet-docker (MIT, 1k+ stelle), librerie già in uso WPF-UI, MailKit, Ical.Net, Playwright MCP, RustDesk, Tailscale, Ollama, n8n, openWakeWord, Piper, Sentry.
+- Verifiche oneste: fuori Windows solo statiche (sintassi script/Dockerfile riletta, riferimenti checklist/test coerenti, XAML primo avvio e dipendenze letti). Build Docker, test .NET e prova PC pulito NON eseguiti in questo ambiente: da lanciare su Windows prima del merge/rilascio.
+- Task 51 in review.

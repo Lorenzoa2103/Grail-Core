@@ -1,10 +1,44 @@
 # Grail
 
-Assistente PC personale per Windows: app desktop C#/WPF con agente Gemini via API e strumenti Windows tipizzati e sicuri, backend ASP.NET Core + Angular, report di stato/recovery sincronizzato in cloud.
+**Il tuo assistente personale sul PC Windows**: chat e voce, occhi sullo schermo
+quando li accendi tu, browser co-pilota, email e calendario, controllo remoto
+dal telefono e Muse collegato. Open source, gratuito, chiavi solo tue.
 
-Progetto personale di Lorenzo, costruito con Antigravity come sviluppatore principale e MetA Muse come architetto/revisore.
+## Installazione (persona normale, 2 minuti)
 
-Vedi `PLAN.md` per piano e decisioni, `TASKS.md` per i task, `AGENTS.md` per le regole di lavoro degli agenti.
+1. Scarica `Grail-win-x64.zip` dall'ultima release (o costruisci l'exe tu:
+   vedi sotto) e scompatta `Grail.App.exe` dove vuoi. Niente installer,
+   niente .NET da installare: è tutto dentro l'exe.
+2. Avvia `Grail.App.exe`. Se Windows SmartScreen avvisa (exe non firmato,
+   normale per un progetto open source giovane): **Ulteriori informazioni →
+   Esegui comunque**.
+3. Segui il **primo avvio guidato** (4 passi, tutti saltabili): inserisci una
+   chiave AI gratuita (Gemini consigliata) oppure scarica Ollama locale
+   senza chiave. A te restano solo le chiavi API e le scelte personali.
+4. Gli strumenti opzionali (voce "Hey Grail", browser Playwright, n8n,
+   RustDesk, Tailscale) si installano dai pulsanti **Installa** in
+   Impostazioni → Dipendenze e avvio e restano spenti a 0 RAM finché non
+   li attivi.
+
+## Demo in 30 secondi
+
+- «Quanta RAM sto usando?» — risposta con dati veri del PC.
+- «Hey Grail, tra un'ora controlla lo stato del PC» — coda assenza implicita.
+- Apri il widget sopra Chrome: «compila questa pagina» — campi sicuri
+  compilati, mai invii senza conferma.
+- `/report` in chat — report cifrato che arriva alla dashboard web.
+
+## Costruire l'exe da sorgente (Docker)
+
+```powershell
+.\scripts\build-exe.ps1
+```
+
+Guida passo passo, fallback container Windows e prova su PC pulito:
+[docs/BUILD_DOCKER.md](docs/BUILD_DOCKER.md). Guida completa all'uso:
+[GUIDA_ALL_USO.md](GUIDA_ALL_USO.md).
+
+---
 
 ## Struttura della Solution
 

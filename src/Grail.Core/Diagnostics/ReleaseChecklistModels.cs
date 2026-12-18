@@ -93,7 +93,7 @@ public sealed record ReleaseChecklistSummary(
 }
 
 /// <summary>
-/// Catalogo completo delle 18 prove guidate pre build finale (Task 50).
+/// Catalogo completo delle 20 prove guidate pre build finale (Task 50 + Task 51 build exe Docker e PC pulito).
 /// </summary>
 public static class ReleaseChecklistCatalog
 {
@@ -279,7 +279,27 @@ public static class ReleaseChecklistCatalog
             HowToTest: "Con gli strumenti opzionali spenti, premi \"Misura RAM (Prima)\" nel riquadro in alto di questa scheda. Poi attiva e prova gli strumenti (browser, n8n, wake word, RustDesk, Tailscale diretto), spegnili tutti, attendi qualche secondo e premi \"Misura RAM (Dopo)\".",
             ExpectedResult: "La RAM dopo lo spegnimento degli strumenti torna vicina al valore iniziale e gli strumenti spenti risultano a 0 processi attivi avviati da Grail.",
             TargetRoute: "ram",
-            TargetLabel: "Vai al riquadro RAM")
+            TargetLabel: "Vai al riquadro RAM"),
+        new(
+            Id: "docker_exe_build",
+            Order: 19,
+            Category: "Build finale",
+            IsRemote: false,
+            Title: "Build exe containerizzata Docker",
+            HowToTest: "Dalla cartella del repo lancia .\\scripts\\build-exe.ps1 (container Linux). Se fallisce su WPF/XAML, passa Docker Desktop a Windows containers e lancia .\\scripts\\build-exe.ps1 -Mode Windows. Guida passo passo in docs/BUILD_DOCKER.md.",
+            ExpectedResult: "La build finisce senza errori e produce artifacts/Grail.App.exe single-file self-contained con SHA256.txt e Grail-win-x64.zip.",
+            TargetRoute: "deps",
+            TargetLabel: "Apri Dipendenze"),
+        new(
+            Id: "clean_pc_exe",
+            Order: 20,
+            Category: "Build finale",
+            IsRemote: false,
+            Title: "Prova exe su PC pulito",
+            HowToTest: "Copia solo Grail.App.exe su un PC Windows pulito senza .NET SDK e senza dati Grail. Avvialo, completa o salta il primo avvio guidato, fai una domanda in chat e una sul PC, installa uno strumento opzionale dai pulsanti Installa, poi chiudi dalla tray e controlla i processi orfani.",
+            ExpectedResult: "L'exe parte senza installare .NET, il primo avvio guidato è chiaro e saltabile, chat e strumenti rispondono, nessun processo orfano alla chiusura.",
+            TargetRoute: "onboarding",
+            TargetLabel: "Apri primo avvio")
     ];
 
     public static ChecklistItemDefinition? FindById(string? id)
