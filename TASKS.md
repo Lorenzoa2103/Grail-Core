@@ -174,7 +174,7 @@ Interventi: Muse notifica Lorenzo su WhatsApp a ogni report ricevuto con indicaz
 File probabili: ReportSectionView, AgentLink, backend Program.cs contratti report, dashboard reports-page.ts e pc2-page.ts, GUIDA_ALL_USO.md.
 
 ### Task 55 — Windows, manutenzione e strumenti
-- [ ] 55. `review` — Windows, manutenzione e strumenti (branch `task/55-windows-tools`).
+- [x] 55. `done` — Windows, manutenzione e strumenti (branch `task/55-windows-tools`).
 Interventi: selezioni troncate in basso corrette ovunque, tema app e manutenzione incluse, altezze e padding controlli; manutenzione con più servizi aggiungibili dall'utente; sezione finestre aperte utile con chiudi finestra e consumo risorse per finestra/processo; scheda RustDesk in Strumenti con toggle attiva controllo desktop e link alla sezione impostazioni esistente; pulsanti Installa grigi incliccabili con spunta verde se installato, grigi con X rossa se installazione corrotta, out of date o versione troppo vecchia, con motivo; cartelle autorizzate opzione "Tutte"; osservatore PC impostazione custom selezionabile tra altre opzioni da aggiungere.
 File probabili: WindowsSectionView, MaintenanceService, DependenciesControl, RemoteAccessControl, cartelle autorizzate, Observer settings.
 
