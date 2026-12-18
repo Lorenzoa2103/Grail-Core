@@ -290,6 +290,44 @@ public sealed class RustDeskAndTailscaleTests : IDisposable
         Assert.True(renderPollingActive);
     }
 
+    [Fact]
+    public async Task TailscaleService_EnsureServeHttps_DoesNotStealOccupied443()
+    {
+        var runner = new FakeServeRunner();
+        var service = new TailscaleService(runner);
+
+        TailscaleServeResult result = await service.EnsureServeHttpsAsync(18470);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(8443, result.HttpsPort);
+        Assert.Contains(runner.Commands, c => c.Contains("--https=8443"));
+        Assert.DoesNotContain(runner.Commands, c => c.Contains("--https=443 http"));
+    }
+
+    [Fact]
+    public void TailscaleDirectSettings_EnabledMigratesLoopbackServeOn()
+    {
+        var normalized = TailscaleDirectConfigStore.Normalize(
+            new TailscaleDirectSettings(Enabled: true, AllowLoopbackForServe: false));
+        Assert.True(normalized.AllowLoopbackForServe);
+    }
+
+    private sealed class FakeServeRunner : ITailscaleProcessRunner
+    {
+        public List<string> Commands { get; } = [];
+        public string? FindTailscaleExecutable() => @"C:\Program Files\Tailscale\tailscale.exe";
+        public string? FindWingetExecutable() => null;
+        public bool OpenDownloadPage(string url) => true;
+        public Task<TailscaleCommandOutput> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            Commands.Add(string.Join(' ', arguments));
+            string stdout = arguments.Contains("status")
+                ? """{"Web":{"pc.tail.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:9999"}}}}}"""
+                : string.Empty;
+            return Task.FromResult(new TailscaleCommandOutput(true, 0, stdout, string.Empty));
+        }
+    }
+
     private sealed class PassThroughTestProtector : IByteProtector
     {
         public byte[] Protect(byte[] plaintext) => [.. plaintext];

@@ -13,9 +13,27 @@ export type DashboardRoutePreference = 'tailscale' | 'cloud';
 export function normalizeDirectBackendUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (trimmed.startsWith('//')) return `https:${trimmed}`;
-  return `https://${trimmed}`;
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : trimmed.startsWith('//')
+      ? `https:${trimmed}`
+      : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    // Il servizio locale Grail ascolta in HTTP sulla 18470, ma la dashboard
+    // HTTPS non può chiamarlo (mixed content): l'app lo espone in HTTPS con
+    // `tailscale serve` sul nome MagicDNS senza porta. Quindi un indirizzo
+    // *.ts.net senza porta o con la vecchia 18470 diventa https://nome.
+    if (parsed.hostname.toLowerCase().endsWith('.ts.net')) {
+      if (!parsed.port || parsed.port === '18470') {
+        return `https://${parsed.hostname.toLowerCase()}`;
+      }
+      return `https://${parsed.hostname.toLowerCase()}:${parsed.port}`;
+    }
+  } catch {
+    return withScheme;
+  }
+  return withScheme;
 }
 
 const LOCAL_DEFAULT_BACKEND_URL = 'http://localhost:5080';
@@ -193,6 +211,25 @@ export class SessionConfigService {
     }
 
     return { ok: true };
+  }
+
+  /** Adotta l'indirizzo HTTPS Tailscale segnalato dal PC, se manca o è lo stesso host senza porta. */
+  adoptDirectBackendUrl(raw: string): void {
+    const candidate = normalizeDirectBackendUrl(raw ?? '');
+    if (!candidate || !this.isValidHttpUrl(candidate) || !candidate.startsWith('https://')) return;
+    const current = this.directBackendUrl().trim();
+    if (current === candidate) return;
+    try {
+      const candHost = new URL(candidate).hostname.toLowerCase();
+      if (!candHost.endsWith('.ts.net')) return;
+      if (current && new URL(current).hostname.toLowerCase() !== candHost) return;
+    } catch {
+      return;
+    }
+    this.directBackendUrl.set(candidate);
+    if (this.persistInSessionStorage()) {
+      this.writeSessionValue(SESSION_KEY_DIRECT_URL, candidate);
+    }
   }
 
   setActiveRoute(route: 'direct' | 'cloud' | 'none', fallbackUsed = false): void {

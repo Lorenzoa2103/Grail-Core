@@ -1,5 +1,10 @@
 ## Fix-2 — Dashboard Tailscale/cifrato e Fotocamera (2026-12-18)
-- Dashboard: indirizzo Tailscale copiato senza https completato automaticamente; interruttore Tailscale diretto / Cifrato via Render con stato strada attiva e fallback dichiarato; comando rapido Apri Fotocamera con conferma in dashboard.
+
+## Fix-3 — Schermo dashboard e Tailscale diretto HTTPS (2026-12-18)
+- Layout scheda Schermo del PC: titolo, toggle strada e badge su righe separate, niente testo schiacciato in colonna.
+- Causa fallback: servizio locale HTTP su 18470, dashboard HTTPS chiamava MagicDNS senza porta e `tailscale serve` era solo manuale. Ora Grail lo attiva da solo (443, altrimenti 8443/10000 senza sostituire entry altrui), CORS per dashboard Cloudflare, normalizzazione indirizzo *.ts.net, adozione URL segnalato dal PC, probe diretto con timeout 6s e fallback dichiarato.
+- Verifiche: statiche fuori Windows; build/test e prova live da eseguire su Windows.
+
 - App: Fotocamera Windows aggiunta alla allowlist app con protocollo ufficiale microsoft.windows.camera: e conferma obbligatoria; nessun altro protocollo consentito.
 - Test: session-config.service.spec, pc2-page.spec, OsCopilotTests aggiornati. Verifiche statiche fuori Windows; build/test su Windows prima del merge. Nessuna PR creata su richiesta.
 

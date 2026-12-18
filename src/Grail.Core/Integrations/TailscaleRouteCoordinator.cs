@@ -109,6 +109,7 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
 
             if (_killSwitch.IsEngaged)
             {
+                await _tailscaleService.DisableServeHttpsAsync(settings.Port, cancellationToken).ConfigureAwait(false);
                 await _directServer.StopAsync(cancellationToken).ConfigureAwait(false);
                 _stopRenderPolling();
                 _onDirectModeChanged?.Invoke(false);
@@ -136,6 +137,19 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
 
                     if (serverStatus.IsRunning)
                     {
+                        // Dashboard HTTPS: esponi il servizio locale in HTTPS
+                        // MagicDNS con tailscale serve, automaticamente.
+                        TailscaleServeResult serve = _useTestLoopbackBind
+                            ? new TailscaleServeResult(true, 443, "Test loopback.")
+                            : await _tailscaleService.EnsureServeHttpsAsync(serverStatus.Port, cancellationToken).ConfigureAwait(false);
+                        string? httpsDirectUrl = null;
+                        if (serve.IsSuccess && !string.IsNullOrWhiteSpace(ts.DeviceDnsName))
+                        {
+                            string dns = ts.DeviceDnsName.Trim().TrimEnd('.');
+                            httpsDirectUrl = serve.HttpsPort == 443
+                                ? $"https://{dns}"
+                                : $"https://{dns}:{serve.HttpsPort}";
+                        }
                         bool pausedRender = false;
                         if (settings.PreferDirectWhenAvailable)
                         {
@@ -154,17 +168,20 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
                             TailscaleConnected: true,
                             DirectServerRunning: true,
                             RenderPollingPausedByDirect: pausedRender,
-                            DirectDnsUrl: serverStatus.DirectDnsUrl,
+                            DirectDnsUrl: httpsDirectUrl ?? serverStatus.DirectDnsUrl,
                             DirectHttpUrlForLocal: serverStatus.DirectHttpUrlForLocal,
                             TailscaleDnsName: ts.DeviceDnsName,
-                            Summary: pausedRender
-                                ? "Strada attiva: diretta privata Tailscale (polling Render in pausa per risparmiare risorse; fallback pronto se Tailscale cade)."
-                                : "Strada attiva: diretta privata Tailscale.",
+                            Summary: !serve.IsSuccess
+                                ? $"Servizio diretto attivo, ma dashboard HTTPS non pronta: {serve.Message} Intanto la dashboard usa il fallback cifrato via Render."
+                                : pausedRender
+                                    ? $"Strada attiva: diretta privata Tailscale, HTTPS automatico pronto per la dashboard ({httpsDirectUrl}). Polling Render in pausa; fallback pronto se Tailscale cade."
+                                    : $"Strada attiva: diretta privata Tailscale, HTTPS automatico pronto per la dashboard ({httpsDirectUrl}).",
                             UpdatedUtc: nowUtc));
                     }
                 }
 
                 // Tailscale unavailable or server failed to bind -> transparent fallback to Render.
+                await _tailscaleService.DisableServeHttpsAsync(settings.Port, cancellationToken).ConfigureAwait(false);
                 await _directServer.StopAsync(cancellationToken).ConfigureAwait(false);
                 _onDirectModeChanged?.Invoke(false);
                 if (renderEnabled)
@@ -197,7 +214,8 @@ public sealed class TailscaleRouteCoordinator : IAsyncDisposable
             }
 
             // Direct mode disabled -> zero local listener, Render handles remote traffic if enabled.
-            await _directServer.StopAsync(cancellationToken).ConfigureAwait(false);
+            await _tailscaleService.DisableServeHttpsAsync(settings.Port, cancellationToken).ConfigureAwait(false);
+                await _directServer.StopAsync(cancellationToken).ConfigureAwait(false);
             _onDirectModeChanged?.Invoke(false);
             if (renderEnabled)
             {

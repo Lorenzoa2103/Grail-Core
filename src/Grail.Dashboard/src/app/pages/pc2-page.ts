@@ -170,8 +170,8 @@ interface PendingRiskyConfirmation {
         <div class="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
           <!-- 1. Proiezione Schermo PC (cifrata in RAM, pausa privacy Task 39) -->
           <article class="grail-card flex flex-col gap-3.5 p-4 sm:p-5">
-            <div class="flex flex-wrap items-start justify-between gap-2.5">
-              <div class="flex min-w-0 flex-1 items-start gap-2.5">
+            <div class="flex flex-col gap-2.5">
+              <div class="flex w-full min-w-0 items-start gap-2.5">
                 <span
                   class="grail-icon-pill mt-0.5"
                   [class.grail-icon-pill-warn]="screenPrivacyPaused()"
@@ -191,7 +191,7 @@ interface PendingRiskyConfirmation {
                   }
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Strada proiezione schermo">
+              <div class="flex w-full flex-wrap items-center gap-1.5" role="group" aria-label="Strada proiezione schermo">
                 <button
                   class="grail-chip"
                   type="button"
@@ -211,10 +211,10 @@ interface PendingRiskyConfirmation {
                   <ng-icon name="lucideFileLock2" size="13" aria-hidden="true" />
                   <span>Cifrato via Render</span>
                 </button>
-                <span class="text-xs text-[var(--fg-secondary)]">{{ routeStatusLabel() }}</span>
+                <span class="basis-full text-xs text-[var(--fg-secondary)] sm:basis-auto">{{ routeStatusLabel() }}</span>
               </div>
               <span
-                class="badge"
+                class="badge self-start"
                 [class.badge-ok]="screenBadgeKind() === 'ok'"
                 [class.badge-warn]="screenBadgeKind() === 'warn'"
                 [class.badge-danger]="screenBadgeKind() === 'danger'"
@@ -984,6 +984,9 @@ export class Pc2Page implements OnDestroy {
     try {
       const ov = await this.api.getPc2Overview(20);
       this.overview.set(ov);
+      // Se il PC segnala l'indirizzo HTTPS Tailscale pronto (tailscale serve
+      // automatico), usalo senza far copiare porte a mano.
+      this.session.adoptDirectBackendUrl(ov.telemetry?.tailscale_direct_url ?? '');
       if (ov.telemetry?.kill_switch_engaged) {
         this.killSwitchTriggered.set(true);
         this.screenKillSwitchActive.set(true);
@@ -1217,7 +1220,7 @@ export class Pc2Page implements OnDestroy {
       return 'Strada attiva: Tailscale diretto.';
     }
     if (this.session.routeFallbackUsed()) {
-      return 'Fallback dichiarato: Tailscale non ha risposto, uso cifrato via Render.';
+      return 'Fallback dichiarato: Tailscale non ha risposto, uso cifrato via Render. Controlla in Grail sul PC: servizio diretto attivo e HTTPS automatico pronto.';
     }
     return 'Strada scelta: Tailscale diretto, fallback cifrato via Render se non risponde.';
   }

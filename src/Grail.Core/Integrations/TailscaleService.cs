@@ -25,6 +25,11 @@ public sealed record TailscaleStatusSnapshot(
     DateTimeOffset CheckedUtc,
     string? TailscaleIpv4 = null);
 
+public sealed record TailscaleServeResult(
+    bool IsSuccess,
+    int HttpsPort,
+    string Message);
+
 public sealed record TailscaleInstallResult(
     bool IsSuccess,
     bool LaunchedExternalBrowser,
@@ -319,6 +324,169 @@ public sealed class TailscaleService
             DeviceDnsName: null,
             Summary: "Tailscale è installato ma il servizio non è attivo al momento.",
             CheckedUtc: nowUtc));
+    }
+
+    /// <summary>
+    /// Espone il servizio locale Grail in HTTPS sul nome MagicDNS con
+    /// `tailscale serve`, così la dashboard HTTPS può chiamarlo diretto.
+    /// Legge prima `serve status --json`: non sostituisce mai un'entry di
+    /// un altro programma (443 occupata -> prova 8443, poi 10000).
+    /// </summary>
+    public async Task<TailscaleServeResult> EnsureServeHttpsAsync(
+        int localPort,
+        CancellationToken cancellationToken = default)
+    {
+        string? exe = _runner.FindTailscaleExecutable();
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            return new TailscaleServeResult(false, 0, "Tailscale non installato: HTTPS diretto non attivabile.");
+        }
+
+        string target = $"http://127.0.0.1:{localPort}";
+        Dictionary<int, string> existing = await ReadServeProxiesAsync(exe, cancellationToken).ConfigureAwait(false);
+        foreach (int httpsPort in new[] { 443, 8443, 10000 })
+        {
+            if (existing.TryGetValue(httpsPort, out string? proxy))
+            {
+                if (string.Equals(proxy.TrimEnd('/'), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new TailscaleServeResult(true, httpsPort,
+                        $"HTTPS Tailscale già pronto sulla porta {httpsPort}.");
+                }
+                continue; // Porta di un altro programma: non toccarla.
+            }
+
+            TailscaleCommandOutput output = await _runner.RunAsync(
+                exe,
+                ["serve", "--bg", $"--https={httpsPort}", target],
+                TimeSpan.FromSeconds(20),
+                cancellationToken).ConfigureAwait(false);
+            if (output.Started && output.ExitCode == 0)
+            {
+                return new TailscaleServeResult(true, httpsPort,
+                    $"HTTPS Tailscale automatico attivo sulla porta {httpsPort}.");
+            }
+
+            string detail = (output.StdErr + " " + output.StdOut).Trim();
+            return new TailscaleServeResult(false, 0,
+                "HTTPS Tailscale non attivato automaticamente" +
+                (detail.Length > 0 ? $": {detail[..Math.Min(detail.Length, 220)]}" : ".") +
+                " Controlla in Tailscale: MagicDNS e certificati HTTPS abilitati.");
+        }
+
+        return new TailscaleServeResult(false, 0,
+            "Porte HTTPS Tailscale 443, 8443 e 10000 già usate da altri programmi: non le ho toccate.");
+    }
+
+    /// <summary>Rimuove solo l'entry Serve che punta al servizio locale Grail.</summary>
+    public async Task DisableServeHttpsAsync(
+        int localPort,
+        CancellationToken cancellationToken = default)
+    {
+        string? exe = _runner.FindTailscaleExecutable();
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            return;
+        }
+
+        string target = $"http://127.0.0.1:{localPort}";
+        Dictionary<int, string> existing = await ReadServeProxiesAsync(exe, cancellationToken).ConfigureAwait(false);
+        foreach ((int httpsPort, string proxy) in existing)
+        {
+            if (string.Equals(proxy.TrimEnd('/'), target, StringComparison.OrdinalIgnoreCase))
+            {
+                await _runner.RunAsync(
+                    exe,
+                    ["serve", $"--https={httpsPort}", "off"],
+                    TimeSpan.FromSeconds(15),
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<Dictionary<int, string>> ReadServeProxiesAsync(
+        string exe,
+        CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<int, string>();
+        TailscaleCommandOutput output = await _runner.RunAsync(
+            exe, ["serve", "status", "--json"], TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
+        if (!output.Started || string.IsNullOrWhiteSpace(output.StdOut))
+        {
+            return result;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(output.StdOut);
+            CollectServeProxies(doc.RootElement, result);
+        }
+        catch (JsonException)
+        {
+            // Status non leggibile: fail-safe, nessuna porta risulta libera
+            // solo se il comando serve poi fallisce con messaggio chiaro.
+        }
+        return result;
+    }
+
+    private static void CollectServeProxies(JsonElement element, Dictionary<int, string> result)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty prop in element.EnumerateObject())
+            {
+                // Chiavi tipo "nome-pc.tailXXXX.ts.net:443" con Handlers/Proxy dentro.
+                int colon = prop.Name.LastIndexOf(':');
+                if (colon > 0 && int.TryParse(prop.Name[(colon + 1)..], out int port))
+                {
+                    string? proxy = FindProxyValue(prop.Value);
+                    if (!string.IsNullOrWhiteSpace(proxy))
+                    {
+                        result[port] = proxy;
+                    }
+                }
+                CollectServeProxies(prop.Value, result);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+            {
+                CollectServeProxies(item, result);
+            }
+        }
+    }
+
+    private static string? FindProxyValue(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty prop in element.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, "Proxy", StringComparison.OrdinalIgnoreCase) &&
+                    prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    return prop.Value.GetString();
+                }
+                string? nested = FindProxyValue(prop.Value);
+                if (!string.IsNullOrWhiteSpace(nested))
+                {
+                    return nested;
+                }
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+            {
+                string? nested = FindProxyValue(item);
+                if (!string.IsNullOrWhiteSpace(nested))
+                {
+                    return nested;
+                }
+            }
+        }
+        return null;
     }
 
     /// <summary>
