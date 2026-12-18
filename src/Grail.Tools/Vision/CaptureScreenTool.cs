@@ -6,14 +6,14 @@ using Grail.Tools.System;
 
 namespace Grail.Tools.Vision;
 
-public sealed class CaptureScreenTool(ScreenVisionService service) : IAgentTool
+public sealed class CaptureScreenTool(ScreenVisionService service) : IAgentTool, IConditionalConfirmationTool
 {
     private readonly ScreenVisionService _service = service ?? throw new ArgumentNullException(nameof(service));
 
     public ToolDefinition Definition { get; } = new(
         Name: "capture_screen",
         Description: "Cattura uno screenshot dello schermo o di una finestra su richiesta esplicita, SOLO in memoria (mai salvato su disco). " +
-                     "Può inviarlo al modello AI solo se send_to_model=true e il provider/modello attivo supporta la visione. Richiede conferma forte.",
+                     "Può inviarlo al modello AI solo se send_to_model=true e il provider/modello attivo supporta la visione. Nessuna autorizzazione bloccante; pausa privacy automatica sui campi sensibili.",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -27,6 +27,12 @@ public sealed class CaptureScreenTool(ScreenVisionService service) : IAgentTool
               }
             }
             """));
+
+    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
+    {
+        bypassReasonCode = "CaptureScreenNoBlockingAuthorization";
+        return false;
+    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {

@@ -44,9 +44,15 @@ public sealed class WindowsCopilotScreenProbe(
             return null;
         }
 
-        if (info.ProcessId == _currentProcessId && fallbackWindowHandle is > 0)
+        if (info.ProcessId == _currentProcessId)
         {
-            UiWindowInfo? fallbackInfo = _backend.GetWindowInfo(fallbackWindowHandle.Value);
+            // Widget chat = finestra nascosta per gli Occhi: Grail in primo piano non deve
+            // nascondere l'app sotto. Prima l'ultima finestra esterna nota, altrimenti la
+            // prima finestra esterna visibile nell'ordine Z di Windows.
+            UiWindowInfo? fallbackInfo = fallbackWindowHandle is > 0
+                ? _backend.GetWindowInfo(fallbackWindowHandle.Value)
+                : null;
+            fallbackInfo ??= SelectExternalWindow(_backend.ListWindows(null, null, 24), _currentProcessId);
             if (fallbackInfo is not null && fallbackInfo.ProcessId != _currentProcessId)
             {
                 info = fallbackInfo;
@@ -94,6 +100,16 @@ public sealed class WindowsCopilotScreenProbe(
             IdleTimeMs: idleMs,
             VisibleTextOnDemand: visibleText);
     }
+
+    public static UiWindowInfo? SelectExternalWindow(
+        IReadOnlyList<UiWindowInfo> windows,
+        int currentProcessId) =>
+        windows.FirstOrDefault(w =>
+            w.ProcessId != currentProcessId &&
+            w.IsVisible &&
+            !w.IsMinimized &&
+            w.Bounds.Width > 0 &&
+            w.Bounds.Height > 0);
 
     private static RawFocusedControlProbe? TryReadFocusedControl()
     {

@@ -1,3 +1,9 @@
+## Task 57 — Voce, occhi widget e browser co-pilota (2026-12-18)
+- Fatto: DSN Sentry spiegato in Dipendenze con pulsante Apri Sentry gratuito e passi per progetto .NET gratuito; widget chat come finestra nascosta per Occhi co-pilota (probe sceglie ultima finestra esterna o prima esterna visibile sotto Grail); voce moderna Piper locale (rhasspy/piper, MIT) con fallback Windows SAPI e download dichiarato onestamente; browser Playwright senza autorizzazione bloccante per azioni reversibili e capture_screen, conferme restano su invia/paga/elimina e download; router riconosce form/Chrome/Playwright; nessun limite agentico di secondi sul browser; comando naturale compila subito i campi sicuri senza inviare il modulo. Riferimento generico Muse.
+- File: DependenciesControl, WindowsCopilotScreenProbe, PiperTextToSpeech nuovo, MainWindow, VoiceReadyControl, BrowserCopilotTools, CaptureScreenTool, ChatIntentRouter, ChatService, BrowserCopilotService, test Task57, GUIDA_ALL_USO.md, TASKS.md.
+- Verifiche: statiche fuori Windows (ricerca riferimenti, coerenza firme, XAML). Build/test WPF e prova live Chrome/Piper da eseguire su Windows prima del merge.
+- Prossima mossa proposta: review Muse, merge Lorenzo, poi Task 58.
+
 # Progress
 
 Diario di Antigravity. Una voce per task, la più recente in alto.

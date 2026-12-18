@@ -148,7 +148,7 @@
                         <LineBreak />
                         <Run Text="• " /><Run FontWeight="SemiBold" Text="Log solo metadati:" /><Run Text=" il registro salva solo data/ora, motore, stato, durata e punteggio. Mai audio, mai frasi dette, mai password o chiavi." />
                         <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Stop immediato:" /><Run Text=" lo Stop di emergenza (Ctrl+Alt+K) taglia subito microfono e voce in uscita." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Voce moderna Piper:" /><Run Text=" se installi Piper locale con una voce italiana, Grail parla con voce neurale moderna e offline. Serve un download una tantum: piper.exe e voce it_IT .onnx in %LOCALAPPDATA%\Grail\piper. Senza Piper usa la voce Windows integrata, più robotica." /><LineBreak /><Run Text="• " /><Run FontWeight="SemiBold" Text="Stop immediato:" /><Run Text=" lo Stop di emergenza (Ctrl+Alt+K) taglia subito microfono e voce in uscita." />
                     </TextBlock>
                 </StackPanel>
             </Border>
