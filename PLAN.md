@@ -1,6 +1,6 @@
 # Grail — piano di progetto
 
-Bozza preparata per Lorenzo, 15 dicembre 2026. Uso personale, Visual Studio / C#.
+Bozza preparata per il maintainer, 15 dicembre 2026. Uso personale, Visual Studio / C#.
 
 ## La mia opinione in breve
 
@@ -8,7 +8,7 @@ Bozza preparata per Lorenzo, 15 dicembre 2026. Uso personale, Visual Studio / C#
 
 Tre chiarimenti di realtà:
 
-1. **Non porti fuori "l'agente Gemini dell'app"**: usi i modelli Gemini tramite API (chiave Google AI Studio / Vertex AI) e costruisci tu l'agente attorno: strumenti, memoria, permessi. L'app Gemini e Antigravity restano prodotti separati.
+1. **Non porti fuori "l'agente Gemini dell'app"**: usi i modelli Gemini tramite API (chiave Google AI Studio / Vertex AI) e costruisci tu l'agente attorno: strumenti, memoria, permessi. L'app Gemini e agente di coding restano prodotti separati.
 2. **Gemini Computer Use esiste** ed è GA dal 30 ottobre 2026: il modello guarda screenshot e restituisce azioni UI (click, tasti) come function call; il tuo client le esegue. Modello consigliato da Google: Gemini 3.8 Flash. Va usato come ultima risorsa, non come modo principale di lavorare: è lento, costa token a ogni screenshot e può sbagliare click.
 3. **Io (Muse) non ho un'API** con cui la tua app possa chiamarmi direttamente. Il collegamento si fa al contrario: tu esponi una piccola API tua (backend), la tua app ci scrive report e messaggi, e io la leggo e rispondo tramite quella. Vedi sezione "Collegamento con Muse".
 
@@ -99,18 +99,18 @@ Ogni fase finisce con qualcosa che usi davvero; niente big bang.
 - **Affidabilità GUI**: click su coordinate sbagliate. Conferme, anteprime, undo dove possibile, VM per i test.
 - **Scope**: desktop + backend + Angular + recovery è tanto. La roadmap a fasi serve a non arenarsi.
 
-## Decisioni di Lorenzo (grigliata, 15 dicembre 2026)
+## Decisioni del maintainer (grigliata, 15 dicembre 2026)
 
 - Priorità obiettivi: 1° portfolio/lavoro, 2° assistente PC quotidiano, 3° monitoraggio e recovery, 4° automazione GUI.
 - Autonomia: conferma solo per le azioni rischiose; lettura e azioni sicure libere, sempre con audit log.
 - Voce: in entrata e in uscita (Gemini Live API), dopo la chat testuale funzionante.
 - Backend: cloud gratuito/free tier.
-- Budget API: solo free tier, 0 €. Nota: il piano Google AI Pro di Lorenzo include 10 $/mese di crediti API riscattabili in AI Studio, ma richiedono fatturazione collegata e saldo prepagato > 0; da valutare.
+- Budget API: solo free tier, 0 €. Nota: il piano Google AI Pro del maintainer include 10 $/mese di crediti API riscattabili in AI Studio, ma richiedono fatturazione collegata e saldo prepagato > 0; da valutare.
 - Angular: perché sta bene con .NET/C# e per impararlo.
-- Antigravity: collegamento in entrambe le direzioni, prima esponendo gli strumenti PC come server MCP, poi eventualmente chiamando la CLI `agy` per compiti di codice.
+- agente di coding: collegamento in entrambe le direzioni, prima esponendo gli strumenti PC come server MCP, poi eventualmente chiamando la CLI `agy` per compiti di codice.
 - Macchine: un solo PC.
 - Recovery: basta il sync cloud del report, niente chiavetta WinPE.
 
 ## MVP consigliato (prima versione da mostrare)
 
-Solution Visual Studio con progetti separati (App WPF, Core, Tools, McpServer, Tests), chat testuale con Gemini API free tier, function calling con strumenti di sola lettura + avvio app/kill processo con conferma per le azioni rischiose, audit log in SQLite, tray + hotkey, kill switch. Poi, in ordine: voce, snapshot/report con sync cloud, backend ASP.NET Core + dashboard Angular, server MCP per Antigravity, ponte AgentLink con Muse, automazione GUI per ultima.
+Solution Visual Studio con progetti separati (App WPF, Core, Tools, McpServer, Tests), chat testuale con Gemini API free tier, function calling con strumenti di sola lettura + avvio app/kill processo con conferma per le azioni rischiose, audit log in SQLite, tray + hotkey, kill switch. Poi, in ordine: voce, snapshot/report con sync cloud, backend ASP.NET Core + dashboard Angular, server MCP per agente di coding, ponte AgentLink con Muse, automazione GUI per ultima.

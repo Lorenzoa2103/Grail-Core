@@ -106,10 +106,10 @@ l'app è ancora viva in tray: chiudila da lì o con
   mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
   conferma e protezioni su processi critici e di sistema.
 - **Alimentazione PC (`suspend_pc`)**: azioni da lista chiusa senza shell libera:
-  - `suspend` (**Ibernazione** per Lorenzo: il PC dorme, sessione in RAM): **non
+  - `suspend` (**Ibernazione** per il maintainer: il PC dorme, sessione in RAM): **non
     richiede conferma locale** (eccezione approvata per comandarlo anche da remoto);
     audit e Kill Switch restano sempre attivi.
-  - `lock` (**Standby / sospensione** per Lorenzo: schermata di blocco, PC acceso):
+  - `lock` (**Standby / sospensione** per il maintainer: schermata di blocco, PC acceso):
     **non richiede conferma locale**, comandabile anche da remoto.
   - `hibernate` (ibernazione Windows vera, RAM su disco): richiede conferma
     locale come le altre azioni non di sola lettura. Se l'ibernazione è disabilitata su
@@ -119,8 +119,8 @@ l'app è ancora viva in tray: chiudila da lì o con
     (es. *"metti il PC in standby"*, *"blocca lo schermo"*).
   - **Da remoto tramite Muse (AgentLink)**: con AgentLink e controllo automatico attivi,
     Muse può inviare una reply non scaduta con `requires_local_confirmation: false` e
-    istruzione esatta `suspend_pc:suspend` (ibernazione per Lorenzo, il PC dorme) o
-    `suspend_pc:lock` (standby/sospensione per Lorenzo, schermata di blocco), oppure
+    istruzione esatta `suspend_pc:suspend` (ibernazione per il maintainer, il PC dorme) o
+    `suspend_pc:lock` (standby/sospensione per il maintainer, schermata di blocco), oppure
     gli equivalenti JSON esatti (prosa libera e `hibernate` sono sempre ignorati).
     Grail invia l'ACK `executed` prima di eseguire per evitare cicli al risveglio.
   - **Prima della sospensione e al risveglio**: prima di entrare in standby o
@@ -133,7 +133,7 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **Risveglio remoto (Wake-on-LAN)**: quando il PC dorme (**ibernazione** = `suspend`),
   Grail non è in esecuzione e non può ascoltare comandi; il segnale di risveglio
   (Magic Packet) deve partire dall'esterno, dentro la tua rete locale.
-  (Nota: nella terminologia di Lorenzo, **ibernazione** = `suspend`, il PC dorme;
+  (Nota: nella terminologia del maintainer, **ibernazione** = `suspend`, il PC dorme;
   **standby/sospensione** = `lock`, schermata di blocco; l'**ibernazione Windows vera**
   = `hibernate` resta sempre con conferma locale e mai da remoto.)
   - **Dati locali in Grail**: apri **Impostazioni → 6. Risveglio remoto** per vedere
@@ -191,7 +191,7 @@ l'app è ancora viva in tray: chiudila da lì o con
   troncamento; audit con soli metadati e rispetto dello Stop emergenza. Esempio:
   *"aprimmi la cartella Documenti e dimmi cosa contiene"*.
 - **Kill Switch**: pulsante in UI e hotkey globale `Ctrl+Alt+K`. Blocca subito ogni
-  strumento, anche MCP e Antigravity CLI (stato condiviso tra processi). Ripristino
+  strumento, anche MCP e agente di coding CLI (stato condiviso tra processi). Ripristino
   solo esplicito.
 - **Osservatore PC in background (modalità JARVIS)**: controlla il PC in **sola lettura**
   a ogni avvio di Grail e poi ogni ora (cadenza configurabile). **Osserva e avvisa, non
@@ -243,7 +243,7 @@ l'app è ancora viva in tray: chiudila da lì o con
     accanto all'orologio (e il widget volante, se attivo).
 - **Topbar solo-online**: mostra in alto 6 pallini di stato (verde / giallo / rosso
   con tooltip dettagliato): **App**, **Backend online**, **Gemini**, **Backup GitHub**,
-  **AGY** e **Muse**.
+  **agente di coding** e **Muse**.
 - **Dashboard Web (Cloudflare Pages)**: sezione dedicata con il pulsante **Apri dashboard**
   che apre nel browser il tuo dominio Cloudflare Pages configurato (`https://<tuo-progetto>.pages.dev`)
   e ti permette di salvare/verificare gli indirizzi HTTPS di Cloudflare e Render.
@@ -264,7 +264,7 @@ l'app è ancora viva in tray: chiudila da lì o con
   frase segreta salvata o inserita e controlla integrità e hash chain. Senza snapshot locale la sync
   resta vuota: genera prima lo snapshot.
 - **Ponte AgentLink (opt-in)**: vedi sezione 4.
-- **Antigravity CLI `agy` (opt-in)**: scheda dedicata e invocabile da Grail Chat,
+- **agente di coding CLI `agy` (opt-in)**: scheda dedicata e invocabile da Grail Chat,
   allowlist vuote di default: indichi eseguibile, cartelle progetto consentite e
   (consigliato) una **cartella dedicata per la chat** piccola e veloce
   (`%LOCALAPPDATA%\Grail\agy-chat-workspace`). Di default le domande usano la modalità
@@ -353,7 +353,7 @@ conferma locale. Solo polling in uscita dall'app, nessuna porta in ascolto sul P
 
 1. Backend online pubblicato su Render con entrambe le chiavi (sezione 5.1).
 2. Nell'app apri **Impostazioni → 4. Muse / AgentLink** (oppure la sezione **Muse / AgentLink**), attiva il collegamento.
-3. L'URL del backend online è già precompilato (es. `https://<tuo-backend>.onrender.com`, modificabile se usi un dominio Render diverso). Device ID: a piacere, es. `pc-lorenzo`.
+3. L'URL del backend online è già precompilato (es. `https://<tuo-backend>.onrender.com`, modificabile se usi un dominio Render diverso). Device ID: a piacere, es. `pc-principale`.
 4. Campo chiave: lo stesso valore di `GRAIL_BACKEND_AGENTLINK_API_KEY` impostato su Render (puoi anche generarla dall'app e copiarla su Render). **Salva**: finisce protetta sul tuo account Windows.
 5. Prova **Invia riepilogo** o **Controlla indicazioni**. Le indicazioni ricevute
    compaiono in lista con pulsanti **Applica** e **Segna come letta**.
@@ -394,7 +394,7 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
    - `GRAIL_BACKEND_CLIENT_API_KEY` = `<chiave-client-lunga-casuale>`
    - `GRAIL_BACKEND_AGENTLINK_API_KEY` = `<chiave-agentlink-lunga-casuale-diversa>`
    - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (la compilerai al punto C appena hai il dominio Pages; finché è vuota il backend in produzione è **fail-closed** e blocca ogni origine browser).
-4. Avvia il deploy e annota l'URL pubblico del backend (es. `https://grail-backend.onrender.com`). Verifica `https://<tuo-backend>.onrender.com/health`.
+4. Avvia il deploy e annota l'URL pubblico del backend (es. `https://<tuo-backend>.onrender.com`). Verifica `https://<tuo-backend>.onrender.com/health`.
 
 #### Parte B — Pubblica la dashboard su Cloudflare Pages
 1. Accedi a Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
@@ -414,9 +414,9 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
 3. Salva e riavvia il servizio Render.
 4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono (o dal pulsante **Apri dashboard** in `Grail.App`): il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
 
-## 6. Server MCP per Antigravity
+## 6. Server MCP per agente di coding
 
-Espone gli strumenti PC ad Antigravity in locale: trasporto solo stdio JSON-RPC,
+Espone gli strumenti PC ad agente di coding in locale: trasporto solo stdio JSON-RPC,
 nessuna porta di rete. Stesso registry chiuso, policy, conferme (finestra modale
 con default No) e kill switch condiviso con l'app. Modalità `--read-only` per
 bloccare ogni azione rischiosa. Configurazione `mcp_config.json` di esempio nel
@@ -540,7 +540,7 @@ Per ripartire pulito anche sui segreti esterni:
      un nuovo deploy.
    - Se avevi pubblicato la dashboard su Render Static Site / Cloudflare Pages, aggiorna
      Root Directory a `src/Grail.Dashboard` e Publish Directory a `dist/grail-dashboard/browser`.
-3. **Configurazione MCP Antigravity** (se usata): aggiorna `~/.gemini/antigravity/mcp_config.json`
+3. **Configurazione MCP agente di coding** (se usata): aggiorna `~/.gemini/antigravity/mcp_config.json`
    sostituendo la voce con `"grail"` e il percorso a
    `src\Grail.McpServer\bin\Release\net10.0-windows\Grail.McpServer.exe`.
 
@@ -656,7 +656,7 @@ Prima di attivarle puoi premere **Aggiorna anteprima** nella sezione **Cosa vedr
 ### Briefing mattutino e promemoria locali
 - **Promemoria in chat**: scrivi in Grail Chat frasi come *"ricordami tra 30 minuti di chiamare Mario"* o *"ricordami domani alle 9 di inviare il documento"*. Grail salva il promemoria in locale senza chiamare l'AI e rifiuta automaticamente password o dati sensibili. (A differenza di *"ricordati..."*, che salva un fatto nella memoria a lungo termine.)
 - **Briefing mattutino**: disattivato di default; puoi scegliere l'orario o generarlo subito con **Genera briefing ora**.
-- **Invio a Muse (WhatsApp via AgentLink)**: sia gli avvisi di percezione che il briefing partono **spenti** verso AgentLink e vengono inviati solo se attivi esplicitamente il relativo interruttore.
+- **Invio a Muse (chat via AgentLink)**: sia gli avvisi di percezione che il briefing partono **spenti** verso AgentLink e vengono inviati solo se attivi esplicitamente il relativo interruttore.
 
 ### Esportazione e cancellazione dati
 - Puoi esportare in qualsiasi momento i metadati salvati in formato JSON oppure cancellare lo storico degli eventi di percezione tenendo premuto **Cancella dati percezione** (i promemoria e le impostazioni restano).
@@ -820,7 +820,7 @@ Opera **solo dentro le tue Cartelle autorizzate** (Task 26) e rispetta le **Rego
 
 ## 18. Muse comanda Grail da remoto in tempo reale (Task 43)
 
-Quando sei fuori casa o al telefono su **WhatsApp**, puoi chiedere a **Muse** di eseguire **qualsiasi strumento di Grail** sul tuo PC in tempo reale: controllare lo stato del sistema, passare alla prossima canzone, mettere il PC in standby o bloccare lo schermo, aprire file o app consentite, leggere report e molto altro.
+Quando sei fuori casa o al telefono su **chat**, puoi chiedere a **Muse** di eseguire **qualsiasi strumento di Grail** sul tuo PC in tempo reale: controllare lo stato del sistema, passare alla prossima canzone, mettere il PC in standby o bloccare lo schermo, aprire file o app consentite, leggere report e molto altro.
 
 ### Come funziona (veloce e senza aprire porte sul PC)
 - **Canale istantaneo in uscita (long polling)**: è sempre Grail dal tuo PC a collegarsi in HTTPS al tuo server personale su **Render**, tenendo aperta una chiamata in attesa fino a 20 secondi. Appena Muse invia un comando, il server sveglia subito Grail e il comando arriva in una frazione di secondo (al posto del vecchio controllo ogni 15 secondi), **senza aprire alcuna porta sul PC né sul router**.
@@ -828,14 +828,14 @@ Quando sei fuori casa o al telefono su **WhatsApp**, puoi chiedere a **Muse** di
 - **Compatibilità totale**: i comandi rapidi di alimentazione già esistenti (`suspend_pc:suspend` = ibernazione/PC dorme e `suspend_pc:lock` = standby/blocco schermo) continuano a funzionare e ora arrivano all'istante.
 - **Stato sempre visibile**: vedi subito se il canale è **Connesso live**, **Riconnessione**, **Kill Switch** o **Chiave revocata** sia nella barra in alto e nella scheda **Muse / AgentLink** dell'app, sia nella card **Controllo remoto Muse (AgentLink)** della Dashboard Web.
 
-### I 3 livelli di conferma (decisi da Lorenzo)
+### I 3 livelli di conferma (decisi dal maintainer)
 Ogni comando remoto passa sempre dal registro strumenti e dalle regole locali di Grail (**mai** scorciatoie o bypass):
 1. **Azioni sicure → nessuna conferma**: controlli in sola lettura (stato sistema, processi, servizi, spazio disco, media in riproduzione, lista finestre/file), controlli media (play/pausa/prossima/volume) e blocco schermo / sospensione PC (`suspend` / `lock`). Eseguite subito.
-2. **Azioni rischiose reversibili → conferma su WhatsApp tramite Muse**: modifiche reversibili (aprire app/file, modificare impostazioni reversibili, scrivere/rinominare/spostare file autorizzati, navigare nel browser). La prima richiesta torna a Muse in stato *Attesa conferma WhatsApp*; Muse ti chiede conferma su WhatsApp e, solo dopo il tuo ok, invia il comando confermato.
-3. **Azioni irreversibili su Windows o file system → SOLO conferma locale sul PC**: eliminare file, svuotare quarantena, terminare processi, helper amministratore, eseguire AGY CLI, ibernazione Windows vera o azioni sconosciute. Anche se confermate su WhatsApp, Grail **non le esegue mai da solo**: appare sempre la richiesta diretta sullo schermo del PC.
+2. **Azioni rischiose reversibili → conferma su chat tramite Muse**: modifiche reversibili (aprire app/file, modificare impostazioni reversibili, scrivere/rinominare/spostare file autorizzati, navigare nel browser). La prima richiesta torna a Muse in stato *Attesa conferma chat*; Muse ti chiede conferma su chat e, solo dopo il tuo ok, invia il comando confermato.
+3. **Azioni irreversibili su Windows o file system → SOLO conferma locale sul PC**: eliminare file, svuotare quarantena, terminare processi, helper amministratore, eseguire agente di coding CLI, ibernazione Windows vera o azioni sconosciute. Anche se confermate su chat, Grail **non le esegue mai da solo**: appare sempre la richiesta diretta sullo schermo del PC.
 
 ### Esiti e sicurezza
-- **Esito breve su WhatsApp, dettaglio in Dashboard**: Muse riceve un riepilogo corto e leggibile adatto a WhatsApp; la Dashboard Web mostra il dettaglio completo e la cronologia delle ultime azioni remote.
+- **Esito breve su chat, dettaglio in Dashboard**: Muse riceve un riepilogo corto e leggibile adatto a chat; la Dashboard Web mostra il dettaglio completo e la cronologia delle ultime azioni remote.
 - **Comandi firmati con scadenza e anti-replay**: ogni comando è firmato con HMAC-SHA256, ha una scadenza breve (predefinita 2 minuti, massimo 15 minuti) e un codice univoco (`nonce`) salvato anche su SQLite locale così un comando già eseguito non può mai essere riutilizzato nemmeno dopo un riavvio.
 - **Chiavi separate e revoca immediata**: la chiave del PC (`client`) e quella di Muse (`agentlink`) restano separate; se revochi la chiave dall'app (tenendo premuto **Revoca chiave**), il canale remoto si ferma all'istante.
 - **Kill Switch e zero segreti**: attivare lo **Stop emergenza (`Ctrl+Alt+K`)** blocca subito il canale remoto e qualsiasi comando in arrivo; nessuna chiave API, password o token viene mai accettata nei comandi né restituita nei risultati o nei log di audit.
@@ -862,7 +862,7 @@ La **Dashboard Web** ora è il tuo **PC2 remoto**: dal telefono o da un altro co
 ### 2. Grail Chat, comandi remoti e conferme
 - **Chat con Grail da remoto**: scrivi direttamente nella casella **Parla con Grail** nella Dashboard PC2; il messaggio passa cifrato sul canale AgentLink fino al tuo PC ed esegue il vero Grail con i suoi strumenti, le sue regole di sicurezza e la risposta visualizzata in dashboard.
 - **Comandi rapidi sicuri**: pulsanti pronti per stato PC, media in riproduzione, prossima canzone, pausa/riprendi musica e sospensione/blocco schermo (senza pop-up inutili).
-- **Conferme chiare**: le azioni rischiose reversibili compaiono nella timeline con un pulsante diretto **Conferma e ripeti**; le azioni **irreversibili** (eliminare file, svuotare quarantena, operazioni da amministratore, AGY CLI) restano sempre **solo locali sul PC** e non possono mai essere confermate da remoto.
+- **Conferme chiare**: le azioni rischiose reversibili compaiono nella timeline con un pulsante diretto **Conferma e ripeti**; le azioni **irreversibili** (eliminare file, svuotare quarantena, operazioni da amministratore, agente di coding CLI) restano sempre **solo locali sul PC** e non possono mai essere confermate da remoto.
 
 ### 3. Stato del PC, rete privata Tailscale e report
 - **Vista unica PC2**: in una sola pagina responsive (telefono e desktop) trovi salute del PC, stato del canale remoto, stato dell'Osservatore PC, Percezione/Occhi co-pilota, stato della rete privata e link diretti agli **ultimi report cifrati** e al **confronto (Diff)** già esistenti.
@@ -903,7 +903,7 @@ In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore ve
 - **Flussi preconfigurati pronti, senza scriverli**: trovi 8 flussi in italiano (*Briefing del mattino*, *Email importante*, *Calendario di domani*, *Salva nota o riepilogo*, *Invia notifica o promemoria*, *Smista e archivia email o allegati*, *Backup finito*, *Report settimanale*). Premi **Aggiungi** per metterlo subito nell'elenco, poi **Copia JSON n8n** e incolla nell'editor n8n con **Ctrl+V**: webhook protetto già pronto.
 
 ### 3. Sicurezza e audit invariati su entrambi i motori
-- **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o WhatsApp se invocati da Muse); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
+- **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o chat se invocati da Muse); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
 - **Protezione anti-fuga segreti**: prima di inviare un payload, Grail verifica che non contenga chiavi API o segreti salvati nell'app e blocca l'invio in caso di rilevamento.
 - **Audit soli metadati**: nella tabella SQLite `delegated_worker_audit_log` vengono salvati solo metadati (operazione, motore, hash del flusso, esito, codice HTTP, durata, byte inviati/ricevuti). **Mai** testi, payload, risposte, URL Zapier o segreti.
 
@@ -944,7 +944,7 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 - **Centro dipendenze automatiche (`Impostazioni → Dipendenze e avvio`)**: raccoglie in un unico posto stato e installazione assistita/automatica di tutti gli strumenti esterni gratuiti e ufficiali: **openWakeWord** (ambiente Python isolato `.venv`), **Playwright MCP + estensione browser**, **Ollama** (pulsante **Scarica e aggiungi** che sceglie il modello consigliato per la RAM e lo configura senza API key), **n8n locale** (preinstallabile con `scripts/prepare-runtime.ps1`), **RustDesk** e **Tailscale**. All'utente restano solo chiavi API e scelte personali.
 - **Segnalazione crash anonima Sentry (opt-in)**: spenta di default (`0 RAM`, `0 rete`). Usa l'SDK ufficiale **Sentry** (`getsentry/sentry-dotnet`, MIT) con `SendDefaultPii = false`, nessun nome PC/IP/utente/file e redazione automatica dei segreti. Si attiva in `Impostazioni → Dipendenze e avvio` o nel primo avvio guidato (con DSN HTTPS opzionale o variabile `GRAIL_SENTRY_DSN`).
 - **Interfaccia semplificata e toggle immediati**:
-  - La sidebar mette in primo piano **Grail Chat**, **Dashboard Web** e **Impostazioni Windows**, raggruppando **Report GitHub**, **AGY (Codice)** e **Muse / AgentLink** in **Strumenti avanzati** (espandibile con un clic; si apre automaticamente se richiamato).
+  - La sidebar mette in primo piano **Grail Chat**, **Dashboard Web** e **Impostazioni Windows**, raggruppando **Report GitHub**, **agente di coding (Codice)** e **Muse / AgentLink** in **Strumenti avanzati** (espandibile con un clic; si apre automaticamente se richiamato).
   - Nelle Impostazioni l'interruttore **Mostra opzioni avanzate** (spento di default) nasconde le schede tecniche lasciando visibili quelle essenziali, senza rimuovere alcuna funzione.
   - Il menu rapido origin-aware mostra 7 scorciatoie essenziali, il tema e *Apri tutte le impostazioni*.
   - Gli interruttori nelle impostazioni hanno effetto **immediato** (niente più doppio passaggio toggle + *Salva configurazione*).
@@ -988,8 +988,8 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 | 11 | **Dashboard PC2 e proiezione** *(Remoto)* | Apri la Dashboard Web da telefono/altro browser. Inserisci chiave, attiva proiezione schermo opt-in dal PC, prova un campo password (scudo privacy), chat remota, **STOP EMERGENZA** e **Disconnetti ora**. | Schermo cifrato oscurato sulle password, chat ok, STOP blocca subito (sblocco solo locale), Disconnetti ferma la proiezione. | `[ ] Pass` `[ ] Fail` | |
 | 12 | **RustDesk** *(Remoto)* | In *18. Controllo remoto* attiva RustDesk, verifica l'ID in app e dashboard, collegati dall'app RustDesk del telefono (controlla che la password non sia mai in dashboard). Spegni o premi Stop emergenza. | Controllo desktop fluido da mobile, password solo DPAPI sul PC, processo utente chiuso allo spegnimento. | `[ ] Pass` `[ ] Fail` | |
 | 13 | **Tailscale strada diretta e fallback Render** *(Remoto)* | Con Tailscale connesso attiva il servizio diretto (*Una strada attiva alla volta*). Verifica che usi la strada diretta. Poi spegni/disconnetti Tailscale e verifica il passaggio automatico a Render. | Server solo su `100.64.0.0/10` con chiave in header; fallback Render automatico e trasparente. | `[ ] Pass` `[ ] Fail` | |
-| 14 | **Comandi Muse da remoto** *(Remoto)* | Chiedi a Muse: 1) comando sicuro (stato PC); 2) comando rischioso (conferma WhatsApp); 3) comando irreversibile (solo conferma locale sul PC). | Tutti e 3 i livelli di conferma rispettati; esito breve WhatsApp, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
-| 15 | **Ibernazione e standby** *(Remoto)* | Prova **standby** (`lock`, blocco schermo) e **ibernazione** (`suspend`, PC dorme) da chat e da remoto senza conferma locale. Verifica che **ibernazione Windows vera** (`hibernate`) chieda sempre conferma. Al risveglio controlla la notifica online. | Terminologia di Lorenzo rispettata; `hibernate` mai da remoto; notifica *PC tornato online* ricevuta. | `[ ] Pass` `[ ] Fail` | |
+| 14 | **Comandi Muse da remoto** *(Remoto)* | Chiedi a Muse: 1) comando sicuro (stato PC); 2) comando rischioso (conferma chat); 3) comando irreversibile (solo conferma locale sul PC). | Tutti e 3 i livelli di conferma rispettati; esito breve chat, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
+| 15 | **Ibernazione e standby** *(Remoto)* | Prova **standby** (`lock`, blocco schermo) e **ibernazione** (`suspend`, PC dorme) da chat e da remoto senza conferma locale. Verifica che **ibernazione Windows vera** (`hibernate`) chieda sempre conferma. Al risveglio controlla la notifica online. | Terminologia del maintainer rispettata; `hibernate` mai da remoto; notifica *PC tornato online* ricevuta. | `[ ] Pass` `[ ] Fail` | |
 | 16 | **Pulsante Installa dipendenze** | In *Dipendenze e avvio* premi *Ricontrolla tutto*. Controlla stato onesto dei 7 strumenti, prova un pulsante *Installa* / *Scarica e aggiungi* e verifica Sentry anonimo spento di default. | Stati reali (mai finti), installazione reale/guidata senza shell libere, Sentry opt-in. | `[ ] Pass` `[ ] Fail` | |
 | 17 | **Chiusura senza processi orfani** | Con qualche strumento attivo, chiudi Grail da *Esci* nella barra di sistema. Dopo ~5 secondi controlla Gestione attività. | Chiusura rapida senza blocchi; nessun `Grail.App` né processi figli `node`/`python`/`rustdesk` lasciati aperti da Grail. | `[ ] Pass` `[ ] Fail` | |
 | 18 | **Misure RAM prima e dopo** | Registra *Misura RAM (Prima)* a riposo (strumenti opzionali spenti). Attiva e usa gli strumenti, poi spegnili tutti e registra *Misura RAM (Dopo)*. | La RAM torna vicina al valore base e gli strumenti spenti non restano in esecuzione. | `[ ] Pass` `[ ] Fail` | |
@@ -1056,7 +1056,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   - Se il backend Render è collegato ma non hai ancora impostato la frase segreta di recupero in *Backup GitHub*, Grail te lo segnala con un avviso chiaro.
   - Sul backend Render l'archiviazione su `(device_id, chain_hash)` è idempotente (niente duplicati) e `GET /api/pc2/overview` mostra l'ultimo report anche senza specificare il nome PC. *(Nota: su Render Free Tier il disco `/tmp` è effimero e si azzera al riavvio del server; per rigenerare o reinviare basta acquisire/inviare un report, mentre lo storico permanente resta su GitHub).*
   - Nella **Dashboard Web** (Cloudflare Pages), tutte le viste (*Report*, *PC2 Remoto*, *Stato PC*, *Diff*, *Audit*) si aggiornano **automaticamente** appena premi **Connetti**.
-- **Notifica Muse su WhatsApp**: quando è attivo l'invio a Muse, il riepilogo sicuro include esplicitamente l'esito (anche `"Esito: tutto ok (nessun errore recente)."`), così Muse notifica su WhatsApp a ogni report ricevuto con indicazione chiara.
+- **Notifica Muse su chat**: quando è attivo l'invio a Muse, il riepilogo sicuro include esplicitamente l'esito (anche `"Esito: tutto ok (nessun errore recente)."`), così Muse notifica su chat a ogni report ricevuto con indicazione chiara.
 - **Guida mobile RustDesk in app e dashboard**:
   - In **Impostazioni → Controllo remoto** e nella card **Controllo desktop (RustDesk)** della Dashboard Web trovi i pulsanti **Apri RustDesk** e **? Guida**.
   - La guida riporta i link ufficiali (**Android APK `aarch64`** su GitHub Releases `https://github.com/rustdesk/rustdesk/releases/latest` e **App Store iOS** `https://apps.apple.com/app/rustdesk-remote-desktop/id1588020488`) con la nota chiara che **RustDesk non è disponibile su Google Play Store**.
@@ -1065,7 +1065,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 
 ## 28. Windows, manutenzione servizi, scheda RustDesk e profili personalizzati (Task 55)
 
-- **Selezioni e campi leggibili ovunque**: risolto il troncamento verticale nei menu a tendina (`Tema app`, servizi di manutenzione, modalità AGY, profili Osservatore PC, voci delle Impostazioni) grazie agli stili globali `ComboBox` / `ComboBoxItem` in WPF-UI (`MinHeight="38"` e `Padding` centrato verticalmente).
+- **Selezioni e campi leggibili ovunque**: risolto il troncamento verticale nei menu a tendina (`Tema app`, servizi di manutenzione, modalità agente di coding, profili Osservatore PC, voci delle Impostazioni) grazie agli stili globali `ComboBox` / `ComboBoxItem` in WPF-UI (`MinHeight="38"` e `Padding` centrato verticalmente).
 - **Manutenzione Windows espandibile**:
   - Oltre al catalogo curato ampliato a **12 servizi non critici** (tra cui Audio Windows, Temi, Ora di Windows, Bluetooth, Cache font, Segnalazione errori, Gestione stampa, Ricerca, WLAN, DNS, Windows Update), puoi fare **Analizza servizi** su Windows e aggiungere o rimuovere servizi sicuri personalizzati (`user_maintenance_services.json`).
   - I servizi di sistema critici (`lsass`, `WinDefend`, ecc.) e nomi non validi restano sempre bloccati dal helper elevato e dal registro locale.
@@ -1084,12 +1084,12 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 
 ---
 
-## 29. Backup GitHub, AGY leggibile e nome generico Muse (Task 56)
+## 29. Backup GitHub, agente di coding leggibile e nome generico Muse (Task 56)
 
 - **Tasto indietro da Report**: se apri la scheda **Report** da **Strumenti → Backup GitHub** con **Apri scheda Report**, in alto compare **← Torna a Backup GitHub**. Se invece arrivi a Report dalla barra laterale, il tasto non compare e la scheda resta pulita.
 - **Verifica ultimo report, senza equivoci**: il pulsante grigio **Verifica ultimo report (tieni premuto 1s)** in *Backup GitHub* scarica l'ultimo report cifrato da GitHub, lo decifra **solo in memoria** e controlla integrità e leggibilità. **Non ripristina lo stato del PC**, non reinstalla app o impostazioni e **non scrive il report in chiaro su disco**: è la prova che il backup si potrebbe davvero recuperare.
 - **Frase segreta salvata una volta**: dopo aver inserito la frase segreta di recupero e premuto **Salva configurazione**, resta protetta su questo PC e la verifica la usa da sola, senza chiedertela di nuovo. Scrivila nel campo dedicato solo se il report è stato cifrato con una **frase precedente** o se sei su un **altro PC**; in quel caso Grail te lo dice con un messaggio chiaro.
-- **AGY senza troncamenti**: la tendina **Tipo di richiesta** mostra per intero **Domanda / analisi (solo lettura, plan)** e **Codice (scrivi o modifica, accept-edits)**, con altezza e spaziatura corrette anche a finestra stretta.
+- **agente di coding senza troncamenti**: la tendina **Tipo di richiesta** mostra per intero **Domanda / analisi (solo lettura, plan)** e **Codice (scrivi o modifica, accept-edits)**, con altezza e spaziatura corrette anche a finestra stretta.
 - **Nome generico Muse ovunque**: app, dashboard, guida e documenti della toolchain parlano di **Muse** in modo generico, perché la build finale è pensata per un utente il cui Muse è il suo. Resta solo un identificativo interno invisibile della checklist di collaudo, mantenuto per non perdere lo stato già salvato.
 
 

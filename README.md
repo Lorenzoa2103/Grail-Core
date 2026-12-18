@@ -50,7 +50,7 @@ Solution: `Grail.slnx` (.NET 10 LTS, `Nullable` abilitato, `TreatWarningsAsError
 - `src/Grail.Core` — Agent Core, modelli e logica applicativa separata dalla UI (`net10.0`).
 - `src/Grail.Tools` — Strumenti Windows tipizzati e validati (`net10.0-windows`).
 - `src/Grail.ElevatedHelper` — Helper elevato separato (`net10.0-windows`, manifest `requireAdministrator`): unica parte che si eleva, una richiesta da lista chiusa via named pipe con ACL utente corrente, poi esce.
-- `src/Grail.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad Antigravity con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
+- `src/Grail.McpServer` — Server MCP locale (`stdio` JSON-RPC 2.0) che espone gli strumenti PC ad agente di coding con stesso registry chiuso, `PolicyEngine`, conferme, kill switch e audit (`net10.0-windows`).
 - `tests/Grail.Tests` — Test automatici xUnit (`net10.0-windows`).
 
 ## Prerequisiti
@@ -106,7 +106,7 @@ Lo storico delle conversazioni e l'audit log delle chiamate API sono salvati loc
 - **System Tray**: icona in tray con stato del Backend online e menu (*Apri / Nascondi*, stato Backend online, *Stop emergenza / Ripristina Grail*, *Esci*); la chiusura della finestra minimizza in tray fino a *Esci*.
 - **Hotkey globali OS-wide** (Win32 `RegisterHotKey`): `Ctrl+Alt+G` per mostrare/nascondere la finestra, `Ctrl+Alt+K` per lo Stop emergenza.
 - **Avvio con Windows (opt-in utente)**: disattivato di default, attivabile/disattivabile da *Impostazioni Windows* (chiave utente `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Grail` con argomento `--background`, nessun privilegio admin) per avviare `Grail.App` in background nella tray all'accensione del PC.
-- **Topbar solo-online**: mostra i 6 pallini di stato (**App**, **Backend online**, **Gemini**, **Backup GitHub**, **AGY**, **Muse**) con tooltip dettagliato. Gli indirizzi HTTPS pubblici (Render e Cloudflare) sono salvati senza segreti in `%LOCALAPPDATA%\Grail\online_endpoints.json`.
+- **Topbar solo-online**: mostra i 6 pallini di stato (**App**, **Backend online**, **Gemini**, **Backup GitHub**, **agente di coding**, **Muse**) con tooltip dettagliato. Gli indirizzi HTTPS pubblici (Render e Cloudflare) sono salvati senza segreti in `%LOCALAPPDATA%\Grail\online_endpoints.json`.
 
 ## Voce in entrata e uscita (Gemini Live API)
 
@@ -204,9 +204,9 @@ L'app WPF include l'expander **Ponte AgentLink — Muse (Opt-in, solo polling in
 - **Indicazioni in entrata = dati non fidati**: il polling non esegue mai nulla automaticamente. L'applicazione di un'indicazione passa sempre dal `PolicyEngine` fail-closed (conferma locale obbligatoria con default **No** per azioni rischiose / `requires_local_confirmation` / `task_suggestion`), dal `KillSwitch` globale e da framing esplicito `[AGENTLINK_UNTRUSTED_DATA]` verso la chat/tool registry.
 - **Audit locale solo metadati**: tabella SQLite `agentlink_audit_log` senza mai chiavi, contenuti dei messaggi o testi delle indicazioni.
 
-## Server MCP per Antigravity (solo locale via `stdio`)
+## Server MCP per agente di coding (solo locale via `stdio`)
 
-Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `ToolsCatalog.CreateDefaultRegistry(snapshotService)` a client MCP locali come **Antigravity** tramite **JSON-RPC 2.0 su `stdio`** (nessuna porta TCP/HTTP in ascolto, mai esposto in rete; diagnostica esclusivamente su `stderr`).
+Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `ToolsCatalog.CreateDefaultRegistry(snapshotService)` a client MCP locali come **agente di coding** tramite **JSON-RPC 2.0 su `stdio`** (nessuna porta TCP/HTTP in ascolto, mai esposto in rete; diagnostica esclusivamente su `stderr`).
 
 ### Garanzie di sicurezza (nessuna scorciatoia per il client MCP)
 
@@ -216,13 +216,13 @@ Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `T
 - **Redazione e troncamento identici al function calling**: ogni output e messaggio di errore passa da `ToolOutputSanitizer.Sanitize` (redazione segreti/chiavi/token e troncamento a 4000 caratteri).
 - **Audit solo metadati**: ogni chiamata JSON-RPC (`initialize`, `ping`, `tools/list`, `tools/call`, errori) viene registrata in SQLite (`mcp_audit_log`, più `policy_audit_log` e `tool_audit_log` per ogni tool) con soli metadati (mai payload, argomenti, output o segreti).
 
-### Collegamento ad Antigravity (senza credenziali nel file)
+### Collegamento ad agente di coding (senza credenziali nel file)
 
 1. Compila il server in Release:
    ```powershell
    dotnet build src/Grail.McpServer/Grail.McpServer.csproj -c Release
    ```
-2. Aggiungi il server nella configurazione MCP locale di Antigravity (es. `~/.gemini/antigravity/mcp_config.json`), sostituendo `<PERCORSO_REPO>` con il percorso locale del repository (nessuna chiave API o segreto necessario nella configurazione):
+2. Aggiungi il server nella configurazione MCP locale di agente di coding (es. `~/.gemini/antigravity/mcp_config.json`), sostituendo `<PERCORSO_REPO>` con il percorso locale del repository (nessuna chiave API o segreto necessario nella configurazione):
    ```json
    {
      "mcpServers": {
@@ -235,9 +235,9 @@ Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `T
    ```
    Per forzare la modalità solo lettura senza finestre di conferma (fail-closed su `start_app` e `kill_process`), usa `"args": ["--stdio", "--read-only"]`.
 
-## Antigravity CLI (`agy`) per compiti di codice (Task 16)
+## agente di coding CLI (`agy`) per compiti di codice (Task 16)
 
-Integrazione opt-in con permessi stretti per affidare compiti di codice ad Antigravity CLI (`agy`) dall'app WPF (expander **Antigravity CLI (`agy`)**) oppure dallo strumento tipizzato `run_antigravity_cli`:
+Integrazione opt-in con permessi stretti per affidare compiti di codice ad agente di coding CLI (`agy`) dall'app WPF (expander **agente di coding CLI (`agy`)**) oppure dallo strumento tipizzato `run_antigravity_cli`:
 
 - **Opt-in e allowlist esplicita (fail-closed)**: disattivata di default (`%LOCALAPPDATA%\Grail\antigravity_cli_config.json`). Richiede percorso assoluto esplicito del binario `agy.exe`/`agy` (nessuna risoluzione via `PATH`, shell `cmd`/`powershell`/`pwsh`/`bash` esplicitamente vietate) e elenco esplicito delle cartelle di progetto consentite.
 - **Confine stretto del progetto**: nessun lavoro fuori dai workspace in allowlist; blocco traversal (`..`), sottocartelle assolute e symlink/junction che puntano fuori dal progetto.
