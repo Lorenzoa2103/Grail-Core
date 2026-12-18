@@ -194,6 +194,6 @@ Interventi: email e calendario implementati davvero, non più segnati come futur
 File probabili: EmailCalendar settings e provider, sidebar MainWindow, DelegatedWorker esempi n8n, ReleaseChecklistControl.
 
 ### Collaudo completo Grail su Windows
-- [ ] 59. `review` — Collaudo completo Grail su Windows (branch `task/collaudo-finale`): build Release 0 warning, 353/353 test .NET, 27/27 test Angular + build 0 warning, verifiche statiche Task 53–58, riferimento generico Muse e riuso librerie 1000+ stelle.
+- [ ] 59. `done` — Collaudo completo Grail su Windows (branch `task/collaudo-finale`): build Release 0 warning, 353/353 test .NET, 27/27 test Angular + build 0 warning, verifiche statiche Task 53–58, riferimento generico Muse e riuso librerie 1000+ stelle.
 
 Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, configurazione Docker e build guidata da Muse, poi Task 51 build finale.
