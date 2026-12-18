@@ -506,3 +506,9 @@ Formato:
 - Riuso: immagini ufficiali dotnet/dotnet-docker (MIT, 1k+ stelle), librerie già in uso WPF-UI, MailKit, Ical.Net, Playwright MCP, RustDesk, Tailscale, Ollama, n8n, openWakeWord, Piper, Sentry.
 - Verifiche oneste: fuori Windows solo statiche (sintassi script/Dockerfile riletta, riferimenti checklist/test coerenti, XAML primo avvio e dipendenze letti). Build Docker, test .NET e prova PC pulito NON eseguiti in questo ambiente: da lanciare su Windows prima del merge/rilascio.
 - Task 51 in review.
+
+
+## Fix-4 — Avvio AgentLink e Tailscale (2026-12-18)
+- Causa arancione a ogni avvio: con Tailscale diretto attivo il coordinatore spegneva il polling Render; stato collegato ma non in ascolto finché l'utente non disattivava/riattivava Muse. Ora polling sempre attivo all'avvio e durante il diretto: è canale comandi e fallback dichiarato.
+- Tailscale: URL HTTPS pubblicizzato solo se `tailscale serve` verificato nello stato; prova 443/8443/10000; motivo Serve reale in telemetria e dashboard, fallback con errore specifico.
+- Verifiche statiche fuori Windows; build/test e prova live su PC prima del merge.

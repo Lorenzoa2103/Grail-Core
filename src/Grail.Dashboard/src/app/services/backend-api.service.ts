@@ -276,8 +276,12 @@ export class BackendApiService {
         if (!isNetworkFailure || !cloudUrl || !this.session.isValidHttpUrl(cloudUrl)) {
           throw this.normalizeError(err);
         }
-        // Fallback dichiarato a Render: la dashboard mostra che Tailscale non ha risposto.
-        this.session.setActiveRoute('cloud', true);
+        // Fallback dichiarato a Render con motivo reale, non generico.
+        const status = err instanceof HttpErrorResponse ? err.status : 0;
+        this.session.setActiveRoute('cloud', true,
+          status === 0
+            ? 'indirizzo HTTPS Tailscale irraggiungibile dal browser (Serve non attivo, certificati HTTPS Tailscale spenti, o dispositivo fuori tailnet)'
+            : `risposta HTTP ${status} dal servizio diretto`);
       }
     }
 
