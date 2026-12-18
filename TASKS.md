@@ -374,3 +374,18 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 6. Prova live end-to-end su Chrome reale: primo collegamento con inserimento token, riavvio Grail e secondo collegamento senza reinserire il token, navigazione/lettura pagina e compilazione sicura senza invio; aggiornare guida e test su salvataggio/rimozione token ed errori separati, senza token reali nei test.
 
 **Criteri di accettazione:** cliccando **Collega al browser**, Grail chiede il token dell'estensione Chrome solo la prima volta, lo salva protetto in locale e ai collegamenti successivi si connette a Playwright senza reinserirlo e senza «extension not found» generico; se estensione, token o Chrome non sono pronti, il motivo vero e il passo mancante vengono dichiarati.
+
+### Task 68 — Preconfigurato attivo all'apertura: apri Grail e non ci pensi più
+- [ ] 68. `todo`
+
+**Segnalazione/principio maintainer:** le cose preconfigurate devono avere il toggle attivo in automatico. Una volta aperta l'app Grail, l'utente non si aspetta di dover attivare le cose a mano ogni volta: apri Grail e non ci pensi più. Le configurazioni già salvate devono ripartire da sole all'avvio, con disattivazione solo manuale esplicita quando l'utente la sceglie.
+
+**Interventi:**
+1. **Browser in Strumenti, scheda semplificata:** il collegamento al browser deve stare nelle schede normali, in **Strumenti**, fuori dalle impostazioni. La scheda completa può restare in impostazioni, ma in Strumenti serve una scheda browser semplificata con **Collega al browser**, inserimento token dell'estensione Chrome (coerente col Task 67: chiesto una volta sola e salvato protetto in locale) e stato chiaro del collegamento.
+2. **Connessione browser automatica all'avvio:** quando Grail si apre e browser/token sono già configurati, Grail si connette al browser in automatico senza clic manuali. Resta possibile **Disconnetti** manuale; se Chrome, estensione o token non sono pronti, dichiarare il motivo vero senza bloccare il resto dell'app e senza richiedere il token a ogni avvio.
+3. **Proiezione schermo dashboard web sempre attiva:** la proiezione schermo dalla scheda dashboard web deve essere sempre attiva in automatico all'apertura di Grail, senza doverla accendere a mano ogni volta; resta lo spegnimento manuale esplicito e la dichiarazione onesta se Tailscale diretto non è pronto, senza riserva silenziosa.
+4. **Configurazioni Muse sempre attive:** collegamento Muse e ascolto comandi già configurati devono ripartire attivi da soli a ogni apertura di Grail, senza disattivare/riattivare a mano per passare da ambra a verde; stato verde solo se davvero in ascolto, altrimenti motivo chiaro.
+5. **Regola generale preconfigurato attivo:** audit delle altre funzioni già configurate dall'utente (report, osservatore/occhi impliciti, automazioni e strumenti già abilitati): all'avvio ripartono secondo la configurazione salvata, toggle attivo di default per le cose preconfigurate, nessuna attivazione manuale ripetuta. Le funzioni mai configurate restano spente e guidate, niente attivazioni sorprese senza configurazione.
+6. Aggiornare guida, primo avvio, sidebar Strumenti e test su ripartenza automatica da configurazione salvata, disconnessione/spegnimento manuale e stati di errore separati, senza segreti reali nei test.
+
+**Criteri di accettazione:** aprendo Grail con browser, proiezione dashboard e Muse già configurati, tutto riparte attivo da solo: browser collegato dalla scheda semplificata in Strumenti, proiezione schermo dashboard attiva, Muse verde in ascolto; l'utente interviene solo se vuole disconnettere o spegnere qualcosa, oppure se un errore dichiarato richiede un passo preciso.
