@@ -105,6 +105,9 @@ describe('Pc2Page', () => {
     expect(text).toContain('Pausa privacy');
     expect(text).toContain('RustDesk');
     expect(text).toContain('limitata e lenta');
+    expect(text).toContain('Tailscale diretto');
+    expect(text).toContain('Cifrato via Render');
+    expect(text).toContain('Apri Fotocamera');
 
     // Trigger Kill Switch
     const ksPromise = fixture.componentInstance.triggerKillSwitch();

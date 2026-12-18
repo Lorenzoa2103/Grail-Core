@@ -6,6 +6,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideActivity,
   lucideBell,
+  lucideCamera,
   lucideCpu,
   lucideExternalLink,
   lucideEye,
@@ -55,6 +56,7 @@ interface PendingRiskyConfirmation {
     provideIcons({
       lucideActivity,
       lucideBell,
+      lucideCamera,
       lucideCpu,
       lucideExternalLink,
       lucideEye,
@@ -188,6 +190,28 @@ interface PendingRiskyConfirmation {
                     </p>
                   }
                 </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Strada proiezione schermo">
+                <button
+                  class="grail-chip"
+                  type="button"
+                  [class.grail-chip-active]="session.routePreference() === 'tailscale'"
+                  [disabled]="!session.hasDirectBackendUrl()"
+                  (click)="setRoutePreference('tailscale')"
+                >
+                  <ng-icon name="lucideNetwork" size="13" aria-hidden="true" />
+                  <span>Tailscale diretto</span>
+                </button>
+                <button
+                  class="grail-chip"
+                  type="button"
+                  [class.grail-chip-active]="session.routePreference() === 'cloud'"
+                  (click)="setRoutePreference('cloud')"
+                >
+                  <ng-icon name="lucideFileLock2" size="13" aria-hidden="true" />
+                  <span>Cifrato via Render</span>
+                </button>
+                <span class="text-xs text-[var(--fg-secondary)]">{{ routeStatusLabel() }}</span>
               </div>
               <span
                 class="badge"
@@ -379,6 +403,15 @@ interface PendingRiskyConfirmation {
               >
                 <ng-icon name="lucideMoonStar" size="13" aria-hidden="true" />
                 <span>Sospendi PC</span>
+              </button>
+              <button
+                class="grail-chip"
+                type="button"
+                [disabled]="commandBusy() || !session.isConfigured()"
+                (click)="runQuickTool('os_open_app', { app_name: 'fotocamera' }, 'Apri Fotocamera')"
+              >
+                <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
+                <span>Apri Fotocamera</span>
               </button>
             </div>
 
@@ -1168,6 +1201,27 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
+  setRoutePreference(preference: 'tailscale' | 'cloud'): void {
+    this.session.setRoutePreference(preference);
+    void this.refreshOverview();
+  }
+
+  routeStatusLabel(): string {
+    if (!this.session.hasDirectBackendUrl()) {
+      return 'Strada attiva: cifrato via Render (indirizzo Tailscale non inserito).';
+    }
+    if (this.session.routePreference() === 'cloud') {
+      return 'Strada attiva: cifrato via Render (scelta tua).';
+    }
+    if (this.session.activeRoute() === 'direct') {
+      return 'Strada attiva: Tailscale diretto.';
+    }
+    if (this.session.routeFallbackUsed()) {
+      return 'Fallback dichiarato: Tailscale non ha risposto, uso cifrato via Render.';
+    }
+    return 'Strada scelta: Tailscale diretto, fallback cifrato via Render se non risponde.';
+  }
+
   formatDeviceState(state: string): string {
     switch (state) {
       case 'online':
@@ -1234,6 +1288,7 @@ export class Pc2Page implements OnDestroy {
   formatActiveRouteLabel(): string {
     const route = this.session.activeRoute();
     if (route === 'direct') return 'Diretta privata Tailscale';
+    if (this.session.routeFallbackUsed()) return 'Cifrato via Render (fallback da Tailscale)';
     const pcRoute = this.overview()?.telemetry?.remote_route_active;
     if (pcRoute === 'tailscale_direct') return 'Cloud Render (PC pronto su Tailscale)';
     return 'Cloud Render / Cloudflare (fallback)';

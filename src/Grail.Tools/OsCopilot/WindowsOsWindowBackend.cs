@@ -75,17 +75,24 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
             return new OsAppLaunchBackendResult(false, null, "process_start", "Eseguibile shell bloccato.");
         }
 
-        string resolvedPath = ResolveSafeExecutablePath(app.ExecutableName);
+        // Solo URI di protocollo presenti nella allowlist interna (Fotocamera Windows).
+        bool isAllowlistedProtocol = app.LaunchUri is not null &&
+            string.Equals(app.LaunchUri, "microsoft.windows.camera:", StringComparison.Ordinal);
+        if (app.LaunchUri is not null && !isAllowlistedProtocol)
+        {
+            return new OsAppLaunchBackendResult(false, null, "windows_protocol", "Protocollo app non consentito.");
+        }
+
         var startInfo = new ProcessStartInfo
         {
-            FileName = resolvedPath,
-            UseShellExecute = false
+            FileName = isAllowlistedProtocol ? app.LaunchUri! : ResolveSafeExecutablePath(app.ExecutableName),
+            UseShellExecute = isAllowlistedProtocol
         };
 
         try
         {
             int? pid = _processStarter(startInfo);
-            return new OsAppLaunchBackendResult(true, pid, "win32_process_start", $"{app.DisplayName} avviato.");
+            return new OsAppLaunchBackendResult(true, pid, isAllowlistedProtocol ? "windows_protocol" : "win32_process_start", $"Avvio {app.DisplayName} richiesto.");
         }
         catch (Exception ex)
         {
