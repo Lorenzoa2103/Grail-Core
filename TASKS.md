@@ -1,295 +1,34 @@
-- **REGOLA RIUSO CODICE GITHUB (il maintainer, 2026-12-17, vincolante per ogni progetto e ogni prompt ad agente di coding)**: l'agente di coding è esplicitamente autorizzato e incoraggiato a riusare codice da repository GitHub affermati con 1000+ stelle (es. harness agentici, librerie, componenti), invece di reinventare tutto da zero: risparmia tempo e token e funziona meglio. Valgono licenza compatibile (MIT/Apache/BSD) con attribuzione, adattamento al nostro stack e verifica nella review che il riuso sia reale. Se un tool reinventato da agente di coding funziona male, la correzione è sostituirlo con codice riusato da repo 1k+ stelle. Da esplicitare in ogni prompt, nella review generale di ottimizzazione e nel collaudo finale.
-
-# Task
-
-Stati: `todo`, `doing`, `review`, `done`.
-
-## Fase 0 — Fondamenta
-- [x] 1. `done` — Solution Visual Studio: progetti App (WPF), Core, Tools, McpServer, Tests. Build pulita, README con istruzioni di avvio.
-- [x] 2. `done` — Configurazione chiave Gemini API da variabile d'ambiente/DPAPI, mai nel repo. Test di connessione con modello free tier.
-- [x] 3. `done` — Chat testuale minima nell'app WPF collegata a Gemini API, con storico in SQLite.
-- [x] 4. `done` — Function calling con 3 strumenti di sola lettura: stato sistema (CPU/RAM/dischi), lista processi, lista servizi.
-- [x] 5. `done` — Policy engine v1: livelli di rischio, conferma per azioni rischiose, audit log in SQLite, kill switch.
-
-## Fase 1 — Assistente utile
-- [x] 6. `done` — Strumenti: avvio app da allowlist, kill processo con conferma, Event Log, app installate, startup.
-- [x] 7. `done` — Tray icon, hotkey globale, avvio con Windows opzionale.
-- [x] 8. `done` — Voce in entrata e uscita (Gemini Live API).
-
-## Fase 2 — Report e recovery
-- [x] 9. `done` — Snapshot di stato (hardware, build Windows, driver, app, servizi, rete, dischi, errori) in JSON.
-- [x] 10. `done` — Diff tra snapshot e hash chain dei report.
-- [x] 11. `done` — Sync cifrata del report su cloud gratuito.
-
-## Fase 3 — Backend e dashboard
-- [x] 12. `done` — Backend ASP.NET Core: autenticazione, ricezione report, API AgentLink.
-- [x] 13. `done` — Dashboard Angular: stato PC, report, diff, audit.
-
-## Fase 4 — Collegamenti
-- [x] 14. `done` — Server MCP che espone gli strumenti PC ad agente di coding.
-- [x] 15. `done` — Ponte AgentLink con Muse (report in uscita, indicazioni in entrata).
-- [x] 16. `done` — Chiamata ad agente di coding CLI (`agy`) per compiti di codice, con permessi stretti.
-
-## Fase 5 — Potenza con cautela
-- [x] 17. `done` — Impostazioni Windows reversibili con undo.
-- [x] 18. `done` — Helper elevato separato via named pipe con ACL.
-- [x] 19. `done` — UI Automation (FlaUI); Computer Use con screenshot solo come fallback con conferma.
-
-## Fase 6 — Refactor nome: Grail
-- [x] 20. `done` — Rinominare l'app da GeminiForWindows a **Grail** ovunque in locale (il repo GitHub resta Grail-Core, il cuore/codice): solution, progetti, namespace, cartelle `src/`, eseguibili, titolo app, dashboard, backend, documenti. Taglio netto, nessuna compatibilità col vecchio: in GUIDA_ALL_USO.md istruzioni per eliminare dati locali, variabili d'ambiente e segreti del vecchio nome e ripartire da capo. Da fare prima della nuova UI, così sidebar e testi nascono già col nome Grail.
-
-## Fase 7 — Sempre attivo e raggiungibile
-- [x] 21. `done` — Backend e frontend sempre attivi in background come l'app: avvio automatico di tutti e tre all'accensione del PC (opt-in, tray/servizi utente, niente admin), riavvio in caso di crash, stato visibile con pallini rosso/verde in topbar.
-- [x] 22. `done` — Frontend pubblicato su Cloudflare Pages (scelto dal maintainer il 2026-12-16), dominio consultabile da remoto, backend su Render Free con CORS ristretto al dominio Pages, nessun segreto nel bundle. A ogni accensione del PC, email informativa a un indirizzo configurato nelle impostazioni con il link alla dashboard. Apertura dashboard col campo URL backend già compilato; chiave inserita una sola volta e ricordata dal browser, mai passata in GET.
-
-## Fase 8 — UI e usabilità
-- [x] 23. `done` — Nuova UI app: sidebar laterale con sezioni, prima in alto e aperta di default la chat Gemini con history e sessioni; poi scheda repository GitHub report (spunta verde "Repository GitHub connesso con successo", Sincronizza ora, Verifica/Ripristina ultimo, backup automatici periodici con scelta intervallo), scheda agente di coding per chiedere codice o domande, scheda Muse/AgentLink (Invia riepilogo, Controlla indicazioni), scheda Impostazioni Windows, scheda Frontend con pulsante Apri dashboard. Topbar con pallini rosso/verde di stato per frontend, backend, API Gemini, sync GitHub, agente di coding CLI, AgentLink. Tooltip ovunque, tasto "?" che apre la guida.
-- [x] 24. `done` — Impostazioni con rotella ingranaggio nella sidebar e configurazioni guidate: 1) chiave Gemini API con link a Google AI Studio; 2) sincronizzazione cifrata con link a GitHub e pulsante "?" con spiegazione passo passo; 3) agente di coding CLI con percorso rilevato e inserito in automatico e pulsante per creare e nominare una nuova cartella workspace; 4) ponte AgentLink/Muse con URL backend compilato in automatico, creazione chiave dall'app, pulsante "Chiave dimenticata?" che guida a ricrearne una nuova e aggiornarla nel backend (una chiave persa non si recupera), accesso alle variabili d'ambiente di Windows. Spunte di abilitazione mantenute; in sidebar ogni sezione mostra se è attiva o non attiva e perché. Automazioni: tasto manda errore alla chat Gemini, chat Gemini collegata ad agente di coding (se chiedi codice in chat, invoca agente di coding CLI).
-- [x] 25. `done` — Design moderno e testi user friendly in app WPF e dashboard Angular: WPF-UI Fluent (lepoco, MIT) per l'app e Spartan + Tailwind (MIT) per la dashboard, scelte dal maintainer il 2026-12-16, animazioni fluide; toggle con effetto squash; pulsanti delete/distruttivi con hold-to-confirm di 1 secondo; skeleton di attesa/handoff nella chat Gemini e nelle richieste agente di coding CLI; menu origin-aware almeno per le impostazioni (si apre dal punto/pulsante che lo ha invocato); via il gergo tecnico dai testi visibili, dettagli tecnici solo in guida e audit.
-
-- [x] 25B. `done` — Riallineamento solo-online (deciso dal maintainer il 2026-12-16): sul PC solo Grail app in background all'accensione, che invia stato e report cifrati al backend Render e riceve le indicazioni; backend Render e dashboard Cloudflare sempre online. Rimozione codice inutilizzato: avvio automatico locale di backend/frontend e supervisione processi locali, pallini di stato locali, email col link dashboard a ogni accensione. L'app punta di default al backend online configurato; dashboard online mostra stato/report ricevuti dal PC.
-
-- [x] 25C. `done` — Grail Chat con scala AI (deciso dal maintainer il 2026-12-16): la chat si chiama Grail Chat e usa in cascata Groq free tier (`openai/gpt-oss-120b`, chiave gratuita da console.groq.com) poi almeno due modelli Gemini free tier (`gemini-3.8-flash`, `gemini-3.5-flash-lite`); Grok xAI escluso. Scala automatica su errore/quota esaurita, mostrando sempre quale modello ha risposto. Tool sul PC funzionanti su tutti i modelli della scala, con policy/conferme/kill switch invariati. Chiave Groq configurata nelle impostazioni guidate come quella Gemini, mai in repo/log.
-
-## Fase 9 — Assistente vero sul PC
-- [x] 26. `done` — Navigazione file tipizzata: elenco contenuti di cartelle autorizzate in sola lettura, apertura cartella in Esplora file, ricerca file per nome nelle cartelle autorizzate; niente lettura libera di file sensibili, redazione e troncamento output.
-- [x] 26B. `done` — Rifiniture Grail Chat e agente di coding (segnalate dal maintainer il 2026-12-16): rendering markdown nelle risposte (niente ** e tabelle grezze), agente di coding CLI in Grail con output in streaming/progresso visibile, workspace dedicato piccolo, modalità plan per le domande, timeout con annullamento.
-- [x] 27. `done` — Strumento alimentazione `suspend_pc`: "Sospendi" di Windows, più blocco schermo e ibernazione da lista chiusa. Eccezione decisa dal maintainer il 2026-12-16: lo standby NON richiede conferma locale. il maintainer può comandarlo a voce/chat nell'app oppure da remoto dicendolo a Muse (Muse), che invia il comando via AgentLink/backend; audit e kill switch restano.
-- [x] 28. `done` — Wake up da remoto via Wake-on-LAN, comandabile dal maintainer dicendolo a Muse (Muse): magic packet inviato da backend o dispositivo in rete locale, guida setup BIOS/scheda di rete/Windows, verifica risveglio via AgentLink quando Grail torna online. A PC in standby l'app non gira: il risveglio parte da fuori.
-- [x] 28B. `done` — Grail Chat leggera e cascata AI affidabile (segnalato dal maintainer il 2026-12-17): Groq free esaurisce subito la quota e il fallback Gemini non scatta. Rilevamento intento impeccabile: domanda normale = solo stringa utente, niente cronologia né definizioni tool; contesto e tool solo quando servono davvero (azioni sul PC, codice, riferimenti alla conversazione). Cascata obbligatoria Groq -> Gemini 3.8 Flash -> Gemini 3.5 Flash-Lite su quota esaurita, errore o mancata risposta, senza rieseguire tool già eseguiti e mostrando sempre il modello che ha risposto.
-
-## Fase 10 — Grill me: Grail in background tipo JARVIS
-- [x] 30. `done` — Sessione di design con il maintainer ("grill me") fase JARVIS, decisioni in DECISIONS.md 2026-12-17: osserva e avvisa (agisce il maintainer), osserva tutto con avvisi rari e importanti, notifica Windows + riepilogo AgentLink ad Muse, icona tray a sinistra della freccia ^ + widget volante orbe con mini-chat e freccia per finestra completa, controllo a ogni accensione + ogni ora.
-- [x] 30B. `done` — Osservatore background JARVIS: controllo a ogni accensione e ogni ora (salute PC e sicurezza), avvisi rari e importanti con notifica Windows e riepilogo AgentLink ad Muse, nessuna azione autonoma, soglie anti-spam e audit soli metadati.
-- [x] 30C. `done` — Presenza JARVIS: icona tray ufficiale orbe/G azzurra a sinistra della freccia ^ e widget volante orbe trascinabile, clic espande mini-chat, freccia apre finestra completa.
-
-## Fase 12 — Cervello (fusione aceFelix/JARVIS, piano in FUSION_JARVIS.md)
-- [x] 31. `done` — Cervello vero: Gemini principale a contesto pieno, Groq riserva veloce, OpenRouter free terza gamba, provider custom OpenAI-compatibile (Qwen/DashScope, DeepSeek, Ollama locale), cambio modello a caldo, via il router che affama la chat (contesto ricco di default, taglio solo in emergenza quota), badge modello sempre.
-
-## Fase 13 — Memoria
-- [x] 32. `done` — Memoria a 4 strati: sessioni persistenti, lungo termine visibile/modificabile, profilo abitudini, persona card residente; compattazione contesto; "ricordati..." in chat.
-
-## Fase 14 — Agente
-- [x] 33. `done` — Loop agente multi-passo con verifica, plan mode sola lettura, scoperta progressiva dei tool, timeline/cockpit in UI, undo con snapshot per modifiche file.
-
-## Fase 15 — Mani
-- [x] 34. `done` — Tool tipizzati estesi: lettura/scrittura file autorizzati, browser/ricerca web e crawl leggero, email/calendario opzionali, GUI screenshot+click guidato, manutenzione disco/clean con quarantena/health.
-
-## Fase 16 — Skills e subagenti
-- [x] 35. `done` — Skill pack locali, MCP client oltre che server, subagenti paralleli con card di stato.
-
-## Fase 17 — Percezione e proattività
-- [x] 36. `done` — Event bus opt-in (finestra attiva, repo, mail importante, calendario, risorse), budget notifiche, briefing/promemoria/scadenze collegati ad AgentLink.
-
-## Fase 18 — Autonomia sicura
-- [x] 37. `done` — Authorization leases, regole path-scoped, coda away, configurazione parlando, autodiagnosi capacità e repair guidato.
-
-## Fase 19 — Co-pilota sistema operativo (grill me con Il maintainer 2026-12-17, dopo Task 34)
-- [x] 38. `done` — Voce sempre pronta: wake word locale gratuita "Hey Grail" sempre in ascolto (opt-in, badge microfono visibile, kill switch), ripristino icona microfono in Grail Chat e mini-chat widget, modalità voicechat on = voce+testo / off = solo testo, notifiche solo per attività background o finestra chiusa.
-- [x] 39. `done` — Occhi co-pilota: monitoraggio schermo continuo opt-in, oscuramento e stop automatico su campi sensibili (password, carte, codici), contesto finestra attiva per il loop agente, mai salvataggio silenzioso screenshot.
-- [x] 40. `done` — Browser co-pilota: controllo del browser vero dell'utente già loggato via strumenti gratuiti valutati da Muse (Playwright MCP/CDP), compilazione moduli con anteprima, conferma obbligatoria prima di invia/paga/elimina, niente CAPTCHA aggirati né password inserite.
-- [x] 41. `done` — App, file e media: comandi sistema operativo tipizzati (prossima canzone, volume, apri app/file e modificalo, finestre), UI Automation + API media Windows, fa da solo con conferma solo invia/paga/elimina, undo Task 33.
-
-## Fase 21 — Muse comanda Grail da remoto (grill me 2026-12-17)
-- [x] 43. `done` — Canale AgentLink istantaneo via long polling (connessione in uscita dal PC, nessuna porta aperta, comandi firmati/cifrati, scadenza e anti-replay): Muse/Muse comanda da remoto TUTTI i tool Grail; azioni sicure senza conferma, rischiose con conferma il maintainer su chat, irreversibili su SO/file system solo con conferma locale sul PC; policy locale fail-closed, kill switch, audit metadati, esito breve chat e dettaglio dashboard.
-
-## Fase 22 — Dashboard PC2 remoto
-- [x] 44. `done` — Dashboard diventa PC remoto: proiezione schermo, chat/comandi Grail, status PC, report, timeline azioni remote e conferme, tutto cifrato e protetto da chiave, campi sensibili oscurati.
-
-## Fase 23 — Styling dashboard
-- [x] 45. `done` — Fase styling dedicata dashboard con librerie esterne gratuite o design curato equivalente: bella, fluida, coerente con identità Grail/JARVIS, tema chiaro/scuro, responsive telefono e desktop.
-
-## Strumenti esterni gratuiti scelti dal maintainer (2026-12-17)
-- Tailscale: rete privata PC/telefono/Muse per dashboard PC2 senza esporla a internet.
-- openWakeWord: wake word locale "Hey Grail" nella Fase 19 Task 38.
-- Playwright MCP: browser co-pilota Fase 19 Task 40 e preset MCP Task 35.
-- Sentry gratuito: crash report exe finale, opt-in e senza dati personali.
-- Ollama locale: predisposto ma non installato; in impostazioni NON deve chiedere API key per endpoint loopback locale, guida installazione e rilevamento automatico modelli.
-
-## Fase 24 — n8n operaio delegato (decisione Il maintainer 2026-12-17)
-- [x] 46. `done` — Integrazione operaio delegato con due motori intercambiabili: **n8n locale** self-hosted gratuito (predefinito, installazione/configurazione guidate e automatiche, pronto per preinstallazione nell'exe finale, dati in casa, webhook locali protetti) e **Zapier cloud** (opzionale, per alleggerire app/consumo e usabile anche da Muse, limiti piano gratuito e dati su server terzi dichiarati onestamente). Policy e conferme Grail invariate, audit soli metadati, disattivabile, toggle immediati, esempi guidati in italiano.
-
-## Fase 24B — Controllo remoto vero: RustDesk e adattamento Tailscale (decisione Il maintainer 2026-12-18)
-- [x] 47. `done` — Integrazione **RustDesk** ufficiale gratuito (`rustdesk/rustdesk`, AGPL-3.0, processo esterno) con rilevamento, installazione winget/guidata, avvio/arresto, ID e stato in dashboard e impostazioni, password permanente protetta DPAPI (mai remota), server proprio opzionale dichiarato onestamente; proiezione schermo attuale in dashboard mantenuta. **Adattamento Tailscale**: servizio locale Kestrel in ascolto esclusivo su rete privata Tailscale (`100.64.0.0/10`) per comandi diretti Muse e dashboard senza Render, stessa policy/conferme/audit, chiave solo in header `X-Api-Key` (mai in URL), una strada attiva alla volta con fallback trasparente a Render/Cloudflare e 0 RAM quando inutilizzato. Nota onesta su proiezione schermo limitata e lenta senza Tailscale.
-
-## Principio exe finale open source (2026-12-17)
-- Tutti gli strumenti decisi auto-configurati nell'exe finale, anche per altri utenti e altri PC: il progetto diventerà open source.
-- Eccezioni essenziali: API key e scelte personali restano all'utente, con guida passo passo.
-- AI locali: pulsante "Scarica e aggiungi" che installa e configura tutto in automatico (es. Ollama + modello consigliato per l'hardware).
-- Utente target: persona normale con qualche base, non esperto informatico e non la nonna del maintainer.
-
-## Fase 20 — Ottimizzazione generale (la fa Muse, prima della build finale)
-- [x] 42. `done` — Review generale e ottimizzazione a cura di Muse: consumo risorse, memoria RAM, CPU a riposo e sotto carico, chiamate REST e polling, token AI e cascata, tool e loop agente, avvio app, widget/tray, backend e dashboard. *(Chiuso come `done` su autorizzazione esplicita del maintainer il 2026-12-18; vedi nota in `PROGRESS.md` Task 49.)*
-- [x] 49. `done` — Potatura, semplificazione e correzioni pre collaudo: bug occhi co-pilota con guardie deterministiche e test di regressione, auto-install dipendenze exe finale (openWakeWord, Playwright MCP+estensione, Ollama "Scarica e aggiungi", n8n, RustDesk, Tailscale, Sentry opt-in anonimo), potatura documenti duplicati/sidebar/impostazioni avanzate, coda assenza implicita da chat/voce, toggle immediati, limiti gratuiti dichiarati onestamente, primo avvio guidato, contatore token per provider, strumenti inutilizzati a 0 RAM/CPU e chiusura senza processi orfani.
-
-## Fase 25 — Collaudo completo pre build finale
-- [x] 50. `done` — Collaudo il maintainer di OGNI funzione app e servizi, anche da remoto: checklist guidata funzione per funzione, esito pass/fail, correzioni prima della build finale.
-
-## Fase 11 — Prodotto finale (dopo le fasi 12-18)
-- [ ] 51. `done` — Build di rilascio: un exe installabile/avviabile di Grail, primo avvio con configurazione guidata passo passo delle funzionalità (chiave Gemini, sync cifrata, agente di coding CLI, AgentLink/Muse, avvio automatico, email dashboard), ogni passo saltabile e riprendibile dalle impostazioni. Include prova installazione da zero su altro PC pulito.
-- [x] 52. `done` — UI/UX moderna e semplice app WPF e dashboard Angular, scheda Report unica fuori dalla chat, impostazioni ridisegnate con ricerca e navigazione laterale `WPF-UI NavigationView` senza numeri, opzioni avanzate nascoste di default, zero sovrapposizioni a ogni larghezza finestra/schermo, identità visiva coerente Grail/JARVIS e sicurezza invariata.
-
-
-## Principio vincolante tutto il progetto (Il maintainer 2026-12-17)
-- Meno codice self-made, più librerie e strumenti esterni gratuiti, maturi e mantenuti.
-- Vietato reimplementare in casa ciò che uno strumento esterno scelto già fa: es. browser = Playwright MCP ufficiale con estensione, wake word = openWakeWord, AI locale = Ollama, automazioni = n8n, rete privata = Tailscale, crash = Sentry.
-- Se lo strumento scelto non è installato, Grail guida o automatizza l'installazione e lo dichiara onestamente; vietati surrogati silenziosi fatti in casa.
-- In review Muse verifica che il collegamento allo strumento esterno sia vero nel codice, non un'imitazione.
-- Eccezioni solo motivate per iscritto in PROGRESS.md: sicurezza, licenza, peso, assenza alternative gratuite.
-
-## Principio UX prodotto finale (Il maintainer 2026-12-17)
-- Coda assenza e compiti programmati meccanismo implicito: "Hey Grail, tra un'ora fai questa cosa" deve funzionare dalla chat/voce senza sezioni dedicate da imparare.
-- Chat entry point user friendly principale.
-- Sezioni sidebar semplificate, niente doppie conferme: un toggle attivato vale subito, mai toggle + "Salva configurazione".
-- Impostazioni restano esplicative come ora.
-- Da applicare in Task 49 potatura/semplificazione e verificare in collaudo Task 50.
-
-## Bug segnalato dal maintainer 2026-12-17 — Occhi attivi ma chat nega lo schermo
-- Screenshot 16:13: occhi co-pilota attivi, in chat Grail (Gemini 3.5 Flash-Lite) risponde di non vedere lo schermo e nega accesso continuo per privacy.
-- Correzione obbligatoria: con occhi attivi il contesto schermo deve essere iniettato e usato; se manca, risposta onesta senza negare la funzione. Verificare nel collaudo Task 50 e correggere prima della build finale.
-
-## Decisioni 2026-12-18
-- **Proiezione schermo e Tailscale (il maintainer, 2026-12-18)**: la dashboard PC2 è bella ma la proiezione via backend aggiorna un fotogramma ogni 2-3 secondi, poco pratica. Decisione: NON togliere la proiezione attuale; nella fase di ottimizzazione finale, dove la comunicazione con l'utente è più diretta, dichiarare onestamente che senza Tailscale la proiezione è limitata, lenta e brutta, e guidare installazione/registrazione Tailscale gratuita per la fluidità vera con connessione diretta PC-telefono. Ottimizzare comunque fotogrammi via backend (zone cambiate, compressione, cadenza adattiva) riusando codice da repo GitHub 1000+ stelle.
-- **Fase controllo remoto vero con RustDesk (il maintainer, 2026-12-18)**: dopo la fase n8n e prima dell'ottimizzazione, integrare RustDesk (open source AGPL, 136k stelle, gratuito; Pro a pagamento non necessaria) come strumento esterno di controllo desktop vero tipo TeamViewer, fluido da mobile con tastiera del telefono e tasti speciali. Grail lo installa/configura automaticamente nell'exe finale, lo avvia/ferma, mostra ID e stato in dashboard e impostazioni; il controllo avviene dall'app RustDesk sul telefono, non dentro la dashboard. Server proprio opzionale (di serie server pubblici del progetto; server proprio leggero su macchina sempre accesa, es. crediti Google Cloud, se si vuole evitare terzi). La proiezione schermo attuale in dashboard resta. Riuso codice da repo GitHub 1000+ stelle come da regola vincolante.
-- **Adattamento Tailscale con Grail (il maintainer, 2026-12-18)**: Il maintainer ha installato Tailscale sul PC (primary-pc) e Muse è già nella stessa rete privata come muse, verificato live. Decisione per exe finale: Tailscale è acceleratore opzionale, NON sostituisce Render/Cloudflare che restano base e fallback senza registrazioni e servono a PC spento (report, stato, coda comandi). Con Tailscale: Grail espone servizio locale raggiungibile solo su rete privata Tailscale, comandi Muse diretti senza Render, proiezione fluida, dashboard invisibile da internet. Senza Tailscale: tutto come oggi, proiezione limitata dichiarata onestamente. Da implementare nella fase controllo remoto RustDesk/ottimizzazione: rilevamento Tailscale reale già presente dal Task 44, guida installazione/registrazione gratuita, scelta automatica strada diretta se disponibile con fallback trasparente, stessa policy/conferme/audit su entrambe le strade. Riuso codice da repo GitHub 1000+ stelle.
-- **Operaio delegato: n8n locale default, Zapier opzionale (il maintainer, 2026-12-18)**: la fase n8n diventa operaio delegato a due motori intercambiabili. Default: n8n locale preinstallato e configurato automaticamente con l'exe finale, gratuito senza limiti, dati in casa. Opzionale: Zapier cloud per alleggerire app e consumo, usabile anche da Muse via connettore, con limiti piano gratuito e dati su server terzi dichiarati onestamente. Grail decide e delega, il motore esegue e riporta, stessa policy/conferme/audit. Riuso codice da repo GitHub 1000+ stelle.
-- **Architettura JARVIS finale (il maintainer, 2026-12-18)**: Grail è il ponte verso tutto. Cuffie Bluetooth collegate al telefono, voice mode con Muse, Muse raggiunge il PC via Tailscale e comanda Grail: proprietà transitiva cuffie-telefono-Muse-Grail-PC. il maintainer controlla il PC da cellulare con RustDesk, dashboard come finestra e fallback Render/Cloudflare senza Tailscale o a PC spento. Occhiali AI in futuro. JARVIS in cuffia sempre in ascolto non è possibile con cuffie Bluetooth: serve gesto di attivazione, poi conversazione vocale continua; sempre attivo vero con occhiali Meta o dispositivo dedicato. Pezzo mancante: Grail espone servizio locale solo su rete Tailscale per comandi diretti Muse senza Render.
-- **Strumenti opzionali senza peso RAM (il maintainer, 2026-12-18)**: una strada attiva alla volta, l'altra ferma senza processi a consumare RAM. Playwright MCP gira su Node solo a co-pilota browser attivo e si ferma a disattivazione/chiusura. Tailscale sostituisce la strada standard quando disponibile senza disattivare cifratura e fallback Render, che resta per report/stato a PC spento. Zapier e n8n: motore scelto attivo, altro spento. Verificare in ottimizzazione finale che nessuno strumento inutilizzato pesi su RAM e CPU a riposo, con misure prima/dopo.
-
-- Numerazione: Task 47 è la fase RustDesk e adattamento Tailscale; potatura e semplificazione sono Task 49, collaudo Task 50 e build finale Task 51.
-
-## Fase fix collaudo Il maintainer (2026-12-18) — piani dettagliati per agente di coding
-
-Regole per ogni task: controllo preliminare fetch, master allineato, task precedente done, branch da master aggiornato, riuso codice da repo GitHub 1000+ stelle licenza compatibile e attribuzione, meno codice self-made, vietati surrogati silenziosi, build Release 0 warning, tutti i test verdi, aggiornare GUIDA_ALL_USO.md, PROGRESS.md, TASKS.md in review, push e stop per review. In tutta la toolchain riferimento generico **Muse**, mai nomi personali dell'assistente: la build finale è per un utente il cui Muse è generico.
-
-### Task 53 — Chat vera
-- [x] 53. `done` — Chat vera (branch `task/53-chat-vera`).
-Interventi: rinominare "Modalità piano" in "Plan mode" ovunque UI e guida; messaggi lunghi e report scorrevoli e non troncati in chat e soprattutto widget, ScrollViewer dedicato e altezza massima bolla con espansione; testo chat selezionabile copia-incolla; meccanismo comandi "/" con menu completamento per skill e funzioni base, obbligatori /report e tutte le altre funzioni principali; cestino elimina chat con hold-to-delete 0,5s; sessioni nominate automaticamente dal contenuto e rinominabili, tab sessioni non solo primo messaggio; pulsante collassa tab sessioni dentro la tab, tipo hamburger; selettore sessione in alto nel widget per switchare o nuova; riepilogo lavoro agentico chiuso con X non ricompare.
-File probabili: src/Grail.App/Views/ChatSectionView.xaml/.cs, FloatingWidgetWindow, Sessioni, MarkdownMessageView, ChatService, SafeAutonomyService per comandi slash, test chat.
-Codice già pronto da riusare: HoldToConfirmButton esistente per cestino, Markdown renderer esistente da rendere selezionabile e scorrevole.
-
-### Task 54 — Report, notifica Muse e dashboard
-- [x] 54. `done` — Report, notifica Muse e dashboard (branch `task/54-report-dashboard`).
-Interventi: Muse notifica il maintainer su chat a ogni report ricevuto con indicazione, anche "tutto ok" (regola permanente lato Muse, fuori repo); indagare perché i report sembrano non arrivare alla dashboard web, causa in PROGRESS.md e correzione end-to-end app, backend Render, dashboard Cloudflare; guida RustDesk mobile in dashboard e app, pulsante "Apri RustDesk" e "? guida" con link APK ufficiale GitHub aarch64 e App Store iOS, nota Play Store assente.
-File probabili: ReportSectionView, AgentLink, backend Program.cs contratti report, dashboard reports-page.ts e pc2-page.ts, GUIDA_ALL_USO.md.
-
-### Task 55 — Windows, manutenzione e strumenti
-- [x] 55. `done` — Windows, manutenzione e strumenti (branch `task/55-windows-tools`).
-Interventi: selezioni troncate in basso corrette ovunque, tema app e manutenzione incluse, altezze e padding controlli; manutenzione con più servizi aggiungibili dall'utente; sezione finestre aperte utile con chiudi finestra e consumo risorse per finestra/processo; scheda RustDesk in Strumenti con toggle attiva controllo desktop e link alla sezione impostazioni esistente; pulsanti Installa grigi incliccabili con spunta verde se installato, grigi con X rossa se installazione corrotta, out of date o versione troppo vecchia, con motivo; cartelle autorizzate opzione "Tutte"; osservatore PC impostazione custom selezionabile tra altre opzioni da aggiungere.
-File probabili: WindowsSectionView, MaintenanceService, DependenciesControl, RemoteAccessControl, cartelle autorizzate, Observer settings.
-
-### Task 56 — Backup GitHub, agente di coding e nomi generici
-- [x] 56. `done` — Backup GitHub, agente di coding e nomi generici (branch `task/56-backup-agy-nomi`).
-Interventi: tasto indietro aprendo scheda Report da Strumenti/Backup GitHub; verifica/ripristina ultimo report spiegato chiaro, cosa scrive su disco e cosa ripristina, frase segreta di recupero inserita una volta e non richiesta di nuovo dopo salvataggio configurazione, sfondo grigio e hold-to-confirm 1 secondo; troncamento grafico domanda analisi agente di coding corretto come sezione Windows; sostituire ogni riferimento personale all'assistente con Muse generico in app, dashboard, guida, TASKS, DECISIONS, HANDOFF e toolchain.
-File probabili: GitHubSyncSectionView, ReportSectionView, AgySectionView, documenti repo.
-
-### Task 57 — Voce, occhi widget e browser co-pilota
-- [x] 57. `done` — Voce, occhi widget e browser co-pilota (branch `task/57-voce-occhi-browser`).
-Interventi: DSN Sentry spiegato in impostazioni, cos'è, dove prenderlo, come inserirlo, gratuito e opzionale; widget chat come finestra nascosta per occhi co-pilota, "cosa sto guardando" risponde col contesto dell'altra app senza dover cliccare via rapidamente; voce Grail moderna e recente, valutare e riusare modelli gratuiti recenti invece di voce robotica, dichiarazione onesta se serve download; browser co-pilota Playwright senza autorizzazione bloccante d'ora in poi, strumenti sempre riconosciuti se Playwright presente, nessun limite agentico di secondi quando si opera sul browser, compilazione form Chrome funzionante end-to-end.
-File probabili: DependenciesControl Sentry, CopilotEyesCoordinator, FloatingWidgetWindow, VoiceReadyCoordinator e TTS, BrowserCopilotService, AgentRunState timeout.
-
-### Task 58 — Email, calendario, briefing e flussi n8n
-- [x] 58. `done` — Email, calendario, briefing e flussi n8n (branch `task/58-email-calendario-flussi`, PR #59 mergiata su `master`).
-Interventi: email e calendario implementati davvero, non più segnati come futuro; briefing mattutino e promemoria come strumento in sidebar; flussi n8n preconfigurati pronti da aggiungere senza scriverli, esempi importabili in un clic; collaudo spostato in sezione "Accedi agli strumenti sviluppatore" nella build finale.
-File probabili: EmailCalendar settings e provider, sidebar MainWindow, DelegatedWorker esempi n8n, ReleaseChecklistControl.
-
-### Collaudo completo Grail su Windows
-- [ ] 59. `done` — Collaudo completo Grail su Windows (branch `task/collaudo-finale`): build Release 0 warning, 353/353 test .NET, 27/27 test Angular + build 0 warning, verifiche statiche Task 53–58, riferimento generico Muse e riuso librerie 1000+ stelle.
-
-Dopo la fase fix: collaudo completo nella build exe containerizzata su Docker, configurazione Docker e build guidata da Muse, poi Task 51 build finale.
-
-## Fase voce nativa (2026-12-18)
-
-### Task 60 — Voce Gemini Live nativa (input e output, rimozione voce attuale)
-- [x] 60. `done` — Voce solo Gemini Live implementata su branch `fix-refactoring` e mergiata in `master` su autorizzazione del maintainer (2026-12-18): niente fallback, microfono verde/rosso, wake word/Piper/SAPI/trascrizione rimossi. Restano prove live Windows: sessione Gemini Live, barge-in, "sospendi", costi/minuti.
-
-**Obiettivo in parole normali:** sostituire completamente la voce Grail attuale, input e output, con una conversazione audio nativa in streaming stile voice chat Gemini, pensata per cuffie tipo JARVIS: si parla con Grail in continuo, Grail risponde subito a voce e si interrompe se l'utente parla sopra (barge-in). **Niente fallback**: la vecchia pipeline voce viene rimossa dal prodotto, non tenuta come riserva.
-
-**Controllo unico (decisione maintainer 2026-12-18):** la sessione Gemini Voice si attiva/disattiva solo dall'icona microfono: **verde = acceso/in sessione, rosso = spento**. Niente wake word, niente secondo toggle voce, niente stati ambigui: se il microfono è rosso nessun audio esce dal PC; se è verde la sessione Live è attiva o in avvio dichiarato.
-
-**Prova già fatta dal maintainer (2026-12-18):** in una sessione Gemini Voice Live ha detto "sospendi" e il PC è stato sospeso tramite gli strumenti Grail. Il Task 60 porta quella esperienza dentro Grail in modo stabile: voce Gemini Live + strumenti Grail via function calling, obiettivo cuffie JARVIS.
-
-**Da rimuovere completamente (nessun fallback, nessun surrogato silenzioso):**
-- Trascrizione locale input: `WindowsSapiTranscriber` e percorso microfono → testo → `ChatView.SendVoiceCommandAsync`.
-- Output TTS attuale: `PiperTextToSpeech` (`src/Grail.Tools/Voice/PiperTextToSpeech.cs`), `WindowsSapiTextToSpeech`, `CompositeTextToSpeech` in `src/Grail.App/MainWindow.xaml.cs`, download/installazione voce Piper e impostazioni collegate.
-- Wake word locale openWakeWord e **tutte le dipendenze e il codice voce dipendenti** (worker, installer, pulsante Installa, impostazioni, test, attribuzioni, file scaricati gestiti da Grail): radere completamente, non disattivare soltanto. A riposo microfono chiuso; sessione avviata/spenta solo dall'icona microfono verde/rosso.
-- Test, guida, dipendenze e attribuzioni relativi a Piper/trascrizione/wake word rimossi o aggiornati; niente voci morte in UI, impostazioni o checklist.
-- Se Gemini Live non è disponibile (niente chiave, quota esaurita, rete giù, modello non accessibile) Grail lo dichiara chiaro e la voce semplicemente non parte: nessun ripiego su Piper, SAPI o trascrizione. La chat testuale resta, la voce è solo Gemini Live.
-
-**Interventi:**
-1. **Client Gemini Live nativo audio:** connessione WebSocket persistente (WSS) alla Live API con modello native-audio configurabile in impostazioni (default = modello Live stabile corrente al momento dell'implementazione, verificato sulla documentazione ufficiale Google; nessun nome modello cablato in più punti). Audio in: PCM 16-bit 16 kHz mono in streaming continuo a chunk piccoli (20–40 ms); audio out: PCM 16-bit 24 kHz riprodotto in streaming appena arriva, senza aspettare la fine della frase. Sessione con ripresa automatica: gestione `GoAway`, session resumption handle, compressione contesto per superare i limiti di sessione (audio-only ~15 min senza compressione, connessione ~10 min: riverificare i limiti correnti in implementazione e dichiararli in guida).
-2. **Barge-in vero:** VAD automatico lato Gemini configurato (sensibilità inizio/fine parlato, padding, silenzio) + lato client: a evento `interrupted` stop immediato riproduzione e svuotamento coda audio in uscita, così la vecchia risposta non finisce di suonare sopra l'utente. Con cuffie JARVIS l'eco altoparlanti sparisce; con altoparlanti dichiarare onestamente il rischio auto-interruzione e valutare cancellazione eco.
-3. **Strumenti Grail via function calling Gemini Live:** catalogo strumenti tipizzati esistente esposto come funzioni Live (stato PC, finestre, file autorizzati, browser, email/calendario sola lettura, sospensione/standby con terminologia maintainer, ecc.), con stesse policy e conferme di oggi: azioni rischiose sempre con conferma, nessuna scorciatoia vocale. "Sospendi" detto in sessione deve sospendere davvero, come nella prova del maintainer. Tool call annullate da barge-in: idempotenza ed esito verificabile, mai doppia esecuzione di azioni con effetti. Mentre uno strumento lavora, Grail lo dichiara a voce in modo naturale invece di restare muto.
-4. **Contesto e memoria:** system instruction con identità Grail, lingua italiana, memoria e contesto sessione coerenti con la chat testuale; trascrizioni input/output fornite dal modello salvate nella sessione chat esistente, così voce e chat restano la stessa conversazione. A riposo niente audio inviato a Google: microfono in streaming solo a sessione voce attiva e dichiarata in UI (badge evidente, stop immediato, kill switch esistente).
-5. **UI voce:** pulsante/widget avvia-ferma conversazione, stato chiaro (in ascolto / sta parlando / interrotto / riconnessione / non disponibile con motivo), scelta voce Gemini e lingua in impostazioni, indicatore minuti sessione e costo stimato. Riferimento generico **Muse** ovunque, mai nomi personali.
-6. **Costi e chiave dichiarati:** serve la chiave API Gemini dell'utente (già prevista in Grail, salvata cifrata sul PC, mai in chat/log/URL). In impostazioni e guida: la voce Live consuma quota/credito a minuti di audio in e out (ordine di grandezza verificato 2026-12-18: circa $0,005/min audio in e $0,018/min audio out a pagamento, free tier con limiti più bassi — riverificare prezzi e limiti correnti in implementazione e scrivere data di verifica), contatore minuti/costo stimato in app e tetto sessione impostabile dall'utente. Nessuna promessa "gratis illimitato".
-7. **Privacy:** audio inviato a Google solo durante sessione attiva; niente registrazioni salvate di default; trascrizioni salvate solo nella chat locale; dichiarazione chiara in impostazioni e guida su cosa esce dal PC.
-
-**Riuso obbligatorio (regola repo 1000+ stelle, licenza compatibile, attribuzione in `THIRD_PARTY_NOTICES.md`):**
-- SDK ufficiale Google Gen AI: valutare prima `googleapis/dotnet-genai` (C#, coerente con la codebase) e in alternativa `googleapis/python-genai` (Apache-2.0, 4k+ stelle) come riferimento protocollo Live; se l'SDK .NET non copre Live nativo, client WebSocket sottile sul protocollo ufficiale documentato, motivando l'eccezione in `PROGRESS.md` — vietato reinventare VAD, codec o turn-taking già forniti da Gemini.
-- Audio Windows cattura/riproduzione streaming a bassa latenza: `naudio/NAudio` (MIT, libreria .NET affermata) invece di P/Invoke artigianali.
-- In review Muse verifica che il collegamento Live sia vero (streaming audio bidirezionale) e che Piper/trascrizione/TTS/wake word siano rimossi davvero, non nascosti.
-
-**File probabili:**
-- Nuovi: `src/Grail.Core/Voice/GeminiLiveModels.cs`, `src/Grail.Tools/Voice/GeminiLiveClient.cs` (WebSocket, sessione, resumption), `src/Grail.Tools/Voice/GeminiLiveAudioIO.cs` (NAudio cattura 16 kHz / riproduzione 24 kHz, coda barge-in), `src/Grail.Core/Voice/GeminiLiveToolBridge.cs` (function calling → strumenti tipizzati + policy), test `tests/Grail.Tests/Task60GeminiLiveTests.cs`.
-- Rimossi: `src/Grail.Tools/Voice/PiperTextToSpeech.cs`, transcriber/TTS Windows, wake word worker/installer e impostazioni collegate.
-- Modificati: `src/Grail.Core/Voice/VoiceReadyCoordinator.cs`, `VoiceReadyModels.cs`, `VoiceReadyConfigStore.cs` (o loro sostituzione con coordinatore Live), `src/Grail.App/MainWindow.xaml.cs`, `src/Grail.App/Views/VoiceReadyControl.xaml(.cs)`, widget voce, impostazioni chiave/modello/voce, dipendenze, `GUIDA_ALL_USO.md`, `THIRD_PARTY_NOTICES.md`, `TASKS.md`, `DECISIONS.md`, `PROGRESS.md`.
-
-**Criteri di accettazione:**
-- Conversazione continua in italiano senza premere a ogni turno, cuffie JARVIS; prima risposta udibile in tempi da voice chat (obiettivo < 1 s da fine frase su rete normale, misurato e riportato onestamente).
-- Barge-in: parlando sopra Grail, la sua voce si ferma subito e risponde alla nuova frase.
-- "Sospendi" e almeno un altro strumento Grail eseguiti a voce durante la sessione, con conferma se rischioso.
-- Sessione lunga oltre il limite connessione senza cadere (resumption/compressione) o motivo dichiarato.
-- Senza chiave/quota/rete: voce non parte e motivo chiaro in UI, nessun fallback Piper/SAPI/trascrizione presente nel codice o in UI.
-- Icona microfono unica e coerente ovunque compaia la voce: verde acceso, rosso spento; nessun wake word o toggle voce duplicato in UI/impostazioni.
-- A riposo: microfono chiuso, nessun audio verso Google, RAM/CPU voce Live a zero fuori sessione.
-- Build Release 0 warning, test verdi, documenti aggiornati, Task 60 in `review`, push e stop per review Muse; merge al maintainer.
-
-## Fase refactoring tagli netti (2026-12-18)
-
-### Task 61 — Refactoring tagli netti: una strada per funzione
-- [x] 61. `done` — Refactoring tagli netti implementato su branch `fix-refactoring` dopo mappa doppioni (`docs/REFACTORING_MAP.md`) e mergiato in `master` su autorizzazione del maintainer (2026-12-18): proiezione solo Tailscale diretto + RustDesk mobile, occhi/osservatore sempre attivi impliciti, report unico GitHub/backend/dashboard/Muse, blocco Tailscale unico in fondo scheda Dashboard, un catalogo comandi/una policy. Restano prove live Windows elencate in PROGRESS.md.
-
-**Obiettivo in parole normali:** Grail è cresciuto a strati e la stessa cosa si può fare da troppe strade, con policy, conferme ed errori diversi. Taglio netto: **una funzione, una strada, una policy**. Via doppioni e codice morto; resta ciò che serve davvero. Niente compatibilità col vecchio se non chiesta, niente fallback silenziosi, niente funzioni nascoste invece che rimosse.
-
-**Decisioni vincolanti del maintainer (2026-12-18):**
-1. **Voce — solo Gemini Voice:** radere completamente wake word, tutte le dipendenze voce attuali e il codice dipendente (openWakeWord, Piper, SAPI TTS/trascrizione, worker, installer, pulsanti Installa, impostazioni, test e attribuzioni collegati). Entrata e uscita solo Gemini Live nativo (dettaglio in Task 60). Unica icona microfono: **verde acceso / rosso spento**; è l'unico controllo di attivazione/disattivazione della sessione voce.
-2. **Proiezione schermo — solo Tailscale diretto + RustDesk mobile:** rimuovere la proiezione cifrata via Render, il toggle strada e ogni fallback proiezione. Dashboard proietta solo via Tailscale diretto; per controllo vero da telefono resta RustDesk (gratuito per uso mobile/personale secondo le condizioni RustDesk, da riverificare in guida senza promesse assolute). Se Tailscale non è attivo/configurato, la dashboard lo dichiara e guida all'attivazione: nessuna proiezione lenta di riserva. Backend Render resta per report/comandi/dashboard dati, non per i fotogrammi schermo.
-3. **Occhi co-pilota — restano, sempre attivi e impliciti con l'app:** decisione maintainer 2026-12-18 per semplificare Grail. Gli occhi sono parte implicita di Grail quando l'app è aperta: **niente impostazioni, niente toggle di disattivazione, niente pausa privacy in UI**. Sono uno strumento invocabile da chat testuale o Gemini Voice per **vedere** lo schermo e restituire contesto (screenshot/elementi/testo). Chiarimento da verificare e fissare in implementazione: gli occhi da soli sono **sola lettura/percezione**; **operare** avviene solo tramite gli strumenti tipizzati esistenti (finestre, app, file, comandi OS) con le stesse policy e conferme, oppure nel browser tramite Playwright. Vietato creare un percorso occhi→click libero parallelo alle policy. Supporto browser Playwright: **da provare live** (navigazione, lettura pagina, compilazione campi sicuri senza invio, conferme su azioni rischiose); se non funziona, correggerlo o dichiararlo non pronto, niente surrogati. **Privacy dichiarata nel piano/guida/primo avvio:** aprire Grail significa occhi attivi; per fermarli si chiude Grail. Nessun salvataggio silenzioso di screenshot; il piano di implementazione deve dichiarare esattamente quale contesto esce dal PC, verso quale provider AI e quando. Una pausa o un toggle si aggiungono solo se il maintainer li chiede esplicitamente in futuro, con nuova decisione: non introdurli di iniziativa nel refactoring.
-4. **AI chat — cascata resta:** Gemini principale, riserve Groq/OpenRouter/custom/Ollama come già deciso. Il refactoring può pulire contesto/strumenti duplicati tra provider, ma non elimina la cascata.
-5. **Report — una sola pipeline automatica:** un unico report cifrato generato da Grail, automaticamente: backup su GitHub + invio al backend; dal backend stesso report alimenta dashboard e riepilogo/inbox per Muse. Niente tre invii separati con contenuti diversi, niente report solo-GitHub o solo-riepilogo che la dashboard non vede. Idempotenza (stesso report reinviato non duplica), esito dichiarato se un passaggio fallisce (GitHub ok/backend ko e viceversa), frase segreta di recupero chiesta una volta e riusata dalla configurazione protetta. Notifica a Muse e indicazione di ritorno restano secondo la regola permanente, ma agganciate a questa pipeline unica.
-6. **Osservatore PC — resta, sempre attivo e implicito con l'app:** serve a accorgersi da solo di cambiamenti/problemi del PC (RAM alta, nuovi programmi all'avvio, nuove app/servizi, errori recenti) e trasformarli in avvisi/report proattivi. Decisione maintainer 2026-12-18 per semplificare Grail: **resta**, è attivo implicitamente quando Grail è aperto, **niente impostazioni, niente profili/custom, niente toggle di disattivazione, niente pausa in UI**. Nel refactoring va reso snello e unico rilevatore proattivo che alimenta la pipeline report unica senza notifiche doppie; si tagliano solo doppioni di rilevazione/notifica rispetto a report periodico, telemetria dashboard e manutenzione, non l'osservatore. **Privacy dichiarata nel piano/guida/primo avvio:** aprire Grail significa osservatore attivo; per fermarlo si chiude Grail; le rilevazioni alimentano report/avvisi secondo la pipeline unica. Una pausa o un toggle si aggiungono solo se il maintainer li chiede esplicitamente in futuro, con nuova decisione.
-7. **Automazioni — restano per ora:** n8n/Zapier, coda assenza, promemoria e briefing non si tagliano in questo task; si rimuovono solo eventuali doppioni evidenti di policy/comandi che li attraversano, senza cambiarne il comportamento promesso.
-7. **Configurazione Tailscale — tutto insieme in fondo alla scheda Dashboard:** decisione maintainer 2026-12-18. La configurazione Tailscale va spiegata meglio e raccolta **in basso nella scheda Dashboard** dell'app, in un unico blocco, senza spargerla tra impostazioni, guida esterna e dashboard web. Il blocco contiene, nell'ordine:
-   - **Guida passo passo** in parole normali: installa/avvia Tailscale sul PC e sul telefono con lo stesso account; apri l'admin Tailscale sezione DNS (`login.tailscale.com/admin/dns`); attiva **MagicDNS**; attiva **HTTPS Certificates** con Enable HTTPS e conferma; torna in Grail e avvia il servizio diretto, che attiva da solo il passaggio HTTPS `tailscale serve` sul nome MagicDNS senza rubare porte occupate. Spiegare perché serve: Tailscale crea la rete privata, ma la dashboard HTTPS ha bisogno del ponte HTTPS verso il servizio locale Grail; senza certificati HTTPS il diretto non parte e non esiste proiezione di riserva.
-   - **Verifica unica, errori separati:** un solo pulsante **Verifica Tailscale e dashboard** che controlla insieme verifica locale (Tailscale installato, connesso, MagicDNS, certificati HTTPS, `tailscale serve` attivo, servizio locale Grail in ascolto) e arrivo a dashboard (la dashboard raggiunge davvero l'indirizzo diretto e riceve risposta dal PC). Esito unico in alto, ma **gestione errori separata e chiara**: ogni controllo ha la sua riga con ok/errore e rimedio specifico, es. MagicDNS spento, certificati HTTPS non abilitati, Serve in timeout o permessi, servizio locale fermo, dashboard che non raggiunge il PC. Vietato il generico «Tailscale non ha risposto» senza motivo.
-   - **Form indirizzo da copiare:** campo con l'indirizzo Tailscale diretto già pronto, nome MagicDNS completo di `https://`, pulsante **Copia indirizzo** e istruzione breve «incollalo nella dashboard web, campo Indirizzo Tailscale diretto». La dashboard web continua ad accettarlo anche senza `https://`, ma il form lo fornisce già completo così l'utente non deve correggerlo a mano. Se l'indirizzo non è ancora pronto, il form lo dichiara e indica quale passo della guida manca, niente campo vuoto muto.
-   - Criteri di accettazione: utente normale configura Tailscale seguendo solo questo blocco, senza cercare guide fuori; verifica locale e arrivo dashboard in un clic con errori separati; indirizzo copiabile in un clic e incollato in dashboard funziona al primo tentativo.
-
-**Interventi:**
-1. **Mappa prima dei tagli:** inventario doppioni per area (comandi/ingressi, voce, proiezione, report/stato, AI, automazioni, impostazioni, backend/dashboard) con file, dipendenze, test e consumatori; ogni voce marcata resta / si unifica / si rimuove, approvata dal maintainer prima delle rimozioni grosse.
-2. **Motore comandi unico:** chat, Gemini Voice, widget, dashboard, AgentLink, Tailscale diretto e automazioni passano dallo stesso catalogo strumenti tipizzati, stessa allowlist, stesse conferme e stesso esito strutturato. Esempio criterio: "apri Fotocamera" e "sospendi" danno lo stesso esito da ogni ingresso.
-3. **Rimozioni proiezione cifrata:** codice fotogrammi via Render, lease cloud, toggle strada, testi/guida/checklist collegati; dashboard Schermo ridotta a Tailscale diretto + accesso RustDesk mobile con guida.
-4. **Pipeline report unica:** generazione, cifratura, GitHub, backend, dashboard e Muse sullo stesso artefatto; test end-to-end con backend/dashboard finti o locali e prova live dichiarata.
-5. **Occhi e Playwright:** occhi sempre attivi/impliciti con app aperta, rimozione impostazioni/toggle/pausa occhi da UI e configurazione; contratto tool occhi sola lettura chiarito in codice, guida e test; azioni solo via strumenti tipizzati/Playwright con policy; prova live browser riportata con esito onesto; dichiarazione privacy primo avvio/guida senza nuova impostazione.
-6. **Osservatore:** resta sempre attivo/implicito con app aperta; rimozione impostazioni/profili/custom/toggle/pausa osservatore da UI e configurazione; deduplica rilevazioni e notifiche nella pipeline report unica; dichiarazione privacy primo avvio/guida senza nuova impostazione.
-7. **Pulizia finale:** dipendenze, pulsanti Installa, impostazioni, ricerca impostazioni, checklist collaudo, `GUIDA_ALL_USO.md`, `THIRD_PARTY_NOTICES.md`, README e documenti allineati; ricerca nel repo dei nomi rimossi (wake word/openWakeWord/Piper/proiezione cifrata) con zero riferimenti vivi, salvo cronologia/documenti storici dichiarati.
-8. **Riuso obbligatorio:** prima di scrivere codice nuovo valutare repo GitHub affermati 1000+ stelle, licenza compatibile e attribuzione; vietato reinventare ciò che uno strumento maturo fa già. In review Muse verifica rimozioni vere e collegamenti veri, non rinomine.
-
-**File probabili:** `TASKS.md`, `DECISIONS.md`, `PROGRESS.md`, `GUIDA_ALL_USO.md`, `THIRD_PARTY_NOTICES.md`, app WPF (`MainWindow`, viste Voce/Schermo/Report/Dipendenze/Impostazioni), core/tools (comandi, occhi, Playwright, report, osservatore, servizio Tailscale), backend (`Program.cs`, store report), dashboard Angular (pagina PC2/Schermo, report), test .NET e Angular collegati. Elenco esatto da fissare nella mappa del punto 1 prima dei tagli.
-
-**Criteri di accettazione:**
-- Microfono unica icona verde/rosso; wake word e dipendenze voce vecchie assenti da codice, UI, impostazioni e dipendenze (voce completa secondo Task 60).
-- Proiezione solo Tailscale diretto in dashboard e RustDesk mobile per controllo vero; nessuna proiezione cifrata via Render o toggle strada residuo.
-- Occhi sempre attivi/impliciti con app aperta, invocabili da chat e Gemini Voice in sola lettura, senza impostazioni/toggle/pausa in UI; operare solo via strumenti tipizzati/Playwright con policy; prova Playwright live riportata; privacy dichiarata in guida/primo avvio, pausa solo su futura richiesta esplicita del maintainer.
-- Cascata AI chat invariata nel comportamento; automazioni invariate per ora.
-- Un report generato una volta arriva a GitHub, backend, dashboard e Muse senza duplicati; fallimenti parziali dichiarati.
-- Osservatore PC sempre attivo/implicito con app aperta, senza impostazioni/profili/toggle/pausa in UI, senza notifiche doppie; privacy dichiarata in guida/primo avvio, pausa solo su futura richiesta esplicita del maintainer.
-- Build Release 0 warning, test .NET e Angular verdi, documenti aggiornati, Task 61 in `review`, push e stop per review Muse; merge al maintainer.
+# Task — Grail (solo lavoro rimanente)
+
+> Riordino 2026-12-19 chiesto dal maintainer: qui restano **solo i task rimanenti**.
+> La storia completa dei Task 1–61 è archiviata in `docs/TASKS_old.md` (e nella cronologia Git).
+> Stato al riordino: Task 1–61 `done` e mergiati su `master`, release v1.0.0 pubblicata,
+> refactoring tagli netti (Task 60/61) mergiato. Restano la fase fix post-refactoring
+> qui sotto, poi collaudo Windows completo e release v1.0.1.
+
+## Regole vincolanti per chi lavora su questi task
+
+- **Riuso codice GitHub 1000+ stelle**: l'agente di coding può e deve riusare codice da
+  repository GitHub affermati con 1000+ stelle (licenza compatibile MIT/Apache/BSD e
+  attribuzione) invece di reinventare da zero. Se un tool reinventato funziona male,
+  si sostituisce con codice riusato da repo 1k+.
+- **Meno codice self-made**, più librerie/tool esterni gratuiti e maturi; vietati surrogati silenziosi.
+- Prodotto open source per persone normali con qualche base: chat/voce porta d'ingresso,
+  sidebar semplificata, toggle che valgono subito, impostazioni esplicative.
+- Dipendenze auto-installate/configurate nell'exe finale con pulsante **Installa**;
+  guida passo passo solo dove serve un clic obbligatorio dell'utente.
+  All'utente restano solo API key e scelte personali.
+- Strumenti opzionali inutilizzati fermi, senza peso RAM/CPU; una sola strada attiva alla volta.
+- Tagli netti: niente compatibilità/fallback per dati e nomi superati se non chiesti.
+- Nel prodotto e nella toolchain riferimento generico **Muse**, mai nomi personali.
+- Terminologia maintainer: «ibernazione» = PC dorme (`suspend_pc:suspend`),
+  «standby/sospensione» = schermata di blocco (`suspend_pc:lock`), entrambe da remoto.
+- **Task 65**: ridiscutere col maintainer e conferma esplicita obbligatoria prima di implementare.
+- **Task 70**: esplorare soluzioni e verificare fattibilità di nuovo prima di implementare.
 
 ## Fase fix post-refactoring (audio maintainer, 2026-12-18)
 
-Un task per ogni audio del maintainer. Solo segnare finché il maintainer non dà il via all'implementazione.
+Un task per ogni audio del maintainer. Via all'implementazione dato dal maintainer il 2026-12-19 (notte), eccetto Task 65 (conferma obbligatoria dopo ridiscussione) e Task 70 (verifica fattibilità obbligatoria prima del codice).
 
 ### Task 62 — Dashboard da telefono: impossibile raggiungere il backend (CORS)
 - [ ] 62. `todo`
@@ -441,3 +180,9 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 4. Aggiornare guida, testi UI/dashboard che promettono conferme e test: azione eseguita senza prompt, Fotocamera da dashboard aperta senza conferma, errori dichiarati, nessuna conferma residua raggiungibile.
 
 **Criteri di accettazione:** nessuna conferma locale sì/no compare in app o dashboard per le azioni Grail; Apri Fotocamera da dashboard apre e basta; comandi Muse via AgentLink tipo «apri Spotify e riproduci», «pausa musica» e «ibernazione PC» vengono eseguiti da soli in automatico senza «applica»/conferma locale; protezioni non interattive (sola lettura cartelle, allowlist, blocchi sensibili, stop emergenza, pausa privacy automatica) restano attive e dichiarate.
+
+## Dopo la fase fix
+
+- [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
+  telefono, occhi/osservatore, report unico, Playwright, zip su PC pulito/VM.
+- [ ] Release v1.0.1 (zip/exe/SHA256 + note) solo dopo collaudo e approvazione del maintainer.
