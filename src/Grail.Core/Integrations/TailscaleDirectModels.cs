@@ -15,7 +15,7 @@ public sealed record TailscaleDirectSettings(
     [property: JsonPropertyName("enabled")] bool Enabled = false,
     [property: JsonPropertyName("port")] int Port = 18470,
     [property: JsonPropertyName("prefer_direct_when_available")] bool PreferDirectWhenAvailable = true,
-    [property: JsonPropertyName("allow_loopback_for_serve")] bool AllowLoopbackForServe = false)
+    [property: JsonPropertyName("allow_loopback_for_serve")] bool AllowLoopbackForServe = true)
 {
     public const int DefaultPort = 18470;
     public const int MinPort = 1024;
@@ -125,5 +125,7 @@ public sealed class TailscaleDirectConfigStore
         Enabled: raw.Enabled,
         Port: Math.Clamp(raw.Port, TailscaleDirectSettings.MinPort, TailscaleDirectSettings.MaxPort),
         PreferDirectWhenAvailable: raw.PreferDirectWhenAvailable,
-        AllowLoopbackForServe: raw.AllowLoopbackForServe);
+        // Con il servizio diretto attivo, HTTPS via tailscale serve è parte del
+        // percorso dashboard: loopback sempre consentito (migrazione config vecchie).
+        AllowLoopbackForServe: raw.AllowLoopbackForServe || raw.Enabled);
 }

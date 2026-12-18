@@ -261,7 +261,14 @@ export class BackendApiService {
       this.session.isValidHttpUrl(directUrl)
     ) {
       try {
-        const result = await call(directUrl);
+        // Probe con timeout: un indirizzo Tailscale irraggiungibile non deve
+        // bloccare la dashboard, si passa subito al fallback dichiarato.
+        const result = await Promise.race([
+          call(directUrl),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new HttpErrorResponse({ status: 0 })), 6000),
+          ),
+        ]);
         this.session.setActiveRoute('direct', false);
         return result;
       } catch (err) {

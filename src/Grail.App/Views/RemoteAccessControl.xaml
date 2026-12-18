@@ -192,7 +192,7 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
 
-                    <TextBlock Text="Quando è attivo, Grail apre un piccolo servizio locale raggiungibile SOLO sulla tua rete privata Tailscale (mai su internet né sul Wi-Fi di casa). Così Muse e la dashboard parlano diretto col PC senza passare da Render. Stessa chiave X-Api-Key (mai in URL), stesse conferme e stesso audit."
+                    <TextBlock Text="Quando è attivo, Grail apre un piccolo servizio locale raggiungibile SOLO sulla tua rete privata Tailscale (mai su internet né sul Wi-Fi di casa) e lo espone in HTTPS sul nome MagicDNS con tailscale serve automatico: in dashboard incolla quel nome anche senza https:// e senza porta. Così Muse e la dashboard parlano diretto col PC senza passare da Render. Stessa chiave X-Api-Key (mai in URL), stesse conferme e stesso audit."
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <controls:SquashToggleSwitch x:Name="TailscaleDirectEnabledToggle"
@@ -208,7 +208,7 @@
                                                  Unchecked="TailscaleDirectToggle_Changed" />
 
                     <controls:SquashToggleSwitch x:Name="AllowLoopbackServeToggle"
-                                                 Content="Consenti loopback locale per 'tailscale serve' (necessario se apri la dashboard HTTPS da Cloudflare Pages)"
+                                                 Content="HTTPS automatico per la dashboard (tailscale serve, consigliato: si attiva col servizio diretto)"
                                                  Margin="0,0,0,10"
                                                  Checked="TailscaleDirectToggle_Changed"
                                                  Unchecked="TailscaleDirectToggle_Changed" />
@@ -226,7 +226,7 @@
                             <TextBox x:Name="TailscalePortBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="18470" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Indirizzo privato Tailscale (per Muse e dashboard):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <TextBlock Text="Indirizzo HTTPS Tailscale per la dashboard (copialo così com'è):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                             <TextBox x:Name="TailscaleDirectUrlBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" IsReadOnly="True" FontFamily="Consolas" />
                         </StackPanel>
                         <ui:Button x:Name="CopyTailscaleUrlButton" Grid.Column="4" Content="Copia URL"

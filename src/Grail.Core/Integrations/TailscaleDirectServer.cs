@@ -350,7 +350,9 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             }
 
             string cleanDns = string.IsNullOrWhiteSpace(dnsName) ? string.Empty : dnsName.Trim().TrimEnd('.');
-            string? directDnsUrl = cleanDns.Length > 0 ? $"http://{cleanDns}:{actualPort}" : null;
+            // Indirizzo per dashboard/browser: HTTPS MagicDNS via tailscale serve
+            // (il coordinatore corregge la porta se la 443 è occupata da altro).
+            string? directDnsUrl = cleanDns.Length > 0 ? $"https://{cleanDns}" : null;
             string directLocalUrl = $"http://{parsedIp}:{actualPort}";
 
             RecordAudit("tailscale_direct_server", "route_coordinator", true, "started", $"Port={actualPort};LoopbackServe={allowLoopbackForServe}");
@@ -784,6 +786,14 @@ public sealed class TailscaleDirectServer : IAsyncDisposable
             }
             else if (originUri.Scheme == "https" && originUri.Host.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase))
             {
+                allowed = true;
+            }
+            else if (originUri.Scheme == "https" &&
+                     (originUri.Host.EndsWith(".workers.dev", StringComparison.OrdinalIgnoreCase) ||
+                      originUri.Host.EndsWith(".pages.dev", StringComparison.OrdinalIgnoreCase)))
+            {
+                // Dashboard Cloudflare dell'utente: la sorgente resta comunque
+                // solo tailnet/loopback e serve sempre X-Api-Key.
                 allowed = true;
             }
             else
