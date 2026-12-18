@@ -445,3 +445,4 @@ Formato:
 - Test: `dotnet build GeminiForWindows.slnx -c Debug` (0 warning, 0 errori); `dotnet build GeminiForWindows.slnx -c Release` (0 warning, 0 errori); `dotnet test GeminiForWindows.slnx -c Release --no-build` (`2/2` passati in `SolutionSmokeTests`).
 - Problemi aperti: Nessuno bloccante. (Nota: `src/GeminiForWindows.App` non ha eseguito un avvio finestra GUI interattivo in sessione headless; verificata compilazione XAML/BAML in Debug e Release).
 - Prossima mossa proposta: Revisione di Muse su `task/1-solution-setup`, approvazione merge di Lorenzo, poi avvio Task 2 (configurazione chiave Gemini API da env/DPAPI e test connessione free tier).
+- Fix compilazione Task 58 (2026-12-18): error inizializzato, CultureInfo global::, Calendar.Load nullable, GetOccurrences Ical.Net 5.x con solo inizio e stop oltre fine periodo.

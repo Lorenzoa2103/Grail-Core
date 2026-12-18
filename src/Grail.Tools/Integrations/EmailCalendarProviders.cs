@@ -34,8 +34,9 @@ public sealed class MailKitEmailProvider(
     {
         EmailCalendarSettings s = configStore.Load();
         EmailCalendarSecrets secrets = secretStore.Load();
+        string? error = null;
         if (!s.EmailEnabled || !secrets.HasImapPassword ||
-            !EmailCalendarGuards.TryValidateImap(s.ImapHost, s.ImapPort, s.ImapUsername, out string? error))
+            !EmailCalendarGuards.TryValidateImap(s.ImapHost, s.ImapPort, s.ImapUsername, out error))
         {
             return new(false, null, error ?? "Email IMAP non configurata in Grail.");
         }
@@ -63,7 +64,7 @@ public sealed class MailKitEmailProvider(
             var items = summaries
                 .OrderByDescending(m => m.Date)
                 .Select(m => new EmailMessageSummary(
-                    Id: m.UniqueId.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Id: m.UniqueId.Id.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
                     SenderDisplay: Truncate(m.Envelope?.From?.ToString() ?? "Mittente sconosciuto", 120),
                     Subject: Truncate(string.IsNullOrWhiteSpace(m.Envelope?.Subject) ? "(senza oggetto)" : m.Envelope.Subject, 200),
                     ReceivedUtc: m.Date.ToUniversalTime(),
@@ -109,8 +110,9 @@ public sealed class IcalCalendarProvider(
     {
         EmailCalendarSettings s = configStore.Load();
         EmailCalendarSecrets secrets = secretStore.Load();
+        string? error = null;
         if (!s.CalendarEnabled ||
-            !EmailCalendarGuards.TryValidateCalendarIcsUrl(secrets.CalendarIcsUrl, out Uri? uri, out string? error) ||
+            !EmailCalendarGuards.TryValidateCalendarIcsUrl(secrets.CalendarIcsUrl, out Uri? uri, out error) ||
             uri is null)
         {
             return new(false, null, error ?? "Calendario ICS non configurato in Grail.");
@@ -138,17 +140,19 @@ public sealed class IcalCalendarProvider(
 
     internal static IReadOnlyList<CalendarEventSummary> ParseUpcoming(string ics, DateTimeOffset fromUtc, DateTimeOffset toUtc)
     {
-        Calendar calendar = Calendar.Load(ics);
+        Calendar calendar = Calendar.Load(ics) ?? new Calendar();
         var items = new List<CalendarEventSummary>();
-        foreach (Occurrence occurrence in calendar.GetOccurrences(
-                     new CalDateTime(fromUtc.UtcDateTime), new CalDateTime(toUtc.UtcDateTime)))
+        int scanned = 0;
+        foreach (Occurrence occurrence in calendar.GetOccurrences(new CalDateTime(fromUtc.UtcDateTime)))
         {
+            if (++scanned > 5000) break;
             if (occurrence.Source is not CalendarEvent ev) continue;
             DateTimeOffset start = new(occurrence.Period.StartTime.AsUtc, TimeSpan.Zero);
             DateTimeOffset end = occurrence.Period.EndTime is null
                 ? start.AddHours(1)
                 : new DateTimeOffset(occurrence.Period.EndTime.AsUtc, TimeSpan.Zero);
-            if (end < fromUtc || start > toUtc) continue;
+            if (start > toUtc) break;
+            if (end < fromUtc) continue;
             items.Add(new CalendarEventSummary(
                 Id: string.IsNullOrWhiteSpace(ev.Uid) ? start.ToString("O") : ev.Uid,
                 Title: string.IsNullOrWhiteSpace(ev.Summary) ? "(senza titolo)" : ev.Summary.Trim(),
