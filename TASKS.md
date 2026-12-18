@@ -316,3 +316,17 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 5. Aggiornare guida e test dashboard/app sul prefill da **Apri dashboard**, inclusa regressione che nessuna chiave finisca in URL, log o cronologia.
 
 **Criteri di accettazione:** da Grail, **Apri dashboard** apre la dashboard con i campi link Tailscale già compilati correttamente e pronti alla connessione, senza reinserimento manuale e senza segreti in URL; se Tailscale non è pronto, il motivo viene dichiarato e il form resta correggibile.
+
+### Task 64 — Dashboard: tasto Chiudi Fotocamera
+- [ ] 64. `todo`
+
+**Segnalazione:** in dashboard serve anche un tasto **Chiudi Fotocamera** per chiudere il processo/app Fotocamera del PC quando è attivo, in coppia con il comando esistente **Apri Fotocamera**.
+
+**Interventi:**
+1. Aggiungere in dashboard il pulsante **Chiudi Fotocamera** accanto a **Apri Fotocamera**, con stato chiaro: attivo/disponibile solo se Grail rileva il processo Fotocamera in esecuzione, altrimenti disabilitato o con motivo dichiarato.
+2. Instradare il comando sullo stesso motore comandi/policy esistente: chiusura mirata solo del processo/app Fotocamera di Windows, niente kill generici di altri processi, conferma coerente con l'apertura perché interrompe l'uso della webcam.
+3. In Grail app, verificare processo Fotocamera attivo prima della chiusura, chiuderlo in modo pulito se possibile e dichiarare esito reale: chiusa, già chiusa/non attiva, chiusura fallita con motivo.
+4. Aggiornare stato dashboard dopo l'esito senza richiedere refresh manuale e senza riaprire l'app; nessuna foto scattata, salvata o inviata.
+5. Aggiornare guida e test dashboard/app sul percorso apri → chiudi Fotocamera, incluso caso processo non attivo.
+
+**Criteri di accettazione:** da dashboard, con Fotocamera attiva sul PC, **Chiudi Fotocamera** la chiude davvero e lo stato si aggiorna; se non è attiva o la chiusura fallisce, il motivo viene dichiarato senza chiudere altri processi.
