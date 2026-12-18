@@ -65,6 +65,7 @@ export class App {
   private readonly api = inject(BackendApiService);
 
   readonly urlInput = signal(this.session.backendUrl());
+  readonly directUrlInput = signal(this.session.directBackendUrl());
   readonly apiKeyInput = signal(this.session.apiKey());
   readonly deviceIdInput = signal(this.session.deviceId());
   readonly persistSessionInput = signal(this.session.persistInSessionStorage());
@@ -117,6 +118,7 @@ export class App {
     this.connectionBanner.set(null);
     const saved = this.session.configure({
       backendUrl: this.urlInput(),
+      directBackendUrl: this.directUrlInput(),
       apiKey: this.apiKeyInput(),
       deviceId: this.deviceIdInput(),
       persistInSessionStorage: this.persistSessionInput(),

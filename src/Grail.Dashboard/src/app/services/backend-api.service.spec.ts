@@ -236,5 +236,38 @@ describe('BackendApiService', () => {
     });
     expect((await ksP).kill_switch_requested).toBe(true);
   });
+
+  it('tries Tailscale direct URL first and transparently falls back to Render cloud on network failure', async () => {
+    session.configure({
+      backendUrl: 'https://api.example.test',
+      directBackendUrl: 'https://my-pc.tail1234.ts.net',
+      apiKey: 'test-client-secret-key',
+      deviceId: 'workstation-1',
+      persistInSessionStorage: false,
+    });
+
+    const leaseP = api.setPc2ScreenLease(false);
+    const directReq = httpMock.expectOne('https://my-pc.tail1234.ts.net/api/pc2/screen/lease');
+    expect(directReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    directReq.error(new ProgressEvent('error'));
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const cloudReq = httpMock.expectOne('https://api.example.test/api/pc2/screen/lease');
+    expect(cloudReq.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    cloudReq.flush({
+      device_id: 'workstation-1',
+      lease_active: false,
+      frame_available: false,
+      privacy_paused: false,
+      privacy_reason: null,
+      last_frame_seq: null,
+      last_frame_utc: null,
+    });
+
+    expect((await leaseP).lease_active).toBe(false);
+    expect(session.activeRoute()).toBe('cloud');
+  });
 });
 

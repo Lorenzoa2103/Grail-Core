@@ -1549,7 +1549,14 @@ app.MapPost("/api/pc2/telemetry", async (
         request.EyesState,
         request.EyesPrivacyReason,
         request.TailscaleState,
-        request.TailscaleSummary);
+        request.TailscaleSummary,
+        request.RustDeskState,
+        request.RustDeskId,
+        request.RustDeskServerMode,
+        request.RustDeskSummary,
+        request.RemoteRouteActive,
+        request.TailscaleDirectUrl,
+        request.TailscaleDnsName);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -1558,10 +1565,22 @@ app.MapPost("/api/pc2/telemetry", async (
     var netCheck = PayloadSecurityGuard.ValidateNoNetworkIdentifiers(
         request.ObserverSummary,
         request.PerceptionSummary,
-        request.TailscaleSummary);
+        request.TailscaleSummary,
+        request.RustDeskSummary,
+        request.TailscaleDirectUrl,
+        request.TailscaleDnsName);
     if (!netCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, netCheck.ErrorCode!, netCheck.ErrorMessage!, cancellationToken);
+    }
+
+    if (!string.IsNullOrWhiteSpace(request.RustDeskId))
+    {
+        string compactRd = request.RustDeskId.Trim().Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (compactRd.Length > 32 || !compactRd.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+        {
+            return await BadRequestAsync(context, store, caller, "invalid_rustdesk_id", "rustdesk_id contains invalid characters.", cancellationToken);
+        }
     }
 
     DateTimeOffset nowUtc = DateTimeOffset.UtcNow;

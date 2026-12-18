@@ -106,6 +106,9 @@ public partial class MainWindow : FluentWindow
     private readonly SystemPowerService _powerService;
     private readonly AgentLinkBridgeService _agentLinkService;
     private readonly TailscaleService _tailscaleService = new();
+    private readonly RustDeskService _rustDeskService;
+    private readonly TailscaleDirectServer _tailscaleDirectServer;
+    private readonly TailscaleRouteCoordinator _tailscaleRouteCoordinator;
     private readonly Pc2ScreenProjectionService _pc2ScreenService;
     private readonly OnlineEndpointsConfigStore _onlineEndpointsStore;
     private readonly OnlineBackendHealthChecker _onlineBackendHealthChecker;
@@ -323,6 +326,11 @@ public partial class MainWindow : FluentWindow
             auditSink: chatStore,
             extraSecretsProvider: CollectActiveLocalSecrets);
 
+        _rustDeskService = new RustDeskService(
+            new RustDeskConfigStore(dpapiProtector),
+            killSwitch,
+            auditStore: chatStore);
+
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
             _antigravityCliService,
@@ -338,7 +346,8 @@ public partial class MainWindow : FluentWindow
             _copilotEyesCoordinator,
             _browserCopilotService,
             _osCopilotService,
-            _delegatedWorkerService);
+            _delegatedWorkerService,
+            _rustDeskService);
 
         var remoteCommandExecutor = new RemoteCommandExecutor(
             toolRegistry,
@@ -390,13 +399,59 @@ public partial class MainWindow : FluentWindow
             uiBackend,
             sensitivityChecker: () => _copilotEyesCoordinator.CheckCurrentSensitivity(),
             activeWindowTitleProvider: () => _copilotEyesCoordinator.CurrentSnapshot.RedactedWindowTitle,
-            frameUploader: (payload, ct) => _agentLinkService.UploadPc2ScreenFrameAsync(payload, ct),
+            frameUploader: async (payload, ct) =>
+            {
+                if (_tailscaleDirectServer is not null && _tailscaleDirectServer.IsRunning && _tailscaleDirectServer.IsScreenLeaseActive())
+                {
+                    _tailscaleDirectServer.StoreDirectScreenFrame(payload);
+                    return new AgentLinkOperationResult(true, AgentLinkErrorKind.None, "Direct frame stored in RAM.");
+                }
+
+                return await _agentLinkService.UploadPc2ScreenFrameAsync(payload, ct).ConfigureAwait(false);
+            },
             credentialsProvider: () => (_agentLinkService.GetSettings().DeviceId, _agentLinkService.ResolveApiKey().ApiKey),
             killSwitch: killSwitch,
             auditStore: chatStore);
-        _agentLinkService.ScreenLeaseActiveChanged += (_, active) => _pc2ScreenService.SetViewerLeaseActive(active);
+        _agentLinkService.ScreenLeaseActiveChanged += (_, active) => _pc2ScreenService.SetViewerLeaseActive(active || (_tailscaleDirectServer?.IsScreenLeaseActive() ?? false));
         _pc2ScreenService.StatusChanged += (_, status) =>
             Dispatcher.BeginInvoke(() => FrontendView.UpdateScreenProjectionStatus(status));
+
+        _tailscaleDirectServer = new TailscaleDirectServer(
+            remoteCommandExecutor,
+            credentialsProvider: () => (_agentLinkService.GetSettings().DeviceId, _agentLinkService.ResolveApiKey().ApiKey),
+            telemetryProvider: () => BuildPc2TelemetryPayload(_agentLinkService.GetSettings()),
+            allowedOriginsProvider: () =>
+            {
+                OnlineEndpointsSettings? eps = _onlineEndpointsStore?.LoadSettings();
+                return string.IsNullOrWhiteSpace(eps?.DashboardUrl) ? Array.Empty<string>() : [eps.DashboardUrl];
+            },
+            screenLeaseChanged: active => _pc2ScreenService.SetViewerLeaseActive(active),
+            killSwitch: killSwitch,
+            auditStore: chatStore);
+
+        _tailscaleRouteCoordinator = new TailscaleRouteCoordinator(
+            _tailscaleService,
+            _tailscaleDirectServer,
+            new TailscaleDirectConfigStore(),
+            isRenderPollingEnabled: () =>
+            {
+                AgentLinkSettings s = _agentLinkService.GetSettings();
+                return s.Enabled && s.AutoPollEnabled && s.HasValidBaseUrl;
+            },
+            startRenderPolling: () => _agentLinkService.StartAutoPolling(),
+            stopRenderPolling: () => _agentLinkService.StopAutoPolling(),
+            killSwitch: killSwitch,
+            onDirectModeChanged: direct =>
+            {
+                _pc2ScreenService.SetFastDirectMode(direct);
+                if (!direct)
+                {
+                    _tailscaleDirectServer.ClearDirectScreenFrame();
+                }
+            },
+            auditStore: chatStore);
+        _tailscaleRouteCoordinator.StatusChanged += (_, _) => _ = PushPc2TelemetryAsync();
+        _rustDeskService.StatusChanged += (_, _) => _ = PushPc2TelemetryAsync();
 
         _skillService = new SkillService(auditSink: chatStore, extraSecretsProvider: CollectActiveLocalSecrets);
         _skillService.EnsureBuiltInSkills();
@@ -667,7 +722,10 @@ public partial class MainWindow : FluentWindow
             _voiceService,
             _copilotEyesCoordinator,
             _browserCopilotService,
-            _delegatedWorkerService);
+            _delegatedWorkerService,
+            _rustDeskService,
+            _tailscaleService,
+            _tailscaleRouteCoordinator);
         GuidedSettingsView.OpenMainSectionRequested += (_, section) => SelectSection(section);
         GuidedSettingsView.SettingsChanged += (_, _) =>
         {
@@ -685,8 +743,19 @@ public partial class MainWindow : FluentWindow
         // Sezione iniziale: Grail Chat aperta di default
         SelectSection("chat");
 
-        // Avvio servizi automatici opzionali (solo-online: nessun processo locale)
-        _agentLinkService.StartAutoPolling();
+        // Avvio servizi automatici opzionali (se Tailscale diretto è attivo, pausa il polling Render per avere una sola strada attiva)
+        if (_tailscaleRouteCoordinator.GetSettings().Enabled)
+        {
+            _ = _tailscaleRouteCoordinator.ReconcileAsync();
+        }
+        else
+        {
+            _agentLinkService.StartAutoPolling();
+        }
+        if (_rustDeskService.GetSettings().Enabled)
+        {
+            _ = _rustDeskService.CheckStatusAsync();
+        }
         _backupScheduler.RefreshSchedule();
         _observerService.Start(runInitialCheck: true, initialDelay: TimeSpan.FromSeconds(5));
         _perceptionService.Start();
@@ -783,6 +852,8 @@ public partial class MainWindow : FluentWindow
         DisposeAsyncBestEffort(_pc2ScreenService, TimeSpan.FromSeconds(2));
         _browserCopilotService.Dispose();
         DisposeAsyncBestEffort(_delegatedWorkerService, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_tailscaleRouteCoordinator, TimeSpan.FromSeconds(2));
+        DisposeAsyncBestEffort(_rustDeskService, TimeSpan.FromSeconds(2));
         DisposeAsyncBestEffort(_mcpClientService, TimeSpan.FromSeconds(2));
 
         base.OnClosed(e);
@@ -1598,6 +1669,19 @@ public partial class MainWindow : FluentWindow
         var secrets = new List<string?>();
         try
         {
+            string? rdPwd = _rustDeskService?.LoadPermanentPasswordForLocalCopy();
+            if (!string.IsNullOrEmpty(rdPwd))
+            {
+                secrets.Add(rdPwd);
+            }
+        }
+        catch
+        {
+            // Ignore read errors while gathering extra secrets.
+        }
+
+        try
+        {
             ApiKeyResolution gemini = _keyStore.ResolveApiKey();
             if (gemini.IsConfigured)
             {
@@ -1784,6 +1868,71 @@ public partial class MainWindow : FluentWindow
         await PushPc2TelemetryAsync().ConfigureAwait(false);
     }
 
+    private Pc2TelemetryPayload BuildPc2TelemetryPayload(AgentLinkSettings linkSettings)
+    {
+        ObserverSettings obsSettings = _observerService.GetSettings();
+        ObserverRunResult? obsLast = _observerService.LastResult;
+        PerceptionSettings percSettings = _perceptionService.GetSettings();
+        int pendingReminders = _perceptionService.GetReminders(includeCompleted: false).Count;
+        CopilotEyesSnapshot eyes = _copilotEyesCoordinator.CurrentSnapshot;
+        Pc2ScreenProjectionStatus screen = _pc2ScreenService.Status;
+        TailscaleStatusSnapshot? ts = _tailscaleService.LastKnownStatus;
+        RustDeskStatusSnapshot? rd = _rustDeskService?.LastKnownStatus;
+        RemoteRouteStatusSnapshot? route = _tailscaleRouteCoordinator?.Status;
+
+        string eyesState = eyes.State switch
+        {
+            CopilotEyesState.Watching => "watching",
+            CopilotEyesState.PausedPrivacy => "paused_privacy",
+            CopilotEyesState.BlockedByKillSwitch => "blocked_killswitch",
+            _ => "off"
+        };
+
+        string obsSummary = !obsSettings.Enabled
+            ? "Osservatore spento."
+            : (obsLast is null
+                ? "Osservatore attivo, primo controllo in attesa."
+                : (obsLast.FindingsCount == 0
+                    ? "Tutto regolare nell'ultimo controllo."
+                    : $"{obsLast.FindingsCount} segnalazioni nell'ultimo controllo."));
+
+        string percSummary = !percSettings.Enabled
+            ? "Percezione e proattività spente."
+            : (pendingReminders == 0
+                ? "Attiva, nessun promemoria in sospeso."
+                : $"Attiva con {pendingReminders} promemoria in sospeso.");
+
+        return new Pc2TelemetryPayload(
+            DeviceId: linkSettings.DeviceId,
+            ObserverEnabled: obsSettings.Enabled,
+            ObserverLastCheckUtc: obsLast?.CompletedUtc,
+            ObserverAlertsCount: obsLast?.FindingsCount ?? 0,
+            ObserverSummary: obsSummary,
+            PerceptionEnabled: percSettings.Enabled,
+            PerceptionRemindersCount: pendingReminders,
+            PerceptionSummary: percSummary,
+            EyesState: eyesState,
+            EyesPrivacyReason: eyes.State == CopilotEyesState.PausedPrivacy ? eyes.StatusMessage : null,
+            ScreenProjectionEnabled: screen.Enabled,
+            ScreenProjectionActive: screen.State == Pc2ScreenProjectionState.Streaming,
+            KillSwitchEngaged: _chatService.KillSwitch.IsEngaged,
+            TailscaleInstalled: ts?.IsInstalled ?? false,
+            TailscaleConnected: ts?.IsConnected ?? false,
+            TailscaleState: ts?.BackendState ?? "Unknown",
+            TailscaleSummary: ts?.Summary ?? "Stato Tailscale non ancora verificato.",
+            UpdatedUtc: DateTimeOffset.UtcNow,
+            RustDeskInstalled: rd?.IsInstalled ?? false,
+            RustDeskRunning: rd?.IsRunning ?? false,
+            RustDeskState: rd?.State.ToString(),
+            RustDeskId: rd?.DeviceId,
+            RustDeskServerMode: rd?.ServerMode,
+            RustDeskSummary: rd?.Summary,
+            RemoteRouteActive: route?.RouteCode,
+            TailscaleDirectActive: route?.DirectServerRunning ?? false,
+            TailscaleDirectUrl: route?.DirectDnsUrl,
+            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName);
+    }
+
     private async Task PushPc2TelemetryAsync()
     {
         try
@@ -1794,56 +1943,7 @@ public partial class MainWindow : FluentWindow
                 return;
             }
 
-            ObserverSettings obsSettings = _observerService.GetSettings();
-            ObserverRunResult? obsLast = _observerService.LastResult;
-            PerceptionSettings percSettings = _perceptionService.GetSettings();
-            int pendingReminders = _perceptionService.GetReminders(includeCompleted: false).Count;
-            CopilotEyesSnapshot eyes = _copilotEyesCoordinator.CurrentSnapshot;
-            Pc2ScreenProjectionStatus screen = _pc2ScreenService.Status;
-            TailscaleStatusSnapshot? ts = _tailscaleService.LastKnownStatus;
-
-            string eyesState = eyes.State switch
-            {
-                CopilotEyesState.Watching => "watching",
-                CopilotEyesState.PausedPrivacy => "paused_privacy",
-                CopilotEyesState.BlockedByKillSwitch => "blocked_killswitch",
-                _ => "off"
-            };
-
-            string obsSummary = !obsSettings.Enabled
-                ? "Osservatore spento."
-                : (obsLast is null
-                    ? "Osservatore attivo, primo controllo in attesa."
-                    : (obsLast.FindingsCount == 0
-                        ? "Tutto regolare nell'ultimo controllo."
-                        : $"{obsLast.FindingsCount} segnalazioni nell'ultimo controllo."));
-
-            string percSummary = !percSettings.Enabled
-                ? "Percezione e proattività spente."
-                : (pendingReminders == 0
-                    ? "Attiva, nessun promemoria in sospeso."
-                    : $"Attiva con {pendingReminders} promemoria in sospeso.");
-
-            var payload = new Pc2TelemetryPayload(
-                DeviceId: linkSettings.DeviceId,
-                ObserverEnabled: obsSettings.Enabled,
-                ObserverLastCheckUtc: obsLast?.CompletedUtc,
-                ObserverAlertsCount: obsLast?.FindingsCount ?? 0,
-                ObserverSummary: obsSummary,
-                PerceptionEnabled: percSettings.Enabled,
-                PerceptionRemindersCount: pendingReminders,
-                PerceptionSummary: percSummary,
-                EyesState: eyesState,
-                EyesPrivacyReason: eyes.State == CopilotEyesState.PausedPrivacy ? eyes.StatusMessage : null,
-                ScreenProjectionEnabled: screen.Enabled,
-                ScreenProjectionActive: screen.State == Pc2ScreenProjectionState.Streaming,
-                KillSwitchEngaged: _chatService.KillSwitch.IsEngaged,
-                TailscaleInstalled: ts?.IsInstalled ?? false,
-                TailscaleConnected: ts?.IsConnected ?? false,
-                TailscaleState: ts?.BackendState ?? "Unknown",
-                TailscaleSummary: ts?.Summary ?? "Stato Tailscale non ancora verificato.",
-                UpdatedUtc: DateTimeOffset.UtcNow);
-
+            Pc2TelemetryPayload payload = BuildPc2TelemetryPayload(linkSettings);
             await _agentLinkService.SendPc2TelemetryAsync(payload).ConfigureAwait(false);
         }
         catch

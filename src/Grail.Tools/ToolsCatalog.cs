@@ -4,6 +4,7 @@ using Grail.Core.DelegatedWorker;
 using Grail.Core.Elevated;
 using Grail.Core.FileNavigation;
 using Grail.Core.Files;
+using Grail.Core.Integrations;
 using Grail.Core.Maintenance;
 using Grail.Core.OsCopilot;
 using Grail.Core.Power;
@@ -21,6 +22,7 @@ using Grail.Tools.FileNavigation;
 using Grail.Tools.Files;
 using Grail.Tools.Maintenance;
 using Grail.Tools.OsCopilot;
+using Grail.Tools.Remote;
 using Grail.Tools.Settings;
 using Grail.Tools.Snapshot;
 using Grail.Tools.System;
@@ -56,7 +58,8 @@ public static class ToolsCatalog
         CopilotEyesCoordinator? copilotEyesCoordinator = null,
         BrowserCopilotService? browserCopilotService = null,
         OsCopilotService? osCopilotService = null,
-        DelegatedWorkerService? delegatedWorkerService = null)
+        DelegatedWorkerService? delegatedWorkerService = null,
+        RustDeskService? rustDeskService = null)
     {
         var tools = new List<IAgentTool>
         {
@@ -187,6 +190,12 @@ public static class ToolsCatalog
             tools.Add(new WorkerStatusTool(delegatedWorkerService));
             tools.Add(new WorkerListWorkflowsTool(delegatedWorkerService));
             tools.Add(new WorkerRunWorkflowTool(delegatedWorkerService));
+        }
+
+        if (rustDeskService is not null)
+        {
+            tools.Add(new RustDeskStatusTool(rustDeskService));
+            tools.Add(new RustDeskControlTool(rustDeskService));
         }
 
         return new ToolRegistry(tools);

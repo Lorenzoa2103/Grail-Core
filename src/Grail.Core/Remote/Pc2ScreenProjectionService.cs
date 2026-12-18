@@ -23,6 +23,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
     public const int DefaultMaxWidth = 1024;
     public const int DefaultMaxHeight = 576;
     private static readonly TimeSpan ActiveCaptureInterval = TimeSpan.FromMilliseconds(2200);
+    private static readonly TimeSpan FastDirectCaptureInterval = TimeSpan.FromMilliseconds(650);
     private static readonly TimeSpan StaticCaptureInterval = TimeSpan.FromMilliseconds(4500);
     private static readonly TimeSpan IdleStandbyInterval = TimeSpan.FromMilliseconds(2500);
 
@@ -41,6 +42,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
     private Pc2ScreenProjectionStatus _status = Pc2ScreenProjectionStatus.Off;
     private bool _enabled;
     private bool _viewerLeaseActive;
+    private bool _fastDirectMode;
     private long _frameSeq;
     private string? _lastFrameSha256;
     private bool _lastSentPrivacyPaused;
@@ -149,6 +151,14 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
 
         PublishStatus(snapshot);
         return snapshot;
+    }
+
+    public void SetFastDirectMode(bool enabled)
+    {
+        lock (_gate)
+        {
+            _fastDirectMode = enabled;
+        }
     }
 
     public void SetViewerLeaseActive(bool active)
@@ -439,8 +449,15 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     // Resilient loop: keep going on transient network error.
                 }
 
+                bool fastDirect;
+                lock (_gate)
+                {
+                    fastDirect = _fastDirectMode;
+                }
+
                 unchangedStreak = uploaded ? 0 : Math.Min(unchangedStreak + 1, 10);
-                TimeSpan delay = unchangedStreak >= 2 ? StaticCaptureInterval : ActiveCaptureInterval;
+                TimeSpan activeDelay = fastDirect ? FastDirectCaptureInterval : ActiveCaptureInterval;
+                TimeSpan delay = unchangedStreak >= 2 ? StaticCaptureInterval : activeDelay;
                 await Task.Delay(delay, _timeProvider, cancellationToken).ConfigureAwait(false);
             }
         }

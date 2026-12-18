@@ -1200,6 +1200,11 @@
                      ToolTip="Delega catene ripetitive tra servizi a n8n locale (predefinito, gratuito, dati in casa) o Zapier cloud (opzionale).">
                 <views:DelegatedWorkerControl x:Name="DelegatedWorkerPanel" />
             </TabItem>
+
+            <TabItem x:Name="RemoteAccessTab" Header="18. Controllo remoto"
+                     ToolTip="RustDesk ufficiale per controllo desktop fluido dal telefono e connessione diretta privata via Tailscale (fallback automatico Render/Cloudflare).">
+                <views:RemoteAccessControl x:Name="RemoteAccessPanel" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

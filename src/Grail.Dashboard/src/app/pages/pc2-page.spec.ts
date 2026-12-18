@@ -94,6 +94,8 @@ describe('Pc2Page', () => {
 
     await fixture.whenStable();
     await Promise.resolve();
+    await Promise.resolve();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -101,6 +103,8 @@ describe('Pc2Page', () => {
     expect(text).toContain('STOP EMERGENZA');
     expect(text).toContain('Non installato');
     expect(text).toContain('Pausa privacy');
+    expect(text).toContain('RustDesk');
+    expect(text).toContain('limitata e lenta');
 
     // Trigger Kill Switch
     const ksPromise = fixture.componentInstance.triggerKillSwitch();

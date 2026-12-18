@@ -176,6 +176,11 @@ interface PendingRiskyConfirmation {
                   <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
                     Cifrato sul PC e aperto solo qui in memoria. Nessuno screenshot viene salvato.
                   </p>
+                  @if (session.activeRoute() !== 'direct') {
+                    <p class="m-0 mt-1 text-xs text-[var(--warn-fg,#b45309)]">
+                      Senza Tailscale la proiezione via cloud è limitata e lenta (~1 fotogramma ogni 2-3 secondi). Per controllare bene il PC da telefono usa l'app RustDesk o attiva Tailscale.
+                    </p>
+                  }
                 </div>
               </div>
               <span
@@ -697,6 +702,56 @@ interface PendingRiskyConfirmation {
             <p class="m-0 text-xs text-[var(--fg-secondary)]">
               {{ overview()?.telemetry?.tailscale_summary || 'Stato Tailscale non ancora segnalato dal PC. Puoi installarlo in un clic da Grail su Windows.' }}
             </p>
+            <p class="m-0 mt-1.5 text-xs font-medium text-[var(--fg-primary)]">
+              Strada attiva: {{ formatActiveRouteLabel() }}
+            </p>
+          </article>
+
+          <!-- Controllo remoto vero (RustDesk) -->
+          <article class="grail-card p-4">
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="grail-icon-pill"
+                  [class.grail-icon-pill-ok]="overview()?.telemetry?.rustdesk_running"
+                  [class.grail-icon-pill-warn]="overview()?.telemetry?.rustdesk_installed && !overview()?.telemetry?.rustdesk_running"
+                  [class.grail-icon-pill-neutral]="!overview()?.telemetry?.rustdesk_installed"
+                >
+                  <ng-icon name="lucideMonitor" size="15" aria-hidden="true" />
+                </span>
+                <h3 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Controllo desktop (RustDesk)</h3>
+              </div>
+              <span
+                class="badge"
+                [class.badge-ok]="overview()?.telemetry?.rustdesk_running"
+                [class.badge-warn]="overview()?.telemetry?.rustdesk_installed && !overview()?.telemetry?.rustdesk_running"
+                [class.badge-neutral]="!overview()?.telemetry?.rustdesk_installed"
+              >
+                {{ formatRustDeskBadge() }}
+              </span>
+            </div>
+            @if (overview()?.telemetry?.rustdesk_id) {
+              <div class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5">
+                <span class="font-mono text-sm font-semibold text-[var(--fg-primary)]">
+                  ID: {{ overview()?.telemetry?.rustdesk_id }}
+                </span>
+                <button
+                  type="button"
+                  class="grail-btn grail-btn-secondary !px-2 !py-1 !text-xs"
+                  (click)="copyRustDeskId()"
+                >
+                  {{ rustDeskIdCopied() ? 'Copiato' : 'Copia ID' }}
+                </button>
+              </div>
+            }
+            <p class="m-0 text-xs text-[var(--fg-secondary)]">
+              {{ overview()?.telemetry?.rustdesk_summary || 'RustDesk è lo strumento gratuito per controllare mouse e tastiera del PC dall\'app sul telefono. La password permanente resta protetta solo sul PC.' }}
+            </p>
+            @if (overview()?.telemetry?.rustdesk_server_mode) {
+              <p class="m-0 mt-1 text-[11px] text-[var(--fg-secondary)]">
+                Server: {{ overview()?.telemetry?.rustdesk_server_mode === 'custom' ? 'Server proprio configurato' : 'Server pubblici gratuiti RustDesk' }}
+              </p>
+            }
           </article>
 
           <!-- Ultimo Report Cifrato & Collegamenti -->
@@ -1070,6 +1125,38 @@ export class Pc2Page implements OnInit, OnDestroy {
     if (tel.tailscale_connected) return 'Connessa';
     if (tel.tailscale_installed) return 'Installato (spento)';
     return 'Non installato';
+  }
+
+  readonly rustDeskIdCopied = signal(false);
+
+  formatRustDeskBadge(): string {
+    const tel = this.overview()?.telemetry;
+    if (!tel) return 'Non verificato';
+    if (tel.rustdesk_running) return 'Attivo';
+    if (tel.rustdesk_installed) return 'Fermo (0 RAM)';
+    return 'Non installato';
+  }
+
+  formatActiveRouteLabel(): string {
+    const route = this.session.activeRoute();
+    if (route === 'direct') return 'Diretta privata Tailscale';
+    const pcRoute = this.overview()?.telemetry?.remote_route_active;
+    if (pcRoute === 'tailscale_direct') return 'Cloud Render (PC pronto su Tailscale)';
+    return 'Cloud Render / Cloudflare (fallback)';
+  }
+
+  async copyRustDeskId(): Promise<void> {
+    const id = this.overview()?.telemetry?.rustdesk_id?.trim();
+    if (!id || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(id);
+      this.rustDeskIdCopied.set(true);
+      setTimeout(() => this.rustDeskIdCopied.set(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors.
+    }
   }
 
   formatToolLabel(toolName: string): string {

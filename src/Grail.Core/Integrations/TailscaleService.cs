@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace Grail.Core.Integrations;
@@ -20,7 +22,8 @@ public sealed record TailscaleStatusSnapshot(
     string? ExecutablePath,
     string? DeviceDnsName,
     string Summary,
-    DateTimeOffset CheckedUtc);
+    DateTimeOffset CheckedUtc,
+    string? TailscaleIpv4 = null);
 
 public sealed record TailscaleInstallResult(
     bool IsSuccess,
@@ -256,7 +259,7 @@ public sealed class TailscaleService
                 CheckedUtc: nowUtc));
         }
 
-        if (TryParseStatusJson(output.StdOut, out string backendState, out bool selfOnline, out string? dnsName))
+        if (TryParseStatusJson(output.StdOut, out string backendState, out bool selfOnline, out string? dnsName, out string? tailscaleIpv4))
         {
             bool connected = string.Equals(backendState, "Running", StringComparison.OrdinalIgnoreCase) && selfOnline;
             TailscaleConnectionState state = backendState.ToLowerInvariant() switch
@@ -288,7 +291,8 @@ public sealed class TailscaleService
                 ExecutablePath: exe,
                 DeviceDnsName: dnsName,
                 Summary: summary,
-                CheckedUtc: nowUtc));
+                CheckedUtc: nowUtc,
+                TailscaleIpv4: tailscaleIpv4));
         }
 
         string combined = $"{output.StdOut} {output.StdErr}".ToLowerInvariant();
@@ -370,15 +374,61 @@ public sealed class TailscaleService
                 : $"Impossibile avviare l'installazione automatica. Scarica Tailscale manualmente da {OfficialDownloadUrl}.");
     }
 
+    public static bool IsTailscaleCgnatIpv4(IPAddress? address)
+    {
+        if (address is null)
+        {
+            return false;
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+        {
+            return false;
+        }
+
+        byte[] bytes = address.GetAddressBytes();
+        // RFC 6598 / Tailscale CGNAT range: 100.64.0.0/10 (100.64.0.0 - 100.127.255.255)
+        return bytes.Length == 4 && bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127;
+    }
+
+    public static bool IsTailscaleOrLoopback(IPAddress? address, bool allowLoopback)
+    {
+        if (address is null)
+        {
+            return false;
+        }
+
+        if (IsTailscaleCgnatIpv4(address))
+        {
+            return true;
+        }
+
+        return allowLoopback && IPAddress.IsLoopback(address);
+    }
+
     public static bool TryParseStatusJson(
         string? json,
         out string backendState,
         out bool selfOnline,
-        out string? dnsName)
+        out string? dnsName) =>
+        TryParseStatusJson(json, out backendState, out selfOnline, out dnsName, out _);
+
+    public static bool TryParseStatusJson(
+        string? json,
+        out string backendState,
+        out bool selfOnline,
+        out string? dnsName,
+        out string? tailscaleIpv4)
     {
         backendState = "Unknown";
         selfOnline = false;
         dnsName = null;
+        tailscaleIpv4 = null;
 
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -415,6 +465,27 @@ public sealed class TailscaleService
                     if (!string.IsNullOrWhiteSpace(rawDns))
                     {
                         dnsName = rawDns;
+                    }
+                }
+
+                if (selfEl.TryGetProperty("TailscaleIPs", out JsonElement ipsEl) &&
+                    ipsEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement ipEl in ipsEl.EnumerateArray())
+                    {
+                        if (ipEl.ValueKind != JsonValueKind.String)
+                        {
+                            continue;
+                        }
+
+                        string? rawIp = ipEl.GetString()?.Trim();
+                        if (!string.IsNullOrWhiteSpace(rawIp) &&
+                            IPAddress.TryParse(rawIp, out IPAddress? parsedIp) &&
+                            IsTailscaleCgnatIpv4(parsedIp))
+                        {
+                            tailscaleIpv4 = parsedIp.ToString();
+                            break;
+                        }
                     }
                 }
             }

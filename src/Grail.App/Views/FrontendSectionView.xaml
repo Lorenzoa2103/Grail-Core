@@ -115,6 +115,9 @@
                     <TextBlock x:Name="ScreenProjectionStatusText" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,8,0,0"
                                Text="Proiezione schermo spenta (nessuno screenshot salvato su disco)." />
+                    <TextBlock TextWrapping="Wrap" FontSize="11.5" Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Nota onesta: senza Tailscale la proiezione via cloud è limitata e lenta (~1 fotogramma ogni 2-3 secondi). Per il controllo desktop vero dal telefono o la connessione diretta Tailscale, vai in Impostazioni → 18. Controllo remoto." />
                 </StackPanel>
             </Border>
 
