@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 47 — RustDesk e adattamento Tailscale (2026-12-18)
+- Va bene: RustDesk ufficiale esterno senza codice AGPL copiato, password DPAPI mai in dashboard, servizio diretto solo su rete Tailscale fail-closed, una strada attiva alla volta con fallback Render, zero RAM a strumento fermo, avviso onesto proiezione lenta, 307/307 e 25/25 test riportati. Numerazione sistemata da Adolf su master: 47 RustDesk unico, potatura 49, collaudo 50, build 51.
+- Da correggere: niente di bloccante. Prova live RustDesk e strada diretta a Lorenzo dopo merge e redeploy automatici.
+- Prossimo task consigliato: Task 42 ottimizzazione generale a cura di Adolf Muser.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 46 — Operaio delegato n8n e Zapier (2026-12-18)
 - Va bene: n8n ufficiale reale locale default pronto per preinstallazione exe finale, Zapier opzionale solo endpoint ufficiali con limiti dichiarati, policy e conferme identiche, segreti DPAPI e firma HMAC, audit soli metadati, toggle immediati, tool raggiungibili da Adolf, 291/291 test riportati.
 - Da correggere: niente di bloccante. Prova live n8n e Zapier a Lorenzo, n8n non ancora installato sul PC rilevato onestamente.
