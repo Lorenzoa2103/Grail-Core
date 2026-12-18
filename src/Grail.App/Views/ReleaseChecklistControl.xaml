@@ -12,7 +12,7 @@
                                Icon="{ui:SymbolIcon Copy20}"
                                Padding="10,5"
                                Margin="0,0,6,0"
-                               ToolTip="Copia negli appunti il report Markdown redatto (senza segreti), pronto per Adolf Muser."
+                               ToolTip="Copia negli appunti il report Markdown redatto (senza segreti), pronto per Muse."
                                Click="CopyReport_Click" />
                     <ui:Button Content="Esporta .md"
                                Appearance="Secondary"

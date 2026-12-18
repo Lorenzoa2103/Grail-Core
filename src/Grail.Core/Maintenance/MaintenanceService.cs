@@ -41,13 +41,33 @@ public sealed class MaintenanceService(
         FileNavigationSettings settings = _fileConfigStore.Load();
 
         var rootsToScan = new List<(string Canonical, string Root)>();
-        string scopeLabel;
+        string scopeLabel = string.Empty;
 
         if (string.IsNullOrWhiteSpace(path))
         {
             foreach (string r in _guard.GetExistingNormalizedRoots(settings.AllowedFolders))
             {
                 rootsToScan.Add((r, r));
+            }
+
+            if (rootsToScan.Count == 0 && settings.AllowAllFolders)
+            {
+                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrWhiteSpace(userProfile) && Directory.Exists(userProfile))
+                {
+                    string normProfile = Path.GetFullPath(userProfile).TrimEnd(Path.DirectorySeparatorChar);
+                    rootsToScan.Add((normProfile, normProfile));
+                    scopeLabel = "Tutte le cartelle locali (profilo utente)";
+                }
+                else
+                {
+                    foreach (string r in _guard.GetExistingNormalizedRoots(settings))
+                    {
+                        rootsToScan.Add((r, r));
+                    }
+
+                    scopeLabel = "Tutte le cartelle locali";
+                }
             }
 
             if (rootsToScan.Count == 0)
@@ -63,10 +83,10 @@ public sealed class MaintenanceService(
                 {
                     Audit("analyze_disk_usage", "BlockedNotAuthorized", "no_folders");
                     return new DiskUsageResult(false, string.Empty, 0, 0, 0, 0, false, [],
-                        "Nessuna cartella autorizzata configurata. Aggiungi una cartella in Impostazioni → 5. Cartelle autorizzate oppure indica una cartella autorizzata.");
+                        "Nessuna cartella autorizzata configurata. Aggiungi una cartella in Impostazioni → Cartelle autorizzate oppure indica una cartella autorizzata.");
                 }
             }
-            else
+            else if (string.IsNullOrEmpty(scopeLabel))
             {
                 scopeLabel = "Cartelle autorizzate";
             }
@@ -85,7 +105,7 @@ public sealed class MaintenanceService(
         }
         else
         {
-            FilePathValidationResult check = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+            FilePathValidationResult check = _guard.ValidatePath(settings, path, requireExisting: true);
             if (!check.IsValid || !check.ExistsAsDirectory || string.IsNullOrEmpty(check.CanonicalPath))
             {
                 Audit("analyze_disk_usage", check.FailureOutcome.ToString(), "invalid_path");
@@ -309,7 +329,7 @@ public sealed class MaintenanceService(
                 return new CleanExecuteResult(false, quarantined, bytes, skipped, ids, "Pulizia interrotta dallo Stop emergenza.");
             }
 
-            string? canonical = ResolveAllowedCleanTarget(rawPath, normTemp, settings.AllowedFolders);
+            string? canonical = ResolveAllowedCleanTarget(rawPath, normTemp, settings);
             if (canonical is null || !File.Exists(canonical))
             {
                 skipped++;
@@ -432,7 +452,7 @@ public sealed class MaintenanceService(
         return sb.ToString().TrimEnd();
     }
 
-    private string? ResolveAllowedCleanTarget(string? rawPath, string normTempWithSep, IReadOnlyList<string> allowedFolders)
+    private string? ResolveAllowedCleanTarget(string? rawPath, string normTempWithSep, FileNavigationSettings settings)
     {
         if (string.IsNullOrWhiteSpace(rawPath) || rawPath.Contains("..") || rawPath.Any(char.IsControl))
         {
@@ -455,7 +475,7 @@ public sealed class MaintenanceService(
                 }
             }
 
-            FilePathValidationResult check = _guard.ValidatePath(allowedFolders, rawPath, requireExisting: true);
+            FilePathValidationResult check = _guard.ValidatePath(settings, rawPath, requireExisting: true);
             return check.IsValid && check.ExistsAsFile ? check.CanonicalPath : null;
         }
         catch

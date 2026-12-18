@@ -165,7 +165,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Provider attivo:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <ComboBox x:Name="SettingsProviderModeCombo" Height="32" Padding="8,4">
+                                        <ComboBox x:Name="SettingsProviderModeCombo" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center">
                                             <ComboBoxItem Content="Auto (Cascata)" Tag="Auto" />
                                             <ComboBoxItem Content="Gemini" Tag="Gemini" />
                                             <ComboBoxItem Content="Groq" Tag="Groq" />
@@ -175,7 +175,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Modello forzato (opzionale, vuoto = predefinito):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="SettingsModelOverrideBox" Height="32" Padding="8,4"
+                                        <TextBox x:Name="SettingsModelOverrideBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                                  ToolTip="Es. gemini-3.8-flash, openrouter/free, qwen2.5:7b. Lascia vuoto per usare il modello predefinito." />
                                     </StackPanel>
                                     <ui:Button Grid.Column="4" Content="Applica ora" Appearance="Primary" Padding="14,6" VerticalAlignment="Bottom"
@@ -218,13 +218,13 @@
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Chiave Groq (protetta solo per il tuo account Windows):" FontSize="11.5"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <PasswordBox x:Name="GroqApiKeyBox" Height="32" Padding="8,4"
+                                        <PasswordBox x:Name="GroqApiKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                                      ToolTip="Incolla qui la chiave gratuita creata su console.groq.com." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Modello Groq:" FontSize="11.5"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="GroqModelBox" Height="32" Padding="8,4" Text="openai/gpt-oss-120b"
+                                        <TextBox x:Name="GroqModelBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="openai/gpt-oss-120b"
                                                  ToolTip="Modello usato su Groq (predefinito: openai/gpt-oss-120b)." />
                                     </StackPanel>
                                 </Grid>
@@ -270,7 +270,7 @@
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
                                 <TextBlock Text="Incolla la chiave Gemini (protetta solo per il tuo account Windows):"
                                            FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <PasswordBox x:Name="GeminiApiKeyBox" Height="32" Padding="8,4" Margin="0,0,0,10" />
+                                <PasswordBox x:Name="GeminiApiKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,10" />
 
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Salva Gemini" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
@@ -317,11 +317,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Chiave OpenRouter (protetta solo per il tuo account Windows):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <PasswordBox x:Name="OpenRouterApiKeyBox" Height="32" Padding="8,4" />
+                                        <PasswordBox x:Name="OpenRouterApiKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Modello :free (default openrouter/free):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="OpenRouterModelBox" Height="32" Padding="8,4" Text="openrouter/free" />
+                                        <TextBox x:Name="OpenRouterModelBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="openrouter/free" />
                                     </StackPanel>
                                 </Grid>
                                 <WrapPanel Margin="0,0,0,6">
@@ -363,11 +363,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Nome visualizzato:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="CustomNameBox" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="CustomNameBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Base URL (HTTPS, o HTTP solo per localhost/Ollama):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="CustomBaseUrlBox" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="CustomBaseUrlBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
 
@@ -379,11 +379,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Modello:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="CustomModelBox" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="CustomModelBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Chiave API (protetta, opzionale per Ollama locale):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <PasswordBox x:Name="CustomApiKeyBox" Height="32" Padding="8,4" />
+                                        <PasswordBox x:Name="CustomApiKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
 
@@ -441,12 +441,12 @@
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Passi massimi per lavoro (1–50, default 12):" FontSize="11.5"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="AgentMaxStepsBox" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="AgentMaxStepsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Tempo massimo totale in secondi (5–900, default 180):" FontSize="11.5"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="AgentTimeoutSecondsBox" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="AgentTimeoutSecondsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
 
@@ -515,25 +515,25 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="Nome utente GitHub:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="GitHubOwnerBox" Height="32" Padding="8,4" />
+                                <TextBox x:Name="GitHubOwnerBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Nome repository privato:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="GitHubRepoBox" Height="32" Padding="8,4" />
+                                <TextBox x:Name="GitHubRepoBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                             </StackPanel>
                             <StackPanel Grid.Column="4">
                                 <TextBlock Text="Ramo (branch):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="GitHubBranchBox" Height="32" Padding="8,4" Text="main" />
+                                <TextBox x:Name="GitHubBranchBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="main" />
                             </StackPanel>
                         </Grid>
 
                         <TextBlock Text="Token GitHub (salvato in modo sicuro solo per il tuo account Windows):" FontSize="11.5"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                        <PasswordBox x:Name="GitHubTokenBox" Height="32" Padding="8,4" Margin="0,0,0,10" />
+                        <PasswordBox x:Name="GitHubTokenBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,10" />
 
                         <TextBlock Text="Frase segreta di recupero (conservala anche fuori dal PC):" FontSize="11.5"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                        <PasswordBox x:Name="GitHubPassphraseBox" Height="32" Padding="8,4" Margin="0,0,0,12" />
+                        <PasswordBox x:Name="GitHubPassphraseBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,12" />
 
                         <WrapPanel Margin="0,0,0,8">
                             <ui:Button Content="Salva configurazione GitHub" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
@@ -576,7 +576,7 @@
                                 <ColumnDefinition Width="10" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="AgyExePathBox" Grid.Column="0" Height="32" Padding="8,4" />
+                            <TextBox x:Name="AgyExePathBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                             <ui:Button Grid.Column="2" Content="Rileva automaticamente" Appearance="Secondary" Padding="12,6"
                                        ToolTip="Cerca automaticamente agy.exe nelle cartelle standard del tuo PC."
                                        Click="AutoDetectAgy_Click" />
@@ -597,14 +597,14 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Cartella principale:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="NewWorkspaceParentBox" Height="30" Padding="8,3" />
+                                        <TextBox x:Name="NewWorkspaceParentBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Nome nuova cartella:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="NewWorkspaceNameBox" Height="30" Padding="8,3"
+                                        <TextBox x:Name="NewWorkspaceNameBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                                  ToolTip="Scrivi il nome della nuova cartella progetto (es. MioProgetto)." />
                                     </StackPanel>
-                                    <ui:Button Grid.Column="4" Content="Crea e aggiungi" Appearance="Primary" VerticalAlignment="Bottom" Height="30" Padding="12,0"
+                                    <ui:Button Grid.Column="4" Content="Crea e aggiungi" Appearance="Primary" VerticalAlignment="Bottom" MinHeight="36" Padding="12,6"
                                                ToolTip="Crea la cartella su disco e la aggiunge subito alle cartelle autorizzate per AGY."
                                                Click="CreateWorkspaceFolder_Click" />
                                 </Grid>
@@ -619,7 +619,7 @@
                                 <ColumnDefinition Width="10" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="AgyChatWorkspaceBox" Grid.Column="0" Height="32" Padding="8,4"
+                            <TextBox x:Name="AgyChatWorkspaceBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                      ToolTip="Cartella leggera usata di default quando invochi AGY da Grail Chat senza specificare un progetto." />
                             <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
                                        ToolTip="Crea e seleziona una cartella dedicata alle richieste AGY da chat."
@@ -640,7 +640,7 @@
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Tempo massimo (s):" FontSize="11.5"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="AgyTimeoutBox" Height="32" Padding="8,4" Text="120" />
+                                <TextBox x:Name="AgyTimeoutBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="120" />
                             </StackPanel>
                         </Grid>
 
@@ -690,24 +690,24 @@
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="Indirizzo backend online (precompilato):" FontSize="11.5"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="AgentLinkUrlBox" Height="32" Padding="8,4"
+                                <TextBox x:Name="AgentLinkUrlBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                          ToolTip="Indirizzo HTTPS del tuo backend online su Render (precompilato automaticamente)." />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Nome di questo PC:" FontSize="11.5"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="AgentLinkDeviceIdBox" Height="32" Padding="8,4" Text="primary-pc" />
+                                <TextBox x:Name="AgentLinkDeviceIdBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="primary-pc" />
                             </StackPanel>
                             <StackPanel Grid.Column="4">
                                 <TextBlock Text="Controllo (s):" FontSize="11.5"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="AgentLinkPollSecBox" Height="32" Padding="8,4" Text="60" />
+                                <TextBox x:Name="AgentLinkPollSecBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="60" />
                             </StackPanel>
                         </Grid>
 
                         <TextBlock Text="Chiave di accesso Muse (puoi incollarla oppure crearne una nuova dall'app):" FontSize="11.5"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                        <PasswordBox x:Name="AgentLinkKeyBox" Height="32" Padding="8,4" Margin="0,0,0,10" />
+                        <PasswordBox x:Name="AgentLinkKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,10" />
 
                         <WrapPanel Margin="0,0,0,10">
                             <ui:Button Content="Genera nuova chiave" Appearance="Primary" Padding="12,6" Margin="0,0,8,4"
@@ -730,7 +730,7 @@
                                 <DockPanel Margin="0,0,0,6">
                                     <ui:Button DockPanel.Dock="Right" Content="Copia chiave" Appearance="Primary" Padding="10,4" Margin="8,0,0,0"
                                                Click="CopyGeneratedKey_Click" />
-                                    <TextBox x:Name="GeneratedKeyTextBox" IsReadOnly="True" Height="30" Padding="8,4"
+                                    <TextBox x:Name="GeneratedKeyTextBox" IsReadOnly="True" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                              FontFamily="Consolas" />
                                 </DockPanel>
                                 <TextBlock Text="Imposta questo valore nella variabile GRAIL_BACKEND_AGENTLINK_API_KEY sul tuo servizio Render e riavvia il servizio."
@@ -785,7 +785,15 @@
                                 <TextBlock x:Name="FilesCurrentStatusText" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
-                                <TextBlock Text="Aggiungi subito una cartella comune o scegline una dal tuo PC:" FontSize="11.5"
+                                <controls:SquashToggleSwitch x:Name="AllowAllFoldersToggle"
+                                                             Content="Tutte — Consenti accesso in sola lettura a tutte le cartelle locali (i percorsi sensibili restano protetti)"
+                                                             FontWeight="SemiBold"
+                                                             Margin="0,0,0,10"
+                                                             ToolTip="Quando è attiva, Grail può esplorare in sola lettura tutte le cartelle dei dischi locali, bloccando comunque file e cartelle sensibili (.ssh, .env, chiavi, Grail). Vale subito."
+                                                             Checked="AllowAllFoldersToggle_Changed"
+                                                             Unchecked="AllowAllFoldersToggle_Changed" />
+
+                                <TextBlock Text="Oppure aggiungi subito una cartella comune o scegline una dal tuo PC:" FontSize="11.5"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
                                 <WrapPanel Margin="0,0,0,12">
                                     <ui:Button Content="Scegli cartella..." Appearance="Primary" Icon="{ui:SymbolIcon FolderOpen20}"
@@ -859,11 +867,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Scheda attiva:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="WolAdapterBox" IsReadOnly="True" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="WolAdapterBox" IsReadOnly="True" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Connessione:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="WolConnectionTypeBox" IsReadOnly="True" Height="32" Padding="8,4" />
+                                        <TextBox x:Name="WolConnectionTypeBox" IsReadOnly="True" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
 
@@ -877,16 +885,16 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Indirizzo MAC:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="WolMacBox" IsReadOnly="True" Height="32" Padding="8,4" FontFamily="Consolas"
+                                        <TextBox x:Name="WolMacBox" IsReadOnly="True" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" FontFamily="Consolas"
                                                  ToolTip="Indirizzo fisico della scheda di rete attiva. Resta solo su questo PC." />
                                     </StackPanel>
                                     <ui:Button x:Name="CopyWolMacButton" Grid.Column="2" Content="Copia MAC" Appearance="Primary"
-                                               VerticalAlignment="Bottom" Height="32" Padding="12,0"
+                                               VerticalAlignment="Bottom" MinHeight="36" Padding="12,6"
                                                ToolTip="Copia l'indirizzo MAC negli appunti per inserirlo nel router."
                                                Click="CopyWolMac_Click" />
                                     <StackPanel Grid.Column="4">
                                         <TextBlock Text="IP locale:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="WolLocalIpBox" IsReadOnly="True" Height="32" Padding="8,4" FontFamily="Consolas"
+                                        <TextBox x:Name="WolLocalIpBox" IsReadOnly="True" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" FontFamily="Consolas"
                                                  ToolTip="Indirizzo IP nella tua rete locale. Resta solo su questo PC." />
                                     </StackPanel>
                                 </Grid>
@@ -982,62 +990,92 @@
 
                         <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock Text="Cadenza e soglie principali" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="Profilo e parametri osservatore" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
 
-                                <Grid Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Cadenza (minuti, 15-1440):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="ObserverIntervalMinutesBox" Height="32" Padding="8,4" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Disco libero minimo (%):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="ObserverDiskPercentBox" Height="32" Padding="8,4" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock Text="Disco libero minimo (GB):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="ObserverDiskGbBox" Height="32" Padding="8,4" />
-                                    </StackPanel>
+                                <TextBlock Text="Modalità:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                <ComboBox x:Name="ObserverProfileCombo" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,6"
+                                          ToolTip="Scegli un profilo preimpostato oppure Personalizzato (custom) per modificare tutte le soglie a mano."
+                                          SelectionChanged="ObserverProfileCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Bilanciato (consigliato — ogni 60 min)" Tag="Balanced" />
+                                    <ComboBoxItem Content="Silenzioso (solo problemi gravi — ogni 120 min)" Tag="Silent" />
+                                    <ComboBoxItem Content="Attento (controlli frequenti — ogni 30 min)" Tag="Attentive" />
+                                    <ComboBoxItem Content="Personalizzato (custom)" Tag="Custom" />
+                                </ComboBox>
+                                <TextBlock x:Name="ObserverProfileDescriptionText" FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                                <controls:SquashToggleSwitch x:Name="ObserverRunOnStartupToggle"
+                                                             Content="Esegui un controllo automatico all'avvio di Grail"
+                                                             Margin="0,0,0,10"
+                                                             Checked="ImmediateObserverToggle_Changed" Unchecked="ImmediateObserverToggle_Changed" />
+
+                                <Grid x:Name="ObserverCustomFieldsGrid" Margin="0,0,0,8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Cadenza (min, 15-1440):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverIntervalMinutesBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Disco libero min (%):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverDiskPercentBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Disco libero min (GB):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverDiskGbBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="6">
+                                            <TextBlock Text="Anti-spam (ore, 1-168):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverCooldownHoursBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid Grid.Row="2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="RAM usata massima (%):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverRamPercentBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Errori registro eventi:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverEventErrorsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Accessi falliti recenti:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                            <TextBox x:Name="ObserverFailedLoginsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
                                 </Grid>
 
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="RAM usata massima (%):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="ObserverRamPercentBox" Height="32" Padding="8,4" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Errori registro eventi:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="ObserverEventErrorsBox" Height="32" Padding="8,4" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock Text="Accessi falliti recenti:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="ObserverFailedLoginsBox" Height="32" Padding="8,4" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBlock Text="Anti-spam attivo: lo stesso problema non viene ripetuto a ogni controllo. Viene segnalato di nuovo solo se peggiora o dopo 24 ore."
+                                <TextBlock Text="Anti-spam attivo: lo stesso problema non viene ripetuto a ogni controllo; viene segnalato di nuovo solo se peggiora o trascorse le ore di attesa."
                                            FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:Button x:Name="SaveObserverSettingsButton" Content="Salva impostazioni" Appearance="Primary"
-                                               Padding="14,6" Margin="0,0,10,0"
+                                    <ui:Button x:Name="SaveObserverSettingsButton" Content="Salva impostazioni custom" Appearance="Primary"
+                                               Padding="14,8" Margin="0,0,10,0"
                                                Click="SaveObserverSettings_Click" />
                                     <ui:Button x:Name="RunObserverNowButton" Content="Controlla ora" Appearance="Secondary"
-                                               Icon="{ui:SymbolIcon ArrowClockwise20}" Padding="14,6"
+                                               Icon="{ui:SymbolIcon ArrowClockwise20}" Padding="14,8"
                                                ToolTip="Esegue subito un controllo in sola lettura di salute e sicurezza."
                                                Click="RunObserverNow_Click" />
                                 </StackPanel>
@@ -1207,11 +1245,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Come chiamarti:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                        <TextBox x:Name="PersonaNameBox" Height="30" Padding="8,4" />
+                                        <TextBox x:Name="PersonaNameBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Ruolo o contesto:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                        <TextBox x:Name="PersonaRoleBox" Height="30" Padding="8,4" />
+                                        <TextBox x:Name="PersonaRoleBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
                                 <Grid Margin="0,0,0,6">
@@ -1222,11 +1260,11 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Tono desiderato:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                        <TextBox x:Name="PersonaToneBox" Height="30" Padding="8,4" />
+                                        <TextBox x:Name="PersonaToneBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Stile risposte:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                        <TextBox x:Name="PersonaStyleBox" Height="30" Padding="8,4" />
+                                        <TextBox x:Name="PersonaStyleBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Text="Note extra (nessun segreto):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
@@ -1255,14 +1293,14 @@
                                         <ColumnDefinition Width="8" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="MemoryFactCategoryCombo" Grid.Column="0" Height="32" Padding="8,4">
+                                    <ComboBox x:Name="MemoryFactCategoryCombo" Grid.Column="0" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center">
                                         <ComboBoxItem Content="fatto" IsSelected="True" />
                                         <ComboBoxItem Content="preferenza" />
                                         <ComboBoxItem Content="decisione" />
                                         <ComboBoxItem Content="progetto" />
                                         <ComboBoxItem Content="altro" />
                                     </ComboBox>
-                                    <TextBox x:Name="MemoryFactContentBox" Grid.Column="2" Height="32" Padding="8,4"
+                                    <TextBox x:Name="MemoryFactContentBox" Grid.Column="2" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                              ToolTip="Scrivi un nuovo ricordo oppure seleziona una riga sopra per modificarla." />
                                 </Grid>
                                 <WrapPanel>

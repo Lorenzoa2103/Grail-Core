@@ -116,7 +116,7 @@
                             <ColumnDefinition Width="8" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="SentryDsnBox" Grid.Column="0" Height="32" Padding="8,4"
+                        <TextBox x:Name="SentryDsnBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                  ToolTip="Opzionale: incolla il DSN HTTPS del tuo progetto Sentry gratuito." />
                         <ui:Button Grid.Column="2" Content="Salva DSN" Appearance="Secondary" Padding="12,6" Click="SaveSentryDsn_Click" />
                     </Grid>

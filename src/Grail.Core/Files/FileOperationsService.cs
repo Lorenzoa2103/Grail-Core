@@ -72,7 +72,7 @@ public sealed class FileOperationsService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult check = _guard.ValidatePath(settings.AllowedFolders, requestedPath, requireExisting);
+        FilePathValidationResult check = _guard.ValidatePath(settings, requestedPath, requireExisting);
         return check.IsValid ? check.CanonicalPath : null;
     }
 
@@ -91,7 +91,7 @@ public sealed class FileOperationsService(
 
         int limit = Math.Clamp(maxChars ?? FileOperationsDefaults.DefaultReadMaxChars, 1, FileOperationsDefaults.HardReadMaxChars);
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult validation = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+        FilePathValidationResult validation = _guard.ValidatePath(settings, path, requireExisting: true);
         if (!validation.IsValid)
         {
             Audit("read_file", validation.FailureOutcome, 0, false, false, validation.FailureOutcome.ToString());
@@ -168,7 +168,7 @@ public sealed class FileOperationsService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult validation = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: false);
+        FilePathValidationResult validation = _guard.ValidatePath(settings, path, requireExisting: false);
         if (!validation.IsValid || string.IsNullOrEmpty(validation.CanonicalPath))
         {
             return BlockedMutation("write_file", validation.FailureOutcome, validation.ErrorMessage ?? "Percorso non valido.");
@@ -239,7 +239,7 @@ public sealed class FileOperationsService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult src = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+        FilePathValidationResult src = _guard.ValidatePath(settings, path, requireExisting: true);
         if (!src.IsValid || string.IsNullOrEmpty(src.CanonicalPath))
         {
             return BlockedMutation("rename_file", src.FailureOutcome, src.ErrorMessage ?? "Percorso sorgente non valido.");
@@ -263,7 +263,7 @@ public sealed class FileOperationsService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult src = _guard.ValidatePath(settings.AllowedFolders, sourcePath, requireExisting: true);
+        FilePathValidationResult src = _guard.ValidatePath(settings, sourcePath, requireExisting: true);
         if (!src.IsValid || string.IsNullOrEmpty(src.CanonicalPath))
         {
             return BlockedMutation("move_file", src.FailureOutcome, src.ErrorMessage ?? "Percorso sorgente non valido.");
@@ -280,7 +280,7 @@ public sealed class FileOperationsService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult src = _guard.ValidatePath(settings.AllowedFolders, sourcePath, requireExisting: true);
+        FilePathValidationResult src = _guard.ValidatePath(settings, sourcePath, requireExisting: true);
         if (!src.IsValid || string.IsNullOrEmpty(src.CanonicalPath))
         {
             return BlockedMutation("copy_file", src.FailureOutcome, src.ErrorMessage ?? "Percorso sorgente non valido.");
@@ -291,7 +291,7 @@ public sealed class FileOperationsService(
             return BlockedMutation("copy_file", FileNavigationOutcome.BlockedInvalidArguments, "La copia supporta solo singoli file.");
         }
 
-        FilePathValidationResult dst = _guard.ValidatePath(settings.AllowedFolders, destinationPath, requireExisting: false);
+        FilePathValidationResult dst = _guard.ValidatePath(settings, destinationPath, requireExisting: false);
         if (!dst.IsValid || string.IsNullOrEmpty(dst.CanonicalPath))
         {
             return BlockedMutation("copy_file", dst.FailureOutcome, dst.ErrorMessage ?? "Percorso destinazione non valido.");
@@ -349,7 +349,7 @@ public sealed class FileOperationsService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult src = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+        FilePathValidationResult src = _guard.ValidatePath(settings, path, requireExisting: true);
         if (!src.IsValid || string.IsNullOrEmpty(src.CanonicalPath))
         {
             return BlockedMutation("delete_file", src.FailureOutcome, src.ErrorMessage ?? "Percorso non valido.");
@@ -397,7 +397,7 @@ public sealed class FileOperationsService(
 
         QuarantineOperationResult result = _quarantine.RestoreFile(quarantineId, originalPath =>
         {
-            FilePathValidationResult check = _guard.ValidatePath(settings.AllowedFolders, originalPath, requireExisting: false);
+            FilePathValidationResult check = _guard.ValidatePath(settings, originalPath, requireExisting: false);
             if (check.IsValid && !string.IsNullOrEmpty(check.CanonicalPath))
             {
                 if (_canWriteFolder is not null && !_canWriteFolder(check.CanonicalPath))
@@ -450,7 +450,7 @@ public sealed class FileOperationsService(
         FileNavigationSettings settings,
         bool overwrite)
     {
-        FilePathValidationResult dst = _guard.ValidatePath(settings.AllowedFolders, destinationPath, requireExisting: false);
+        FilePathValidationResult dst = _guard.ValidatePath(settings, destinationPath, requireExisting: false);
         if (!dst.IsValid || string.IsNullOrEmpty(dst.CanonicalPath))
         {
             return BlockedMutation(operation, dst.FailureOutcome, dst.ErrorMessage ?? "Percorso destinazione non valido.");

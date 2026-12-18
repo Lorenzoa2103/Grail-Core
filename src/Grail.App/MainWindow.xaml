@@ -110,7 +110,7 @@
                                        Content="Strumenti"
                                        Icon="{ui:SymbolIcon Wrench24}"
                                        IsExpanded="False"
-                                       ToolTip="Strumenti avanzati: Backup GitHub, AGY e Muse.">
+                                       ToolTip="Strumenti avanzati: Backup GitHub, AGY, Muse e RustDesk.">
                     <ui:NavigationViewItem.MenuItems>
                         <ui:NavigationViewItem x:Name="NavGitHubItem"
                                                Content="Backup GitHub"
@@ -126,6 +126,11 @@
                                                Content="Muse"
                                                Icon="{ui:SymbolIcon PlugConnected24}"
                                                Tag="agentlink"
+                                               Click="NavItem_Click" />
+                        <ui:NavigationViewItem x:Name="NavRustDeskItem"
+                                               Content="RustDesk"
+                                               Icon="{ui:SymbolIcon Desktop24}"
+                                               Tag="rustdesk"
                                                Click="NavItem_Click" />
                     </ui:NavigationViewItem.MenuItems>
                 </ui:NavigationViewItem>
@@ -151,6 +156,7 @@
                     <views:GitHubSyncSectionView x:Name="GitHubSyncView" Visibility="Collapsed" />
                     <views:AgySectionView x:Name="AgyView" Visibility="Collapsed" />
                     <views:AgentLinkSectionView x:Name="AgentLinkView" Visibility="Collapsed" />
+                    <views:RustDeskSectionView x:Name="RustDeskView" Visibility="Collapsed" />
                     <views:WindowsSettingsSectionView x:Name="WindowsSettingsView" Visibility="Collapsed" />
                     <views:FrontendSectionView x:Name="FrontendView" Visibility="Collapsed" />
                     <views:GuidedSettingsSectionView x:Name="GuidedSettingsView" Visibility="Collapsed" />

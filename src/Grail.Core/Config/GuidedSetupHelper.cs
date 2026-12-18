@@ -655,6 +655,16 @@ public static partial class GuidedSetupHelper
     {
         ArgumentNullException.ThrowIfNull(fileNavigationService);
         FileNavigationSettings settings = fileNavigationService.GetSettings();
+        if (settings.AllowAllFolders)
+        {
+            return new FeatureStatusReport(
+                "files",
+                "files",
+                FeatureHealthState.Active,
+                "Tutte (esclusi sensibili)",
+                "Accesso in sola lettura consentito a tutte le cartelle locali del PC (i file e le cartelle sensibili restano sempre protetti).");
+        }
+
         if (settings.AllowedFolders.Count == 0)
         {
             return new FeatureStatusReport(
@@ -662,7 +672,7 @@ public static partial class GuidedSetupHelper
                 "files",
                 FeatureHealthState.NotConfigured,
                 "Nessuna cartella",
-                "Nessuna cartella autorizzata per la navigazione file in sola lettura. Aggiungile in Impostazioni → 5. Cartelle autorizzate.");
+                "Nessuna cartella autorizzata per la navigazione file in sola lettura. Aggiungile o attiva 'Tutte' in Impostazioni → Cartelle autorizzate.");
         }
 
         int existingCount = settings.AllowedFolders.Count(Directory.Exists);
@@ -673,7 +683,7 @@ public static partial class GuidedSetupHelper
                 "files",
                 FeatureHealthState.Misconfigured,
                 "Cartelle non trovate",
-                "Le cartelle autorizzate configurate non esistono più su disco: aggiornale nelle Impostazioni guidate.");
+                "Le cartelle autorizzate configurate non esistono più su disco: aggiornale nelle Impostazioni.");
         }
 
         return new FeatureStatusReport(

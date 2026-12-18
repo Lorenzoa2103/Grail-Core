@@ -1,0 +1,178 @@
+<UserControl x:Class="Grail.App.Views.RustDeskSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Grail.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,14">
+            <DockPanel Margin="0,0,0,4">
+                <ui:Button x:Name="OpenRemoteSettingsButton"
+                           DockPanel.Dock="Right"
+                           Content="Apri impostazioni Controllo remoto"
+                           Icon="{ui:SymbolIcon Settings20}"
+                           Appearance="Secondary"
+                           Padding="12,6"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center"
+                           ToolTip="Apre la sezione Controllo remoto nelle Impostazioni (password permanente, server proprio, Tailscale)."
+                           Click="OpenRemoteSettings_Click" />
+                <TextBlock Text="RustDesk — Controllo desktop remoto"
+                           FontSize="20"
+                           FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Text="Controlla questo PC in modo fluido dal telefono tramite l'app gratuita RustDesk (mouse, tastiera del telefono e tasti speciali). Quando l'interruttore è spento, RustDesk non consuma RAM né CPU."
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,2,0,12" />
+
+            <!-- Card stato e toggle principale -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Border x:Name="StatusBadge"
+                                DockPanel.Dock="Right"
+                                CornerRadius="10"
+                                Padding="10,3"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                            <TextBlock x:Name="StatusBadgeText"
+                                       Text="Da verificare"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <controls:SquashToggleSwitch x:Name="DesktopControlToggle"
+                                                     Content="Attiva controllo desktop RustDesk"
+                                                     FontWeight="SemiBold"
+                                                     VerticalAlignment="Center"
+                                                     Checked="DesktopControlToggle_Changed"
+                                                     Unchecked="DesktopControlToggle_Changed" />
+                    </DockPanel>
+
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12"
+                            Margin="0,0,0,10">
+                        <DockPanel>
+                            <ui:Button x:Name="CopyIdButton"
+                                       DockPanel.Dock="Right"
+                                       Content="Copia ID"
+                                       Appearance="Secondary"
+                                       Padding="12,5"
+                                       VerticalAlignment="Center"
+                                       IsEnabled="False"
+                                       Click="CopyId_Click" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="ID RustDesk di questo PC (inseriscilo nell'app sul telefono):"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="DeviceIdText"
+                                           Text="—"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           FontFamily="Consolas"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <WrapPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="InstallButton"
+                                   Content="Installa RustDesk"
+                                   Appearance="Primary"
+                                   Padding="12,6"
+                                   Margin="0,0,8,4"
+                                   Click="Install_Click" />
+                        <ui:Button x:Name="OpenAppButton"
+                                   Content="Apri RustDesk"
+                                   Icon="{ui:SymbolIcon Open20}"
+                                   Appearance="Secondary"
+                                   Padding="12,6"
+                                   Margin="0,0,8,4"
+                                   Click="OpenApp_Click" />
+                        <ui:Button x:Name="CheckStatusButton"
+                                   Content="Verifica stato"
+                                   Appearance="Secondary"
+                                   Padding="12,6"
+                                   Margin="0,0,8,4"
+                                   Click="CheckStatus_Click" />
+                        <ui:Button x:Name="GuideButton"
+                                   Content="? Guida"
+                                   Appearance="Secondary"
+                                   Padding="12,6"
+                                   Margin="0,0,0,4"
+                                   Click="ToggleGuide_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="StatusText"
+                               TextWrapping="Wrap"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Usa l'interruttore sopra per avviare o fermare RustDesk, oppure apri le impostazioni complete." />
+
+                    <Border x:Name="MobileGuidePanel"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12"
+                            Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Collegamento dal telefono (Android / iPhone)" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"
+                                       Text="1. Scarica RustDesk gratuito sul telefono dai link ufficiali qui sotto.&#x0a;2. Attiva l'interruttore sopra (o premi Apri RustDesk) e copia l'ID mostrato.&#x0a;3. Inserisci l'ID sul telefono e usa la password permanente configurata nelle Impostazioni Controllo remoto." />
+                            <Border Background="#1EF59E0B" BorderBrush="#55F59E0B" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           Text="Nota Android: RustDesk non è su Google Play Store. Scarica l'APK ufficiale aarch64 (rustdesk-*-aarch64-signed.apk) solo dalle release GitHub ufficiali." />
+                            </Border>
+                            <WrapPanel>
+                                <ui:Button Content="Android APK ufficiale (GitHub aarch64)"
+                                           Icon="{ui:SymbolIcon ArrowDownload20}"
+                                           Appearance="Secondary"
+                                           Padding="10,5"
+                                           Margin="0,0,8,4"
+                                           Click="OpenAndroidApk_Click" />
+                                <ui:Button Content="iPhone / iPad (App Store iOS)"
+                                           Icon="{ui:SymbolIcon Open20}"
+                                           Appearance="Secondary"
+                                           Padding="10,5"
+                                           Margin="0,0,0,4"
+                                           Click="OpenIosAppStore_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Riepilogo collegamenti rapidi verso Impostazioni -->
+            <Border Style="{StaticResource GrailCardStyle}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right"
+                               Content="Configura password e rete"
+                               Appearance="Primary"
+                               Padding="12,6"
+                               VerticalAlignment="Center"
+                               Click="OpenRemoteSettings_Click" />
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="Password permanente, server proprio e Tailscale"
+                                   FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock x:Name="SettingsSummaryText"
+                                   Text="Gestisci la password cifrata su questo PC e la rete privata Tailscale nelle Impostazioni Controllo remoto."
+                                   FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

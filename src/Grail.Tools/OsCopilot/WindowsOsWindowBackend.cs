@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,6 +17,7 @@ namespace Grail.Tools.OsCopilot;
 public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? processStarter = null) : IOsWindowBackend
 {
     private readonly Func<ProcessStartInfo, int?> _processStarter = processStarter ?? StartProcessDefault;
+    private readonly ConcurrentDictionary<int, (TimeSpan TotalCpu, DateTime CapturedUtc)> _cpuSamples = new();
 
     public IReadOnlyList<OsWindowSnapshot> ListWindows(string? query, int maxWindows)
     {
@@ -215,7 +217,7 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
         return false;
     }
 
-    private static OsWindowSnapshot? TryReadWindow(IntPtr hwnd, IntPtr foreground)
+    private OsWindowSnapshot? TryReadWindow(IntPtr hwnd, IntPtr foreground)
     {
         int len = NativeWin32.GetWindowTextLengthW(hwnd);
         if (len <= 0)
@@ -232,12 +234,31 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
 
         _ = NativeWin32.GetWindowThreadProcessId(hwnd, out uint pid);
         string procName = "unknown";
+        double? memoryMb = null;
+        double? cpuPercent = null;
         if (pid > 0)
         {
             try
             {
                 using Process proc = Process.GetProcessById((int)pid);
                 procName = proc.ProcessName;
+                try
+                {
+                    memoryMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
+                }
+                catch
+                {
+                    // Protected or exited process.
+                }
+
+                try
+                {
+                    cpuPercent = SampleCpuPercent((int)pid, proc.TotalProcessorTime);
+                }
+                catch
+                {
+                    // Protected or exited process.
+                }
             }
             catch
             {
@@ -271,7 +292,33 @@ public sealed class WindowsOsWindowBackend(Func<ProcessStartInfo, int?>? process
             Left: rect.Left,
             Top: rect.Top,
             Width: Math.Max(0, rect.Right - rect.Left),
-            Height: Math.Max(0, rect.Bottom - rect.Top));
+            Height: Math.Max(0, rect.Bottom - rect.Top),
+            MemoryMb: memoryMb,
+            CpuPercent: cpuPercent);
+    }
+
+    private double? SampleCpuPercent(int pid, TimeSpan currentTotalCpu)
+    {
+        DateTime now = DateTime.UtcNow;
+        if (_cpuSamples.Count > 256)
+        {
+            _cpuSamples.Clear();
+        }
+
+        double? result = null;
+        if (_cpuSamples.TryGetValue(pid, out var prev))
+        {
+            double elapsedMs = (now - prev.CapturedUtc).TotalMilliseconds;
+            if (elapsedMs is >= 40 and <= 30_000)
+            {
+                double cpuMs = (currentTotalCpu - prev.TotalCpu).TotalMilliseconds;
+                double pct = cpuMs / (elapsedMs * Math.Max(1, Environment.ProcessorCount)) * 100.0;
+                result = Math.Round(Math.Clamp(pct, 0.0, 100.0), 1);
+            }
+        }
+
+        _cpuSamples[pid] = (currentTotalCpu, now);
+        return result;
     }
 
     private static bool TryDetectUnsavedViaUia(IntPtr hwnd, out string? reason)

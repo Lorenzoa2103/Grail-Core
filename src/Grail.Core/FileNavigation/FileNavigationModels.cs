@@ -24,9 +24,11 @@ public enum FileNavigationOutcome
     Error
 }
 
-public sealed record FileNavigationSettings(IReadOnlyList<string> AllowedFolders)
+public sealed record FileNavigationSettings(
+    IReadOnlyList<string> AllowedFolders,
+    bool AllowAllFolders = false)
 {
-    public static FileNavigationSettings Empty => new([]);
+    public static FileNavigationSettings Empty => new([], false);
 }
 
 public sealed record FileSystemEntryInfo(

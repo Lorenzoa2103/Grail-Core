@@ -176,8 +176,8 @@
                         </Grid.ColumnDefinitions>
                         <ComboBox x:Name="MiniSessionComboBox"
                                   Grid.Column="0"
-                                  Height="28"
-                                  Padding="8,2"
+                                  MinHeight="34"
+                                  Padding="8,5"
                                   FontSize="11.5"
                                   DisplayMemberPath="Title"
                                   VerticalContentAlignment="Center"
@@ -187,8 +187,8 @@
                                    Grid.Column="2"
                                    Appearance="Secondary"
                                    Icon="{ui:SymbolIcon Add16}"
-                                   Height="28"
-                                   Width="28"
+                                   MinHeight="34"
+                                   Width="34"
                                    Padding="0"
                                    ToolTip="Avvia una nuova conversazione"
                                    Click="MiniNewSessionButton_Click" />

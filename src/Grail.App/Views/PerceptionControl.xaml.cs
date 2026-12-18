@@ -165,7 +165,7 @@ public partial class PerceptionControl : UserControl
             BriefingSnapshot snap = await _service.GenerateBriefingAsync(sendNotifications: true);
             BriefingOutputBox.Text = $"{snap.Title}\n\n" + string.Join("\n• ", snap.Sections.Prepend(string.Empty)).Trim();
             BriefingOutputBox.Visibility = Visibility.Visible;
-            StatusText.Text = $"Briefing generato. Notifica Windows: {(snap.WindowsNotified ? "inviata" : "no")} · Adolf/AgentLink: {(snap.AgentLinkNotified ? "inviato" : "no")}.";
+            StatusText.Text = $"Briefing generato. Notifica Windows: {(snap.WindowsNotified ? "inviata" : "no")} · Muse/AgentLink: {(snap.AgentLinkNotified ? "inviato" : "no")}.";
             RefreshUi();
         }
         catch (Exception ex)

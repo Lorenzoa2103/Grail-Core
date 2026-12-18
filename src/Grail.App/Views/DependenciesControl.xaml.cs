@@ -42,6 +42,13 @@ public partial class DependenciesControl : UserControl
         _ = RefreshAllAsync();
     }
 
+    private DependencyHealthResult _owwHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+    private DependencyHealthResult _playwrightHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+    private DependencyHealthResult _ollamaHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+    private DependencyHealthResult _n8nHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+    private DependencyHealthResult _rustDeskHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+    private DependencyHealthResult _tailscaleHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+
     public async Task RefreshAllAsync()
     {
         SetBanner("Controllo stato dipendenze in corso...");
@@ -50,63 +57,134 @@ public partial class DependenciesControl : UserControl
             // 1. openWakeWord
             string bundledOww = OpenWakeWordInstaller.GetBundledVenvPythonPath();
             string managedOww = OpenWakeWordInstaller.GetManagedVenvPythonPath();
-            if (File.Exists(bundledOww))
-            {
-                OwwStatusText.Text = "Pronto (preinstallato nel pacchetto Grail).";
-            }
-            else if (File.Exists(managedOww))
-            {
-                OwwStatusText.Text = "Pronto (ambiente Python isolato in Grail).";
-            }
-            else
-            {
-                OwwStatusText.Text = "Non ancora installato nell'ambiente isolato. Premi \"Installa openWakeWord\" per configurarlo in automatico.";
-            }
+            string? owwPython = File.Exists(bundledOww) ? bundledOww : (File.Exists(managedOww) ? managedOww : null);
+            _owwHealth = DependencyHealthEvaluator.EvaluatePythonVenvPackage(
+                "openWakeWord",
+                owwPython,
+                "openwakeword",
+                DependencyHealthEvaluator.MinPythonVersion,
+                notInstalledReason: "Non ancora installato nell'ambiente isolato. Premi \"Installa openWakeWord\" per configurarlo in automatico.");
+            DependencyInstallButtonHelper.Apply(InstallOwwButton, _owwHealth, "Installa openWakeWord");
+            OwwStatusText.Text = _owwHealth.State == DependencyInstallState.InstalledOk
+                ? (File.Exists(bundledOww)
+                    ? "Pronto (preinstallato nel pacchetto Grail)."
+                    : "Pronto (ambiente Python isolato in Grail).")
+                : _owwHealth.Reason;
 
             // 2. Playwright MCP
             if (_browserService is not null)
             {
                 BrowserCopilotStatusSnapshot bSnap = _browserService.GetStatusSnapshot();
                 BrowserEnvironmentStatus env = bSnap.Environment;
-                string mcpPart = env.PlaywrightMcpInstalled ? $"Playwright MCP v{env.PlaywrightMcpVersion ?? "ok"}" : "Playwright MCP mancante";
-                string extPart = env.ExtensionInstalled ? "estensione rilevata" : "estensione da aggiungere dal browser";
-                PlaywrightStatusText.Text = $"{mcpPart} · {extPart}.";
+                string? pwPkgJson = string.IsNullOrWhiteSpace(env.PlaywrightMcpCliPath)
+                    ? null
+                    : Path.Combine(Path.GetDirectoryName(env.PlaywrightMcpCliPath)!, "package.json");
+                _playwrightHealth = DependencyHealthEvaluator.EvaluateNodePackageTool(
+                    "Playwright MCP",
+                    env.PlaywrightMcpCliPath,
+                    pwPkgJson,
+                    env.NodeInstalled,
+                    env.NodeVersion,
+                    DependencyHealthEvaluator.MinNodeVersionForPlaywright,
+                    DependencyHealthEvaluator.MinPlaywrightMcpVersion,
+                    notInstalledReason: "Playwright MCP non installato. Premi \"Installa Playwright MCP\" per configurarlo.");
+                DependencyInstallButtonHelper.Apply(InstallPlaywrightButton, _playwrightHealth, "Installa Playwright MCP");
+                if (_playwrightHealth.IsBrokenOrOutdated)
+                {
+                    PlaywrightStatusText.Text = _playwrightHealth.Reason;
+                }
+                else
+                {
+                    string mcpPart = env.PlaywrightMcpInstalled ? $"Playwright MCP v{env.PlaywrightMcpVersion ?? "ok"}" : "Playwright MCP mancante";
+                    string extPart = env.ExtensionInstalled ? "estensione rilevata" : "estensione da aggiungere dal browser";
+                    PlaywrightStatusText.Text = $"{mcpPart} · {extPart}.";
+                }
             }
 
             // 3. Ollama
             if (_ollamaService is not null)
             {
                 OllamaStatus o = await _ollamaService.CheckStatusAsync();
-                OllamaStatusText.Text = o.Summary;
+                if (o.ExecutablePath is not null)
+                {
+                    _ollamaHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
+                        "Ollama",
+                        o.ExecutablePath,
+                        DependencyHealthEvaluator.MinOllamaVersion,
+                        notInstalledReason: o.Summary);
+                }
+                else if (o.IsInstalled)
+                {
+                    _ollamaHealth = new DependencyHealthResult(DependencyInstallState.InstalledOk, null, o.Summary);
+                }
+                else
+                {
+                    _ollamaHealth = new DependencyHealthResult(DependencyInstallState.NotInstalled, null, o.Summary);
+                }
+
+                DependencyInstallButtonHelper.Apply(InstallOllamaButton, _ollamaHealth, "Scarica e aggiungi");
+                OllamaStatusText.Text = _ollamaHealth.IsBrokenOrOutdated ? _ollamaHealth.Reason : o.Summary;
             }
 
             // 4. n8n
             if (_workerService is not null)
             {
                 DelegatedWorkerStatusSnapshot w = await _workerService.RefreshStatusAsync(probeN8nHealth: false);
-                N8nStatusText.Text = w.N8nStatus.N8nInstalled
-                    ? $"Pronto ({w.N8nStatus.InstallSource}) · {(w.N8nStatus.IsManagedProcessRunning || w.N8nStatus.IsHealthy ? "in esecuzione" : "fermo (0 RAM)")}."
-                    : "Non ancora installato. Premi \"Installa n8n locale\" oppure usa scripts/prepare-runtime.ps1 per l'exe finale.";
+                string? n8nBin = w.N8nStatus.N8nEntryScriptPath;
+                string? n8nPkgDir = string.IsNullOrWhiteSpace(n8nBin) ? null : Path.GetDirectoryName(Path.GetDirectoryName(n8nBin));
+                string? n8nPkgJson = string.IsNullOrWhiteSpace(n8nPkgDir) ? null : Path.Combine(n8nPkgDir, "package.json");
+                _n8nHealth = DependencyHealthEvaluator.EvaluateNodePackageTool(
+                    "n8n",
+                    n8nBin,
+                    n8nPkgJson,
+                    w.N8nStatus.NodeInstalled,
+                    w.N8nStatus.NodeVersion,
+                    DependencyHealthEvaluator.MinNodeVersionForN8n,
+                    DependencyHealthEvaluator.MinN8nVersion,
+                    notInstalledReason: "Non ancora installato. Premi \"Installa n8n locale\" oppure usa scripts/prepare-runtime.ps1 per l'exe finale.");
+                DependencyInstallButtonHelper.Apply(InstallN8nButton, _n8nHealth, "Installa n8n locale");
+                N8nStatusText.Text = _n8nHealth.IsBrokenOrOutdated
+                    ? _n8nHealth.Reason
+                    : w.N8nStatus.N8nInstalled
+                        ? $"Pronto ({w.N8nStatus.InstallSource}) · {(w.N8nStatus.IsManagedProcessRunning || w.N8nStatus.IsHealthy ? "in esecuzione" : "fermo (0 RAM)")}."
+                        : _n8nHealth.Reason;
             }
 
             // 5. RustDesk
             if (_rustDeskService is not null)
             {
                 RustDeskStatusSnapshot r = await _rustDeskService.CheckStatusAsync();
-                RustDeskStatusText.Text = r.IsInstalled
-                    ? $"Installato{(string.IsNullOrWhiteSpace(r.DeviceId) ? string.Empty : $" · ID: {r.DeviceId}")} · {(r.IsRunning || r.IsServiceRunning ? "attivo" : "fermo")}."
-                    : "Non installato. Premi \"Installa RustDesk\" per il controllo desktop fluido da telefono.";
+                _rustDeskHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
+                    "RustDesk",
+                    r.ExecutablePath,
+                    DependencyHealthEvaluator.MinRustDeskVersion,
+                    notInstalledReason: "Non installato. Premi \"Installa RustDesk\" per il controllo desktop fluido da telefono.");
+                DependencyInstallButtonHelper.Apply(InstallRustDeskButton, _rustDeskHealth, "Installa RustDesk");
+                RustDeskStatusText.Text = _rustDeskHealth.IsBrokenOrOutdated
+                    ? _rustDeskHealth.Reason
+                    : r.IsInstalled
+                        ? $"Installato{(string.IsNullOrWhiteSpace(r.DeviceId) ? string.Empty : $" · ID: {r.DeviceId}")} · {(r.IsRunning || r.IsServiceRunning ? "attivo" : "fermo")}."
+                        : _rustDeskHealth.Reason;
             }
 
             // 6. Tailscale
             if (_tailscaleService is not null)
             {
                 TailscaleStatusSnapshot t = await _tailscaleService.CheckStatusAsync();
-                TailscaleStatusText.Text = t.IsConnected
-                    ? $"Connesso ({t.DeviceDnsName ?? t.BackendState})."
-                    : t.IsInstalled
-                        ? $"Installato ma disconnesso ({t.BackendState})."
-                        : "Non installato (opzionale). Premi \"Installa / Apri guida\" per rete privata veloce.";
+                _tailscaleHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
+                    "Tailscale",
+                    t.ExecutablePath,
+                    DependencyHealthEvaluator.MinTailscaleVersion,
+                    runtimeError: t.State == TailscaleConnectionState.Error ? "tailscale.exe non risponde al controllo di stato." : null,
+                    notInstalledReason: "Non installato (opzionale). Premi \"Installa / Apri guida\" per rete privata veloce.");
+                DependencyInstallButtonHelper.Apply(InstallTailscaleButton, _tailscaleHealth, "Installa / Apri guida");
+                TailscaleStatusText.Text = _tailscaleHealth.IsBrokenOrOutdated
+                    ? _tailscaleHealth.Reason
+                    : t.IsConnected
+                        ? $"Connesso ({t.DeviceDnsName ?? t.BackendState})."
+                        : t.IsInstalled
+                            ? $"Installato ma disconnesso ({t.BackendState})."
+                            : _tailscaleHealth.Reason;
             }
 
             LoadSentryUi();
@@ -164,7 +242,7 @@ public partial class DependenciesControl : UserControl
         }
         finally
         {
-            InstallOwwButton.IsEnabled = true;
+            DependencyInstallButtonHelper.Apply(InstallOwwButton, _owwHealth, "Installa openWakeWord");
         }
     }
 
@@ -182,7 +260,7 @@ public partial class DependenciesControl : UserControl
         }
         finally
         {
-            InstallPlaywrightButton.IsEnabled = true;
+            DependencyInstallButtonHelper.Apply(InstallPlaywrightButton, _playwrightHealth, "Installa Playwright MCP");
         }
     }
 
@@ -213,7 +291,7 @@ public partial class DependenciesControl : UserControl
         }
         finally
         {
-            InstallOllamaButton.IsEnabled = true;
+            DependencyInstallButtonHelper.Apply(InstallOllamaButton, _ollamaHealth, "Scarica e aggiungi");
         }
     }
 
@@ -231,7 +309,7 @@ public partial class DependenciesControl : UserControl
         }
         finally
         {
-            InstallN8nButton.IsEnabled = true;
+            DependencyInstallButtonHelper.Apply(InstallN8nButton, _n8nHealth, "Installa n8n locale");
         }
     }
 
@@ -249,7 +327,7 @@ public partial class DependenciesControl : UserControl
         }
         finally
         {
-            InstallRustDeskButton.IsEnabled = true;
+            DependencyInstallButtonHelper.Apply(InstallRustDeskButton, _rustDeskHealth, "Installa RustDesk");
         }
     }
 
@@ -267,7 +345,7 @@ public partial class DependenciesControl : UserControl
         }
         finally
         {
-            InstallTailscaleButton.IsEnabled = true;
+            DependencyInstallButtonHelper.Apply(InstallTailscaleButton, _tailscaleHealth, "Installa / Apri guida");
         }
     }
 

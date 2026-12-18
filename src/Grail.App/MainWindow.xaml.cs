@@ -666,7 +666,12 @@ public partial class MainWindow : FluentWindow
             _elevatedHelperService,
             _uiAutomationService,
             _startupManager,
-            killSwitch);
+            killSwitch,
+            _osCopilotService);
+
+        RustDeskView.Initialize(_rustDeskService);
+        RustDeskView.StatusChanged += (_, _) => RefreshAllStatusesAndViews(syncSectionViews: false);
+        RustDeskView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
 
         FrontendView.Initialize(
             _onlineEndpointsStore,
@@ -1394,6 +1399,7 @@ public partial class MainWindow : FluentWindow
         GitHubSyncView.Visibility = sectionKey == "github" ? Visibility.Visible : Visibility.Collapsed;
         AgyView.Visibility = sectionKey == "agy" ? Visibility.Visible : Visibility.Collapsed;
         AgentLinkView.Visibility = sectionKey == "agentlink" ? Visibility.Visible : Visibility.Collapsed;
+        RustDeskView.Visibility = sectionKey == "rustdesk" ? Visibility.Visible : Visibility.Collapsed;
         WindowsSettingsView.Visibility = sectionKey == "windows" ? Visibility.Visible : Visibility.Collapsed;
         FrontendView.Visibility = sectionKey == "frontend" ? Visibility.Visible : Visibility.Collapsed;
         GuidedSettingsView.Visibility = sectionKey == "settings" ? Visibility.Visible : Visibility.Collapsed;
@@ -1403,11 +1409,12 @@ public partial class MainWindow : FluentWindow
         NavGitHubItem.IsActive = sectionKey == "github";
         NavAgyItem.IsActive = sectionKey == "agy";
         NavAgentLinkItem.IsActive = sectionKey == "agentlink";
+        NavRustDeskItem.IsActive = sectionKey == "rustdesk";
         NavWindowsItem.IsActive = sectionKey == "windows";
         NavFrontendItem.IsActive = sectionKey == "frontend";
         NavSettingsItem.IsActive = sectionKey == "settings";
 
-        if (sectionKey is "github" or "agy" or "agentlink")
+        if (sectionKey is "github" or "agy" or "agentlink" or "rustdesk")
         {
             NavToolsGroup.IsExpanded = true;
         }
@@ -1421,6 +1428,11 @@ public partial class MainWindow : FluentWindow
         else if (sectionKey == "report")
         {
             ReportView.RefreshUiState();
+        }
+        else if (sectionKey == "rustdesk")
+        {
+            RustDeskView.RefreshUiState();
+            _ = _rustDeskService.CheckStatusAsync();
         }
     }
 
@@ -1551,6 +1563,7 @@ public partial class MainWindow : FluentWindow
             GitHubSyncView.RefreshUiState();
             AgyView.RefreshUiState();
             AgentLinkView.RefreshUiState();
+            RustDeskView.RefreshUiState();
             FrontendView.RefreshUiState();
         }
 
@@ -1589,6 +1602,7 @@ public partial class MainWindow : FluentWindow
         ChatView.SetInputEnabled(!engaged);
         ReportView.SetActionsEnabled(!engaged);
         AgyView.SetExecutionEnabled(!engaged);
+        RustDeskView.SetActionsEnabled(!engaged);
         WindowsSettingsView.SetActionsEnabled(!engaged);
     }
 
@@ -1634,6 +1648,13 @@ public partial class MainWindow : FluentWindow
         ApplyNavItemTooltip(NavGitHubItem, "Backup GitHub", github);
         ApplyNavItemTooltip(NavAgyItem, "AGY (Codice)", agy);
         ApplyNavItemTooltip(NavAgentLinkItem, "Muse", agentLink);
+        RustDeskSettings rdSettings = _rustDeskService.GetSettings();
+        RustDeskStatusSnapshot? rdSnap = _rustDeskService.LastKnownStatus;
+        NavRustDeskItem.ToolTip = rdSnap is { IsRunning: true }
+            ? $"RustDesk: Attivo{(string.IsNullOrWhiteSpace(rdSnap.DeviceId) ? string.Empty : $" (ID {rdSnap.DeviceId})")}."
+            : rdSettings.Enabled
+                ? "RustDesk: Abilitato — clicca per gestire controllo desktop e impostazioni."
+                : "RustDesk: Fermo (0 RAM/CPU) — clicca per attivare il controllo desktop remoto.";
         ApplyNavItemTooltip(NavFrontendItem, "Dashboard Web", frontend);
 
         MenuGeminiDot.Fill = MapHealthDot(chat.State);

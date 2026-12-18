@@ -176,9 +176,9 @@
                             <ColumnDefinition Width="6" />
                             <ColumnDefinition Width="140" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="NewMcpIdBox" Grid.Column="0" Padding="6,4" ToolTip="ID (es. mio-server)" />
-                        <TextBox x:Name="NewMcpCommandBox" Grid.Column="2" Padding="6,4" ToolTip="Comando o percorso eseguibile (es. node)" />
-                        <ComboBox x:Name="NewMcpRiskCombo" Grid.Column="4" SelectedIndex="1" ToolTip="Policy predefinita per i tool di questo server">
+                        <TextBox x:Name="NewMcpIdBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" ToolTip="ID (es. mio-server)" />
+                        <TextBox x:Name="NewMcpCommandBox" Grid.Column="2" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" ToolTip="Comando o percorso eseguibile (es. node)" />
+                        <ComboBox x:Name="NewMcpRiskCombo" Grid.Column="4" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center" SelectedIndex="1" ToolTip="Policy predefinita per i tool di questo server">
                             <ComboBoxItem Content="Solo lettura (hint)" Tag="ReadOnly" />
                             <ComboBoxItem Content="Conferma scritture" Tag="ReversibleWrite" />
                             <ComboBoxItem Content="Conferma forte" Tag="DestructiveOrAdmin" />
@@ -186,7 +186,7 @@
                     </Grid>
                     <DockPanel>
                         <ui:Button DockPanel.Dock="Right" Content="Aggiungi server" Appearance="Secondary" Padding="9,4" Margin="8,0,0,0" Click="AddCustomMcpServer_Click" />
-                        <TextBox x:Name="NewMcpArgsBox" Padding="6,4" FontFamily="Consolas" FontSize="11"
+                        <TextBox x:Name="NewMcpArgsBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" FontFamily="Consolas" FontSize="11"
                                  ToolTip="Argomenti tipizzati separati da ';' (es. -y; @playwright/mcp@latest)" />
                     </DockPanel>
 

@@ -35,6 +35,15 @@ public static class ObserverDefaults
     public const int MaxCooldownHours = 168;
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ObserverProfile
+{
+    Balanced,
+    Silent,
+    Attentive,
+    Custom
+}
+
 public sealed record ObserverSettings(
     [property: JsonPropertyName("enabled")] bool Enabled = true,
     [property: JsonPropertyName("run_on_startup")] bool RunOnStartup = true,
@@ -46,7 +55,8 @@ public sealed record ObserverSettings(
     [property: JsonPropertyName("failed_logins_threshold")] int FailedLoginsThreshold = ObserverDefaults.DefaultFailedLoginsThreshold,
     [property: JsonPropertyName("cooldown_hours")] int CooldownHours = ObserverDefaults.DefaultCooldownHours,
     [property: JsonPropertyName("notify_windows")] bool NotifyWindows = true,
-    [property: JsonPropertyName("notify_agentlink")] bool NotifyAgentLink = true)
+    [property: JsonPropertyName("notify_agentlink")] bool NotifyAgentLink = true,
+    [property: JsonPropertyName("profile")] ObserverProfile Profile = ObserverProfile.Balanced)
 {
     public static ObserverSettings Default { get; } = new();
 
@@ -61,7 +71,67 @@ public sealed record ObserverSettings(
         FailedLoginsThreshold: Math.Clamp(FailedLoginsThreshold, ObserverDefaults.MinFailedLoginsThreshold, ObserverDefaults.MaxFailedLoginsThreshold),
         CooldownHours: Math.Clamp(CooldownHours, ObserverDefaults.MinCooldownHours, ObserverDefaults.MaxCooldownHours),
         NotifyWindows: NotifyWindows,
-        NotifyAgentLink: NotifyAgentLink);
+        NotifyAgentLink: NotifyAgentLink,
+        Profile: Enum.IsDefined(Profile) ? Profile : ObserverProfile.Balanced);
+}
+
+public static class ObserverPresets
+{
+    public static ObserverSettings ApplyProfile(ObserverProfile profile, ObserverSettings? current = null)
+    {
+        ObserverSettings baseCfg = current ?? ObserverSettings.Default;
+        return profile switch
+        {
+            ObserverProfile.Silent => baseCfg with
+            {
+                Profile = ObserverProfile.Silent,
+                RunOnStartup = false,
+                IntervalMinutes = 120,
+                DiskFreePercentThreshold = 5,
+                DiskFreeGbThreshold = 8,
+                RamUsedPercentThreshold = 95,
+                EventLogErrorsThreshold = 25,
+                FailedLoginsThreshold = 10,
+                CooldownHours = 48
+            },
+            ObserverProfile.Attentive => baseCfg with
+            {
+                Profile = ObserverProfile.Attentive,
+                RunOnStartup = true,
+                IntervalMinutes = 30,
+                DiskFreePercentThreshold = 15,
+                DiskFreeGbThreshold = 25,
+                RamUsedPercentThreshold = 82,
+                EventLogErrorsThreshold = 5,
+                FailedLoginsThreshold = 3,
+                CooldownHours = 12
+            },
+            ObserverProfile.Custom => baseCfg with
+            {
+                Profile = ObserverProfile.Custom
+            },
+            _ => baseCfg with
+            {
+                Profile = ObserverProfile.Balanced,
+                RunOnStartup = true,
+                IntervalMinutes = ObserverDefaults.DefaultIntervalMinutes,
+                DiskFreePercentThreshold = ObserverDefaults.DefaultDiskFreePercentThreshold,
+                DiskFreeGbThreshold = ObserverDefaults.DefaultDiskFreeGbThreshold,
+                RamUsedPercentThreshold = ObserverDefaults.DefaultRamUsedPercentThreshold,
+                EventLogErrorsThreshold = ObserverDefaults.DefaultEventLogErrorsThreshold,
+                FailedLoginsThreshold = ObserverDefaults.DefaultFailedLoginsThreshold,
+                CooldownHours = ObserverDefaults.DefaultCooldownHours
+            }
+        };
+    }
+
+    public static string DescribeProfile(ObserverProfile profile) => profile switch
+    {
+        ObserverProfile.Silent => "Silenzioso: controlla ogni 2 ore e avvisa solo per soglie critiche (anti-spam 48 ore).",
+        ObserverProfile.Attentive => "Attento: controlla all'avvio e ogni 30 minuti con soglie prudenti (anti-spam 12 ore).",
+        ObserverProfile.Custom => "Personalizzato (custom): imposti liberamente cadenza, controllo all'avvio, tutte le soglie e ore di attesa.",
+        _ => "Bilanciato (consigliato): controlla all'avvio e ogni 60 minuti con soglie equilibrate (anti-spam 24 ore)."
+    };
 }
 
 public sealed record DiskMetric(

@@ -164,24 +164,24 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Indirizzo server:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="AgentLinkUrlTextBox" Height="32" Padding="8,4"
+                            <TextBox x:Name="AgentLinkUrlTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                      ToolTip="Indirizzo HTTPS del tuo backend online su Render (es. https://grail-backend.onrender.com)." />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Nome di questo PC:" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="AgentLinkDeviceIdTextBox" Height="32" Padding="8,4" Text="primary-pc"
+                            <TextBox x:Name="AgentLinkDeviceIdTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="primary-pc"
                                      ToolTip="Nome identificativo del tuo computer nei riepiloghi inviati a Muse." />
                         </StackPanel>
                         <StackPanel Grid.Column="4">
                             <TextBlock Text="Controllo (sec):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="AgentLinkPollSecondsTextBox" Height="32" Padding="8,4" Text="60"
+                            <TextBox x:Name="AgentLinkPollSecondsTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="60"
                                      ToolTip="Ogni quanti secondi verificare nuove indicazioni quando il controllo automatico è attivo." />
                         </StackPanel>
                     </Grid>
 
                     <TextBlock Text="Chiave di accesso Muse (salvata in modo sicuro solo per il tuo account Windows):"
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                    <PasswordBox x:Name="AgentLinkApiKeyPasswordBox" Height="32" Padding="8,4" Margin="0,0,0,12"
+                    <PasswordBox x:Name="AgentLinkApiKeyPasswordBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,12"
                                  ToolTip="Inserisci la chiave dedicata al collegamento con Muse." />
 
                     <WrapPanel>

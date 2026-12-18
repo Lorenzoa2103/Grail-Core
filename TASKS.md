@@ -169,11 +169,12 @@ File probabili: src/Grail.App/Views/ChatSectionView.xaml/.cs, FloatingWidgetWind
 Codice già pronto da riusare: HoldToConfirmButton esistente per cestino, Markdown renderer esistente da rendere selezionabile e scorrevole.
 
 ### Task 54 — Report, notifica Muse e dashboard
-- [ ] 54. `review` — Report, notifica Muse e dashboard (branch `task/54-report-dashboard`).
+- [x] 54. `done` — Report, notifica Muse e dashboard (branch `task/54-report-dashboard`).
 Interventi: Muse notifica Lorenzo su WhatsApp a ogni report ricevuto con indicazione, anche "tutto ok" (regola permanente lato Muse, fuori repo); indagare perché i report sembrano non arrivare alla dashboard web, causa in PROGRESS.md e correzione end-to-end app, backend Render, dashboard Cloudflare; guida RustDesk mobile in dashboard e app, pulsante "Apri RustDesk" e "? guida" con link APK ufficiale GitHub aarch64 e App Store iOS, nota Play Store assente.
 File probabili: ReportSectionView, AgentLink, backend Program.cs contratti report, dashboard reports-page.ts e pc2-page.ts, GUIDA_ALL_USO.md.
 
 ### Task 55 — Windows, manutenzione e strumenti
+- [ ] 55. `review` — Windows, manutenzione e strumenti (branch `task/55-windows-tools`).
 Interventi: selezioni troncate in basso corrette ovunque, tema app e manutenzione incluse, altezze e padding controlli; manutenzione con più servizi aggiungibili dall'utente; sezione finestre aperte utile con chiudi finestra e consumo risorse per finestra/processo; scheda RustDesk in Strumenti con toggle attiva controllo desktop e link alla sezione impostazioni esistente; pulsanti Installa grigi incliccabili con spunta verde se installato, grigi con X rossa se installazione corrotta, out of date o versione troppo vecchia, con motivo; cartelle autorizzate opzione "Tutte"; osservatore PC impostazione custom selezionabile tra altre opzioni da aggiungere.
 File probabili: WindowsSectionView, MaintenanceService, DependenciesControl, RemoteAccessControl, cartelle autorizzate, Observer settings.
 

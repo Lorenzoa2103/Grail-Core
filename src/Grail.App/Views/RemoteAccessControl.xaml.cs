@@ -85,8 +85,15 @@ public partial class RemoteAccessControl : UserControl
         _currentRustDeskId = snap.DeviceId;
         RustDeskIdText.Text = string.IsNullOrWhiteSpace(snap.DeviceId) ? "—" : FormatRustDeskId(snap.DeviceId);
         CopyRustDeskIdButton.IsEnabled = !string.IsNullOrWhiteSpace(snap.DeviceId);
-        RustDeskStatusText.Text = snap.Summary;
         UpdatePasswordHint(snap.HasPermanentPassword);
+
+        DependencyHealthResult health = DependencyHealthEvaluator.EvaluateBinaryTool(
+            "RustDesk",
+            snap.ExecutablePath,
+            DependencyHealthEvaluator.MinRustDeskVersion,
+            notInstalledReason: "Installa RustDesk ufficiale tramite winget oppure apre la pagina di download.");
+        DependencyInstallButtonHelper.Apply(InstallRustDeskButton, health, "Installa RustDesk (automatico)");
+        RustDeskStatusText.Text = health.IsBrokenOrOutdated ? $"{health.Reason} ({snap.Summary})" : snap.Summary;
 
         RustDeskBadgeText.Text = snap.State switch
         {
@@ -111,6 +118,17 @@ public partial class RemoteAccessControl : UserControl
         _currentTailscaleUrl = snap.DirectDnsUrl ?? snap.DirectHttpUrlForLocal;
         TailscaleDirectUrlBox.Text = _currentTailscaleUrl ?? "Non attivo";
         CopyTailscaleUrlButton.IsEnabled = !string.IsNullOrWhiteSpace(_currentTailscaleUrl);
+
+        if (_tailscaleService?.LastKnownStatus is { } tsSnap)
+        {
+            DependencyHealthResult tsHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
+                "Tailscale",
+                tsSnap.ExecutablePath,
+                DependencyHealthEvaluator.MinTailscaleVersion,
+                runtimeError: tsSnap.State == TailscaleConnectionState.Error ? "tailscale.exe non risponde al controllo di stato." : null,
+                notInstalledReason: "Installa Tailscale per la connessione privata diretta.");
+            DependencyInstallButtonHelper.Apply(InstallTailscaleButton, tsHealth, "Installa Tailscale");
+        }
     }
 
     private void UpdatePasswordHint(bool hasPassword)
@@ -160,7 +178,14 @@ public partial class RemoteAccessControl : UserControl
         }
         finally
         {
-            InstallRustDeskButton.IsEnabled = true;
+            if (_rustDeskService.LastKnownStatus is { } latest)
+            {
+                ApplyRustDeskSnapshot(latest);
+            }
+            else
+            {
+                InstallRustDeskButton.IsEnabled = true;
+            }
         }
     }
 
@@ -421,7 +446,20 @@ public partial class RemoteAccessControl : UserControl
         }
         finally
         {
-            InstallTailscaleButton.IsEnabled = true;
+            if (_tailscaleService.LastKnownStatus is { } tsLatest)
+            {
+                DependencyHealthResult tsHealth = DependencyHealthEvaluator.EvaluateBinaryTool(
+                    "Tailscale",
+                    tsLatest.ExecutablePath,
+                    DependencyHealthEvaluator.MinTailscaleVersion,
+                    runtimeError: tsLatest.State == TailscaleConnectionState.Error ? "tailscale.exe non risponde al controllo di stato." : null,
+                    notInstalledReason: "Installa Tailscale per la connessione privata diretta.");
+                DependencyInstallButtonHelper.Apply(InstallTailscaleButton, tsHealth, "Installa Tailscale");
+            }
+            else
+            {
+                InstallTailscaleButton.IsEnabled = true;
+            }
         }
     }
 

@@ -224,7 +224,9 @@ public sealed record OsWindowSnapshot(
     int Left,
     int Top,
     int Width,
-    int Height);
+    int Height,
+    double? MemoryMb = null,
+    double? CpuPercent = null);
 
 public sealed record OsAppLaunchBackendResult(
     bool IsSuccess,

@@ -1282,10 +1282,10 @@ public sealed class OsCopilotService
         failureMessage = null;
 
         FileNavigationSettings settings = _fileNavConfigStore.Load();
-        if (settings.AllowedFolders.Count == 0)
+        if (settings.AllowedFolders.Count == 0 && !settings.AllowAllFolders)
         {
             failureOutcome = "BlockedNotAuthorized";
-            failureMessage = "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella in **Impostazioni → 5. Cartelle autorizzate**.";
+            failureMessage = "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella (o attiva 'Tutte') in **Impostazioni → Cartelle autorizzate**.";
             return false;
         }
 
@@ -1309,7 +1309,7 @@ public sealed class OsCopilotService
         }
 
         // First try direct validation (handles full authorized path or alias like "Documenti/note.txt").
-        FilePathValidationResult direct = _pathGuard.ValidatePath(settings.AllowedFolders, candidateInput, requireExisting: true);
+        FilePathValidationResult direct = _pathGuard.ValidatePath(settings, candidateInput, requireExisting: true);
         if (direct.IsValid && direct.ExistsAsFile && !string.IsNullOrEmpty(direct.CanonicalPath))
         {
             canonical = direct.CanonicalPath;
@@ -1361,10 +1361,10 @@ public sealed class OsCopilotService
 
         FileSystemEntryInfo picked = exact ?? files[0];
         // Re-resolve canonical path from authorized roots using relative path or full validation.
-        foreach (string root in _pathGuard.GetExistingNormalizedRoots(settings.AllowedFolders))
+        foreach (string root in _pathGuard.GetExistingNormalizedRoots(settings))
         {
             string combined = Path.Combine(root, picked.RelativePath);
-            FilePathValidationResult check = _pathGuard.ValidatePath(settings.AllowedFolders, combined, requireExisting: true);
+            FilePathValidationResult check = _pathGuard.ValidatePath(settings, combined, requireExisting: true);
             if (check.IsValid && check.ExistsAsFile && !string.IsNullOrEmpty(check.CanonicalPath))
             {
                 canonical = check.CanonicalPath;
@@ -1392,11 +1392,11 @@ public sealed class OsCopilotService
         failureMessage = null;
 
         FileNavigationSettings settings = _fileNavConfigStore.Load();
-        List<string> roots = _pathGuard.GetExistingNormalizedRoots(settings.AllowedFolders);
+        List<string> roots = _pathGuard.GetExistingNormalizedRoots(settings);
         if (roots.Count == 0)
         {
             failureOutcome = "BlockedNotAuthorized";
-            failureMessage = "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella in **Impostazioni → 5. Cartelle autorizzate**.";
+            failureMessage = "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella (o attiva 'Tutte') in **Impostazioni → Cartelle autorizzate**.";
             return false;
         }
 
@@ -1421,7 +1421,7 @@ public sealed class OsCopilotService
         }
         else if (!string.IsNullOrWhiteSpace(folderHint))
         {
-            FilePathValidationResult folderVal = _pathGuard.ValidatePath(settings.AllowedFolders, folderHint, requireExisting: true);
+            FilePathValidationResult folderVal = _pathGuard.ValidatePath(settings, folderHint, requireExisting: true);
             if (!folderVal.IsValid || !folderVal.ExistsAsDirectory || string.IsNullOrEmpty(folderVal.CanonicalPath))
             {
                 failureOutcome = folderVal.FailureOutcome.ToString();
@@ -1438,7 +1438,7 @@ public sealed class OsCopilotService
             candidatePath = Path.Combine(targetRoot, cleanName);
         }
 
-        FilePathValidationResult validation = _pathGuard.ValidatePath(settings.AllowedFolders, candidatePath, requireExisting: false);
+        FilePathValidationResult validation = _pathGuard.ValidatePath(settings, candidatePath, requireExisting: false);
         if (!validation.IsValid || string.IsNullOrEmpty(validation.CanonicalPath))
         {
             failureOutcome = validation.FailureOutcome.ToString();

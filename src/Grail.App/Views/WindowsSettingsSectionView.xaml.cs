@@ -1,9 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.Elevated;
+using Grail.Core.OsCopilot;
 using Grail.Core.Policy;
 using Grail.Core.Settings;
 using Grail.Core.UiAutomation;
+using Grail.Tools.Maintenance;
 using Grail.Tools.System;
 
 namespace Grail.App.Views;
@@ -15,6 +17,8 @@ public partial class WindowsSettingsSectionView : UserControl
     private UiAutomationService? _uiAutomationService;
     private WindowsStartupManager? _startupManager;
     private KillSwitch? _killSwitch;
+    private OsCopilotService? _osCopilotService;
+    private readonly UserMaintenanceServiceStore _userMaintenanceStore = new();
 
     public WindowsSettingsSectionView()
     {
@@ -26,13 +30,15 @@ public partial class WindowsSettingsSectionView : UserControl
         ElevatedHelperClientService elevatedHelperService,
         UiAutomationService uiAutomationService,
         WindowsStartupManager startupManager,
-        KillSwitch killSwitch)
+        KillSwitch killSwitch,
+        OsCopilotService? osCopilotService = null)
     {
         _settingsService = settingsService;
         _elevatedHelperService = elevatedHelperService;
         _uiAutomationService = uiAutomationService;
         _startupManager = startupManager;
         _killSwitch = killSwitch;
+        _osCopilotService = osCopilotService;
 
         StartupCheckBox.IsChecked = _startupManager.IsEnabled();
         StartupStatusText.Text = StartupCheckBox.IsChecked == true
@@ -42,8 +48,7 @@ public partial class WindowsSettingsSectionView : UserControl
         SettingsComboBox.ItemsSource = ReversibleSettingsCatalog.All;
         SettingsComboBox.SelectedIndex = 0;
 
-        ElevatedServiceComboBox.ItemsSource = ElevatedHelperCatalog.Services;
-        ElevatedServiceComboBox.SelectedIndex = 0;
+        ReloadMaintenanceServices(selectId: null);
     }
 
     public void SetActionsEnabled(bool enabled)
@@ -54,11 +59,108 @@ public partial class WindowsSettingsSectionView : UserControl
         ElevatedStatusButton.IsEnabled = allow;
         ElevatedRestartButton.IsEnabled = allow;
         ElevatedFlushDnsButton.IsEnabled = allow;
+        AddCustomServiceButton.IsEnabled = allow;
     }
 
     public void SetHotkeysInfo(string text)
     {
         HotkeysInfoText.Text = text;
+    }
+
+    private void ReloadMaintenanceServices(string? selectId)
+    {
+        IReadOnlyList<ElevatedServiceDefinition> all = ElevatedHelperCatalog.GetAllServices(_userMaintenanceStore);
+        ElevatedServiceComboBox.ItemsSource = all;
+
+        int index = 0;
+        if (!string.IsNullOrWhiteSpace(selectId))
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (string.Equals(all[i].Id, selectId, StringComparison.OrdinalIgnoreCase))
+                {
+                    index = i;
+                    break;
+                }
+            }
+        }
+
+        if (all.Count > 0)
+        {
+            ElevatedServiceComboBox.SelectedIndex = index;
+        }
+    }
+
+    private void ElevatedServiceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        RemoveCustomServiceButton.IsEnabled =
+            ElevatedServiceComboBox.SelectedItem is ElevatedServiceDefinition def &&
+            def.Id.StartsWith(UserMaintenanceServiceStore.CustomPrefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async void ScanPcServices_Click(object sender, RoutedEventArgs e)
+    {
+        ScanPcServicesButton.IsEnabled = false;
+        ElevatedStatusText.Text = "Ricerca servizi installati sul PC in corso...";
+        try
+        {
+            IReadOnlyList<DiscoveredServiceCandidate> candidates = await Task.Run(
+                () => WindowsServiceDiscovery.ListAvailableMaintenanceCandidates(_userMaintenanceStore));
+            AvailableServicesComboBox.ItemsSource = candidates;
+            if (candidates.Count > 0)
+            {
+                AvailableServicesComboBox.SelectedIndex = 0;
+                ElevatedStatusText.Text = $"Trovati {candidates.Count} servizi aggiungibili. Scegline uno e premi 'Aggiungi servizio'.";
+            }
+            else
+            {
+                ElevatedStatusText.Text = "Nessun nuovo servizio aggiuntivo rilevato.";
+            }
+        }
+        finally
+        {
+            ScanPcServicesButton.IsEnabled = true;
+        }
+    }
+
+    private void AvailableServicesComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AvailableServicesComboBox.SelectedItem is DiscoveredServiceCandidate cand)
+        {
+            CustomServiceNameBox.Text = cand.ServiceName;
+            CustomServiceLabelBox.Text = cand.DisplayName;
+        }
+    }
+
+    private void AddCustomService_Click(object sender, RoutedEventArgs e)
+    {
+        (bool ok, ElevatedServiceDefinition? created, string msg) = _userMaintenanceStore.AddService(
+            CustomServiceNameBox.Text,
+            CustomServiceLabelBox.Text);
+        ElevatedStatusText.Text = msg;
+        if (!ok || created is null)
+        {
+            return;
+        }
+
+        CustomServiceNameBox.Clear();
+        CustomServiceLabelBox.Clear();
+        ReloadMaintenanceServices(created.Id);
+    }
+
+    private void RemoveCustomService_Click(object sender, RoutedEventArgs e)
+    {
+        if (ElevatedServiceComboBox.SelectedItem is not ElevatedServiceDefinition def ||
+            !def.Id.StartsWith(UserMaintenanceServiceStore.CustomPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_userMaintenanceStore.RemoveService(def.Id))
+        {
+            ElevatedStatusText.Text = $"Servizio '{def.DisplayName}' rimosso dall'elenco personale.";
+            ReloadMaintenanceServices(selectId: null);
+        }
     }
 
     private void StartupCheckBox_Click(object sender, RoutedEventArgs e)
@@ -175,59 +277,188 @@ public partial class WindowsSettingsSectionView : UserControl
         }
     }
 
-    private void UiRefreshWindows_Click(object sender, RoutedEventArgs e)
+    private async void UiRefreshWindows_Click(object sender, RoutedEventArgs e) =>
+        await RefreshOpenWindowsAsync().ConfigureAwait(true);
+
+    private async Task RefreshOpenWindowsAsync()
     {
-        if (_uiAutomationService is null)
+        UiRefreshWindowsButton.IsEnabled = false;
+        UiAutomationStatusText.Text = "Lettura finestre e risorse in corso...";
+        try
+        {
+            if (_osCopilotService is not null)
+            {
+                OsWindowListResult first = await Task.Run(() =>
+                    _osCopilotService.ListWindows(maxWindows: 40, triggerSource: "ui")).ConfigureAwait(true);
+                if (!first.IsSuccess)
+                {
+                    UiAutomationStatusText.Text = first.Message;
+                    return;
+                }
+
+                OsWindowListResult finalRes = first;
+                if (first.Windows.Count > 0 && first.Windows.All(w => w.CpuPercent is null))
+                {
+                    // Brief non-blocking sample gap so CPU% delta is populated on the very first click.
+                    await Task.Delay(180).ConfigureAwait(true);
+                    OsWindowListResult second = await Task.Run(() =>
+                        _osCopilotService.ListWindows(maxWindows: 40, triggerSource: "ui")).ConfigureAwait(true);
+                    if (second.IsSuccess)
+                    {
+                        finalRes = second;
+                    }
+                }
+
+                List<OpenWindowRowItem> rows = finalRes.Windows
+                    .Select(w => new OpenWindowRowItem(
+                        w.WindowHandle,
+                        $"[{w.ProcessName}] {w.Title}",
+                        BuildResourceSummary(w)))
+                    .ToList();
+
+                OpenWindowsListBox.ItemsSource = rows;
+                UiWindowsComboBox.ItemsSource = rows;
+                if (rows.Count > 0)
+                {
+                    UiWindowsComboBox.SelectedIndex = 0;
+                }
+
+                UiAutomationStatusText.Text = $"{finalRes.Message}{(finalRes.WasTruncated ? " (elenco abbreviato)" : string.Empty)}";
+                return;
+            }
+
+            if (_uiAutomationService is null)
+            {
+                return;
+            }
+
+            UiListWindowsResult fallback = _uiAutomationService.ListWindows(maxWindows: 30, triggerSource: "ui");
+            if (!fallback.IsSuccess)
+            {
+                UiAutomationStatusText.Text = fallback.Message;
+                return;
+            }
+
+            List<OpenWindowRowItem> fallbackRows = fallback.Windows
+                .Select(w => new OpenWindowRowItem(
+                    w.WindowHandle,
+                    $"[{w.ProcessName}] {w.Title}",
+                    $"PID: {w.ProcessId}"))
+                .ToList();
+            OpenWindowsListBox.ItemsSource = fallbackRows;
+            UiWindowsComboBox.ItemsSource = fallbackRows;
+            if (fallbackRows.Count > 0)
+            {
+                UiWindowsComboBox.SelectedIndex = 0;
+            }
+
+            UiAutomationStatusText.Text = $"{fallback.Message}{(fallback.WasTruncated ? " (elenco abbreviato)" : string.Empty)}";
+        }
+        finally
+        {
+            UiRefreshWindowsButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenWindowsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OpenWindowsListBox.SelectedItem is OpenWindowRowItem row)
+        {
+            UiWindowsComboBox.SelectedItem = row;
+        }
+    }
+
+    private async void FocusWindowRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_osCopilotService is null || sender is not FrameworkElement { Tag: long hwnd })
         {
             return;
         }
 
-        UiListWindowsResult result = _uiAutomationService.ListWindows(maxWindows: 30, triggerSource: "ui");
-        if (!result.IsSuccess)
+        OsWindowActionResult res = await _osCopilotService.PerformWindowActionAsync(
+            OsWindowAction.Focus,
+            windowHandle: hwnd,
+            triggerSource: "ui").ConfigureAwait(true);
+        UiAutomationStatusText.Text = res.Message;
+    }
+
+    private void InspectWindowRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: long hwnd })
         {
-            UiAutomationStatusText.Text = result.Message;
+            InspectWindowByHandle(hwnd);
+        }
+    }
+
+    private async void CloseWindowRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_osCopilotService is null || sender is not FrameworkElement { Tag: long hwnd })
+        {
             return;
         }
 
-        List<UiWindowComboItem> items = result.Windows
-            .Select(w => new UiWindowComboItem(w.WindowHandle, $"[{w.ProcessName}] {w.Title}"))
-            .ToList();
-        UiWindowsComboBox.ItemsSource = items;
-        if (items.Count > 0)
+        OsWindowActionResult res = await _osCopilotService.PerformWindowActionAsync(
+            OsWindowAction.Close,
+            windowHandle: hwnd,
+            triggerSource: "ui").ConfigureAwait(true);
+        UiAutomationStatusText.Text = res.Message;
+        if (res.IsSuccess)
         {
-            UiWindowsComboBox.SelectedIndex = 0;
+            await Task.Delay(200).ConfigureAwait(true);
+            await RefreshOpenWindowsAsync().ConfigureAwait(true);
         }
-
-        UiAutomationStatusText.Text = $"{result.Message}{(result.WasTruncated ? " (elenco abbreviato)" : string.Empty)}";
     }
 
     private void UiInspectControls_Click(object sender, RoutedEventArgs e)
     {
-        if (_uiAutomationService is null)
-        {
-            return;
-        }
-
-        if (UiWindowsComboBox.SelectedItem is not UiWindowComboItem selected)
+        if (UiWindowsComboBox.SelectedItem is not OpenWindowRowItem selected)
         {
             UiAutomationStatusText.Text = "Premi prima 'Aggiorna finestre' e scegli una finestra dall'elenco.";
             return;
         }
 
-        UiControlTreeResult result = _uiAutomationService.GetWindowControls(selected.WindowHandle, maxDepth: 3, maxNodes: 40, triggerSource: "ui");
-        if (!result.IsSuccess)
+        InspectWindowByHandle(selected.WindowHandle);
+    }
+
+    private void InspectWindowByHandle(long windowHandle)
+    {
+        if (_uiAutomationService is null)
         {
-            UiAutomationStatusText.Text = result.Message;
             return;
         }
 
-        string sample = string.Join(", ", result.Controls.Take(6).Select(c =>
+        UiControlTreeResult result = _uiAutomationService.GetWindowControls(windowHandle, maxDepth: 3, maxNodes: 40, triggerSource: "ui");
+        if (!result.IsSuccess)
+        {
+            UiAutomationStatusText.Text = result.Message;
+            UiControlsOutputBox.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        IEnumerable<string> lines = result.Controls.Take(20).Select(c =>
             string.IsNullOrEmpty(c.AutomationId)
-                ? $"{c.ControlType}: {c.Name}"
-                : $"{c.ControlType} ({c.AutomationId})"));
-        UiAutomationStatusText.Text = $"{result.Message}{(result.WasTruncated ? " (elenco abbreviato)" : string.Empty)} — {sample}";
+                ? $"• {c.ControlType}: {c.Name}"
+                : $"• {c.ControlType} ({c.AutomationId}): {c.Name}");
+        UiAutomationStatusText.Text = $"{result.Message}{(result.WasTruncated ? " (elenco abbreviato)" : string.Empty)}";
+        UiControlsOutputBox.Text = string.Join(Environment.NewLine, lines);
+        UiControlsOutputBox.Visibility = result.Controls.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private sealed record UiWindowComboItem(long WindowHandle, string DisplayLabel);
-}
+    private static string BuildResourceSummary(OsWindowSnapshot w)
+    {
+        string ram = w.MemoryMb.HasValue ? $"{w.MemoryMb.Value:0.0} MB RAM" : "RAM n/d";
+        string cpu = w.CpuPercent.HasValue ? $"{w.CpuPercent.Value:0.0}% CPU" : "CPU n/d";
+        string state = w.IsForeground
+            ? "In primo piano"
+            : w.State switch
+            {
+                OsWindowState.Minimized => "Ridotta a icona",
+                OsWindowState.Maximized => "Massimizzata",
+                _ => "Aperta"
+            };
+        string unsaved = w.HasUnsavedChanges ? " • * Dati non salvati" : string.Empty;
+        return $"{ram} • {cpu} • PID {w.ProcessId} • {state}{unsaved}";
+    }
 
+    private sealed record OpenWindowRowItem(long WindowHandle, string DisplayLabel, string ResourceSummary);
+}

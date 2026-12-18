@@ -66,7 +66,7 @@ public partial class GuideWindow : FluentWindow
         1. Grail Chat: parla o scrivi all'assistente (scala automatica Groq → Gemini 3.8 Flash → Gemini 3.5 Flash-Lite), sfoglia le sessioni precedenti, usa la voce (Gemini Live) o crea report dello stato del PC.
         2. Report GitHub: salva copie cifrate dei report del PC sul tuo repository privato GitHub, esegui sincronizzazioni manuali o backup automatici periodici e verifica il ripristino.
         3. AGY (Codice): chiedi ad Antigravity CLI di scrivere codice o rispondere a domande tecniche solo nelle cartelle autorizzate, sempre con conferma prima dell'avvio.
-        4. Muse / AgentLink: invia riepiloghi sicuri del PC a Muse (Adolf Muser) e controlla eventuali indicazioni in arrivo (mai eseguite senza il tuo consenso).
+        4. Muse / AgentLink: invia riepiloghi sicuri del PC a Muse e controlla eventuali indicazioni in arrivo (mai eseguite senza il tuo consenso).
         5. Impostazioni Windows: modifica impostazioni sicure del tuo account con possibilità di annullare l'ultima modifica, gestisci l'avvio con Windows, i servizi e l'ispezione delle finestre.
         6. Dashboard Web: apri la dashboard online su Cloudflare Pages e verifica il collegamento con il backend online su Render.
 

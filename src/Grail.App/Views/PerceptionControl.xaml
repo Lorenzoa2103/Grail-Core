@@ -117,7 +117,7 @@
 
                     <controls:SquashToggleSwitch x:Name="AllowCriticalQuietToggle" Content="Consenti avvisi critici anche nelle ore silenziose" Margin="0,0,0,6" />
                     <controls:SquashToggleSwitch x:Name="NotifyWindowsToggle" Content="Mostra notifiche su Windows" Margin="0,0,0,6" />
-                    <controls:SquashToggleSwitch x:Name="NotifyAgentLinkToggle" Content="Invia riepiloghi avvisi ad Adolf (WhatsApp via AgentLink)" Margin="0,0,0,6" />
+                    <controls:SquashToggleSwitch x:Name="NotifyAgentLinkToggle" Content="Invia riepiloghi avvisi a Muse (WhatsApp via AgentLink)" Margin="0,0,0,6" />
                     <TextBlock x:Name="BudgetStatusText" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
@@ -145,7 +145,7 @@
                         <TextBlock Text="Orario briefing (HH:mm):" VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0" />
                         <TextBox x:Name="BriefingTimeBox" Width="70" Padding="6,4" Text="08:30" />
                     </StackPanel>
-                    <controls:SquashToggleSwitch x:Name="SendBriefingAgentLinkToggle" Content="Invia il briefing ad Adolf (WhatsApp via AgentLink, solo su scelta esplicita)" Margin="0,0,0,10" />
+                    <controls:SquashToggleSwitch x:Name="SendBriefingAgentLinkToggle" Content="Invia il briefing a Muse (WhatsApp via AgentLink, solo su scelta esplicita)" Margin="0,0,0,10" />
 
                     <TextBlock Text="Nuovo promemoria rapido" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,4" />
                     <Grid Margin="0,0,0,8">

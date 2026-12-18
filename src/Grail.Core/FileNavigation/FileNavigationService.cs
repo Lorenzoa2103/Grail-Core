@@ -34,6 +34,8 @@ public sealed class FileNavigationService(
 
     public FileNavigationSettings RemoveAllowedFolder(string folderPath) => _configStore.RemoveFolder(folderPath);
 
+    public FileNavigationSettings SetAllowAllFolders(bool allowAllFolders) => _configStore.SetAllowAllFolders(allowAllFolders);
+
     public DirectoryListingResult ListDirectory(string? path, int? maxEntries = null)
     {
         if (IsKillSwitchEngaged())
@@ -51,13 +53,13 @@ public sealed class FileNavigationService(
         // If no path is specified, return the list of authorized root folders so the model knows what is accessible.
         if (string.IsNullOrWhiteSpace(path))
         {
-            List<string> roots = _guard.GetExistingNormalizedRoots(settings.AllowedFolders);
+            List<string> roots = _guard.GetExistingNormalizedRoots(settings);
             if (roots.Count == 0)
             {
                 Audit("list_directory", FileNavigationOutcome.BlockedNotAuthorized, 0, false, true, "NoAuthorizedFolders");
                 return new DirectoryListingResult(
                     false, FileNavigationOutcome.BlockedNotAuthorized, null, null, [], 0, false, null, 0, 0,
-                    "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella in Impostazioni → 5. Cartelle autorizzate.");
+                    "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella (o attiva 'Tutte') in Impostazioni → Cartelle autorizzate.");
             }
 
             var rootEntries = new List<FileSystemEntryInfo>();
@@ -79,7 +81,7 @@ public sealed class FileNavigationService(
                 true,
                 FileNavigationOutcome.Succeeded,
                 null,
-                "Cartelle autorizzate",
+                settings.AllowAllFolders ? "Tutte le cartelle locali (esclusi percorsi sensibili)" : "Cartelle autorizzate",
                 rootEntries,
                 rootEntries.Count,
                 truncatedRoots,
@@ -88,7 +90,7 @@ public sealed class FileNavigationService(
                 0);
         }
 
-        FilePathValidationResult validation = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+        FilePathValidationResult validation = _guard.ValidatePath(settings, path, requireExisting: true);
         if (!validation.IsValid)
         {
             Audit("list_directory", validation.FailureOutcome, 0, false, true, validation.FailureOutcome.ToString());
@@ -227,7 +229,7 @@ public sealed class FileNavigationService(
 
         if (!string.IsNullOrWhiteSpace(path))
         {
-            FilePathValidationResult validation = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+            FilePathValidationResult validation = _guard.ValidatePath(settings, path, requireExisting: true);
             if (!validation.IsValid)
             {
                 Audit("search_files", validation.FailureOutcome, 0, false, true, validation.FailureOutcome.ToString());
@@ -249,14 +251,14 @@ public sealed class FileNavigationService(
         }
         else
         {
-            List<string> roots = _guard.GetExistingNormalizedRoots(settings.AllowedFolders);
+            List<string> roots = _guard.GetExistingNormalizedRoots(settings);
             if (roots.Count == 0)
             {
                 Audit("search_files", FileNavigationOutcome.BlockedNotAuthorized, 0, false, true, "NoAuthorizedFolders");
                 return new FileSearchResult(
                     false, FileNavigationOutcome.BlockedNotAuthorized, FileNavigationPathGuard.RedactDisplayPath(cleanQuery, activeSecret), null,
                     [], 0, false, null, 0, 0,
-                    "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella in Impostazioni → 5. Cartelle autorizzate.");
+                    "Nessuna cartella autorizzata configurata. Aggiungi almeno una cartella (o attiva 'Tutte') in Impostazioni → Cartelle autorizzate.");
             }
 
             foreach (string root in roots)
@@ -377,7 +379,7 @@ public sealed class FileNavigationService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult validation = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+        FilePathValidationResult validation = _guard.ValidatePath(settings, path, requireExisting: true);
         if (!validation.IsValid)
         {
             Audit("get_file_info", validation.FailureOutcome, 0, false, false, validation.FailureOutcome.ToString());
@@ -433,7 +435,7 @@ public sealed class FileNavigationService(
         }
 
         FileNavigationSettings settings = _configStore.Load();
-        FilePathValidationResult validation = _guard.ValidatePath(settings.AllowedFolders, path, requireExisting: true);
+        FilePathValidationResult validation = _guard.ValidatePath(settings, path, requireExisting: true);
         if (!validation.IsValid)
         {
             Audit("open_in_explorer", validation.FailureOutcome, 0, false, false, validation.FailureOutcome.ToString());

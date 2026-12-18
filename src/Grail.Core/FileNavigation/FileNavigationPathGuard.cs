@@ -26,6 +26,7 @@ public sealed partial class FileNavigationPathGuard
         : StringComparison.Ordinal;
 
     private readonly Func<string, string?> _specialFolderAliasResolver;
+    private readonly Func<IEnumerable<string>> _fixedDrivesProvider;
 
     private static readonly HashSet<string> SensitiveDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -85,9 +86,80 @@ public sealed partial class FileNavigationPathGuard
             ["videos"] = Environment.SpecialFolder.MyVideos
         };
 
-    public FileNavigationPathGuard(Func<string, string?>? specialFolderAliasResolver = null)
+    public FileNavigationPathGuard(
+        Func<string, string?>? specialFolderAliasResolver = null,
+        Func<IEnumerable<string>>? fixedDrivesProvider = null)
     {
         _specialFolderAliasResolver = specialFolderAliasResolver ?? ResolveDefaultSpecialFolderAlias;
+        _fixedDrivesProvider = fixedDrivesProvider ?? GetDefaultReadyFixedDriveRoots;
+    }
+
+    public FilePathValidationResult ValidatePath(
+        FileNavigationSettings settings,
+        string? requestedPath,
+        bool requireExisting = true)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        IReadOnlyList<string> effective = settings.AllowAllFolders
+            ? GetEffectiveRawRoots(settings)
+            : settings.AllowedFolders;
+        return ValidatePath(effective, requestedPath, requireExisting);
+    }
+
+    public List<string> GetExistingNormalizedRoots(FileNavigationSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        IReadOnlyList<string> effective = settings.AllowAllFolders
+            ? GetEffectiveRawRoots(settings)
+            : settings.AllowedFolders;
+        return GetExistingNormalizedRoots(effective);
+    }
+
+    private IReadOnlyList<string> GetEffectiveRawRoots(FileNavigationSettings settings)
+    {
+        var combined = new List<string>(settings.AllowedFolders);
+        try
+        {
+            foreach (string driveRoot in _fixedDrivesProvider())
+            {
+                if (!string.IsNullOrWhiteSpace(driveRoot))
+                {
+                    combined.Add(driveRoot);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore transient drive enumeration errors.
+        }
+
+        return combined;
+    }
+
+    private static IEnumerable<string> GetDefaultReadyFixedDriveRoots()
+    {
+        foreach (DriveInfo d in DriveInfo.GetDrives())
+        {
+            bool ready = false;
+            string? root = null;
+            try
+            {
+                ready = d.IsReady && d.DriveType == DriveType.Fixed;
+                if (ready)
+                {
+                    root = d.RootDirectory.FullName;
+                }
+            }
+            catch
+            {
+                ready = false;
+            }
+
+            if (ready && !string.IsNullOrWhiteSpace(root))
+            {
+                yield return root;
+            }
+        }
     }
 
     public FilePathValidationResult ValidatePath(

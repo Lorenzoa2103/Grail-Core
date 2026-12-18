@@ -118,7 +118,7 @@
                                     <ColumnDefinition Width="8" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <PasswordBox x:Name="RustDeskPasswordBox" Grid.Column="0" Height="32" Padding="8,4"
+                                <PasswordBox x:Name="RustDeskPasswordBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                              ToolTip="Inserisci almeno 8 caratteri senza spazi." />
                                 <ui:Button Grid.Column="2" Content="Genera sicura" Appearance="Secondary" Padding="10,6"
                                            Click="GenerateRustDeskPassword_Click" />
@@ -159,17 +159,17 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="ID Server (hbbs):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="RustDeskIdServerBox" Height="32" Padding="8,4"
+                                        <TextBox x:Name="RustDeskIdServerBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                                  ToolTip="Es. rustdesk.tuodominio.it oppure host:21116" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Relay Server (hbbr, opzionale):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                        <TextBox x:Name="RustDeskRelayServerBox" Height="32" Padding="8,4"
+                                        <TextBox x:Name="RustDeskRelayServerBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                                  ToolTip="Es. rustdesk.tuodominio.it oppure host:21117" />
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Text="Chiave pubblica server (opzionale):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox x:Name="RustDeskServerKeyBox" Height="32" Padding="8,4" Margin="0,0,0,8" />
+                                <TextBox x:Name="RustDeskServerKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,8" />
                                 <ui:Button Content="Applica server proprio" Appearance="Secondary" Padding="12,6" HorizontalAlignment="Left"
                                            Click="ApplyRustDeskServer_Click" />
                             </StackPanel>
@@ -223,11 +223,11 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Porta locale (1024-65535):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="TailscalePortBox" Height="32" Padding="8,4" Text="18470" />
+                            <TextBox x:Name="TailscalePortBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="18470" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Indirizzo privato Tailscale (per Muse e dashboard):" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="TailscaleDirectUrlBox" Height="32" Padding="8,4" IsReadOnly="True" FontFamily="Consolas" />
+                            <TextBox x:Name="TailscaleDirectUrlBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" IsReadOnly="True" FontFamily="Consolas" />
                         </StackPanel>
                         <ui:Button x:Name="CopyTailscaleUrlButton" Grid.Column="4" Content="Copia URL"
                                    Appearance="Secondary" Padding="10,6" VerticalAlignment="Bottom" IsEnabled="False"

@@ -34,13 +34,15 @@ public sealed class FileNavigationConfigStore
         {
             string json = File.ReadAllText(ConfigFilePath);
             PersistedConfig? dto = JsonSerializer.Deserialize<PersistedConfig>(json, JsonOptions);
-            if (dto?.AllowedFolders is null || dto.AllowedFolders.Count == 0)
+            if (dto is null)
             {
                 return FileNavigationSettings.Empty;
             }
 
-            List<string> normalized = NormalizeFolderList(dto.AllowedFolders);
-            return new FileNavigationSettings(normalized);
+            List<string> normalized = dto.AllowedFolders is { Count: > 0 }
+                ? NormalizeFolderList(dto.AllowedFolders)
+                : [];
+            return new FileNavigationSettings(normalized, dto.AllowAllFolders);
         }
         catch (Exception)
         {
@@ -60,11 +62,17 @@ public sealed class FileNavigationConfigStore
         }
 
         string tempPath = ConfigFilePath + ".tmp";
-        string json = JsonSerializer.Serialize(new PersistedConfig(normalized), JsonOptions);
+        string json = JsonSerializer.Serialize(new PersistedConfig(normalized, settings.AllowAllFolders), JsonOptions);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, ConfigFilePath, overwrite: true);
 
-        return new FileNavigationSettings(normalized);
+        return new FileNavigationSettings(normalized, settings.AllowAllFolders);
+    }
+
+    public FileNavigationSettings SetAllowAllFolders(bool allowAllFolders)
+    {
+        FileNavigationSettings current = Load();
+        return Save(current with { AllowAllFolders = allowAllFolders });
     }
 
     public FileNavigationSettings AddFolder(string folderPath)
@@ -81,7 +89,7 @@ public sealed class FileNavigationConfigStore
             updated.Add(normalized);
         }
 
-        return Save(new FileNavigationSettings(updated));
+        return Save(current with { AllowedFolders = updated });
     }
 
     public FileNavigationSettings RemoveFolder(string folderPath)
@@ -101,7 +109,7 @@ public sealed class FileNavigationConfigStore
             .Where(f => !string.Equals(f, normalizedTarget, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        return Save(new FileNavigationSettings(updated));
+        return Save(current with { AllowedFolders = updated });
     }
 
     public static bool TryNormalizeFolderCandidate(string? rawPath, out string normalizedPath, out string? error)
@@ -188,6 +196,6 @@ public sealed class FileNavigationConfigStore
         return Path.Combine(localAppData, "Grail", "file_navigation_config.json");
     }
 
-    private sealed record PersistedConfig(IReadOnlyList<string> AllowedFolders);
+    private sealed record PersistedConfig(IReadOnlyList<string>? AllowedFolders, bool AllowAllFolders = false);
 }
 

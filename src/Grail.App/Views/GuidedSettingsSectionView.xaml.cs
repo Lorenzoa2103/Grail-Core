@@ -310,7 +310,9 @@ public partial class GuidedSettingsSectionView : UserControl
         {
             FeatureStatusReport filesStatus = GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService);
             FilesCurrentStatusText.Text = $"Stato cartelle autorizzate: {filesStatus.ShortStatusLabel} — {filesStatus.DetailedReason}";
-            AllowedFoldersListBox.ItemsSource = _fileNavigationService.GetSettings().AllowedFolders;
+            FileNavigationSettings fileSettings = _fileNavigationService.GetSettings();
+            AllowAllFoldersToggle.IsChecked = fileSettings.AllowAllFolders;
+            AllowedFoldersListBox.ItemsSource = fileSettings.AllowedFolders;
         }
 
         RefreshWolInfo();
@@ -906,6 +908,29 @@ public partial class GuidedSettingsSectionView : UserControl
     }
 
     // --- 5) Cartelle autorizzate (Navigazione file in sola lettura) ---
+    private void AllowAllFoldersToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressImmediateSave || _fileNavigationService is null)
+        {
+            return;
+        }
+
+        bool allowAll = AllowAllFoldersToggle.IsChecked == true;
+        try
+        {
+            _fileNavigationService.SetAllowAllFolders(allowAll);
+            ClearFilesError(allowAll
+                ? "Opzione 'Tutte' attivata: accesso in sola lettura consentito a tutte le cartelle locali (percorsi e file sensibili sempre protetti)."
+                : "Opzione 'Tutte' disattivata: accesso limitato solo alle cartelle aggiunte nell'elenco.");
+            RefreshAllFields();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            SetFilesError($"Impossibile aggiornare l'opzione 'Tutte': {ex.Message}");
+        }
+    }
+
     private void BrowseAllowedFolder_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog
@@ -1076,9 +1101,16 @@ public partial class GuidedSettingsSectionView : UserControl
         ObserverEnabledToggle.IsChecked = s.Enabled;
         ObserverNotifyWindowsToggle.IsChecked = s.NotifyWindows;
         ObserverNotifyAgentLinkToggle.IsChecked = s.NotifyAgentLink;
+        ObserverRunOnStartupToggle.IsChecked = s.RunOnStartup;
+        SelectObserverProfileCombo(s.Profile);
+        ObserverProfileDescriptionText.Text = ObserverPresets.DescribeProfile(s.Profile);
+        ObserverCustomFieldsGrid.IsEnabled = s.Profile == ObserverProfile.Custom;
+        ObserverRunOnStartupToggle.IsEnabled = s.Profile == ObserverProfile.Custom;
+        SaveObserverSettingsButton.IsEnabled = s.Profile == ObserverProfile.Custom;
         ObserverIntervalMinutesBox.Text = s.IntervalMinutes.ToString(CultureInfo.InvariantCulture);
         ObserverDiskPercentBox.Text = s.DiskFreePercentThreshold.ToString(CultureInfo.InvariantCulture);
         ObserverDiskGbBox.Text = s.DiskFreeGbThreshold.ToString(CultureInfo.InvariantCulture);
+        ObserverCooldownHoursBox.Text = s.CooldownHours.ToString(CultureInfo.InvariantCulture);
         ObserverRamPercentBox.Text = s.RamUsedPercentThreshold.ToString(CultureInfo.InvariantCulture);
         ObserverEventErrorsBox.Text = s.EventLogErrorsThreshold.ToString(CultureInfo.InvariantCulture);
         ObserverFailedLoginsBox.Text = s.FailedLoginsThreshold.ToString(CultureInfo.InvariantCulture);
@@ -1122,6 +1154,61 @@ public partial class GuidedSettingsSectionView : UserControl
         _ => "Completato"
     };
 
+    private void SelectObserverProfileCombo(ObserverProfile profile)
+    {
+        string targetTag = profile.ToString();
+        foreach (object item in ObserverProfileCombo.Items)
+        {
+            if (item is ComboBoxItem cbi && string.Equals(cbi.Tag as string, targetTag, StringComparison.OrdinalIgnoreCase))
+            {
+                ObserverProfileCombo.SelectedItem = cbi;
+                return;
+            }
+        }
+
+        ObserverProfileCombo.SelectedIndex = 0;
+    }
+
+    private ObserverProfile ReadSelectedObserverProfile()
+    {
+        if (ObserverProfileCombo.SelectedItem is ComboBoxItem cbi &&
+            cbi.Tag is string raw &&
+            Enum.TryParse<ObserverProfile>(raw, ignoreCase: true, out ObserverProfile parsed))
+        {
+            return parsed;
+        }
+
+        return ObserverProfile.Balanced;
+    }
+
+    private void ObserverProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressImmediateSave || _observerService is null)
+        {
+            return;
+        }
+
+        ObserverProfile selected = ReadSelectedObserverProfile();
+        ObserverSettings current = _observerService.GetSettings();
+        ObserverSettings updated = ObserverPresets.ApplyProfile(selected, current);
+        ObserverSettings saved = _observerService.UpdateSettings(updated, "ui_profile");
+
+        _suppressImmediateSave = true;
+        try
+        {
+            RefreshObserverInfo();
+        }
+        finally
+        {
+            _suppressImmediateSave = false;
+        }
+
+        ObserverFeedbackText.Text = selected == ObserverProfile.Custom
+            ? "Modalità Personalizzato (custom) selezionata: modifica i parametri qui sotto e premi 'Salva impostazioni custom'."
+            : $"Profilo applicato subito: {ObserverPresets.DescribeProfile(saved.Profile)}";
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void SaveObserverSettings_Click(object sender, RoutedEventArgs e)
     {
         if (_observerService is null)
@@ -1129,37 +1216,66 @@ public partial class GuidedSettingsSectionView : UserControl
             return;
         }
 
-        if (!int.TryParse(ObserverIntervalMinutesBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int intervalMin) ||
-            !int.TryParse(ObserverDiskPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskPct) ||
-            !int.TryParse(ObserverDiskGbBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskGb) ||
-            !int.TryParse(ObserverRamPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int ramPct) ||
-            !int.TryParse(ObserverEventErrorsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int eventErr) ||
-            !int.TryParse(ObserverFailedLoginsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int failedLogins))
-        {
-            ObserverFeedbackText.Text = "Inserisci solo numeri interi validi per cadenza e soglie.";
-            return;
-        }
-
+        ObserverProfile selectedProfile = ReadSelectedObserverProfile();
         ObserverSettings current = _observerService.GetSettings();
-        ObserverSettings updated = current with
+
+        ObserverSettings updated;
+        if (selectedProfile == ObserverProfile.Custom)
         {
-            Enabled = ObserverEnabledToggle.IsChecked == true,
-            NotifyWindows = ObserverNotifyWindowsToggle.IsChecked == true,
-            NotifyAgentLink = ObserverNotifyAgentLinkToggle.IsChecked == true,
-            IntervalMinutes = intervalMin,
-            DiskFreePercentThreshold = diskPct,
-            DiskFreeGbThreshold = diskGb,
-            RamUsedPercentThreshold = ramPct,
-            EventLogErrorsThreshold = eventErr,
-            FailedLoginsThreshold = failedLogins
-        };
+            if (!int.TryParse(ObserverIntervalMinutesBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int intervalMin) ||
+                !int.TryParse(ObserverDiskPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskPct) ||
+                !int.TryParse(ObserverDiskGbBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int diskGb) ||
+                !int.TryParse(ObserverCooldownHoursBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cooldownHours) ||
+                !int.TryParse(ObserverRamPercentBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int ramPct) ||
+                !int.TryParse(ObserverEventErrorsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int eventErr) ||
+                !int.TryParse(ObserverFailedLoginsBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int failedLogins))
+            {
+                ObserverFeedbackText.Text = "Inserisci solo numeri interi validi per cadenza, anti-spam e soglie.";
+                return;
+            }
+
+            updated = current with
+            {
+                Enabled = ObserverEnabledToggle.IsChecked == true,
+                NotifyWindows = ObserverNotifyWindowsToggle.IsChecked == true,
+                NotifyAgentLink = ObserverNotifyAgentLinkToggle.IsChecked == true,
+                RunOnStartup = ObserverRunOnStartupToggle.IsChecked == true,
+                Profile = ObserverProfile.Custom,
+                IntervalMinutes = intervalMin,
+                DiskFreePercentThreshold = diskPct,
+                DiskFreeGbThreshold = diskGb,
+                CooldownHours = cooldownHours,
+                RamUsedPercentThreshold = ramPct,
+                EventLogErrorsThreshold = eventErr,
+                FailedLoginsThreshold = failedLogins
+            };
+        }
+        else
+        {
+            updated = current with
+            {
+                Enabled = ObserverEnabledToggle.IsChecked == true,
+                NotifyWindows = ObserverNotifyWindowsToggle.IsChecked == true,
+                NotifyAgentLink = ObserverNotifyAgentLinkToggle.IsChecked == true,
+                Profile = selectedProfile
+            };
+        }
 
         try
         {
             ObserverSettings saved = _observerService.UpdateSettings(updated, "ui");
-            RefreshObserverInfo();
+            _suppressImmediateSave = true;
+            try
+            {
+                RefreshObserverInfo();
+            }
+            finally
+            {
+                _suppressImmediateSave = false;
+            }
+
             ObserverFeedbackText.Text = saved.Enabled
-                ? $"Impostazioni salvate. Osservatore attivo ogni {saved.IntervalMinutes} minuti."
+                ? $"Impostazioni salvate ({saved.Profile}). Osservatore attivo ogni {saved.IntervalMinutes} minuti."
                 : "Impostazioni salvate. Osservatore automatico disattivato.";
             SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
