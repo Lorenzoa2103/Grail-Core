@@ -1,3 +1,8 @@
+## Fix Fotocamera — allowlist allineata (2026-12-18)
+- Causa segnalata: dashboard aggiornata ma exe precedente alla voce Fotocamera, quindi `BlockedNotInAllowlist` con lista senza `fotocamera`. La allowlist vive nell'app locale sul PC, non nel backend e non viene decisa da Gemini.
+- Fix: `fotocamera` e alias `camera` presenti in `OsAppCatalog` e aggiunti anche alla allowlist separata `start_app`, sempre con protocollo ufficiale `microsoft.windows.camera:` e conferma obbligatoria per la webcam. Nessun altro protocollo URI consentito.
+- Test: regressione alias `camera`, lista consentita e avvio protocollo in `OsCopilotTests`/`Phase1ToolsTests`. Verifiche statiche fuori Windows; rebuild exe e prova live su Windows. Nessuna PR su richiesta.
+
 ## Fix-5 — Proiezione Tailscale diretto davvero (2026-12-18)
 - Causa: badge schermo fisso «In diretta (cifrato)» anche in diretto; polling fotogrammi fisso 2,5s anche via Tailscale (PC già veloce 650ms sprecato); cambio strada a proiezione avviata non ricreava la lease, quindi fotogrammi restavano via Render; successo cloud cancellava il motivo fallback («motivo non segnalato»); errore HTTP del servizio diretto bloccava invece di ripiegare dichiarato.
 - Fix dashboard: badge per strada reale (Tailscale/cifrato), polling 700ms diretto e 2,5s cloud con riarma al cambio strada, cambio toggle a proiezione attiva riavvia lease sulla strada scelta, fallback dichiarato per qualsiasi errore diretto con motivo HTTP reale preservato, stato azzerato al cambio preferenza.
