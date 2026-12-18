@@ -373,6 +373,13 @@
                         </StackPanel>
                     </Button>
 
+                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="checklist" Click="OriginMenuStep_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ClipboardCheckmark20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Collaudo pre-build" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
                     <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="voice" Click="OriginMenuStep_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Mic20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />

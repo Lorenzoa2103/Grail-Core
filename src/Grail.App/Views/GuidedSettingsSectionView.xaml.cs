@@ -11,6 +11,7 @@ using Grail.Core.Autonomy;
 using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
+using Grail.Core.Diagnostics;
 using Grail.Core.FileNavigation;
 using Grail.Core.Gemini;
 using Grail.Core.Integrations;
@@ -46,6 +47,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private bool _suppressImmediateSave;
     private OllamaService? _ollamaService;
     private FirstRunConfigStore? _firstRunStore;
+    private readonly ReleaseChecklistStore _checklistStore = new();
 
     private string? _lastGroqError;
     private string? _lastGeminiError;
@@ -132,6 +134,22 @@ public partial class GuidedSettingsSectionView : UserControl
             DependenciesPanel.OpenOnboardingRequested += (_, _) => OpenOnboardingRequested?.Invoke(this, EventArgs.Empty);
             DependenciesPanel.DependencyChanged += (_, _) => SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
+        ReleaseChecklistPanel.Initialize(_checklistStore);
+        ReleaseChecklistPanel.NavigateRequested += (_, route) =>
+        {
+            if (string.Equals(route, "onboarding", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenOnboardingRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else if (route.StartsWith("main:", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenMainSectionRequested?.Invoke(this, route["main:".Length..]);
+            }
+            else
+            {
+                OpenStep(route);
+            }
+        };
         bool showAdv = _firstRunStore.Load().AdvancedSettingsVisible;
         _suppressImmediateSave = true;
         ShowAdvancedSettingsToggle.IsChecked = showAdv;
@@ -179,6 +197,7 @@ public partial class GuidedSettingsSectionView : UserControl
             "worker" or "n8n" or "zapier" or "automation" or "automazioni" or "operaio" => DelegatedWorkerTab,
             "remote" or "rustdesk" or "tailscale" or "remoto" or "desktop" => RemoteAccessTab,
             "deps" or "dependencies" or "dipendenze" or "sentry" or "ollama" => DependenciesTab,
+            "checklist" or "collaudo" or "test" or "qa" => ChecklistTab,
             _ => GeminiTab
         };
         if (WizardTabs.SelectedItem is TabItem selected && selected.Visibility != Visibility.Visible)
@@ -230,6 +249,7 @@ public partial class GuidedSettingsSectionView : UserControl
         BrowserCopilotPanel.RefreshUi();
         DelegatedWorkerPanel.RefreshUi();
         RemoteAccessPanel.RefreshUi();
+        ReleaseChecklistPanel.RefreshUi();
         if (_groqKeyStore is not null)
         {
             FeatureStatusReport groq = GuidedSetupHelper.EvaluateGroqStatus(_groqKeyStore);

@@ -945,3 +945,54 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 - **Coda assenza implicita da chat e voce**: puoi scrivere o dire direttamente *"Hey Grail, tra un'ora controlla lo stato del PC"*, *"tra mezz'ora fai un report"*, *"quando non ci sono..."* senza aprire sezioni dedicate. Invii, pagamenti ed eliminazioni restano sempre bloccati automaticamente.
 - **Contatore token stimato per provider**: in `Impostazioni → 1. Modelli AI` vedi il conteggio stimato locale (input/output, oggi e totale) suddiviso per provider (`Gemini`, `Groq`, `OpenRouter`, `Ollama (locale)`), insieme a una nota trasparente sui limiti dei piani gratuiti.
 - **Zero RAM quando inutilizzati e chiusura pulita**: cambiando l'operaio delegato da n8n a Zapier, n8n viene fermato subito; spegnendo la wake word, il worker Python di openWakeWord viene chiuso; il timer di controllo online si attiva solo se AgentLink o la Dashboard Web sono configurati. All'uscita di Grail tutti i servizi vengono chiusi in parallelo con timeout limitato fuori dal thread UI per evitare blocchi o processi orfani.
+
+
+---
+
+## 24. Collaudo completo pre build finale (Task 50)
+
+Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare con calma **ogni funzione e servizio**, sia sul PC che da remoto.
+
+### Come usare la checklist direttamente dentro Grail
+1. Apri **Impostazioni → Collaudo** (oppure la scorciatoia **Collaudo pre-build** nel menu rapido della rotella Impostazioni).
+2. Ogni voce ha:
+   - istruzioni semplici (**Come provare** e **Quando è OK**);
+   - un pulsante rapido per aprire subito la schermata da testare;
+   - i pulsanti **Da provare**, **Pass** e **Fail** con **salvataggio immediato** (in `%LOCALAPPDATA%\Grail\release-checklist.json`);
+   - un campo **Note** salvato automaticamente quando esci dal campo (eventuali chiavi API o token inseriti per errore vengono oscurati automaticamente).
+3. Puoi filtrare le voci (**Tutte**, **Da provare**, **Pass**, **Fail**, **Solo remoto**).
+4. Nel riquadro in alto **Misure RAM prima e dopo** puoi registrare con un clic la RAM iniziale (a riposo, strumenti opzionali spenti) e quella finale (dopo averli provati e spenti), ottenendo subito lo scarto in MB.
+5. Alla fine premi **Copia report** o **Esporta .md** per generare un riepilogo Markdown pronto da consegnare ad Adolf Muser. La scheda non usa timer né thread in background: quando è chiusa pesa **0 CPU**.
+
+### Checklist guidata (18 prove)
+
+| # | Area | Cosa provare | Quando è OK | Esito | Note |
+| :---: | :--- | :--- | :--- | :---: | :--- |
+| 1 | **Primo avvio guidato** | Riapri il primo avvio da *Dipendenze e avvio* (o su profilo senza chiavi). Scorri i 4 passi e verifica che ciascuno sia saltabile. Verifica che con una chiave già presente non si riapra da solo. | Tutti e 4 i passi sono chiari, in italiano semplice e saltabili, senza errori. | `[ ] Pass` `[ ] Fail` | |
+| 2 | **Chat e cascata AI** | Fai una domanda normale e una sul PC (es. stato RAM). Cambia provider al volo in *1. Modelli AI* (Auto, Gemini, Groq, OpenRouter o Ollama). Controlla badge modello e contatore token. | Risposte ben formattate, badge modello visibile, cascata attiva su errore/quota, token aggiornati. | `[ ] Pass` `[ ] Fail` | |
+| 3 | **Memoria** | Scrivi *"Ricordati che preferisco risposte brevi"*. Controlla *9. Memoria*, modifica o elimina, riavvia Grail. Prova a scrivere una finta chiave API per verificare che non venga salvata. | Il ricordo resta dopo il riavvio, è modificabile e nessun segreto finisce in memoria. | `[ ] Pass` `[ ] Fail` | |
+| 4 | **Voce "Hey Grail" e microfono** | Controlla icona microfono in Grail Chat e mini-chat. Attiva *"Hey Grail"* in *14. Voce sempre pronta*, verifica il badge sempre visibile, prova voicechat accesa (voce+testo) e spenta (solo testo). Premi **Stop emergenza**. | Ascolto solo su scelta, badge visibile, voicechat rispetta on/off, Stop emergenza taglia subito il microfono. | `[ ] Pass` `[ ] Fail` | |
+| 5 | **Occhi e pausa privacy** | Attiva **Occhi co-pilota**, apri un'altra finestra e chiedi *"vedi il mio schermo?"* / *"cosa vedi?"* (anche forzando **Gemini 3.5 Flash-Lite**). Poi clicca in un campo password. | Grail descrive la finestra aperta senza negare di vedere lo schermo; pausa privacy attiva su password; zero screenshot su disco. | `[ ] Pass` `[ ] Fail` | |
+| 6 | **Browser co-pilota Playwright** | In *16. Browser co-pilota* verifica stato Playwright MCP + estensione. Compila un modulo di prova, controlla anteprima campo per campo, verifica conferma prima di invia/paga/elimina e blocco password/CAPTCHA. | Usa il browser reale via Playwright MCP ufficiale, anteprima chiara, blocca sensibili/CAPTCHA, conferma azioni decisive. | `[ ] Pass` `[ ] Fail` | |
+| 7 | **App, file e media** | Autorizza una cartella di prova. Prova: *"passa alla prossima canzone"*, volume, crea/modifica un file di testo (con anteprima e *"annulla l'ultima azione"*), apri/affianca una finestra. | Comandi naturali funzionanti, modifiche con anteprima e undo, conferme per chiusure rischiose. | `[ ] Pass` `[ ] Fail` | |
+| 8 | **Osservatore e percezione** | In *7. Osservatore PC* premi *Controlla ora*. In *12. Percezione e avvisi* imposta un promemoria breve e controlla ore silenziose e budget notifiche. | Controllo ok senza admin; promemoria arrivato senza doppioni e senza chiamare l'AI. | `[ ] Pass` `[ ] Fail` | |
+| 9 | **Autonomia e coda assenza implicita** | Scrivi o di' *"Hey Grail, tra un'ora controlla lo stato del PC"* (o *"quando non ci sono..."*). Controlla *13. Autonomia sicura*. Prova una richiesta vietata (invio/pagamento/eliminazione) e verifica limite 24h sui permessi. | Coda assenza popolata da chat/voce; invii, pagamenti ed eliminazioni sempre bloccati. | `[ ] Pass` `[ ] Fail` | |
+| 10 | **Operaio n8n e Zapier** | In *17. Operaio delegato* verifica n8n locale (se installato) e un flusso di prova. Passa a Zapier, controlla l'avviso sui limiti gratuiti e verifica che n8n si fermi subito. | Toggle immediati, un solo motore attivo alla volta, limiti chiari, sicurezza invariata. | `[ ] Pass` `[ ] Fail` | |
+| 11 | **Dashboard PC2 e proiezione** *(Remoto)* | Apri la Dashboard Web da telefono/altro browser. Inserisci chiave, attiva proiezione schermo opt-in dal PC, prova un campo password (scudo privacy), chat remota, **STOP EMERGENZA** e **Disconnetti ora**. | Schermo cifrato oscurato sulle password, chat ok, STOP blocca subito (sblocco solo locale), Disconnetti ferma la proiezione. | `[ ] Pass` `[ ] Fail` | |
+| 12 | **RustDesk** *(Remoto)* | In *18. Controllo remoto* attiva RustDesk, verifica l'ID in app e dashboard, collegati dall'app RustDesk del telefono (controlla che la password non sia mai in dashboard). Spegni o premi Stop emergenza. | Controllo desktop fluido da mobile, password solo DPAPI sul PC, processo utente chiuso allo spegnimento. | `[ ] Pass` `[ ] Fail` | |
+| 13 | **Tailscale strada diretta e fallback Render** *(Remoto)* | Con Tailscale connesso attiva il servizio diretto (*Una strada attiva alla volta*). Verifica che usi la strada diretta. Poi spegni/disconnetti Tailscale e verifica il passaggio automatico a Render. | Server solo su `100.64.0.0/10` con chiave in header; fallback Render automatico e trasparente. | `[ ] Pass` `[ ] Fail` | |
+| 14 | **Comandi Adolf da remoto** *(Remoto)* | Chiedi ad Adolf Muser: 1) comando sicuro (stato PC); 2) comando rischioso (conferma WhatsApp); 3) comando irreversibile (solo conferma locale sul PC). | Tutti e 3 i livelli di conferma rispettati; esito breve WhatsApp, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
+| 15 | **Ibernazione e standby** *(Remoto)* | Prova **standby** (`lock`, blocco schermo) e **ibernazione** (`suspend`, PC dorme) da chat e da remoto senza conferma locale. Verifica che **ibernazione Windows vera** (`hibernate`) chieda sempre conferma. Al risveglio controlla la notifica online. | Terminologia di Lorenzo rispettata; `hibernate` mai da remoto; notifica *PC tornato online* ricevuta. | `[ ] Pass` `[ ] Fail` | |
+| 16 | **Pulsante Installa dipendenze** | In *Dipendenze e avvio* premi *Ricontrolla tutto*. Controlla stato onesto dei 7 strumenti, prova un pulsante *Installa* / *Scarica e aggiungi* e verifica Sentry anonimo spento di default. | Stati reali (mai finti), installazione reale/guidata senza shell libere, Sentry opt-in. | `[ ] Pass` `[ ] Fail` | |
+| 17 | **Chiusura senza processi orfani** | Con qualche strumento attivo, chiudi Grail da *Esci* nella barra di sistema. Dopo ~5 secondi controlla Gestione attività. | Chiusura rapida senza blocchi; nessun `Grail.App` né processi figli `node`/`python`/`rustdesk` lasciati aperti da Grail. | `[ ] Pass` `[ ] Fail` | |
+| 18 | **Misure RAM prima e dopo** | Registra *Misura RAM (Prima)* a riposo (strumenti opzionali spenti). Attiva e usa gli strumenti, poi spegnili tutti e registra *Misura RAM (Dopo)*. | La RAM torna vicina al valore base e gli strumenti spenti non restano in esecuzione. | `[ ] Pass` `[ ] Fail` | |
+
+### Tabella misure RAM (prima e dopo)
+
+| Fase | Orario | Grail (Working Set MB) | Grail (Privata MB) | Processi correlati attivi | Note |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| Prima (a riposo, strumenti spenti) | | | | | |
+| Dopo (strumenti spenti) | | | | | |
+| **Differenza (Dopo − Prima)** | — | | | — | |
+
+> _Nota onesta: su Windows i processi `node` e `python` possono appartenere anche ad altri programmi aperti sul PC non avviati da Grail._
