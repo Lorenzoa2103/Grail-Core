@@ -77,7 +77,7 @@ public static class DelegatedWorkerDefaults
     public const string ZapierHonestNoticeIt =
         "Servizio esterno cloud (opzionale): i dati inviati a Zapier transitano sui server di Zapier (USA, fuori dal tuo PC). " +
         "Piano gratuito Zapier: limite indicativo di 100 task/mese, Zap a 2 passi (trigger + 1 azione) e polling ogni 15 minuti. " +
-        "Utile per alleggerire il PC o collaborare con Adolf Muser; per automazioni gratuite senza limiti e dati in casa usa n8n locale.";
+        "Utile per alleggerire il PC o collaborare con Muse; per automazioni gratuite senza limiti e dati in casa usa n8n locale.";
 
     public const string N8nHonestNoticeIt =
         "Motore predefinito e consigliato: n8n self-hosted gira sul tuo PC (127.0.0.1), gratuito senza limiti di esecuzioni, " +

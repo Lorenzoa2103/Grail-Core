@@ -52,14 +52,14 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Dominio Dashboard Cloudflare (HTTPS):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
-                            <TextBox x:Name="OnlineDashboardUrlTextBox" Height="32" Padding="8,4"
+                            <TextBox x:Name="OnlineDashboardUrlTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                      ToolTip="Indirizzo HTTPS della dashboard pubblicata su Cloudflare Pages (es. https://tuo-progetto.pages.dev)." />
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Indirizzo Backend online Render (HTTPS):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
-                            <TextBox x:Name="OnlineBackendUrlTextBox" Height="32" Padding="8,4"
+                            <TextBox x:Name="OnlineBackendUrlTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                      ToolTip="Indirizzo HTTPS del backend pubblicato su Render (es. https://grail-backend.onrender.com)." />
                         </StackPanel>
                     </Grid>

@@ -1010,8 +1010,8 @@ public sealed class BrowserCopilotService : IDisposable
             ? destinationFolder.Trim()
             : GetSettings().AuthorizedDownloadFolder;
 
-        IReadOnlyList<string> allowedFolders = _fileNavConfigStore?.Load().AllowedFolders ?? [];
-        FilePathValidationResult folderCheck = _pathGuard.ValidatePath(allowedFolders, requestedFolder, requireExisting: true);
+        FileNavigationSettings fileSettings = _fileNavConfigStore?.Load() ?? FileNavigationSettings.Empty;
+        FilePathValidationResult folderCheck = _pathGuard.ValidatePath(fileSettings, requestedFolder, requireExisting: true);
         if (!folderCheck.IsValid || !folderCheck.ExistsAsDirectory || string.IsNullOrWhiteSpace(folderCheck.CanonicalPath))
         {
             string err = folderCheck.ErrorMessage ?? "La cartella di download non rientra tra le cartelle autorizzate.";
@@ -1212,7 +1212,7 @@ public sealed class BrowserCopilotService : IDisposable
         if (!string.IsNullOrWhiteSpace(settings.AuthorizedDownloadFolder) && _fileNavConfigStore is not null)
         {
             FilePathValidationResult dirCheck = _pathGuard.ValidatePath(
-                _fileNavConfigStore.Load().AllowedFolders,
+                _fileNavConfigStore.Load(),
                 settings.AuthorizedDownloadFolder,
                 requireExisting: true);
             if (dirCheck.IsValid && dirCheck.ExistsAsDirectory && !string.IsNullOrWhiteSpace(dirCheck.CanonicalPath))

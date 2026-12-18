@@ -129,8 +129,9 @@ public sealed partial class SafeAutonomyService(
                 return new LeaseOperationResult(false, null, "Questa cartella è protetta e non può ricevere permessi temporanei.");
             }
 
-            IReadOnlyList<string> allowed = _fileConfigStore.Load().AllowedFolders;
-            if (!allowed.Any(a => IsSameOrChildPath(normalizedTarget, NormalizePath(a))))
+            FileNavigationSettings fileSettings = _fileConfigStore.Load();
+            if (!fileSettings.AllowAllFolders &&
+                !fileSettings.AllowedFolders.Any(a => IsSameOrChildPath(normalizedTarget, NormalizePath(a))))
             {
                 return new LeaseOperationResult(false, null, "Puoi concedere permessi solo a cartelle già presenti tra le cartelle autorizzate.");
             }
@@ -418,7 +419,7 @@ public sealed partial class SafeAutonomyService(
                 return AutonomyDecisionResult.None;
             }
 
-            IReadOnlyList<string> allowed = _fileConfigStore.Load().AllowedFolders;
+            FileNavigationSettings fileSettings = _fileConfigStore.Load();
             var canonicalTargets = new List<string>(rawTargets.Count);
             foreach (string raw in rawTargets)
             {
@@ -427,7 +428,7 @@ public sealed partial class SafeAutonomyService(
                     continue;
                 }
 
-                FilePathValidationResult check = _pathGuard.ValidatePath(allowed, raw, requireExisting: false);
+                FilePathValidationResult check = _pathGuard.ValidatePath(fileSettings, raw, requireExisting: false);
                 if (!check.IsValid || string.IsNullOrEmpty(check.CanonicalPath))
                 {
                     // Let the tool's own guard handle invalid/unauthorized paths.
@@ -700,8 +701,8 @@ public sealed partial class SafeAutonomyService(
                 AutonomyDefaults.ReversibleFileWriteTools.Contains(item.RequestedToolName) &&
                 !string.IsNullOrWhiteSpace(item.TargetPath))
             {
-                IReadOnlyList<string> allowed = _fileConfigStore.Load().AllowedFolders;
-                FilePathValidationResult check = _pathGuard.ValidatePath(allowed, item.TargetPath, requireExisting: false);
+                FileNavigationSettings fileSettings = _fileConfigStore.Load();
+                FilePathValidationResult check = _pathGuard.ValidatePath(fileSettings, item.TargetPath, requireExisting: false);
                 if (!check.IsValid || string.IsNullOrEmpty(check.CanonicalPath))
                 {
                     tasks[i] = item with
@@ -1314,7 +1315,7 @@ public sealed partial class SafeAutonomyService(
         {
             return new CapabilityCheckItem(
                 "backend", "Backend online", DiagnosticSeverity.Info, "Non impostato",
-                "Nessun indirizzo backend configurato. Necessario solo se usi dashboard remota o collegamento con Adolf.",
+                "Nessun indirizzo backend configurato. Necessario solo se usi dashboard remota o collegamento con Muse.",
                 "agentlink", "Configura backend",
                 [
                     "Apri la scheda Dashboard Web o Impostazioni → 4. Ponte AgentLink.",

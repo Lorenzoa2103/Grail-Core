@@ -93,13 +93,13 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Cartella autorizzata per i download (opzionale):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="DownloadFolderBox" Height="32" Padding="8,4"
-                                     ToolTip="Deve appartenere alle cartelle autorizzate in Impostazioni → 5. Cartelle autorizzate." />
+                            <TextBox x:Name="DownloadFolderBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
+                                     ToolTip="Deve appartenere alle cartelle autorizzate in Impostazioni → Cartelle autorizzate." />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Profilo browser (opzionale, es. Default):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="BrowserProfileBox" Height="32" Padding="8,4"
+                            <TextBox x:Name="BrowserProfileBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                      ToolTip="Lascia vuoto per usare il profilo Chrome o Edge attivo." />
                         </StackPanel>
                         <ui:Button Grid.Column="4" Content="Salva" Appearance="Secondary" Padding="12,6" VerticalAlignment="Bottom"

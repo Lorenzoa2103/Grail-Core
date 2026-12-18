@@ -42,7 +42,7 @@
                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
                         <TextBlock Text="Tipo di richiesta:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <ComboBox x:Name="AgyModeComboBox" Width="255" Height="32" SelectedIndex="0" Margin="0,0,10,0"
+                        <ComboBox x:Name="AgyModeComboBox" Width="255" MinHeight="38" Padding="10,6" SelectedIndex="0" Margin="0,0,10,0" VerticalContentAlignment="Center"
                                   ToolTip="Usa Domanda (plan) per analisi senza modifiche ai file, oppure Codice (accept-edits) per scrivere o modificare codice.">
                             <ComboBoxItem Content="Domanda / analisi (solo lettura, plan)" Tag="ask" />
                             <ComboBoxItem Content="Codice (scrivi o modifica, accept-edits)" Tag="code" />
@@ -102,13 +102,13 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Percorso completo del programma AGY (es. C:\...\agy.exe):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="AgyExecutableTextBox" Height="32" Padding="8,4"
+                            <TextBox x:Name="AgyExecutableTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                      ToolTip="Indica il percorso del file agy.exe sul tuo PC." />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Tempo massimo (5-600s):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="AgyTimeoutTextBox" Height="32" Padding="8,4" Text="120"
+                            <TextBox x:Name="AgyTimeoutTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="120"
                                      ToolTip="Dopo quanti secondi interrompere automaticamente il lavoro se non termina." />
                         </StackPanel>
                     </Grid>
@@ -121,7 +121,7 @@
                             <ColumnDefinition Width="10" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="AgyChatWorkspaceTextBox" Grid.Column="0" Height="32" Padding="8,4"
+                        <TextBox x:Name="AgyChatWorkspaceTextBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                  ToolTip="Cartella leggera e isolata usata di default quando chiedi qualcosa ad AGY da Grail Chat." />
                         <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
                                    ToolTip="Crea e seleziona una cartella piccola dedicata alle richieste AGY da chat."

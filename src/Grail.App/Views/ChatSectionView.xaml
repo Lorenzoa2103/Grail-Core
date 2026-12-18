@@ -151,12 +151,13 @@
                            VerticalAlignment="Center"
                            Margin="0,0,12,6" />
                 <ComboBox x:Name="ProviderModeComboBox"
-                          Width="156"
-                          Height="30"
+                          Width="164"
+                          MinHeight="36"
                           Margin="0,0,10,6"
-                          Padding="8,2"
-                          FontSize="11.5"
+                          Padding="10,5"
+                          FontSize="12"
                           VerticalAlignment="Center"
+                          VerticalContentAlignment="Center"
                           ToolTip="Cambia provider AI al volo senza riavviare. 'Auto' usa Gemini → Groq → OpenRouter."
                           SelectionChanged="ProviderModeComboBox_SelectionChanged">
                     <ComboBoxItem Content="Auto (Cascata)" Tag="Auto" />
@@ -208,7 +209,7 @@
 
                         <TextBlock Text="Chiave personale Google AI Studio (modello principale chat e voce Gemini Live):"
                                    FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                        <PasswordBox x:Name="ApiKeyPasswordBox" Height="32" Padding="8,4" Margin="0,0,0,10"
+                        <PasswordBox x:Name="ApiKeyPasswordBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,10"
                                      ToolTip="Incolla qui la chiave gratuita creata su Google AI Studio. Per Groq apri la Configurazione guidata." />
 
                         <WrapPanel Margin="0,0,0,8">

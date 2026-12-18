@@ -206,7 +206,7 @@ l'app è ancora viva in tray: chiudila da lì o con
     problema non viene ripetuto a ogni ora: Grail ti avvisa di nuovo solo se peggiora in
     modo significativo oppure dopo 24 ore.
   - **Doppio canale**: notifica Windows nativa sul PC e, se il collegamento Muse/AgentLink
-    è attivo, riepilogo essenziale ad Adolf Muser (`kind: observer_alert`) con **soli valori
+    è attivo, riepilogo essenziale a Muse (`kind: observer_alert`) con **soli valori
     aggregati e conteggi** (mai nomi di file personali, messaggi grezzi del registro o
     segreti).
   - **Impostazioni**: apri **Impostazioni → 7. Osservatore PC** (o dal menu rapido della
@@ -652,7 +652,7 @@ Prima di attivarle puoi premere **Aggiorna anteprima** nella sezione **Cosa vedr
 ### Briefing mattutino e promemoria locali
 - **Promemoria in chat**: scrivi in Grail Chat frasi come *"ricordami tra 30 minuti di chiamare Mario"* o *"ricordami domani alle 9 di inviare il documento"*. Grail salva il promemoria in locale senza chiamare l'AI e rifiuta automaticamente password o dati sensibili. (A differenza di *"ricordati..."*, che salva un fatto nella memoria a lungo termine.)
 - **Briefing mattutino**: disattivato di default; puoi scegliere l'orario o generarlo subito con **Genera briefing ora**.
-- **Invio ad Adolf (WhatsApp via AgentLink)**: sia gli avvisi di percezione che il briefing partono **spenti** verso AgentLink e vengono inviati solo se attivi esplicitamente il relativo interruttore.
+- **Invio a Muse (WhatsApp via AgentLink)**: sia gli avvisi di percezione che il briefing partono **spenti** verso AgentLink e vengono inviati solo se attivi esplicitamente il relativo interruttore.
 
 ### Esportazione e cancellazione dati
 - Puoi esportare in qualsiasi momento i metadati salvati in formato JSON oppure cancellare lo storico degli eventi di percezione tenendo premuto **Cancella dati percezione** (i promemoria e le impostazioni restano).
@@ -816,7 +816,7 @@ Opera **solo dentro le tue Cartelle autorizzate** (Task 26) e rispetta le **Rego
 
 ## 18. Muse comanda Grail da remoto in tempo reale (Task 43)
 
-Quando sei fuori casa o al telefono su **WhatsApp**, puoi chiedere a **Muse (Adolf Muser)** di eseguire **qualsiasi strumento di Grail** sul tuo PC in tempo reale: controllare lo stato del sistema, passare alla prossima canzone, mettere il PC in standby o bloccare lo schermo, aprire file o app consentite, leggere report e molto altro.
+Quando sei fuori casa o al telefono su **WhatsApp**, puoi chiedere a **Muse** di eseguire **qualsiasi strumento di Grail** sul tuo PC in tempo reale: controllare lo stato del sistema, passare alla prossima canzone, mettere il PC in standby o bloccare lo schermo, aprire file o app consentite, leggere report e molto altro.
 
 ### Come funziona (veloce e senza aprire porte sul PC)
 - **Canale istantaneo in uscita (long polling)**: è sempre Grail dal tuo PC a collegarsi in HTTPS al tuo server personale su **Render**, tenendo aperta una chiamata in attesa fino a 20 secondi. Appena Muse invia un comando, il server sveglia subito Grail e il comando arriva in una frazione di secondo (al posto del vecchio controllo ogni 15 secondi), **senza aprire alcuna porta sul PC né sul router**.
@@ -889,7 +889,7 @@ In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore ve
 - **n8n locale (Predefinito, consigliato)**: utilizza il vero pacchetto ufficiale **n8n** (`n8n-io/n8n`), self-hosted sul tuo PC (`127.0.0.1`). È **gratuito senza limiti** di esecuzioni, mantiene **tutti i dati in casa** e disattiva telemetria/diagnostica. È pronto anche per essere preinstallato e configurato automaticamente nell'exe finale (`runtime/n8n`).
   - **Installazione e avvio guidati**: Grail rileva Node.js e n8n (dichiarando onestamente se manca uno dei due o se non risponde). Se manca Node.js propone **Installa Node.js LTS** (`winget` o sito ufficiale); se manca n8n premi **Installa n8n (automatico)** per installarlo localmente senza toccare il sistema. Poi premi **Avvia n8n** e **Apri editor n8n**.
   - **Webhook locali protetti**: ogni chiamata verso `http://127.0.0.1:<porta>/webhook/<percorso>` include l'intestazione segreta **`X-Grail-Webhook-Secret`** (più firma **`X-Grail-Signature`** HMAC-SHA256 e timestamp `X-Grail-Timestamp`). Il segreto e la chiave di cifratura n8n sono generati in automatico e salvati cifrati con Windows **DPAPI**. Puoi copiarli o rigenerarli (tenendo premuto 1 secondo).
-- **Zapier cloud (Opzionale)**: utile per alleggerire l'app e il consumo del PC oppure per collaborare con **Adolf Muser** da remoto.
+- **Zapier cloud (Opzionale)**: utile per alleggerire l'app e il consumo del PC oppure per collaborare con **Muse** da remoto.
   - **Avviso trasparente su privacy e limiti**: i dati inviati ai flussi Zapier transitano sui server esterni di **Zapier (USA, fuori dal tuo PC)**. Il piano gratuito di Zapier ha limiti indicativi di **100 task/mese**, **Zap a 2 passi** (trigger + 1 azione) e polling ogni **15 minuti**.
   - Grail accetta **solo** URL HTTPS ufficiali **`https://hooks.zapier.com/hooks/catch/...`** (nessun altro dominio, nessun HTTP, nessun indirizzo locale) e li salva **cifrati con DPAPI** senza mai mostrarli in chiaro.
 
@@ -899,7 +899,7 @@ In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore ve
 - **Esempi guidati pronti**: nella scheda trovi 3 esempi semplici in italiano (*Salva nota o riepilogo*, *Invia notifica o promemoria*, *Smista e archivia email o allegati*). Con **Copia JSON n8n** copi un workflow n8n reale già pronto con nodo Webhook protetto e risposta: aprilo nell'editor n8n e premi **Ctrl+V**.
 
 ### 3. Sicurezza e audit invariati su entrambi i motori
-- **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o WhatsApp se invocati da Adolf Muser); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
+- **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o WhatsApp se invocati da Muse); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
 - **Protezione anti-fuga segreti**: prima di inviare un payload, Grail verifica che non contenga chiavi API o segreti salvati nell'app e blocca l'invio in caso di rilevamento.
 - **Audit soli metadati**: nella tabella SQLite `delegated_worker_audit_log` vengono salvati solo metadati (operazione, motore, hash del flusso, esito, codice HTTP, durata, byte inviati/ricevuti). **Mai** testi, payload, risposte, URL Zapier o segreti.
 
@@ -965,7 +965,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
    - un campo **Note** salvato automaticamente quando esci dal campo (eventuali chiavi API o token inseriti per errore vengono oscurati automaticamente).
 3. Puoi filtrare le voci (**Tutte**, **Da provare**, **Pass**, **Fail**, **Solo remoto**).
 4. Nel riquadro in alto **Misure RAM prima e dopo** puoi registrare con un clic la RAM iniziale (a riposo, strumenti opzionali spenti) e quella finale (dopo averli provati e spenti), ottenendo subito lo scarto in MB.
-5. Alla fine premi **Copia report** o **Esporta .md** per generare un riepilogo Markdown pronto da consegnare ad Adolf Muser. La scheda non usa timer né thread in background: quando è chiusa pesa **0 CPU**.
+5. Alla fine premi **Copia report** o **Esporta .md** per generare un riepilogo Markdown pronto per la verifica con **Muse**. La scheda non usa timer né thread in background: quando è chiusa pesa **0 CPU**.
 
 ### Checklist guidata (18 prove)
 
@@ -984,7 +984,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 | 11 | **Dashboard PC2 e proiezione** *(Remoto)* | Apri la Dashboard Web da telefono/altro browser. Inserisci chiave, attiva proiezione schermo opt-in dal PC, prova un campo password (scudo privacy), chat remota, **STOP EMERGENZA** e **Disconnetti ora**. | Schermo cifrato oscurato sulle password, chat ok, STOP blocca subito (sblocco solo locale), Disconnetti ferma la proiezione. | `[ ] Pass` `[ ] Fail` | |
 | 12 | **RustDesk** *(Remoto)* | In *18. Controllo remoto* attiva RustDesk, verifica l'ID in app e dashboard, collegati dall'app RustDesk del telefono (controlla che la password non sia mai in dashboard). Spegni o premi Stop emergenza. | Controllo desktop fluido da mobile, password solo DPAPI sul PC, processo utente chiuso allo spegnimento. | `[ ] Pass` `[ ] Fail` | |
 | 13 | **Tailscale strada diretta e fallback Render** *(Remoto)* | Con Tailscale connesso attiva il servizio diretto (*Una strada attiva alla volta*). Verifica che usi la strada diretta. Poi spegni/disconnetti Tailscale e verifica il passaggio automatico a Render. | Server solo su `100.64.0.0/10` con chiave in header; fallback Render automatico e trasparente. | `[ ] Pass` `[ ] Fail` | |
-| 14 | **Comandi Adolf da remoto** *(Remoto)* | Chiedi ad Adolf Muser: 1) comando sicuro (stato PC); 2) comando rischioso (conferma WhatsApp); 3) comando irreversibile (solo conferma locale sul PC). | Tutti e 3 i livelli di conferma rispettati; esito breve WhatsApp, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
+| 14 | **Comandi Muse da remoto** *(Remoto)* | Chiedi a Muse: 1) comando sicuro (stato PC); 2) comando rischioso (conferma WhatsApp); 3) comando irreversibile (solo conferma locale sul PC). | Tutti e 3 i livelli di conferma rispettati; esito breve WhatsApp, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
 | 15 | **Ibernazione e standby** *(Remoto)* | Prova **standby** (`lock`, blocco schermo) e **ibernazione** (`suspend`, PC dorme) da chat e da remoto senza conferma locale. Verifica che **ibernazione Windows vera** (`hibernate`) chieda sempre conferma. Al risveglio controlla la notifica online. | Terminologia di Lorenzo rispettata; `hibernate` mai da remoto; notifica *PC tornato online* ricevuta. | `[ ] Pass` `[ ] Fail` | |
 | 16 | **Pulsante Installa dipendenze** | In *Dipendenze e avvio* premi *Ricontrolla tutto*. Controlla stato onesto dei 7 strumenti, prova un pulsante *Installa* / *Scarica e aggiungi* e verifica Sentry anonimo spento di default. | Stati reali (mai finti), installazione reale/guidata senza shell libere, Sentry opt-in. | `[ ] Pass` `[ ] Fail` | |
 | 17 | **Chiusura senza processi orfani** | Con qualche strumento attivo, chiudi Grail da *Esci* nella barra di sistema. Dopo ~5 secondi controlla Gestione attività. | Chiusura rapida senza blocchi; nessun `Grail.App` né processi figli `node`/`python`/`rustdesk` lasciati aperti da Grail. | `[ ] Pass` `[ ] Fail` | |
@@ -1056,3 +1056,24 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Guida mobile RustDesk in app e dashboard**:
   - In **Impostazioni → Controllo remoto** e nella card **Controllo desktop (RustDesk)** della Dashboard Web trovi i pulsanti **Apri RustDesk** e **? Guida**.
   - La guida riporta i link ufficiali (**Android APK `aarch64`** su GitHub Releases `https://github.com/rustdesk/rustdesk/releases/latest` e **App Store iOS** `https://apps.apple.com/app/rustdesk-remote-desktop/id1588020488`) con la nota chiara che **RustDesk non è disponibile su Google Play Store**.
+
+---
+
+## 28. Windows, manutenzione servizi, scheda RustDesk e profili personalizzati (Task 55)
+
+- **Selezioni e campi leggibili ovunque**: risolto il troncamento verticale nei menu a tendina (`Tema app`, servizi di manutenzione, modalità AGY, profili Osservatore PC, voci delle Impostazioni) grazie agli stili globali `ComboBox` / `ComboBoxItem` in WPF-UI (`MinHeight="38"` e `Padding` centrato verticalmente).
+- **Manutenzione Windows espandibile**:
+  - Oltre al catalogo curato ampliato a **12 servizi non critici** (tra cui Audio Windows, Temi, Ora di Windows, Bluetooth, Cache font, Segnalazione errori, Gestione stampa, Ricerca, WLAN, DNS, Windows Update), puoi fare **Analizza servizi** su Windows e aggiungere o rimuovere servizi sicuri personalizzati (`user_maintenance_services.json`).
+  - I servizi di sistema critici (`lsass`, `WinDefend`, ecc.) e nomi non validi restano sempre bloccati dal helper elevato e dal registro locale.
+- **Finestre aperte con consumo risorse e azioni dirette**:
+  - In **Windows → Finestre aperte e lettura UI** l'elenco mostra per ogni finestra attiva **titolo**, **processo**, **PID**, **RAM (`WorkingSet` MB)**, **CPU %**, **stato** (*In primo piano* / *Ridotta*) e dimensioni, con i pulsanti diretti **Porta avanti**, **Elementi** e **Chiudi** (tramite `OsCopilotService`, con conferma per le app protette come editor o browser).
+- **Scheda `RustDesk` dedicata in `Strumenti`**:
+  - Nella barra laterale sotto **Strumenti** trovi ora **RustDesk**, con interruttore **Controllo desktop RustDesk**, ID dispositivo, copia rapida, installazione/apertura, link alle istruzioni mobile iOS/Android e pulsante **Apri impostazioni Controllo remoto** che apre direttamente la sezione avanzata dedicata (server personale, password cifrata DPAPI e Tailscale).
+- **Stato reale sui pulsanti `Installa`**:
+  - In *Dipendenze e avvio*, *Controllo remoto* e scheda *RustDesk*, quando uno strumento (`openWakeWord`, `Playwright MCP`, `Ollama`, `n8n`, `RustDesk`, `Tailscale`) è già installato e sano, il pulsante **Installa** diventa grigio non cliccabile con **spunta verde** (*Installato*); se invece risulta **corrotto** o **versione troppo vecchia**, diventa grigio non cliccabile con **X rossa** e mostra il motivo nel testo/tooltip.
+- **Cartelle autorizzate — opzione `Tutte`**:
+  - In *Impostazioni → Cartelle autorizzate* puoi attivare l'interruttore **Tutte (accesso ai dischi locali fissi)** (`AllowAllFolders`): Grail consente l'esplorazione su tutti i dischi locali fissi (`C:\`, `D:\`, ecc.) mantenendo comunque bloccate le cartelle di sistema/sensibili (`Windows`, `.ssh`, `.env`, token, credential store), i percorsi `..`, le condivisioni di rete UNC e i symlink fuori radice.
+- **Osservatore PC — profili e modalità `Personalizzato (custom)`**:
+  - In *Impostazioni → Osservatore PC* puoi scegliere tra i profili pronti **Bilanciato**, **Silenzioso**, **Attento** oppure **Personalizzato (custom)** (che permette di regolare liberamente avvio automatico con Windows, intervallo, ore di attesa `CooldownHours` e soglie disco/RAM).
+- **Riferimenti generici `Muse`**: uniformati i testi nell'app e nella guida verso il nome generico **Muse**.
+- **Riuso componenti open source**: controlli WPF-UI (`lepoco/wpfui`, MIT), controllo desktop `rustdesk/rustdesk` (AGPL-3.0), rete privata `tailscale/tailscale` (BSD-3-Clause), AI locale `ollama/ollama` (MIT), automazioni `n8n-io/n8n`, browser `microsoft/playwright-mcp` e wake word `dscripka/openWakeWord` (Apache-2.0).

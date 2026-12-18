@@ -60,7 +60,7 @@
                                 <RadioButton x:Name="EngineZapierRadio" GroupName="DelegatedWorkerEngineGroup"
                                              Content="Zapier cloud (Opzionale)" FontWeight="SemiBold"
                                              Checked="EngineRadio_Checked" />
-                                <TextBlock Text="Alleggerisce app e consumo locale; usabile anche da Adolf Muser. Dati inviati sui server di Zapier (piano gratuito limitato)."
+                                <TextBlock Text="Alleggerisce app e consumo locale; usabile anche da Muse. Dati inviati sui server di Zapier (piano gratuito limitato)."
                                            FontSize="11" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="22,4,0,0" />
                             </StackPanel>
@@ -141,7 +141,7 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Porta locale (solo 127.0.0.1):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="N8nPortBox" Width="110" Height="32" Padding="8,4" Text="5678"
+                            <TextBox x:Name="N8nPortBox" Width="110" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="5678"
                                      ToolTip="Porta locale n8n (predefinita 5678). Si salva automaticamente quando esci dal campo o premi Invio."
                                      LostFocus="N8nPortBox_LostFocus"
                                      KeyDown="N8nPortBox_KeyDown" />
@@ -194,7 +194,7 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </Border>
 
-                    <TextBlock Text="Come collegarlo (usabile anche da Adolf Muser): in Zapier crea uno Zap con trigger &quot;Webhooks by Zapier → Catch Hook&quot;, copia l'URL https://hooks.zapier.com/hooks/catch/... e aggiungilo nella sezione &quot;Flussi autorizzati&quot; qui sotto. Anche Adolf Muser potrà invocarlo da remoto passando dalle conferme Grail."
+                    <TextBlock Text="Come collegarlo (usabile anche da Muse): in Zapier crea uno Zap con trigger &quot;Webhooks by Zapier → Catch Hook&quot;, copia l'URL https://hooks.zapier.com/hooks/catch/... e aggiungilo nella sezione &quot;Flussi autorizzati&quot; qui sotto. Anche Muse potrà invocarlo da remoto passando dalle conferme Grail."
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -271,12 +271,12 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Nome semplice:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                    <TextBox x:Name="NewWorkflowNameBox" Height="30" Padding="7,4"
+                                    <TextBox x:Name="NewWorkflowNameBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
                                              ToolTip="Es. Salva nota su Notion" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Livello di conferma:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                    <ComboBox x:Name="NewWorkflowRiskCombo" Height="30" Padding="7,3">
+                                    <ComboBox x:Name="NewWorkflowRiskCombo" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center">
                                         <ComboBoxItem Content="Standard (conferma Grail / WhatsApp)" Tag="ReversibleWrite" IsSelected="True" />
                                         <ComboBoxItem Content="Sensibile (sempre conferma locale sul PC)" Tag="DestructiveOrAdmin" />
                                     </ComboBox>
@@ -285,19 +285,19 @@
 
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock Text="Cosa fa (opzionale, aiuta Grail a sceglierlo):" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                <TextBox x:Name="NewWorkflowDescBox" Height="30" Padding="7,4" />
+                                <TextBox x:Name="NewWorkflowDescBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                             </StackPanel>
 
                             <StackPanel x:Name="NewN8nPathPanel" Margin="0,0,0,8">
                                 <TextBlock Text="Percorso webhook n8n (es. grail-salva-nota → http://127.0.0.1:5678/webhook/grail-salva-nota):"
                                            FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                <TextBox x:Name="NewN8nPathBox" Height="30" Padding="7,4" />
+                                <TextBox x:Name="NewN8nPathBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                             </StackPanel>
 
                             <StackPanel x:Name="NewZapierUrlPanel" Margin="0,0,0,8" Visibility="Collapsed">
                                 <TextBlock Text="URL Catch Hook Zapier (https://hooks.zapier.com/hooks/catch/..., cifrato con DPAPI):"
                                            FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,2" />
-                                <PasswordBox x:Name="NewZapierUrlBox" Height="30" Padding="7,4" />
+                                <PasswordBox x:Name="NewZapierUrlBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" />
                             </StackPanel>
 
                             <ui:Button Content="Aggiungi flusso" Appearance="Primary" Padding="14,6" HorizontalAlignment="Left"

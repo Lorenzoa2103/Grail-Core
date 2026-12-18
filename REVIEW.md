@@ -2,6 +2,12 @@
 
 Revisioni e indicazioni di Adolf Muser. Una voce per revisione, la più recente in alto.
 
+## Revisione task 55 — Windows, manutenzione e strumenti (2026-12-18)
+- Va bene: selezioni non più troncate, manutenzione con servizi aggiungibili e protezioni, finestre aperte con RAM CPU e chiudi, scheda RustDesk in Strumenti, pulsanti Installa con spunta verde e X rossa con motivo, cartelle Tutte con blocchi sensibili, osservatore custom, nome generico Muse, 340/340 test riportati.
+- Da correggere: niente di bloccante. Verifica visiva a Lorenzo.
+- Prossimo task consigliato: Task 56 backup GitHub, AGY e nomi generici.
+- Verdetto: approvato, merge a Lorenzo.
+
 ## Revisione task 54 — Report, notifica Muse e dashboard (2026-12-18)
 - Va bene: causa vera trovata, report cifrato ora inviato al backend da tutti i percorsi, idempotenza e viste dashboard reattive, guida RustDesk mobile con link ufficiali, riferimento generico Muse, 334/334 e 27/27 test riportati.
 - Da correggere: niente di bloccante. Prova live dopo merge e redeploy automatici Render e Cloudflare.

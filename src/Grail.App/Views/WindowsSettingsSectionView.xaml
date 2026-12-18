@@ -7,7 +7,7 @@
         <StackPanel Margin="0,0,4,14">
             <TextBlock Text="Impostazioni Windows" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Modifica preferenze sicure del tuo account Windows con possibilità di annullamento, gestisci l'avvio automatico, i servizi di sistema e le finestre aperte."
+            <TextBlock Text="Modifica preferenze sicure del tuo account Windows con possibilità di annullamento, gestisci l'avvio automatico, i servizi di manutenzione e le finestre aperte con consumo risorse."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
             <!-- Impostazioni Windows reversibili -->
@@ -19,20 +19,22 @@
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <WrapPanel Margin="0,0,0,8">
-                        <ComboBox x:Name="SettingsComboBox" Width="260" Height="32" Margin="0,0,8,6"
+                        <ComboBox x:Name="SettingsComboBox" Width="270" MinHeight="38" Padding="10,6" Margin="0,0,8,6"
+                                  VerticalContentAlignment="Center"
                                   DisplayMemberPath="DisplayName"
                                   ToolTip="Scegli quale impostazione Windows vuoi visualizzare o cambiare."
                                   SelectionChanged="SettingsComboBox_SelectionChanged" />
-                        <ComboBox x:Name="SettingValueComboBox" Width="135" Height="32" Margin="0,0,8,6"
+                        <ComboBox x:Name="SettingValueComboBox" Width="145" MinHeight="38" Padding="10,6" Margin="0,0,8,6"
+                                  VerticalContentAlignment="Center"
                                   ToolTip="Scegli il nuovo valore da applicare." />
                         <ui:Button x:Name="ApplySettingButton" Content="Applica (chiede conferma)"
                                    Appearance="Primary"
-                                   Padding="12,6" Margin="0,0,8,6"
+                                   Padding="12,8" Margin="0,0,8,6"
                                    ToolTip="Salva il valore attuale per poterlo annullare e applica la modifica dopo la tua conferma."
                                    Click="ApplySetting_Click" />
                         <ui:Button x:Name="UndoSettingButton" Content="Annulla ultima modifica"
                                    Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,0,6"
+                                   Padding="12,8" Margin="0,0,0,6"
                                    ToolTip="Ripristina l'ultima impostazione Windows modificata da Grail."
                                    Click="UndoSetting_Click" />
                     </WrapPanel>
@@ -63,61 +65,184 @@
                 <StackPanel>
                     <TextBlock Text="Manutenzione servizi Windows" FontSize="14.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Grail funziona sempre come app normale. Solo per queste operazioni controllate Windows ti chiederà il permesso di amministratore."
+                    <TextBlock Text="Controlla o riavvia i servizi di manutenzione (inclusi Audio, Bluetooth, Ora Windows, Temi, Cache caratteri, Windows Update, Spooler, Search, DNS) o aggiungine altri installati sul PC. I servizi critici di sicurezza restano sempre protetti."
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <WrapPanel Margin="0,0,0,8">
-                        <ComboBox x:Name="ElevatedServiceComboBox" Width="260" Height="32" Margin="0,0,8,6"
+                        <ComboBox x:Name="ElevatedServiceComboBox" Width="280" MinHeight="38" Padding="10,6" Margin="0,0,8,6"
+                                  VerticalContentAlignment="Center"
                                   DisplayMemberPath="DisplayName"
-                                  ToolTip="Scegli un servizio Windows dall'elenco consentito." />
+                                  ToolTip="Scegli un servizio Windows di manutenzione."
+                                  SelectionChanged="ElevatedServiceComboBox_SelectionChanged" />
                         <ui:Button x:Name="ElevatedStatusButton" Content="Controlla stato"
                                    Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,8,6"
+                                   Padding="12,8" Margin="0,0,8,6"
                                    ToolTip="Verifica se il servizio selezionato è in esecuzione o fermo."
                                    Click="ElevatedStatus_Click" />
                         <ui:Button x:Name="ElevatedRestartButton" Content="Riavvia servizio (chiede conferma)"
                                    Appearance="Primary"
-                                   Padding="12,6" Margin="0,0,8,6"
+                                   Padding="12,8" Margin="0,0,8,6"
                                    ToolTip="Chiede la tua conferma e riavvia il servizio Windows selezionato."
                                    Click="ElevatedRestart_Click" />
                         <ui:Button x:Name="ElevatedFlushDnsButton" Content="Pulisci cache rete (chiede conferma)"
                                    Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,0,6"
+                                   Padding="12,8" Margin="0,0,8,6"
                                    ToolTip="Pulisce la cache degli indirizzi di rete di Windows per risolvere problemi di connessione."
                                    Click="ElevatedFlushDns_Click" />
+                        <ui:Button x:Name="RemoveCustomServiceButton" Content="Rimuovi"
+                                   Appearance="Secondary"
+                                   Padding="10,8" Margin="0,0,0,6"
+                                   IsEnabled="False"
+                                   ToolTip="Rimuove il servizio personalizzato selezionato dall'elenco di manutenzione."
+                                   Click="RemoveCustomService_Click" />
                     </WrapPanel>
+
+                    <!-- Aggiunta nuovi servizi da parte dell'utente -->
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,2,0,8">
+                        <StackPanel>
+                            <TextBlock Text="Aggiungi un altro servizio Windows all'elenco di manutenzione"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
+                            <WrapPanel Margin="0,0,0,6">
+                                <ui:Button x:Name="ScanPcServicesButton" Content="Cerca servizi sul PC"
+                                           Icon="{ui:SymbolIcon Search20}"
+                                           Appearance="Secondary"
+                                           Padding="10,7" Margin="0,0,8,6"
+                                           ToolTip="Elenca i servizi non critici installati su questo PC."
+                                           Click="ScanPcServices_Click" />
+                                <ComboBox x:Name="AvailableServicesComboBox" Width="320" MinHeight="38" Padding="10,6" Margin="0,0,8,6"
+                                          VerticalContentAlignment="Center"
+                                          DisplayMemberPath="ComboLabel"
+                                          ToolTip="Seleziona un servizio rilevato sul PC per precompilare nome ed etichetta."
+                                          SelectionChanged="AvailableServicesComboBox_SelectionChanged" />
+                            </WrapPanel>
+                            <WrapPanel>
+                                <TextBox x:Name="CustomServiceNameBox" Width="190" MinHeight="36" Padding="10,6" Margin="0,0,8,4"
+                                         VerticalContentAlignment="Center"
+                                         ToolTip="Nome tecnico del servizio Windows (es. WpcMonSvc o nome scelto sopra)." />
+                                <TextBox x:Name="CustomServiceLabelBox" Width="210" MinHeight="36" Padding="10,6" Margin="0,0,8,4"
+                                         VerticalContentAlignment="Center"
+                                         ToolTip="Etichetta leggibile (opzionale)." />
+                                <ui:Button x:Name="AddCustomServiceButton" Content="Aggiungi servizio"
+                                           Icon="{ui:SymbolIcon Add20}"
+                                           Appearance="Primary"
+                                           Padding="12,8" Margin="0,0,0,4"
+                                           Click="AddCustomService_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock x:Name="ElevatedStatusText" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                               Text="Pronto. Puoi controllare o riavviare solo i servizi presenti nell'elenco." />
+                               Text="Pronto. Puoi controllare o riavviare i servizi di manutenzione nell'elenco." />
                 </StackPanel>
             </Border>
 
-            <!-- Ispezione finestre aperte -->
+            <!-- Finestre aperte con consumo risorse e chiudi finestra -->
             <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Finestre aperte e controlli" FontSize="14.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Permette di vedere quali finestre sono aperte e quali pulsanti o campi contengono (le password restano sempre nascoste)."
+                    <DockPanel Margin="0,0,0,4">
+                        <ui:Button x:Name="UiRefreshWindowsButton"
+                                   DockPanel.Dock="Right"
+                                   Content="Aggiorna finestre"
+                                   Icon="{ui:SymbolIcon ArrowClockwise20}"
+                                   Appearance="Primary"
+                                   Padding="12,8"
+                                   VerticalAlignment="Center"
+                                   ToolTip="Rileva le finestre aperte sul desktop con consumo RAM, CPU e azioni rapide."
+                                   Click="UiRefreshWindows_Click" />
+                        <TextBlock Text="Finestre aperte e consumo risorse" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="Visualizza le finestre aperte sul desktop, quanto consumano in RAM e CPU, portale in primo piano, chiudile in sicurezza (con conferma per app con dati non salvati) o ispezionane i controlli."
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
+                    <ListBox x:Name="OpenWindowsListBox"
+                             MaxHeight="340"
+                             Margin="0,0,0,10"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.CanContentScroll="False"
+                             SelectionChanged="OpenWindowsListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="8,6" Margin="0,2" CornerRadius="6"
+                                        Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayLabel}"
+                                                       FontSize="12.5" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <TextBlock Text="{Binding ResourceSummary}"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <ui:Button Content="Porta avanti"
+                                                       Appearance="Secondary"
+                                                       Padding="9,5"
+                                                       Margin="0,0,6,2"
+                                                       Tag="{Binding WindowHandle}"
+                                                       ToolTip="Porta questa finestra in primo piano."
+                                                       Click="FocusWindowRow_Click" />
+                                            <ui:Button Content="Elementi"
+                                                       Appearance="Secondary"
+                                                       Padding="9,5"
+                                                       Margin="0,0,6,2"
+                                                       Tag="{Binding WindowHandle}"
+                                                       ToolTip="Ispeziona i controlli della finestra in sola lettura."
+                                                       Click="InspectWindowRow_Click" />
+                                            <ui:Button Content="Chiudi"
+                                                       Appearance="Secondary"
+                                                       Padding="9,5"
+                                                       Margin="0,0,0,2"
+                                                       Tag="{Binding WindowHandle}"
+                                                       ToolTip="Chiude la finestra in sicurezza (chiede conferma se ci sono dati non salvati o app fuori lista)."
+                                                       Click="CloseWindowRow_Click" />
+                                        </WrapPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
                     <WrapPanel Margin="0,0,0,8">
-                        <ui:Button x:Name="UiRefreshWindowsButton" Content="Aggiorna finestre"
-                                   Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,8,6"
-                                   ToolTip="Rileva le finestre attualmente aperte sul desktop."
-                                   Click="UiRefreshWindows_Click" />
-                        <ComboBox x:Name="UiWindowsComboBox" Width="320" Height="32" Margin="0,0,8,6"
+                        <ComboBox x:Name="UiWindowsComboBox" Width="320" MinHeight="38" Padding="10,6" Margin="0,0,8,6"
+                                  VerticalContentAlignment="Center"
                                   DisplayMemberPath="DisplayLabel"
                                   ToolTip="Seleziona una finestra aperta da esaminare." />
                         <ui:Button x:Name="UiInspectControlsButton" Content="Ispeziona elementi"
                                    Appearance="Secondary"
-                                   Padding="12,6" Margin="0,0,0,6"
+                                   Padding="12,8" Margin="0,0,0,6"
                                    ToolTip="Mostra i principali pulsanti e campi della finestra selezionata (solo lettura)."
                                    Click="UiInspectControls_Click" />
                     </WrapPanel>
+
                     <TextBlock x:Name="UiAutomationStatusText" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                               Text="La lettura è libera e sicura; eventuali click o scritture automatiche richiedono sempre conferma." />
+                               Text="Premi 'Aggiorna finestre' per leggere elenco, RAM e CPU delle finestre aperte." />
+
+                    <TextBox x:Name="UiControlsOutputBox"
+                             Visibility="Collapsed"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MaxHeight="150"
+                             VerticalScrollBarVisibility="Auto"
+                             Padding="10,8"
+                             Margin="0,8,0,0"
+                             FontFamily="Consolas"
+                             FontSize="11.5" />
                 </StackPanel>
             </Border>
         </StackPanel>

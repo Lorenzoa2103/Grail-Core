@@ -46,13 +46,13 @@
                         <ui:Button DockPanel.Dock="Right" Content="Ottieni chiave Gemini gratis" Appearance="Secondary" Padding="8,3" FontSize="11.5" Click="OpenGemini_Click" />
                         <TextBlock Text="Chiave Gemini API (consigliata):" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <PasswordBox x:Name="WizardGeminiKeyBox" Height="32" Padding="8,4" Margin="0,0,0,10" />
+                    <PasswordBox x:Name="WizardGeminiKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,10" />
 
                     <DockPanel Margin="0,0,0,4">
                         <ui:Button DockPanel.Dock="Right" Content="Ottieni chiave Groq gratis" Appearance="Secondary" Padding="8,3" FontSize="11.5" Click="OpenGroq_Click" />
                         <TextBlock Text="Chiave Groq API (opzionale, riserva veloce):" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <PasswordBox x:Name="WizardGroqKeyBox" Height="32" Padding="8,4" Margin="0,0,0,12" />
+                    <PasswordBox x:Name="WizardGroqKeyBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,12" />
 
                     <Border Style="{StaticResource GrailCardStyle}" Padding="10">
                         <DockPanel>

@@ -114,7 +114,7 @@
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Motore wake word locale:" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
-                            <ComboBox x:Name="EngineComboBox" Height="32" Padding="8,4" SelectionChanged="EngineCombo_SelectionChanged">
+                            <ComboBox x:Name="EngineComboBox" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center" SelectionChanged="EngineCombo_SelectionChanged">
                                 <ComboBoxItem Content="Automatico (openWakeWord → Windows SAPI)" Tag="Auto" />
                                 <ComboBoxItem Content="openWakeWord (Python locale, Apache-2.0)" Tag="OpenWakeWord" />
                                 <ComboBoxItem Content="Windows SAPI (integrato offline)" Tag="WindowsSapi" />

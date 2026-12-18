@@ -58,16 +58,16 @@
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
 
                     <WrapPanel Margin="0,0,0,8">
-                        <ComboBox x:Name="LeaseFolderCombo" Width="210" Margin="0,0,8,6"
+                        <ComboBox x:Name="LeaseFolderCombo" Width="210" MinHeight="38" Padding="10,6" Margin="0,0,8,6" VerticalContentAlignment="Center"
                                   ToolTip="Scegli una cartella già autorizzata." />
-                        <ComboBox x:Name="LeaseDurationCombo" Width="125" Margin="0,0,8,6" SelectedIndex="2">
+                        <ComboBox x:Name="LeaseDurationCombo" Width="135" MinHeight="38" Padding="10,6" Margin="0,0,8,6" SelectedIndex="2" VerticalContentAlignment="Center">
                             <ComboBoxItem Content="15 minuti" Tag="15" />
                             <ComboBoxItem Content="30 minuti" Tag="30" />
                             <ComboBoxItem Content="1 ora" Tag="60" />
                             <ComboBoxItem Content="4 ore" Tag="240" />
                             <ComboBoxItem Content="24 ore (max)" Tag="1440" />
                         </ComboBox>
-                        <TextBox x:Name="LeaseReasonBox" Width="220" Margin="0,0,8,6" Padding="8,5"
+                        <TextBox x:Name="LeaseReasonBox" Width="220" MinHeight="36" Margin="0,0,8,6" Padding="10,6" VerticalContentAlignment="Center"
                                  ToolTip="Motivo breve (facoltativo, mai segreti o password)." />
                         <ui:Button Content="Concedi permesso" Appearance="Secondary" Padding="10,6" Margin="0,0,0,6"
                                    Click="GrantLease_Click" />
