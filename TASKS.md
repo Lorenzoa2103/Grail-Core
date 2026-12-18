@@ -359,3 +359,18 @@ Un task per ogni audio del maintainer. Solo segnare finché il maintainer non d�
 5. Aggiornare guida, primo avvio/impostazioni collegate e test su messaggi di errore email/calendario e stato segreti salvati, senza usare credenziali reali nei test.
 
 **Criteri di accettazione:** utente normale configura Gmail con password app e Google Calendar con indirizzo segreto iCal seguendo solo le indicazioni in Grail; **Prova email** e **Prova calendario** riescono oppure dichiarano il motivo vero e il passo da correggere, senza errori generici e senza esporre segreti.
+
+### Task 67 — Playwright: connessione estensione Chrome con token salvato una volta
+- [ ] 67. `todo`
+
+**Segnalazione:** molto spesso Grail restituisce «Playwright extension not found» e Playwright funziona molto male. L'estensione Chrome di Playwright fornisce un token da inserire, probabilmente come variabile d'ambiente. Richiesta maintainer: spostare la connessione verso il collegamento diretto con l'estensione tramite token; cliccando in Grail **Collega al browser**, Grail chiede il token una volta sola, poi lo salva in locale per sempre e lo riusa senza richiederlo a ogni avvio.
+
+**Interventi:**
+1. Verificare il meccanismo ufficiale attuale Playwright MCP/estensione Chrome: dove l'estensione mostra il token, quale variabile d'ambiente o parametro di avvio lo accetta, durata/scadenza del token e cosa succede se l'estensione viene reinstallata o Chrome viene riavviato; riusare il percorso ufficiale, niente surrogati silenziosi o scraping reinventato.
+2. In Grail, al primo **Collega al browser** senza token salvato, chiedere il token una volta sola in un campo dedicato dentro l'app, con guida passo passo breve per copiarlo dall'estensione Chrome e nota che il token va inserito solo dentro Grail, mai in chat.
+3. Salvare il token in locale in modo protetto/cifrato sul PC (come gli altri segreti Grail), riusarlo automaticamente a ogni avvio/collegamento successivo senza richiederlo, dichiarare se è già salvato senza mostrarlo e permettere di sostituirlo o rimuoverlo se l'estensione genera un nuovo token.
+4. Passare il token al processo Playwright MCP solo tramite il canale ufficiale previsto (variabile d'ambiente del processo figlio o parametro equivalente), senza esporlo in URL, log, report, dashboard o cronologia; redazione segreti inclusa.
+5. Errori chiari e separati al posto del generico «extension not found»: estensione Chrome non installata, estensione installata ma token mancante, token sbagliato/scaduto, Chrome chiuso o profilo sbagliato, Playwright MCP non avviato; per ogni caso indicare il passo da correggere e, se serve un nuovo token, riaprire la richiesta una volta sola.
+6. Prova live end-to-end su Chrome reale: primo collegamento con inserimento token, riavvio Grail e secondo collegamento senza reinserire il token, navigazione/lettura pagina e compilazione sicura senza invio; aggiornare guida e test su salvataggio/rimozione token ed errori separati, senza token reali nei test.
+
+**Criteri di accettazione:** cliccando **Collega al browser**, Grail chiede il token dell'estensione Chrome solo la prima volta, lo salva protetto in locale e ai collegamenti successivi si connette a Playwright senza reinserirlo e senza «extension not found» generico; se estensione, token o Chrome non sono pronti, il motivo vero e il passo mancante vengono dichiarati.
