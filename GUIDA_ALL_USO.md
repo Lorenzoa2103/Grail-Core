@@ -282,7 +282,7 @@ l'app è ancora viva in tray: chiudila da lì o con
 - **UI Automation e fallback Computer Use**: lettura libera redatta di finestre/controlli,
   click/testo con selettori stabili e conferma; screenshot/click coordinate solo come
   fallback esplicito con conferma e motivazione.
-- **Agente multi-passo, Modalità piano e Annulla ultima azione (Task 33)**:
+- **Agente multi-passo, Plan mode e Annulla ultima azione (Task 33)**:
   - **Lavori in più passi**: quando chiedi qualcosa che richiede più controlli o azioni, Grail
     pianifica brevemente, esegue gli strumenti in sequenza, osserva i risultati, si adatta in caso
     di errore e verifica l'esito finale prima di rispondere. Ogni passo passa sempre dai controlli
@@ -291,7 +291,7 @@ l'app è ancora viva in tray: chiudila da lì o con
     per lavoro (entrambi configurabili in *Impostazioni → 1. Modelli AI → Agente multi-passo*).
     Puoi fermare subito un lavoro in corso con **Annulla lavoro** (senza bloccare l'app) oppure
     usare lo **Stop emergenza** globale (kill switch).
-  - **Modalità piano**: puoi spuntare **Modalità piano** in alto in Grail Chat per far lavorare
+  - **Plan mode**: puoi spuntare **Plan mode** in alto in Grail Chat per far lavorare
     Grail prima in **sola lettura**; per richieste complesse o rischiose si attiva anche in automatico
     (disattivabile nelle impostazioni). Grail ti mostra il piano e aspetta che tu scelga
     **Approva**, **Modifica** (scrivendo cosa cambiare) o **Annulla**. Nessuna modifica parte prima
@@ -1017,3 +1017,25 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Vista principale PC2 Remoto** invariata e pulita, con badge **Pausa privacy attiva** e **STOP EMERGENZA** sempre raggiungibili.
 - **Scheda Report spiegata**: include la stessa spiegazione chiara di cos'è il report, cosa include e cosa non include mai; su smartphone l'elenco passa automaticamente a schede impilate senza sovrapposizioni.
 - **Sicurezza invariata**: la chiave di accesso non finisce mai nell'URL né in `localStorage` e la frase segreta di recupero resta solo in memoria.
+
+---
+
+## 26. Chat vera: messaggi selezionabili, comandi `/` e gestione sessioni (Task 53)
+
+- **Plan mode**: l'opzione di analisi in sola lettura con piano approvabile si chiama ora **Plan mode** in tutta l'app e nella guida (attivabile dal checkbox in chat, dalle impostazioni o col comando `/plan`).
+- **Testo selezionabile e copia-incolla**: tutti i messaggi in Grail Chat e nel widget volante (testo utente e risposte Markdown con titoli, elenchi, codice e tabelle) sono selezionabili liberamente con il mouse, con `Ctrl+C` e dal menu contestuale (*Copia* / *Seleziona tutto*). I link restano testo stilizzato con URL nel tooltip e non navigano mai automaticamente da output AI.
+- **Messaggi lunghi e report mai troncati**: l'elenco messaggi scorre al pixel (`CanContentScroll="False"`) sia in chat principale sia nel widget volante; ogni bolla ha un proprio `ScrollViewer` dedicato con altezza massima (`360 px` in chat, `210 px` nel widget) e pulsante **Espandi tutto** / **Riduci** per leggere comodamente report e risposte lunghe.
+- **Comandi rapidi `/` con completamento automatico**: digitando `/` nella casella di invio (in chat o nel widget) si apre un menu filtrabile da tastiera (`↑`/`↓`, `Tab`, `Invio`, `Esc`) o con il mouse, che include:
+  - **Obbligatori e chat**: `/report` (apre la scheda Report e avvia l'acquisizione), `/plan`, `/new`, `/rename <titolo>`, `/help`.
+  - **Manutenzione e autonomia**: `/health`, `/disk [percorso]`, `/clean`, `/diagnosi`, `/away [off]`.
+  - **Navigazione rapida**: `/windows`, `/agy [richiesta]`, `/muse`, `/github`, `/dashboard`, `/settings`.
+  - **Skill attive**: tutte le skill locali abilitate e revisionate compaiono automaticamente come `/<slug>`.
+- **Sessioni intelligenti, rinominabili ed eliminabili**:
+  - Il titolo automatico rimuove i saluti iniziali e mappa i comandi rapidi (es. `/health` → *Stato salute PC*).
+  - Ogni scheda sessione mostra **titolo**, **anteprima dell'ultimo messaggio con conteggio** e **data/ora**.
+  - Puoi rinominare una sessione con l'icona matita, doppio clic sul titolo o `/rename <titolo>`.
+  - Puoi eliminare una sessione tenendo premuto l'icona **cestino per 0,5 secondi** (`HoldToConfirmButton`, i log di audit restano intatti).
+  - Il pulsante **hamburger** per collassare l'elenco sessioni si trova ora **dentro la tab Sessioni**; quando la tab è chiusa compare un pulsante hamburger accanto a *Grail Chat* per riaprirla.
+- **Selettore sessione nel widget volante**: in alto nella mini-chat trovi il menu a tendina per cambiare conversazione e il pulsante `+` per avviarne una nuova, sincronizzati con la finestra principale.
+- **Riepilogo lavoro agentico chiuso con X**: quando chiudi con `X` la barra riepilogo di un lavoro terminato, quel riepilogo non ricompare più (né in chat né nel widget).
+- **Riuso librerie open source**: il parser Markdown (`MarkdownDocumentParser`) riusa **Markdig** (`xoofx/markdig`, BSD-2-Clause, v1.6.0) con estensione `UsePipeTables()`; la UI riusa **WPF-UI** (`lepoco/wpfui`, MIT) e il controllo `HoldToConfirmButton` esistente.

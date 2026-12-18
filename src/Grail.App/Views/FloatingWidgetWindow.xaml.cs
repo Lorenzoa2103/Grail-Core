@@ -38,6 +38,9 @@ public partial class FloatingWidgetWindow : Window
     private readonly ChatService _chatService;
     private readonly Func<string> _getActiveConversationId;
     private readonly ObservableCollection<ChatSectionView.ChatMessageViewItem> _messages = [];
+    private readonly ObservableCollection<ChatConversation> _sessions = [];
+    private readonly ObservableCollection<SlashCommandItem> _slashSuggestions = [];
+    private bool _suppressSessionSelection;
 
     private PresenceSettings _settings = PresenceSettings.Default;
     private double _orbLeft;
@@ -58,6 +61,10 @@ public partial class FloatingWidgetWindow : Window
     public event EventHandler? HideWidgetRequested;
     public event EventHandler<ChatTurnResult>? TurnCompleted;
     public event EventHandler? VoiceToggleRequested;
+    public event EventHandler<string>? ConversationSelected;
+    public event EventHandler? NewConversationRequested;
+    public event EventHandler<string>? OpenSectionRequested;
+    public event EventHandler? CaptureReportRequested;
 
     public bool IsExpanded => _isExpanded;
 
@@ -67,17 +74,25 @@ public partial class FloatingWidgetWindow : Window
         _chatService = chatService;
         _getActiveConversationId = getActiveConversationId;
         MiniMessagesList.ItemsSource = _messages;
+        MiniSessionComboBox.ItemsSource = _sessions;
+        MiniSlashCommandList.ItemsSource = _slashSuggestions;
         _chatService.AgentProgressChanged += ChatService_AgentProgressChanged;
     }
 
     private void ChatService_AgentProgressChanged(object? sender, AgentRunSnapshot snapshot) =>
         Dispatcher.BeginInvoke(() =>
         {
-            if (_isExpanded && string.Equals(snapshot.ConversationId, _getActiveConversationId(), StringComparison.Ordinal))
+            if (_isExpanded &&
+                string.Equals(snapshot.ConversationId, _getActiveConversationId(), StringComparison.Ordinal) &&
+                !(_chatService.IsAgentRunDismissed(snapshot.RunId) &&
+                  snapshot.Status is not AgentRunStatus.Running and not AgentRunStatus.AwaitingPlanApproval))
             {
                 MiniAgentTimeline.UpdateSnapshot(snapshot);
             }
         });
+
+    private void MiniAgentTimeline_RunDismissed(object? sender, string runId) =>
+        _chatService.DismissAgentRun(runId);
 
     private void MiniAgentTimeline_CancelSubagentRequested(object? sender, string subagentId) =>
         _chatService?.CancelSubagent(subagentId);
@@ -298,7 +313,58 @@ public partial class FloatingWidgetWindow : Window
     {
         if (_isExpanded)
         {
+            RefreshSessionsSelector();
             ReloadMessages();
+        }
+    }
+
+    private void RefreshSessionsSelector()
+    {
+        _suppressSessionSelection = true;
+        try
+        {
+            _sessions.Clear();
+            foreach (ChatConversation conv in _chatService.GetConversations(30))
+            {
+                _sessions.Add(conv);
+            }
+
+            string activeId = _getActiveConversationId();
+            ChatConversation? selected = _sessions.FirstOrDefault(s => string.Equals(s.Id, activeId, StringComparison.Ordinal));
+            MiniSessionComboBox.SelectedItem = selected;
+        }
+        finally
+        {
+            _suppressSessionSelection = false;
+        }
+    }
+
+    private void MiniSessionComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_suppressSessionSelection || MiniSessionComboBox.SelectedItem is not ChatConversation selected)
+        {
+            return;
+        }
+
+        if (string.Equals(selected.Id, _getActiveConversationId(), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        MiniAgentTimeline.Hide();
+        ConversationSelected?.Invoke(this, selected.Id);
+        ReloadMessages();
+    }
+
+    private void MiniNewSessionButton_Click(object sender, RoutedEventArgs e)
+    {
+        MiniAgentTimeline.Hide();
+        NewConversationRequested?.Invoke(this, EventArgs.Empty);
+        RefreshSessionsSelector();
+        ReloadMessages();
+        if (MiniInputBox.IsEnabled)
+        {
+            MiniInputBox.Focus();
         }
     }
 
@@ -353,9 +419,13 @@ public partial class FloatingWidgetWindow : Window
         Left = panelPos.Left - PanelShadowPadding;
         Top = panelPos.Top - PanelShadowPadding;
 
+        RefreshSessionsSelector();
         ReloadMessages();
         AgentRunSnapshot? latestRun = _chatService.LatestAgentRunSnapshot;
-        if (latestRun is not null && string.Equals(latestRun.ConversationId, _getActiveConversationId(), StringComparison.Ordinal))
+        if (latestRun is not null &&
+            string.Equals(latestRun.ConversationId, _getActiveConversationId(), StringComparison.Ordinal) &&
+            !(_chatService.IsAgentRunDismissed(latestRun.RunId) &&
+              latestRun.Status is not AgentRunStatus.Running and not AgentRunStatus.AwaitingPlanApproval))
         {
             MiniAgentTimeline.UpdateSnapshot(latestRun);
         }
@@ -382,6 +452,7 @@ public partial class FloatingWidgetWindow : Window
         }
 
         _isExpanded = false;
+        MiniSlashCommandPopup.IsOpen = false;
 
         if (immediate)
         {
@@ -495,15 +566,20 @@ public partial class FloatingWidgetWindow : Window
     private void MiniMicButton_Click(object sender, RoutedEventArgs e) =>
         VoiceToggleRequested?.Invoke(this, EventArgs.Empty);
 
-    private async Task SendMessageAsync()
+    private async Task SendMessageAsync(string? overrideText = null)
     {
         if (_isBusy || _isKillSwitchEngaged || _chatService.KillSwitch.IsEngaged)
         {
             return;
         }
 
-        string text = MiniInputBox.Text.Trim();
+        string text = (overrideText ?? MiniInputBox.Text).Trim();
         if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        if (overrideText is null && await TryExecuteMiniSlashCommandAsync(text))
         {
             return;
         }
@@ -543,6 +619,7 @@ public partial class FloatingWidgetWindow : Window
             MiniChatStatusText.Text = turn.ApiResult.IsSuccess
                 ? "Pronta"
                 : turn.ApiResult.Message;
+            RefreshSessionsSelector();
             TurnCompleted?.Invoke(this, turn);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
@@ -565,6 +642,13 @@ public partial class FloatingWidgetWindow : Window
     {
         if (e.Key == Key.Escape && _isExpanded)
         {
+            if (MiniSlashCommandPopup.IsOpen)
+            {
+                e.Handled = true;
+                MiniSlashCommandPopup.IsOpen = false;
+                return;
+            }
+
             e.Handled = true;
             CollapseToOrb();
         }
@@ -705,8 +789,191 @@ public partial class FloatingWidgetWindow : Window
     private async void MiniSendButton_Click(object sender, RoutedEventArgs e) =>
         await SendMessageAsync();
 
+    private void MiniInputBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        IReadOnlyList<SlashCommandItem> matches = SlashCommandCatalog.Filter(_chatService.GetAvailableSlashCommands(), MiniInputBox.Text);
+        _slashSuggestions.Clear();
+        foreach (SlashCommandItem item in matches)
+        {
+            _slashSuggestions.Add(item);
+        }
+
+        if (_slashSuggestions.Count > 0)
+        {
+            MiniSlashCommandList.SelectedIndex = 0;
+            MiniSlashCommandPopup.IsOpen = true;
+        }
+        else
+        {
+            MiniSlashCommandPopup.IsOpen = false;
+        }
+    }
+
+    private void MiniSlashCommandList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (MiniSlashCommandList.SelectedItem is SlashCommandItem item)
+        {
+            ApplyMiniSlashSuggestion(item, executeIfNoArgs: true);
+        }
+    }
+
+    private async void ApplyMiniSlashSuggestion(SlashCommandItem item, bool executeIfNoArgs)
+    {
+        MiniSlashCommandPopup.IsOpen = false;
+        if (item.AcceptsArguments || !executeIfNoArgs)
+        {
+            MiniInputBox.Text = item.Command + " ";
+            MiniInputBox.CaretIndex = MiniInputBox.Text.Length;
+            MiniInputBox.Focus();
+        }
+        else
+        {
+            MiniInputBox.Text = item.Command;
+            await SendMessageAsync();
+        }
+    }
+
+    private async Task<bool> TryExecuteMiniSlashCommandAsync(string text)
+    {
+        IReadOnlyList<SlashCommandItem> catalog = _chatService.GetAvailableSlashCommands();
+        if (!SlashCommandCatalog.TryParse(text, catalog, out SlashCommandItem? command, out string args) || command is null)
+        {
+            return false;
+        }
+
+        MiniSlashCommandPopup.IsOpen = false;
+        switch (command.Kind)
+        {
+            case SlashCommandKind.BuiltInAction:
+                MiniInputBox.Clear();
+                switch (command.Target)
+                {
+                    case "report":
+                        MiniChatStatusText.Text = "Avvio report...";
+                        CaptureReportRequested?.Invoke(this, EventArgs.Empty);
+                        return true;
+                    case "plan":
+                        _chatService.IsManualPlanMode = !_chatService.IsManualPlanMode;
+                        MiniChatStatusText.Text = _chatService.IsManualPlanMode ? "Plan mode attivo" : "Plan mode disattivato";
+                        return true;
+                    case "new":
+                        MiniNewSessionButton_Click(this, new RoutedEventArgs());
+                        return true;
+                    case "rename":
+                        string convId = _getActiveConversationId();
+                        if (!string.IsNullOrWhiteSpace(args) && _chatService.RenameConversation(convId, args))
+                        {
+                            RefreshSessionsSelector();
+                            MiniChatStatusText.Text = "Sessione rinominata";
+                            ConversationSelected?.Invoke(this, convId);
+                        }
+                        else
+                        {
+                            MiniChatStatusText.Text = "Usa: /rename Nuovo titolo";
+                        }
+
+                        return true;
+                    case "help":
+                        _messages.Add(new ChatSectionView.ChatMessageViewItem(
+                            RoleLabel: "Grail",
+                            TimestampText: DateTimeOffset.Now.ToString("HH:mm:ss"),
+                            Content: SlashCommandCatalog.BuildHelpMarkdown(catalog),
+                            ModelBadgeText: "Grail · Comandi",
+                            ModelBadgeVisibility: Visibility.Visible,
+                            FallbackReasonText: string.Empty,
+                            FallbackReasonVisibility: Visibility.Collapsed,
+                            RenderMarkdown: true));
+                        if (_messages.Count > 0)
+                        {
+                            MiniMessagesList.ScrollIntoView(_messages[^1]);
+                        }
+
+                        return true;
+                }
+
+                break;
+
+            case SlashCommandKind.Navigation:
+                if (command.Target == "agy" && !string.IsNullOrWhiteSpace(args))
+                {
+                    MiniInputBox.Clear();
+                    await SendMessageAsync($"Usa AGY CLI per: {args}");
+                    return true;
+                }
+
+                MiniInputBox.Clear();
+                if (!string.IsNullOrWhiteSpace(command.Target))
+                {
+                    OpenSectionRequested?.Invoke(this, command.Target);
+                    return true;
+                }
+
+                break;
+
+            case SlashCommandKind.PromptTemplate:
+                string mapped = command.Command.Equals("/away", StringComparison.OrdinalIgnoreCase) &&
+                                args.Equals("off", StringComparison.OrdinalIgnoreCase)
+                    ? "disattiva modalità assenza"
+                    : (command.Target ?? text);
+                MiniInputBox.Clear();
+                await SendMessageAsync(mapped);
+                return true;
+
+            case SlashCommandKind.Skill:
+                string skillPrompt = string.IsNullOrWhiteSpace(args)
+                    ? $"Usa la skill '{command.Target}' e spiegami come procedere."
+                    : $"Usa la skill '{command.Target}': {args}";
+                MiniInputBox.Clear();
+                await SendMessageAsync(skillPrompt);
+                return true;
+        }
+
+        return false;
+    }
+
     private async void MiniInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (MiniSlashCommandPopup.IsOpen && _slashSuggestions.Count > 0)
+        {
+            if (e.Key == Key.Down)
+            {
+                e.Handled = true;
+                MiniSlashCommandList.SelectedIndex = (MiniSlashCommandList.SelectedIndex + 1) % _slashSuggestions.Count;
+                MiniSlashCommandList.ScrollIntoView(MiniSlashCommandList.SelectedItem);
+                return;
+            }
+
+            if (e.Key == Key.Up)
+            {
+                e.Handled = true;
+                MiniSlashCommandList.SelectedIndex = (MiniSlashCommandList.SelectedIndex - 1 + _slashSuggestions.Count) % _slashSuggestions.Count;
+                MiniSlashCommandList.ScrollIntoView(MiniSlashCommandList.SelectedItem);
+                return;
+            }
+
+            if (e.Key == Key.Tab)
+            {
+                e.Handled = true;
+                if (MiniSlashCommandList.SelectedItem is SlashCommandItem tabItem)
+                {
+                    ApplyMiniSlashSuggestion(tabItem, executeIfNoArgs: false);
+                }
+
+                return;
+            }
+
+            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+            {
+                e.Handled = true;
+                if (MiniSlashCommandList.SelectedItem is SlashCommandItem enterItem)
+                {
+                    ApplyMiniSlashSuggestion(enterItem, executeIfNoArgs: true);
+                }
+
+                return;
+            }
+        }
+
         if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
         {
             e.Handled = true;

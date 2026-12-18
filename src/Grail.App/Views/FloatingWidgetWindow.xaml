@@ -109,6 +109,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -161,12 +162,46 @@
                     </DockPanel>
                 </Border>
 
+                <!-- Selettore sessione compatto (switch o nuova chat) -->
+                <Border Grid.Row="1"
+                        Padding="10,6,10,6"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1"
+                        Background="{DynamicResource SubtleFillColorTertiaryBrush}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="MiniSessionComboBox"
+                                  Grid.Column="0"
+                                  Height="28"
+                                  Padding="8,2"
+                                  FontSize="11.5"
+                                  DisplayMemberPath="Title"
+                                  VerticalContentAlignment="Center"
+                                  ToolTip="Cambia conversazione attiva"
+                                  SelectionChanged="MiniSessionComboBox_SelectionChanged" />
+                        <ui:Button x:Name="MiniNewSessionButton"
+                                   Grid.Column="2"
+                                   Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Add16}"
+                                   Height="28"
+                                   Width="28"
+                                   Padding="0"
+                                   ToolTip="Avvia una nuova conversazione"
+                                   Click="MiniNewSessionButton_Click" />
+                    </Grid>
+                </Border>
+
                 <!-- Messaggi recenti della conversazione attiva -->
                 <ListBox x:Name="MiniMessagesList"
-                         Grid.Row="1"
+                         Grid.Row="2"
                          BorderThickness="0"
                          Background="Transparent"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.CanContentScroll="False"
                          HorizontalContentAlignment="Stretch"
                          Padding="10,8">
                     <ListBox.ItemTemplate>
@@ -207,7 +242,8 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <controls:MarkdownMessageView Markdown="{Binding Content}"
-                                                                  RenderMarkdown="{Binding RenderMarkdown}" />
+                                                                  RenderMarkdown="{Binding RenderMarkdown}"
+                                                                  MaxCollapsedHeight="210" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -215,7 +251,7 @@
                 </ListBox>
 
                 <!-- Timeline agente compatta + skeleton di attesa risposta -->
-                <StackPanel Grid.Row="2" Margin="10,0,10,6">
+                <StackPanel Grid.Row="3" Margin="10,0,10,6">
                     <controls:AgentTimelineControl x:Name="MiniAgentTimeline"
                                                    IsCompact="True"
                                                    Margin="0,0,0,6"
@@ -224,14 +260,15 @@
                                                    ApprovePlanRequested="MiniAgentTimeline_ApprovePlanRequested"
                                                    ModifyPlanRequested="MiniAgentTimeline_ModifyPlanRequested"
                                                    CancelPlanRequested="MiniAgentTimeline_CancelPlanRequested"
-                                                   UndoLastRequested="MiniAgentTimeline_UndoLastRequested" />
+                                                   UndoLastRequested="MiniAgentTimeline_UndoLastRequested"
+                                                   RunDismissed="MiniAgentTimeline_RunDismissed" />
                     <controls:SkeletonPlaceholder x:Name="MiniChatSkeleton"
                                                   Visibility="Collapsed"
                                                   Caption="Grail sta preparando la risposta..." />
                 </StackPanel>
 
                 <!-- Casella di invio compatta -->
-                <Border Grid.Row="3"
+                <Border Grid.Row="4"
                         Padding="10,8,10,10"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         BorderThickness="0,1,0,0">
@@ -253,7 +290,54 @@
                                  VerticalScrollBarVisibility="Auto"
                                  Padding="9,6"
                                  FontSize="12.5"
+                                 ToolTip="Scrivi un messaggio o digita / per i comandi rapidi"
+                                 TextChanged="MiniInputBox_TextChanged"
                                  PreviewKeyDown="MiniInputBox_PreviewKeyDown" />
+                        <Popup x:Name="MiniSlashCommandPopup"
+                               Placement="Top"
+                               PlacementTarget="{Binding ElementName=MiniInputBox}"
+                               StaysOpen="False"
+                               AllowsTransparency="True"
+                               PopupAnimation="Fade">
+                            <Border MinWidth="280"
+                                    MaxWidth="340"
+                                    Margin="0,0,0,6"
+                                    Padding="3"
+                                    CornerRadius="9"
+                                    Background="{DynamicResource GrailPopupBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1">
+                                <ListBox x:Name="MiniSlashCommandList"
+                                         MaxHeight="190"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         HorizontalContentAlignment="Stretch"
+                                         PreviewMouseLeftButtonUp="MiniSlashCommandList_PreviewMouseLeftButtonUp">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="3,2">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right"
+                                                               Text="{Binding Category}"
+                                                               FontSize="9.5"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               Margin="6,0,0,0" />
+                                                    <TextBlock Text="{Binding Command}"
+                                                               FontSize="11.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource GrailAccentBrush}" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Description}"
+                                                           FontSize="10.5"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Border>
+                        </Popup>
 
                         <ui:Button x:Name="MiniMicButton"
                                    Grid.Column="2"

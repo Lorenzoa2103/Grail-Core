@@ -21,7 +21,7 @@ public static partial class AgentPlanDetector
     {
         if (manualPlanMode)
         {
-            reason = "Modalità piano attivata manualmente.";
+            reason = "Plan mode attivato manualmente.";
             return true;
         }
 

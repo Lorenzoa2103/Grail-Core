@@ -130,6 +130,9 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="ShowHoldHint" Value="False">
+                            <Setter TargetName="HoldHint" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource GrailDangerBrush}" />
                         </Trigger>
