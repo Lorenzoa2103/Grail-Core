@@ -269,7 +269,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** sul branch separato, Grail legge e riassume correttamente il file aperto in Visual Studio Code tramite Agent Desktop integrato silenzioso (nessun account/software/setup utente), screenshot e codice collegato completamente rimossi senza fallback, errori dichiarati onestamente; merge su `master` solo dopo test live e approvazione esplicita del maintainer.
 
-### Task 77 — Menu slash skill in chat: leggibilità e contrasto
+### Task 77 — Menu slash skill in chat: leggibilità, contrasto e caricamento istruzioni skill
 
 **Stato:** da fare, solo segnato su richiesta del maintainer il 2026-12-19. **Nessuna implementazione ancora.**
 
@@ -279,9 +279,10 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 1. Rendere il menu slash chiaramente visibile sopra la chat: sfondo opaco/contrasto sufficiente, niente trasparenze che nascondono le voci, dimensioni e spaziature leggibili.
 2. Correggere i colori di nome comando, descrizione e categoria/etichetta (es. Report/Chat) con contrasto adeguato in tema chiaro e scuro, inclusi stati hover/selezionato da tastiera e mouse.
 3. Verificare che la voce selezionata si distingua nettamente e che testo lungo non venga tagliato o sovrapposto.
-4. Test/aggiornamento guida solo se serve; riuso componenti/stili esistenti e codice GitHub 1000+ stelle con licenza compatibile se si introduce qualcosa di nuovo, niente reinvenzioni.
+4. **Caricamento istruzioni skill forzato dallo slash (fix approvato dal maintainer il 2026-12-19):** oggi lo slash diventa un messaggio locale e a Gemini vanno solo i metadati delle skill attive più il tool `load_skill`; le istruzioni complete del `SKILL.md` locale arrivano solo se il modello decide di chiamare `load_skill`, quindi può rispondere senza aver caricato davvero la skill (e in emergency quota mode il catalogo skill non viene iniettato). Correggere: invocando una skill con `/`, Grail carica lui le istruzioni complete della skill locale e le mette direttamente nel prompt, senza affidarsi alla scelta del modello di chiamare `load_skill`. Vale anche in emergency quota mode per la skill invocata esplicitamente con slash.
+5. Test/aggiornamento guida solo se serve; riuso componenti/stili esistenti e codice GitHub 1000+ stelle con licenza compatibile se si introduce qualcosa di nuovo, niente reinvenzioni.
 
-**Criteri di accettazione:** aprendo il menu con `/` in chat, tutte le skill/comandi sono ben visibili e leggibili (nome, descrizione, categoria) in tema chiaro e scuro, con selezione evidente e nessun testo nascosto o illeggibile.
+**Criteri di accettazione:** aprendo il menu con `/` in chat, tutte le skill/comandi sono ben visibili e leggibili (nome, descrizione, categoria) in tema chiaro e scuro, con selezione evidente e nessun testo nascosto o illeggibile; invocando una skill con slash (es. briefing giornaliero) le sue istruzioni complete sono nel prompt fin dalla prima richiesta, anche in emergency quota mode, senza dipendere da `load_skill`.
 
 ## Dopo la fase fix
 
