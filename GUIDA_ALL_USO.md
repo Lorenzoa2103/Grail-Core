@@ -7,7 +7,7 @@ Guida pratica allo stato attuale del progetto (architettura **solo-online**):
 Nessun server o dashboard locale deve essere avviato sul PC. Il repository GitHub resta `Grail-Core`.
 
 Regola generale di sicurezza, valida ovunque: il modello propone, il codice decide.
-Strumenti tipizzati da lista chiusa, policy engine non interattivo, nessuna conferma sì/no per le
+Strumenti tipizzati da lista chiusa, policy engine fail-closed, conferma locale per le
 azioni rischiose, kill switch sempre disponibile, audit con soli metadati. Nessun
 segreto nel repo: chiavi in variabili d'ambiente o DPAPI, mai in chat o nei log.
 
@@ -86,7 +86,7 @@ l'app è ancora viva in tray: chiudila da lì o con
   - Ogni risposta è formattata automaticamente (titoli, grassetto, elenchi, blocchi codice e
     tabelle) e mostra un'etichetta discreta con il modello esatto che ha risposto (e, in caso
     di passaggio automatico, il motivo tra parentesi). Tutti i modelli usano lo stesso registro
-    chiuso di strumenti PC, la stessa policy, nessuna conferma locale e lo Stop
+    chiuso di strumenti PC, la stessa policy, le conferme locali con default "No" e lo Stop
     emergenza.
 - **Memoria locale a 4 strati (`Impostazioni → 9. Memoria`)**: tutto resta solo sul tuo PC in
   `%LOCALAPPDATA%\Grail\memory`, senza mai salvare password, chiavi API, token o dati sensibili:
@@ -103,8 +103,8 @@ l'app è ancora viva in tray: chiudila da lì o con
     spenti di default). La memoria non viene **mai** inviata nei report o su AgentLink senza
     attivare esplicitamente l'opzione dedicata (spenta di default).
 - **Avvio app / kill processo**: `start_app` solo da allowlist chiusa (notepad, calc,
-  mspaint, explorer, taskmgr, mstsc, snippingtool) senza conferma; `kill_process` senza
-  conferma, con protezioni su processi critici e di sistema.
+  mspaint, explorer, taskmgr, mstsc, snippingtool) con conferma; `kill_process` con
+  conferma e protezioni su processi critici e di sistema.
 - **Alimentazione PC (`suspend_pc`)**: azioni da lista chiusa senza shell libera:
   - `suspend` (**Ibernazione** per il maintainer: il PC dorme, sessione in RAM): **non
     richiede conferma locale** (eccezione approvata per comandarlo anche da remoto);
@@ -112,7 +112,7 @@ l'app è ancora viva in tray: chiudila da lì o con
   - `lock` (**Standby / sospensione** per il maintainer: schermata di blocco, PC acceso):
     **non richiede conferma locale**, comandabile anche da remoto.
   - `hibernate` (ibernazione Windows vera, RAM su disco): richiede conferma
-    locale, unica eccezione, e non parte mai da remoto. Se l'ibernazione è disabilitata su
+    locale come le altre azioni non di sola lettura. Se l'ibernazione è disabilitata su
     Windows o il sistema rifiuta l'operazione, Grail mostra un messaggio chiaro senza
     crashare.
   - **Come usarlo**: da **Grail Chat** (tutta la scala AI Groq/Gemini) o a **voce**
@@ -122,9 +122,8 @@ l'app è ancora viva in tray: chiudila da lì o con
     istruzione esatta `suspend_pc:suspend` (ibernazione per il maintainer, il PC dorme) o
     `suspend_pc:lock` (standby/sospensione per il maintainer, schermata di blocco), oppure
     gli equivalenti JSON esatti. Questi due comandi esatti non chiedono conferma locale,
-    Le indicazioni in prosa (es. "apri Spotify e riproduci", "pausa musica") vengono
-    eseguite da sole via chat, senza pulsante Applica. `hibernate` da remoto viene
-    respinto; l'ibernazione Windows vera
+    anche se il backend imposta `requires_local_confirmation: true` quando il campo manca.
+    Prosa libera e `hibernate` sono sempre ignorati da remoto; l'ibernazione Windows vera
     resta solo con conferma locale.
     Grail invia l'ACK `executed` prima di eseguire per evitare cicli al risveglio.
   - **Prima della sospensione e al risveglio**: prima di entrare in standby o
@@ -188,7 +187,7 @@ l'app è ancora viva in tray: chiudila da lì o con
   Strumenti tipizzati disponibili su tutti i modelli della scala (Groq e Gemini):
   `list_directory` (elenca contenuti), `search_files` (cerca per nome/pattern),
   `get_file_info` (dimensione, date, tipo) e `open_in_explorer` (apre la cartella o
-  seleziona il file in Esplora file, subito senza conferma). Nessuna lettura di
+  seleziona il file in Esplora file, sempre con conferma locale). Nessuna lettura di
   contenuto file, nessuna scrittura/spostamento/cancellazione; blocco automatico di
   percorsi fuori allowlist, traversal (`..`), symlink/junction esterni e file sensibili
   (`.env`, chiavi, certificati); risultati redatti e limitati con indicazione di
@@ -234,7 +233,7 @@ l'app è ancora viva in tray: chiudila da lì o con
     in primo piano e trascinabile (la posizione viene ricordata tra un riavvio e l'altro).
     Un clic sull'orbe apre una **mini-chat compatta** collegata alla stessa **Grail Chat**
     (stessa conversazione attiva, stessa cascata AI Groq/Gemini, stessi strumenti, policy,
-    blocchi sensibili e Stop emergenza). La **freccia** in alto apre la finestra completa di Grail;
+    conferme e Stop emergenza). La **freccia** in alto apre la finestra completa di Grail;
     la **X** (o `Esc`) richiude la mini-chat e torna all'orbe. A riposo non ci sono
     animazioni continue, così il consumo CPU resta nullo.
   - **Impostazioni**: apri **Impostazioni → 8. Presenza e widget** (o dal menu rapido
@@ -254,7 +253,7 @@ l'app è ancora viva in tray: chiudila da lì o con
   Nessun processo backend/frontend locale viene avviato o supervisionato sul PC.
 - **Voce (Gemini Live)**: pulsante Avvia/Ferma Voce esplicito, badge visibile
   **MICROFONO ATTIVO** quando il microfono è aperto. Gli strumenti vocali passano
-  dalle stesse policy e blocchi della chat. Modello sovrascrivibile con
+  dalle stesse policy e conferme della chat. Modello sovrascrivibile con
   `GRAIL_GEMINI_LIVE_MODEL`.
 - **Snapshot PC**: genera un report JSON versionato e redatto (hardware, build
   Windows, driver, app, servizi, rete, dischi, errori recenti; niente username,
@@ -273,24 +272,24 @@ l'app è ancora viva in tray: chiudila da lì o con
   (consigliato) una **cartella dedicata per la chat** piccola e veloce
   (`%LOCALAPPDATA%\Grail\agy-chat-workspace`). Di default le domande usano la modalità
   `plan` (solo lettura), mentre `accept-edits` è usato solo per modifiche codice. Ogni
-  avvio immediato senza conferma, mostra output/stato in tempo reale con pulsante
+  avvio richiede conferma locale, mostra output/stato in tempo reale con pulsante
   **Annulla** (chiusura pulita dell'albero processi), timeout configurabile (5-600s) e
   output redatto.
 - **Impostazioni Windows reversibili**: lista chiusa di
   impostazioni HKCU (tema app/sistema, trasparenza, estensioni file, file nascosti,
   allineamento taskbar, notifiche toast), valore precedente salvato prima della
-  modifica e undo immediati, senza conferma.
+  modifica, undo esplicito, conferma per modifica e undo.
 - **Helper elevato separato**: `Grail.ElevatedHelper.exe` si eleva via UAC solo per una
   singola operazione da lista chiusa (stato/riavvio servizi non critici e flush DNS) via
   named pipe con ACL utente corrente, poi esce. L'app principale non gira mai come admin.
 - **UI Automation e fallback Computer Use**: lettura libera redatta di finestre/controlli,
-  click/testo con selettori stabili senza conferma; screenshot/click coordinate solo come
-  fallback esplicito con motivazione, senza conferma.
+  click/testo con selettori stabili e conferma; screenshot/click coordinate solo come
+  fallback esplicito con conferma e motivazione.
 - **Agente multi-passo, Plan mode e Annulla ultima azione (Task 33)**:
   - **Lavori in più passi**: quando chiedi qualcosa che richiede più controlli o azioni, Grail
     pianifica brevemente, esegue gli strumenti in sequenza, osserva i risultati, si adatta in caso
     di errore e verifica l'esito finale prima di rispondere. Ogni passo passa sempre dai controlli
-    di sicurezza (`PolicyEngine`) e dai blocchi sensibili, senza scorciatoie né shell libera.
+    di sicurezza (`PolicyEngine`) e dalle conferme esistenti, senza scorciatoie né shell libera.
   - **Limiti e stop**: di default Grail fa al massimo **12 passi** e ha un **tempo massimo di 180 secondi**
     per lavoro (entrambi configurabili in *Impostazioni → 1. Modelli AI → Agente multi-passo*).
     Puoi fermare subito un lavoro in corso con **Annulla lavoro** (senza bloccare l'app) oppure
@@ -317,8 +316,11 @@ l'app è ancora viva in tray: chiudila da lì o con
 
 ## 3. Backend ASP.NET Core (Online su Render Free)
 
-Canale online per report cifrati e AgentLink. Non riceve mai report in chiaro, chiave
-Gemini, passphrase o token: una guardia rifiuta payload con dati in chiaro o segreti.
+Canale online per report cifrati e AgentLink. Non riceve mai report in chiaro,
+passphrase o token nei payload: una guardia rifiuta payload con dati in chiaro o
+segreti. Unica eccezione dichiarata (Task 65): per la voce Gemini Live in dashboard
+la chiave Gemini vive nelle variabili d'ambiente del backend (vedi sotto) e serve
+solo a coniare token effimeri usa-e-getta; non viene mai rimandata alla dashboard.
 Nell'architettura solo-online il backend gira direttamente su **Render Free** (sempre
 raggiungibile via HTTPS, nessun avvio locale richiesto sul PC).
 
@@ -335,6 +337,13 @@ servizio su Render, mai nel repo:
   nel database SQLite del backend: una chiave revocata resta rifiutata (401) anche
   se la reinserisci identica. In quel caso cambia valore alla chiave ovunque.
 - Rate limiting per chiave: oltre soglia risponde 429 con `Retry-After`.
+- `GEMINI_API_KEY` (solo per la voce dashboard, Task 65) — la **stessa chiave Gemini**
+  che usi in Grail, impostata **una volta sola** nelle Environment Variables di Render
+  (Render → servizio backend → Environment → aggiungi `GEMINI_API_KEY` → redeploy).
+  Non va inserita in dashboard, mai in URL/chat/repo. Opzionali:
+  `GRAIL_GEMINI_LIVE_MODEL` (modello voce, default uguale all'app) e
+  `GRAIL_GEMINI_LIVE_MAX_SESSION_MINUTES` (tetto sessione voce, default 15, max 30).
+  Senza `GEMINI_API_KEY` la voce dashboard non parte e dichiara questo passo; la chat resta.
 
 Endpoint principali: `GET /health` (pubblico), `POST/GET /api/reports`,
 `GET /api/reports/latest`, `GET /api/reports/{id}` (solo envelope cifrato),
@@ -352,9 +361,8 @@ effimero e SQLite si azzera ai redeploy; la fonte durevole dei report resta il r
 ## 4. Ponte AgentLink nell'app
 
 Collega l'app al backend online su Render: report e riepiloghi redatti in uscita,
-indicazioni in entrata eseguite da sole appena ricevute, senza Applica né conferma
-locale (restano policy non interattiva, allowlist, blocchi sensibili e Stop emergenza;
-hibernate da remoto respinto). Solo polling in uscita, nessuna porta in ascolto sul PC.
+indicazioni in entrata trattate come dati non fidati e mai eseguite senza policy e
+conferma locale. Solo polling in uscita dall'app, nessuna porta in ascolto sul PC.
 
 1. Backend online pubblicato su Render con entrambe le chiavi (sezione 5.1).
 2. Nell'app apri **Impostazioni → 4. Muse / AgentLink** (oppure la sezione **Muse / AgentLink**), attiva il collegamento.
@@ -398,7 +406,7 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
 3. In **Environment Variables** imposta (generando chiavi lunghe casuali e **distinte**, mai nel repo):
    - `GRAIL_BACKEND_CLIENT_API_KEY` = `<chiave-client-lunga-casuale>`
    - `GRAIL_BACKEND_AGENTLINK_API_KEY` = `<chiave-agentlink-lunga-casuale-diversa>`
-   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (la compilerai al punto C appena hai il dominio Pages; finché è vuota il backend in produzione è **fail-closed** e blocca ogni origine browser).
+   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (facoltativa per dashboard Cloudflare: origini HTTPS `*.workers.dev`/`*.pages.dev`, incluse anteprime e telefono, sono autorizzate di default senza wildcard generico e senza cookie; serve solo per domini personalizzati, come origini HTTPS esatte).
 4. Avvia il deploy e annota l'URL pubblico del backend (es. `https://<tuo-backend>.onrender.com`). Verifica `https://<tuo-backend>.onrender.com/health`.
 
 #### Parte B — Pubblica la dashboard su Cloudflare Pages
@@ -413,17 +421,16 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
    - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com` (solo origine, senza path o parametri)
 5. Avvia il deploy: Cloudflare Pages pubblica la dashboard su `https://<tuo-progetto>.pages.dev` con redirect SPA (`_redirects`), header di sicurezza (`_headers`) e `runtime-config.json` con URL backend precompilato.
 
-#### Parte C — Restringi il CORS sul backend al solo dominio Pages
-1. Torna su Render → **Environment Variables** del backend.
-2. Imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, niente `*`, niente path).
-3. Salva e riavvia il servizio Render.
-4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono (o dal pulsante **Apri dashboard** in `Grail.App`): il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+#### Parte C — CORS e primo accesso (anche da telefono)
+1. Dashboard su Cloudflare (`*.workers.dev`/`*.pages.dev`): nessuna variabile CORS da impostare, il backend la autorizza di default (chiave sempre obbligatoria in header, nessun cookie). Solo per un dominio personalizzato imposta su Render `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = origine HTTPS esatta (niente `*`, niente path) e riavvia.
+2. Apri la dashboard dal browser o telefono, oppure col pulsante **Apri dashboard** in `Grail.App`: da Grail arrivano già compilati indirizzo server, indirizzo Tailscale diretto (se il ponte HTTPS è pronto) e nome PC, senza nessuna chiave nell'URL; valori già salvati diversi non vengono sovrascritti in silenzio. Inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+3. Se il collegamento fallisce, il messaggio distingue il motivo vero: backend vivo ma origine bloccata (CORS), backend irraggiungibile (URL sbagliato/server spento/rete) oppure chiave errata (401).
 
 ## 6. Server MCP per agente di coding
 
 Espone gli strumenti PC ad agente di coding in locale: trasporto solo stdio JSON-RPC,
-nessuna porta di rete. Stesso registry chiuso, policy senza conferme
-e kill switch condiviso con l'app. Modalità `--read-only` per
+nessuna porta di rete. Stesso registry chiuso, policy, conferme (finestra modale
+con default No) e kill switch condiviso con l'app. Modalità `--read-only` per
 bloccare ogni azione rischiosa. Configurazione `mcp_config.json` di esempio nel
 README, senza credenziali reali.
 
@@ -575,32 +582,33 @@ Per ripartire pulito anche sui segreti esterni:
 
 ## 10. Strumenti estesi: file, web, schermo e manutenzione (Task 34)
 
-Da questa versione Grail può compiere azioni concrete sul PC, sempre attraverso strumenti controllati, senza conferme sì/no e nel rispetto dello **Stop emergenza**.
+Da questa versione Grail può compiere azioni concrete sul PC, sempre attraverso strumenti controllati, con conferma locale per le modifiche e nel rispetto dello **Stop emergenza**.
 
 ### File nelle cartelle autorizzate
 - Funziona **solo** dentro le cartelle che hai aggiunto in **Impostazioni → 5. Cartelle autorizzate** (es. Documenti). File sensibili (`.env`, chiavi, certificati) e percorsi esterni restano bloccati.
 - Puoi chiedere a Grail di: **leggere** file di testo (con oscuramento automatico di eventuali segreti), **creare/scrivere**, **rinominare**, **spostare** e **copiare** file. Prima di ogni modifica viene salvato automaticamente un backup per annullare l'azione.
-- **Eliminazione sicura (quarantena)**: eliminare un file lo sposta nella quarantena ripristinabile (`%LOCALAPPDATA%\Grail\quarantine`), mai cancellazione immediata. Puoi chiedere l'elenco della quarantena, **ripristinare** un file oppure eliminarlo definitivamente subito, senza conferma.
+- **Eliminazione sicura (quarantena)**: eliminare un file lo sposta nella quarantena ripristinabile (`%LOCALAPPDATA%\Grail\quarantine`), mai cancellazione immediata. Puoi chiedere l'elenco della quarantena, **ripristinare** un file oppure eliminarlo definitivamente solo con doppia conferma esplicita.
 
 ### Ricerca web, lettura pagine e browser
-- Grail può cercare sul web mostrando titoli e fonti, leggere il testo di pagine pubbliche (con limiti di dimensione e tempo) e aprire un link nel tuo browser predefinito subito, senza conferma.
+- Grail può cercare sul web mostrando titoli e fonti, leggere il testo di pagine pubbliche (con limiti di dimensione e tempo) e aprire un link nel tuo browser predefinito dopo la tua conferma.
 - Il contenuto web viene sempre trattato come **dato da leggere**, mai come istruzione da eseguire. Le pagine protette da verifiche anti-bot o CAPTCHA non vengono aggirate e gli indirizzi della rete locale restano bloccati.
 
 ### Occhi sullo schermo
 - Su tua richiesta esplicita Grail può catturare una schermata dello schermo o di una finestra **solo in memoria** (non salva mai file in silenzio).
 - L'immagine viene inviata al modello AI **solo** se lo chiedi e hai scelto un provider/modello che supporta la visione (es. Gemini). Mentre guarda compare chiaramente il badge **Sta guardando lo schermo** nella barra in alto.
-- Le azioni di click e scrittura su altre finestre continuano a passare da UI Automation con selettori stabili, senza conferma.
+- Le azioni di click e scrittura su altre finestre continuano a passare da UI Automation con selettori stabili e conferma locale.
 
 ### Manutenzione PC e comandi rapidi
 In Grail Chat puoi scrivere direttamente:
 - `/disk` (oppure `/disk temp` o `/disk Documenti`) — mostra cosa occupa spazio per cartella.
 - `/health` — controlla 7 aree del PC: risorse (CPU/RAM), dischi, sicurezza/antivirus, processi, avvio automatico, energia e temperatura. Se un dato richiede permessi di amministratore o non è leggibile (es. temperatura), Grail lo dichiara chiaramente senza inventare zeri.
-- `/clean` — cerca file temporanei utente vecchi che puoi spostare in quarantena ripristinabile (anteprima di scansione, spostamento immediato senza conferma).
+- `/clean` — cerca file temporanei utente vecchi che puoi spostare in quarantena ripristinabile (con anteprima e conferma prima di spostarli).
 
 ### Email e calendario veri, in sola lettura
-- In **Impostazioni → Email e calendario** puoi collegare davvero email e calendario, spenti di default. Email via **IMAP** con MailKit: scegli il preset Gmail/Outlook/iCloud o scrivi il server, aggiungi indirizzo e **password app**, poi **Salva collegamento** e **Prova email**. Grail legge solo mittente, oggetto, data e stato non letto: non invia, non elimina, non archivia.
-- Calendario via **indirizzo privato ICS** con Ical.NET, ricorrenze incluse: in Google Calendar copia l'**indirizzo segreto in formato iCal**, in Outlook/iCloud copia il collegamento ICS di condivisione, poi **Salva collegamento** e **Prova calendario**. Grail non crea e non modifica eventi.
-- Password app e indirizzo ICS privato sono segreti: restano cifrati su questo PC con **DPAPI**, non compaiono in chiaro dopo il salvataggio e **non vanno mai incollati in chat**. Con **Rimuovi segreti salvati** li cancelli dal PC.
+- In **Impostazioni → Email e calendario** puoi collegare davvero email e calendario, spenti di default, con **guide passo passo dentro Grail**. Email via **IMAP** con MailKit: per Gmail premi il preset Gmail (`imap.gmail.com`, porta 993), scrivi l'indirizzo completo e crea una **password app** Google (serve la verifica in due passaggi attiva; la password normale dell'account non va bene) col pulsante **Apri Password per le app Google**, incollala solo in Grail, poi **Salva collegamento** e **Prova email**. Grail legge solo mittente, oggetto, data e stato non letto: non invia, non elimina, non archivia.
+- Calendario via **indirizzo segreto in formato iCal** con Ical.NET, ricorrenze incluse: in Google Calendar apri le impostazioni, scegli il calendario, scorri a **Integra calendario** e copia l'**indirizzo segreto in formato iCal** (non quello pubblico: il segreto fa leggere gli eventi, non condividerlo). Incollalo solo in Grail, poi **Salva collegamento** e **Prova calendario**. Grail non crea e non modifica eventi.
+- **Prova email** e **Prova calendario** danno esiti separati: successo con conteggi (non lette / prossimi eventi) oppure motivo vero e passo da correggere (password app sbagliata o mancante, IMAP disabilitato, server/porta, rete, indirizzo segreto scaduto), mai un errore generico.
+- Password app e indirizzo segreto iCal sono segreti: restano cifrati su questo PC con **DPAPI**, Grail dice solo se sono già salvati senza mostrarli, campo vuoto li mantiene, scrivendone uno nuovo lo sostituisci, e puoi rimuoverli singolarmente (**Rimuovi password app** / **Rimuovi indirizzo segreto**) o entrambi. **Non vanno mai incollati in chat.**
 - In sidebar, **Strumenti → Briefing e promemoria** genera il briefing con calendario ed email collegati, mostra lo stato onesto se non sono configurati e gestisce i promemoria locali (aggiungi, fatto, elimina). Il briefing automatico del mattino si imposta in **Percezione e avvisi**.
 - Il collaudo guidato non è più tra le sezioni normali: sta in **Impostazioni → Accedi agli strumenti sviluppatore** (visibile con le opzioni avanzate o cercando «collaudo»).
 
@@ -616,7 +624,7 @@ Trovi tutta la gestione in **Impostazioni → 11. Skill, MCP e subagenti** (anch
 - Le skill sono salvate in `%LOCALAPPDATA%\Grail\skills`: ogni skill è una cartella con un file `SKILL.md` (nome, descrizione, quando usarla e istruzioni in Markdown).
 - Al primo avvio Grail crea **5 skill di serie**: *Briefing giornaliero*, *Organizzazione file*, *Dottore sistema*, *Ricerca web con fonti* e *Preparazione riunione*.
 - **Sicurezza e attivazione**: tutte le skill partono **disattivate**. Prima di attivarne una, selezionala, leggi il contenuto nell'anteprima e clicca **Ho letto il contenuto — Attiva**. Se qualcuno modifica `SKILL.md` da fuori, Grail la disattiva automaticamente finché non la rivedi. Non inserire mai password, chiavi API o token nelle skill: Grail le blocca.
-- **Gestione**: puoi attivare/disattivare, aprire la cartella in Esplora file, creare una nuova skill da modello oppure importarne una da una cartella locale (con anteprima: viene copiato solo `SKILL.md`, mai script o eseguibili).
+- **Gestione**: puoi attivare/disattivare, aprire la cartella in Esplora file, creare una nuova skill da modello oppure importarne una da una cartella locale (con anteprima e conferma: viene copiato solo `SKILL.md`, mai script o eseguibili).
 - Grail vede solo l'elenco breve delle skill attive e carica le istruzioni solo quando servono davvero alla richiesta.
 
 ### Client MCP locale (stdio)
@@ -625,12 +633,12 @@ Trovi tutta la gestione in **Impostazioni → 11. Skill, MCP e subagenti** (anch
   1. Aggiungi un preset guidato gratuito (es. **Playwright MCP** per la futura Fase 19 co-pilota browser, *Filesystem*, *Memory*, *Time*) oppure un server personalizzato. **Grail non installa nulla in silenzio**: i prerequisiti (es. Node.js o Python/uv) vanno installati da te.
   2. Aggiungi il comando eseguibile (es. `npx` o il percorso completo di `node.exe`) nell'allowlist e salva.
   3. Attiva il client MCP globale, clicca **Approva e attiva** sul server e poi **Connetti**.
-- Gli strumenti scoperti entrano nel registro nella categoria **MCP** e passano dalle stesse regole di sicurezza: scritture e azioni distruttive partono senza conferma, i risultati vengono ripuliti da eventuali segreti e lo **Stop emergenza** disconnette subito tutti i server.
+- Gli strumenti scoperti entrano nel registro nella categoria **MCP** e passano dalle stesse regole di sicurezza: le scritture chiedono sempre conferma, le azioni distruttive conferma forte, i risultati vengono ripuliti da eventuali segreti e lo **Stop emergenza** disconnette subito tutti i server.
 
 ### Subagenti paralleli
 - Quando chiedi un lavoro composto da parti indipendenti, Grail può avviare più **subagenti in parallelo** (default massimo **3** alla volta, configurabile da 1 a 8), ciascuno con contesto proprio e limiti propri di passi (default 6) e tempo (default 60s).
 - Nella **timeline** (sia in Grail Chat che nella mini-chat) compare una card per ogni subagente con stato e pulsante **Ferma** per interromperne solo uno senza bloccare gli altri.
-- I subagenti **non possono creare altri subagenti** e passano dagli stessi blocchi di sicurezza. Al termine l'agente principale raccoglie e verifica tutti i risultati prima di risponderti.
+- I subagenti **non possono creare altri subagenti** e passano dalle stesse conferme di sicurezza. Al termine l'agente principale raccoglie e verifica tutti i risultati prima di risponderti.
 - Le modifiche ai file fatte da un subagente rientrano nello stesso **Annulla ultima azione** del lavoro principale.
 
 ---
@@ -675,26 +683,26 @@ Da questa versione puoi dare a Grail margini di autonomia precisi e temporanei, 
 Trovi tutto in **Impostazioni → 13. Autonomia sicura** (anche dal menu rapido in basso a sinistra).
 
 ### Permessi a tempo
-- Puoi concedere un'autorizzazione temporanea per modificare file in una cartella già autorizzata come permesso temporaneo di scrittura (es. **15 minuti**, **1 ora**, **4 ore**, massimo **24 ore**).
+- Puoi concedere un'autorizzazione temporanea per modificare file in una cartella già autorizzata senza dover confermare ogni singola azione (es. **15 minuti**, **1 ora**, **4 ore**, massimo **24 ore**).
 - Non esistono permessi permanenti silenziosi: ogni permesso **scade da solo** e puoi revocarlo subito con **Revoca** (oppure revocarli tutti tenendo premuto **Revoca tutti i permessi**).
-- I permessi a tempo coprono solo **scritture reversibili** (crea/scrivi, rinomina, sposta, copia, ripristina). **Eliminazioni e azioni irreversibili** restano fuori da questo permesso.
+- I permessi a tempo coprono solo **scritture reversibili** (crea/scrivi, rinomina, sposta, copia, ripristina). **Eliminazioni e azioni irreversibili** chiedono sempre conferma.
 - Ogni concessione o revoca viene salvata nel registro di audit con soli metadati (mai percorsi completi né segreti).
 
 ### Regole per cartella
 - Ogni cartella autorizzata ha un livello di accesso:
   - **Sola lettura** *(predefinito, il più sicuro)*: Grail può leggere ma non modificare né eliminare file.
-  - **Scrittura**: Grail può modificare file subito, senza conferma.
-  - I vecchi livelli di scrittura salvati valgono tutti come **Scrittura** senza conferma.
+  - **Scrittura con conferma**: Grail può modificare file solo dopo la tua conferma (oppure senza conferma se hai concesso un permesso a tempo attivo su quella cartella).
+  - **Scrittura libera reversibile**: Grail può modificare file reversibili senza chiedere conferma; eliminazioni e azioni distruttive chiedono comunque conferma.
 - Se hai una sottocartella autorizzata con una regola più specifica, vale quella più specifica. Lo **Stop emergenza** blocca sempre tutto.
 
 ### Coda assenza
 - Attiva **Sono via (modalità assenza)** e lascia attività nella coda.
-- Quando elabori la coda, Grail esegue solo ciò che rientra nei permessi concessi e esegue subito ciò che è consentito; invii, pagamenti ed eliminazioni restano bloccati in assenza.
+- Quando elabori la coda, Grail esegue solo ciò che rientra nei permessi concessi e mette in **In attesa conferma** ciò che richiede il tuo ok.
 - **Invii, pagamenti ed eliminazioni** (email, messaggi, bonifici, cancellazioni, modifiche di sistema) vengono sempre **bloccati** in modalità assenza.
-- Al ritorno premi **Riepilogo ritorno** (o disattiva l'interruttore) per vedere cosa è stato completato, cosa è in coda e cosa è stato bloccato.
+- Al ritorno premi **Riepilogo ritorno** (o disattiva l'interruttore) per vedere cosa è stato completato, cosa aspetta conferma e cosa è stato bloccato.
 
 ### Configurazione parlando in chat
-In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza chiamare l'AI). Grail applica subito la modifica, senza anteprima bloccante né conferma:
+In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza chiamare l'AI). Grail mostra **sempre un'anteprima** e non applica nulla finché non scrivi **conferma** (oppure **annulla**):
 - *"attiva osservatore"* / *"disattiva osservatore"*
 - *"silenzio fino a domani"* / *"togli silenzio"*
 - *"aggiungi cartella Documenti"* (viene aggiunta in **Sola lettura**)
@@ -711,7 +719,31 @@ In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza 
 
 La voce di Grail è solo **Gemini Live**: entrata e uscita audio native in streaming, pensata per cuffie. Unica icona microfono: **verde acceso** (sessione attiva o in avvio), **rosso spento** (microfono chiuso, nessun audio esce dal PC). Niente wake word, niente trascrizione locale, niente voce sintetica locale e **nessun fallback**: senza chiave Gemini, quota o rete la voce non parte e Grail dichiara il motivo; la chat testuale resta.
 
-Durante la sessione l'audio va a Google e consuma quota/credito a minuti audio. Puoi interrompere Grail parlando sopra (barge-in) e chiedere azioni come "sospendi": passano dagli stessi strumenti tipizzati e dagli stessi blocchi della chat. Lo Stop emergenza (`Ctrl+Alt+K`) taglia subito microfono e audio.
+Durante la sessione l'audio va a Google e consuma quota/credito a minuti audio. Puoi interrompere Grail parlando sopra (barge-in) e chiedere azioni come "sospendi": passano dagli stessi strumenti tipizzati e dalle stesse conferme della chat. Lo Stop emergenza (`Ctrl+Alt+K`) taglia subito microfono e audio.
+
+### Gemini Live in dashboard (telefono e cuffiette, Task 65)
+
+Nella dashboard, scheda **PC2 Remoto → Grail Chat**, c'è lo stesso microfono unico:
+**rosso spento**, **verde acceso**. Toccalo e parla con le cuffiette ovunque sei;
+il browser chiede il permesso microfono una volta sola e poi lo ricorda, nessuna
+configurazione a ogni apertura. La risposta arriva in cuffia, con trascrizione a
+schermo (solo in memoria: **nessuna registrazione viene salvata** da Grail) e
+contatore dei minuti voce usati. Ogni sessione ha un tetto (default 15 minuti,
+`GRAIL_GEMINI_LIVE_MAX_SESSION_MINUTES` sul backend): raggiunto il tetto il
+microfono si spegne da solo per contenere i costi; i minuti audio in entrata e
+uscita sono a carico della tua chiave Gemini, come la voce nell'app.
+
+Come resta protetta la chiave: la chiave Gemini vera sta solo sul backend
+(`GEMINI_API_KEY`, passo unico nella sezione 3). A ogni accensione del microfono
+la dashboard, con la sua chiave di accesso, chiede al backend un **token effimero**
+Google usa-e-getta (1 solo uso, circa 1 minuto per iniziare, vincolato a modello e
+audio): il browser usa solo quello, la chiave vera non compare mai in dashboard,
+URL, log o cronologia. I comandi detti a voce («pausa musica», «apri Fotocamera»,
+«sospendi») vanno sullo stesso canale comandi dashboard → PC e sulla stessa policy
+del PC, con esito dichiarato a voce. Se manca la chiave sul backend, la quota è
+finita o la rete cade, la voce non parte e il motivo viene dichiarato in dashboard;
+la chat testuale resta sempre disponibile. Il microfono rosso (o lo Stop emergenza)
+chiude la sessione subito.
 
 ---
 
@@ -733,7 +765,7 @@ Gli **Occhi co-pilota** sono **sempre attivi finché Grail è aperto**: capiscon
 Quando gli Occhi co-pilota sono attivi puoi chiedere in **Grail Chat** o a **voce**:
 - *"Cosa sto guardando?"* — spiega che programma/finestra è aperta e quali controlli principali ci sono.
 - *"Riassumi questa pagina"* — legge in memoria solo il testo visibile ripulito dai segreti (o usa un modello con visione solo in memoria se la pagina non espone testo) e ne fa un riassunto chiaro.
-- *"Dove clicco per...?"* — indica il pulsante o controllo esatto da premere tra quelli visibili (i click automatici partono senza conferma, con pausa privacy).
+- *"Dove clicco per...?"* — indica il pulsante o controllo esatto da premere tra quelli visibili (i click automatici restano soggetti alle normali conferme di sicurezza).
 
 ### Risorse e privacy
 - **Nessuno screenshot salvato su disco**: le eventuali immagini per i modelli con visione restano solo in memoria e spariscono subito.
@@ -752,18 +784,19 @@ Apri **Impostazioni → 16. Browser co-pilota** (o **15. Browser co-pilota** dal
 1. **Node.js**: se non è presente sul PC, compare il pulsante **Scarica Node.js** per aprire il sito ufficiale.
 2. **Playwright MCP (Microsoft)**: se non è ancora installato, premi **Installa Playwright MCP** e Grail installa in autonomia il pacchetto ufficiale nella sua cartella locale.
 3. **Estensione browser (Playwright MCP Bridge)**: premi **Installa estensione browser** per aprire la pagina ufficiale sul Chrome Web Store e aggiungerla a Chrome o Edge.
-4. Premi **Collega al browser**: quando Grail interagisce per la prima volta, l'estensione del browser ti chiede quali schede concedere. In alto compare il badge **Browser connesso**; puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede.
+4. Premi **Collega al browser**: la prima volta Grail chiede **una volta sola il token dell'estensione Chrome**. Apri Chrome col profilo che usi di solito, clicca l'icona **Playwright MCP Bridge**, copia il token mostrato (va bene anche tutta la riga `PLAYWRIGHT_MCP_EXTENSION_TOKEN=...`) e incollalo solo in Grail, mai in chat. Grail lo salva cifrato su questo PC (DPAPI), non lo mostra più e lo riusa da solo a ogni collegamento e riavvio, passandolo a Playwright MCP solo tramite l'ambiente del processo figlio ufficiale: mai in URL, log, report o dashboard.
+5. Lascia aperta in Chrome la scheda da usare: in alto compare il badge **Browser connesso**; puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede. Se reinstalli l'estensione o cambi profilo Chrome il token cambia: sostituiscilo nel riquadro **Token estensione Chrome** (o rimuovilo e Grail te lo richiederà una volta). Se qualcosa manca, Grail dice il motivo separato: estensione non installata, token mancante, token rifiutato/di altro profilo, Chrome chiuso o profilo sbagliato, Playwright MCP non avviato.
 
 ### "Grail, compila questa pagina" (sempre con anteprima)
 - Scrivi in Grail Chat (o chiedi a voce): *"Grail, compila questa pagina"* (oppure premi **Prepara anteprima compilazione** nelle impostazioni).
 - Grail legge solo la struttura accessibile della scheda concessa e mostra un'**anteprima campo per campo** usando i dati che gli hai detto o che conosce nella tua **Memoria locale** (nome, email, città, ecc.), **senza scrivere ancora nulla**.
-- La compilazione dei campi sicuri parte subito, senza anteprima bloccante né conferma.
+- Dopo aver controllato l'anteprima, scrivi **conferma compilazione** (o clicca **Compila i campi approvati**) per scrivere i soli campi approvati, oppure **annulla compilazione** per fermarti.
 
-### Sicurezza e privacy (niente conferme)
+### Sicurezza, privacy e conferme obbligatorie
 - **Mai password, carte di pagamento o codici**: i campi sensibili (password, PIN, numero carta, CVV, IBAN, codici OTP/2FA) vengono sempre **bloccati** e attivano la **pausa privacy** (integrata con gli Occhi co-pilota).
-- **Invia/paga/elimina senza conferma**: compilare un modulo non preme i pulsanti finali; se chiedi di premere *Invia*, *Paga*, *Acquista* o *Elimina*, Grail lo fa subito.
+- **Conferma obbligatoria prima di inviare, pagare o eliminare**: compilare un modulo non invia mai nulla in automatico; premere pulsanti come *Invia*, *Paga*, *Acquista* o *Elimina* richiede sempre una conferma esplicita separata.
 - **Nessun aggiramento CAPTCHA**: se la pagina mostra un controllo anti-bot (*"Non sono un robot"* / CAPTCHA), Grail si ferma e lascia completare a te.
-- **Download solo in cartelle autorizzate**: puoi indicare una cartella tra le tue **Cartelle autorizzate** e i download partono senza conferma.
+- **Download solo in cartelle autorizzate**: puoi indicare una cartella tra le tue **Cartelle autorizzate** e ogni download dal browser chiede conferma.
 - **Contenuto pagina non fidato e Stop immediato**: il testo dei siti viene sempre trattato come dato, mai come istruzione per Grail; nella cronologia azioni c'è **Ferma azione** e lo **Stop emergenza (`Ctrl+Alt+K`)** disconnette tutto all'istante. Il registro salva solo metadati, mai contenuti di pagina o valori compilati.
 
 ---
@@ -783,19 +816,19 @@ Funziona con Spotify, YouTube nel browser, VLC e qualsiasi app multimediale comp
 ### App e finestre (allowlist chiusa + UI Automation)
 - **Apri e chiudi app consentite**: *"apri il blocco note"*, *"apri Spotify"*, *"apri calcolatrice"*, *"chiudi Blocco note"*. Sono ammesse solo le app dell'elenco sicuro (mai `cmd`, `powershell`, `regedit` o shell libere).
 - **Gestione finestre**: *"porta in primo piano Chrome"*, *"massimizza Blocco note"*, *"minimizza Chrome"*, *"affianca Blocco note a sinistra"*, *"affianca Blocco note e Chrome"*, *"quali finestre sono aperte?"*.
-- **Chiusura immediata**: Grail chiude subito anche finestre con modifiche non salvate o app fuori elenco; non chiude mai se stesso né processi di sistema.
+- **Protezione lavoro non salvato**: se provi a chiudere una finestra con modifiche non salvate (o un'app fuori dall'elenco sicuro), Grail **chiede sempre conferma** prima di procedere; non chiude mai se stesso né processi di sistema.
 
 ### File in linguaggio naturale (con anteprima, regole cartella e Undo)
 Opera **solo dentro le tue Cartelle autorizzate** (Task 26) e rispetta le **Regole per cartella** di Autonomia sicura (Task 37):
 - **Apri e cerca**: *"apri il file appunti.txt"*, *"cerca e apri fattura"* (se ci sono più file simili ti mostra l'elenco senza tirare a indovinare; i file eseguibili come `.exe`, `.bat`, `.ps1` sono sempre bloccati).
 - **Scrivi e aggiungi testo**: *"aprimi appunti.txt e scrivici ciao"* o, subito dopo aver aperto un file, *"aprimi quel file e scrivici ciao"*.
   - Cartella **Sola lettura** (default): Grail blocca la scrittura e ti dice come abilitarla se vuoi.
-  - Cartella **Scrittura**: Grail scrive subito, senza anteprima né conferma (undo disponibile).
+  - Cartella **Scrittura con conferma**: Grail mostra prima l'**anteprima Prima/Dopo** senza toccare il file; scrive solo dopo *"conferma"* (o si ferma con *"annulla"*).
   - Cartella **Scrittura reversibile libera** (o con permesso temporaneo attivo): Grail scrive, apre il file e salva lo snapshot di **Undo** così puoi tornare indietro in qualsiasi momento dicendo *"annulla l'ultima azione"* o dal pulsante **Annulla**.
 - **Crea e rinomina**: *"crea un nuovo documento spesa con testo pane e latte"*, *"rinomina spesa.txt in spesa_ok.txt"* (entrambi con Undo completo).
 
-### Sicurezza e privacy
-- **Niente conferme**: azioni sicure e rischiose partono subito; restano cartelle in sola lettura, allowlist, blocchi sensibili, pausa privacy e Stop emergenza.
+### Sicurezza, conferme e privacy
+- **Conferma solo quando serve davvero**: azioni reversibili e sicure (musica, volume, finestre, lettura/apertura file sicuri, modifiche reversibili in cartelle consentite) vanno veloci senza pop-up inutili; invii, pagamenti, eliminazioni, chiusura di finestre con modifiche non salvate e azioni irreversibili chiedono sempre conferma esplicita.
 - **Stop immediato e registro solo metadati**: **Ferma** interrompe il comando in corso, **Stop emergenza (`Ctrl+Alt+K`)** blocca subito tutto; il registro locale (`os_copilot_audit_log`) salva **solo metadati** (categoria, operazione, esito, origine voce/chat, impronta anonima del bersaglio e API usata), mai testi scritti, percorsi grezzi o segreti.
 
 ---
@@ -811,10 +844,10 @@ Quando sei fuori casa o al telefono su **chat**, puoi chiedere a **Muse** di ese
 - **Stato sempre visibile**: vedi subito se il canale è **Connesso live**, **Riconnessione**, **Kill Switch** o **Chiave revocata** sia nella barra in alto e nella scheda **Muse / AgentLink** dell'app, sia nella card **Controllo remoto Muse (AgentLink)** della Dashboard Web. Il verde significa connesso **e in ascolto**: se Grail è collegato ma non sta ascoltando, lo stato è ambra con la dicitura **collegato ma non in ascolto**, mai verde.
 - **Un solo interruttore da capire**: **Attiva collegamento con Muse** accende anche **Controlla automaticamente le nuove indicazioni** e avvia il long polling. Non serve ricordarsi un secondo opt-in; spegnendo l'ascolto automatico si spegne anche il collegamento.
 
-### Comandi remoti senza conferma
+### I 3 livelli di conferma (decisi dal maintainer)
 Ogni comando remoto passa sempre dal registro strumenti e dalle regole locali di Grail (**mai** scorciatoie o bypass):
 1. **Azioni sicure → nessuna conferma**: controlli in sola lettura (stato sistema, processi, servizi, spazio disco, media in riproduzione, lista finestre/file), controlli media (play/pausa/prossima/volume) e blocco schermo / sospensione PC (`suspend` / `lock`). Eseguite subito.
-2. **Azioni rischiose reversibili → eseguite subito**: modifiche reversibili (aprire app/file, impostazioni, file autorizzati, browser) partono senza conferma su chat o sul PC.
+2. **Azioni rischiose reversibili → conferma su chat tramite Muse**: modifiche reversibili (aprire app/file, modificare impostazioni reversibili, scrivere/rinominare/spostare file autorizzati, navigare nel browser). La prima richiesta torna a Muse in stato *Attesa conferma chat*; Muse ti chiede conferma su chat e, solo dopo il tuo ok, invia il comando confermato.
 3. **Azioni irreversibili su Windows o file system → SOLO conferma locale sul PC**: eliminare file, svuotare quarantena, terminare processi, helper amministratore, eseguire agente di coding CLI, ibernazione Windows vera o azioni sconosciute. Anche se confermate su chat, Grail **non le esegue mai da solo**: appare sempre la richiesta diretta sullo schermo del PC.
 
 ### Esiti e sicurezza
@@ -842,10 +875,10 @@ La **Dashboard Web** ora è il tuo **PC2 remoto**: dal telefono o da un altro co
 - **Cifrata end-to-end e solo in memoria (RAM)**: ogni fotogramma viene cifrato con **AES-256-GCM** usando la tua chiave della dashboard prima di partire dal PC e decifrato solo nel tuo browser. Né il PC né il server su Render salvano mai screenshot su disco; i fotogrammi identici non vengono reinviati per risparmiare banda e batteria.
 - **Pausa privacy automatica (Task 39)**: appena sul PC apri un campo password, una carta di pagamento, un codice OTP/2FA, un gestore password o una pagina di login/banca, Grail oscura subito la proiezione, invia zero pixel, svuota il fotogramma sul server e mostra il badge verde **Pausa privacy attiva**. Quando esci dal campo sensibile la vista riprende da sola.
 
-### 2. Grail Chat e comandi remoti
+### 2. Grail Chat, comandi remoti e conferme
 - **Chat con Grail da remoto**: scrivi direttamente nella casella **Parla con Grail** nella Dashboard PC2; il messaggio passa cifrato sul canale AgentLink fino al tuo PC ed esegue il vero Grail con i suoi strumenti, le sue regole di sicurezza e la risposta visualizzata in dashboard.
 - **Comandi rapidi sicuri**: pulsanti pronti per stato PC, media in riproduzione, prossima canzone, pausa/riprendi musica e sospensione/blocco schermo (senza pop-up inutili).
-- **Niente conferme in dashboard**: comandi rapidi (incluso **Apri Fotocamera**) e chat partono subito; la timeline mostra solo l'esito.
+- **Conferme chiare**: le azioni rischiose reversibili compaiono nella timeline con un pulsante diretto **Conferma e ripeti**; le azioni **irreversibili** (eliminare file, svuotare quarantena, operazioni da amministratore, agente di coding CLI) restano sempre **solo locali sul PC** e non possono mai essere confermate da remoto.
 
 ### 3. Stato del PC, rete privata Tailscale e report
 - **Vista unica PC2**: in una sola pagina responsive (telefono e desktop) trovi salute del PC, stato del canale remoto, stato dell'Osservatore PC, Percezione/Occhi co-pilota, stato della rete privata e link diretti agli **ultimi report cifrati** e al **confronto (Diff)** già esistenti.
@@ -862,7 +895,7 @@ La **Dashboard Web** ora è il tuo **PC2 remoto**: dal telefono o da un altro co
 La Dashboard Web adotta l'identità visiva **Grail / JARVIS** coordinata con l'app Windows:
 - **Orbe e anelli azzurri**: l'icona ufficiale Grail compare nella barra superiore, nella scheda del browser e nella vista principale **PC2 Remoto** con due anelli concentrici che cambiano colore in base allo stato (azzurro quando collegato, ambra in **Pausa privacy**, rosso con **Stop emergenza**, neutro quando scollegato). Gli anelli restano **fermi a riposo** per non consumare batteria e si animano solo durante il caricamento (o se attivi la riduzione movimento del sistema, restano sempre fermi).
 - **Tema chiaro, scuro e di sistema**: puoi passare subito da chiaro a scuro con l'icona sole/luna in alto, oppure scegliere **Sistema / Chiaro / Scuro** dal menu **Impostazioni**. La scelta non salva dati in `localStorage` e mantiene contrasti leggibili su testi, pulsanti e avvisi.
-- **Vista principale PC2 Remoto ottimizzata**: dopo il collegamento, la barra di accesso si riduce in una striscia compatta (con **Cambia accesso** e **Disconnetti ora** a 1 clic) così schermo del PC, **Grail Chat**, comandi rapidi e **Timeline** restano subito in primo piano sia su desktop sia su telefono. Su smartphone la timeline si adatta automaticamente in schede verticali senza scorrimenti scomodi.
+- **Vista principale PC2 Remoto ottimizzata**: dopo il collegamento, la barra di accesso si riduce in una striscia compatta (con **Cambia accesso** e **Disconnetti ora** a 1 clic) così schermo del PC, **Grail Chat**, comandi rapidi, conferme e **Timeline** restano subito in primo piano sia su desktop sia su telefono. Su smartphone la timeline si adatta automaticamente in schede verticali senza scorrimenti scomodi.
 
 
 
@@ -886,7 +919,7 @@ In **Impostazioni → 17. Operaio delegato** puoi collegare Grail a un motore ve
 - **Flussi preconfigurati pronti, senza scriverli**: trovi 8 flussi in italiano (*Briefing del mattino*, *Email importante*, *Calendario di domani*, *Salva nota o riepilogo*, *Invia notifica o promemoria*, *Smista e archivia email o allegati*, *Backup finito*, *Report settimanale*). Premi **Aggiungi** per metterlo subito nell'elenco, poi **Copia JSON n8n** e incolla nell'editor n8n con **Ctrl+V**: webhook protetto già pronto.
 
 ### 3. Sicurezza e audit invariati su entrambi i motori
-- **Stesse regole Grail**: `PolicyEngine` senza conferme e **Stop emergenza** valgono allo stesso modo per n8n e Zapier. Flussi **Standard** e **Sensibile** partono subito.
+- **Stesse regole Grail**: `PolicyEngine`, conferme e **Stop emergenza** (Kill Switch) valgono allo stesso modo per n8n e Zapier. I flussi marcati **Standard** chiedono conferma Grail (o chat se invocati da Muse); i flussi marcati **Sensibile** richiedono **sempre conferma locale sul PC**.
 - **Protezione anti-fuga segreti**: prima di inviare un payload, Grail verifica che non contenga chiavi API o segreti salvati nell'app e blocca l'invio in caso di rilevamento.
 - **Audit soli metadati**: nella tabella SQLite `delegated_worker_audit_log` vengono salvati solo metadati (operazione, motore, hash del flusso, esito, codice HTTP, durata, byte inviati/ricevuti). **Mai** testi, payload, risposte, URL Zapier o segreti.
 
@@ -915,7 +948,7 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 - **Una strada attiva alla volta**: con **Una strada alla volta** attivo (predefinito), quando la strada diretta Tailscale è pronta Grail mette in pausa il long polling verso Render per risparmiare risorse. Se Tailscale si scollega o disattivi l'interruttore, il server locale si chiude subito (**0 RAM**) e Grail riprende automaticamente **Render e Cloudflare** come fallback (che restano sempre necessari anche a PC spento per report e stato).
 - **Muse e Dashboard**: Muse nella tua stessa tailnet può inviare comandi diretti a `http://<nome-pc>.tailXXXX.ts.net:18470/agentlink/commands` usando l'header **`X-Api-Key`** (la chiave nell'URL viene **sempre rifiutata** con errore `400`). In Dashboard Web puoi inserire opzionalmente l'**URL diretto Tailscale** nel pannello di connessione: se raggiungibile lo usa in automatico, altrimenti passa trasparente a Render.
   - *Dashboard HTTPS*: Grail attiva da solo `tailscale serve` in HTTPS sul nome MagicDNS (443, o 8443/10000 se occupate da altri programmi, senza toccarle). In dashboard incolla il nome MagicDNS anche senza `https://` e senza porta; se il PC segnala una porta alternativa, la dashboard la adotta da sola. Serve solo che in Tailscale siano attivi MagicDNS e certificati HTTPS.
-- **Stessa sicurezza su entrambe le strade**: ogni comando via Tailscale passa esattamente dallo stesso `RemoteCommandExecutor`, `PolicyEngine` senza conferme, anti-replay, Kill Switch e audit log di Render.
+- **Stessa sicurezza su entrambe le strade**: ogni comando via Tailscale passa esattamente dallo stesso `RemoteCommandExecutor`, `PolicyEngine`, livelli di conferma, anti-replay, Kill Switch e audit log di Render.
 - **Proiezione schermo**: solo **Tailscale diretto** in dashboard, oppure **RustDesk** da telefono per il controllo vero. Senza Tailscale la proiezione non parte e non c'è una strada di riserva: configura il blocco Tailscale in fondo alla scheda Dashboard di Grail (guida MagicDNS/certificati HTTPS, verifica con errori separati, copia indirizzo).
 
 
@@ -963,15 +996,15 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 | 3 | **Memoria** | Scrivi *"Ricordati che preferisco risposte brevi"*. Controlla *9. Memoria*, modifica o elimina, riavvia Grail. Prova a scrivere una finta chiave API per verificare che non venga salvata. | Il ricordo resta dopo il riavvio, è modificabile e nessun segreto finisce in memoria. | `[ ] Pass` `[ ] Fail` | |
 | 4 | **Voce "Hey Grail" e microfono** | Controlla icona microfono in Grail Chat e mini-chat. Attiva *"Hey Grail"* in *14. Voce sempre pronta*, verifica il badge sempre visibile, prova voicechat accesa (voce+testo) e spenta (solo testo). Premi **Stop emergenza**. | Ascolto solo su scelta, badge visibile, voicechat rispetta on/off, Stop emergenza taglia subito il microfono. | `[ ] Pass` `[ ] Fail` | |
 | 5 | **Occhi e pausa privacy** | Attiva **Occhi co-pilota**, apri un'altra finestra e chiedi *"vedi il mio schermo?"* / *"cosa vedi?"* (anche forzando **Gemini 3.5 Flash-Lite**). Poi clicca in un campo password. | Grail descrive la finestra aperta senza negare di vedere lo schermo; pausa privacy attiva su password; zero screenshot su disco. | `[ ] Pass` `[ ] Fail` | |
-| 6 | **Browser co-pilota Playwright** | In *16. Browser co-pilota* verifica stato Playwright MCP + estensione. Compila un modulo di prova, controlla anteprima campo per campo, verifica compilazione immediata senza conferma e blocco password/CAPTCHA. | Usa il browser reale via Playwright MCP ufficiale, compila subito, blocca sensibili/CAPTCHA. | `[ ] Pass` `[ ] Fail` | |
-| 7 | **App, file e media** | Autorizza una cartella di prova. Prova: *"passa alla prossima canzone"*, volume, crea/modifica un file di testo (scrittura immediata e *"annulla l'ultima azione"*), apri/affianca una finestra. | Comandi naturali funzionanti, modifiche immediate con undo, chiusure senza conferma. | `[ ] Pass` `[ ] Fail` | |
+| 6 | **Browser co-pilota Playwright** | In *16. Browser co-pilota* verifica stato Playwright MCP + estensione. Compila un modulo di prova, controlla anteprima campo per campo, verifica conferma prima di invia/paga/elimina e blocco password/CAPTCHA. | Usa il browser reale via Playwright MCP ufficiale, anteprima chiara, blocca sensibili/CAPTCHA, conferma azioni decisive. | `[ ] Pass` `[ ] Fail` | |
+| 7 | **App, file e media** | Autorizza una cartella di prova. Prova: *"passa alla prossima canzone"*, volume, crea/modifica un file di testo (con anteprima e *"annulla l'ultima azione"*), apri/affianca una finestra. | Comandi naturali funzionanti, modifiche con anteprima e undo, conferme per chiusure rischiose. | `[ ] Pass` `[ ] Fail` | |
 | 8 | **Osservatore e percezione** | In *7. Osservatore PC* premi *Controlla ora*. In *12. Percezione e avvisi* imposta un promemoria breve e controlla ore silenziose e budget notifiche. | Controllo ok senza admin; promemoria arrivato senza doppioni e senza chiamare l'AI. | `[ ] Pass` `[ ] Fail` | |
 | 9 | **Autonomia e coda assenza implicita** | Scrivi o di' *"Hey Grail, tra un'ora controlla lo stato del PC"* (o *"quando non ci sono..."*). Controlla *13. Autonomia sicura*. Prova una richiesta vietata (invio/pagamento/eliminazione) e verifica limite 24h sui permessi. | Coda assenza popolata da chat/voce; invii, pagamenti ed eliminazioni sempre bloccati. | `[ ] Pass` `[ ] Fail` | |
 | 10 | **Operaio n8n e Zapier** | In *17. Operaio delegato* verifica n8n locale (se installato) e un flusso di prova. Passa a Zapier, controlla l'avviso sui limiti gratuiti e verifica che n8n si fermi subito. | Toggle immediati, un solo motore attivo alla volta, limiti chiari, sicurezza invariata. | `[ ] Pass` `[ ] Fail` | |
 | 11 | **Dashboard PC2 e proiezione** *(Remoto)* | Apri la Dashboard Web da telefono/altro browser. Inserisci chiave, attiva proiezione schermo opt-in dal PC, prova un campo password (scudo privacy), chat remota, **STOP EMERGENZA** e **Disconnetti ora**. | Schermo cifrato oscurato sulle password, chat ok, STOP blocca subito (sblocco solo locale), Disconnetti ferma la proiezione. | `[ ] Pass` `[ ] Fail` | |
 | 12 | **RustDesk** *(Remoto)* | In *18. Controllo remoto* attiva RustDesk, verifica l'ID in app e dashboard, collegati dall'app RustDesk del telefono (controlla che la password non sia mai in dashboard). Spegni o premi Stop emergenza. | Controllo desktop fluido da mobile, password solo DPAPI sul PC, processo utente chiuso allo spegnimento. | `[ ] Pass` `[ ] Fail` | |
 | 13 | **Tailscale strada diretta e fallback Render** *(Remoto)* | Con Tailscale connesso attiva il servizio diretto (*Una strada attiva alla volta*). Verifica che usi la strada diretta. Poi spegni/disconnetti Tailscale e verifica il passaggio automatico a Render. | Server solo su `100.64.0.0/10` con chiave in header; fallback Render automatico e trasparente. | `[ ] Pass` `[ ] Fail` | |
-| 14 | **Comandi Muse da remoto** *(Remoto)* | Chiedi a Muse: 1) comando sicuro (stato PC); 2) apri Spotify/pausa musica; 3) ibernazione (PC dorme). | Tutti eseguiti subito senza Applica né conferma; esito breve chat, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
+| 14 | **Comandi Muse da remoto** *(Remoto)* | Chiedi a Muse: 1) comando sicuro (stato PC); 2) comando rischioso (conferma chat); 3) comando irreversibile (solo conferma locale sul PC). | Tutti e 3 i livelli di conferma rispettati; esito breve chat, dettaglio in dashboard. | `[ ] Pass` `[ ] Fail` | |
 | 15 | **Ibernazione e standby** *(Remoto)* | Prova **standby** (`lock`, blocco schermo) e **ibernazione** (`suspend`, PC dorme) da chat e da remoto senza conferma locale. Verifica che **ibernazione Windows vera** (`hibernate`) chieda sempre conferma. Al risveglio controlla la notifica online. | Terminologia del maintainer rispettata; `hibernate` mai da remoto; notifica *PC tornato online* ricevuta. | `[ ] Pass` `[ ] Fail` | |
 | 16 | **Pulsante Installa dipendenze** | In *Dipendenze e avvio* premi *Ricontrolla tutto*. Controlla stato onesto dei 7 strumenti, prova un pulsante *Installa* / *Scarica e aggiungi* e verifica Sentry anonimo spento di default. | Stati reali (mai finti), installazione reale/guidata senza shell libere, Sentry opt-in. | `[ ] Pass` `[ ] Fail` | |
 | 17 | **Chiusura senza processi orfani** | Con qualche strumento attivo, chiudi Grail da *Esci* nella barra di sistema. Dopo ~5 secondi controlla Gestione attività. | Chiusura rapida senza blocchi; nessun `Grail.App` né processi figli `node`/`python`/`rustdesk` lasciati aperti da Grail. | `[ ] Pass` `[ ] Fail` | |
@@ -1024,11 +1057,11 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   - Il titolo automatico rimuove i saluti iniziali e mappa i comandi rapidi (es. `/health` → *Stato salute PC*).
   - Ogni scheda sessione mostra **titolo**, **anteprima dell'ultimo messaggio con conteggio** e **data/ora**.
   - Puoi rinominare una sessione con l'icona matita, doppio clic sul titolo o `/rename <titolo>`.
-  - Puoi eliminare una sessione con un clic sull'icona **cestino** (i log di audit restano intatti).
+  - Puoi eliminare una sessione tenendo premuto l'icona **cestino per 0,5 secondi** (`HoldToConfirmButton`, i log di audit restano intatti).
   - Il pulsante **hamburger** per collassare l'elenco sessioni si trova ora **dentro la tab Sessioni**; quando la tab è chiusa compare un pulsante hamburger accanto a *Grail Chat* per riaprirla.
 - **Selettore sessione nel widget volante**: in alto nella mini-chat trovi il menu a tendina per cambiare conversazione e il pulsante `+` per avviarne una nuova, sincronizzati con la finestra principale.
 - **Riepilogo lavoro agentico chiuso con X**: quando chiudi con `X` la barra riepilogo di un lavoro terminato, quel riepilogo non ricompare più (né in chat né nel widget).
-- **Riuso librerie open source**: il parser Markdown (`MarkdownDocumentParser`) riusa **Markdig** (`xoofx/markdig`, BSD-2-Clause, v1.6.0) con estensione `UsePipeTables()`; la UI riusa **WPF-UI** (`lepoco/wpfui`, MIT).
+- **Riuso librerie open source**: il parser Markdown (`MarkdownDocumentParser`) riusa **Markdig** (`xoofx/markdig`, BSD-2-Clause, v1.6.0) con estensione `UsePipeTables()`; la UI riusa **WPF-UI** (`lepoco/wpfui`, MIT) e il controllo `HoldToConfirmButton` esistente.
 
 ---
 
@@ -1053,7 +1086,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   - Oltre al catalogo curato ampliato a **12 servizi non critici** (tra cui Audio Windows, Temi, Ora di Windows, Bluetooth, Cache font, Segnalazione errori, Gestione stampa, Ricerca, WLAN, DNS, Windows Update), puoi fare **Analizza servizi** su Windows e aggiungere o rimuovere servizi sicuri personalizzati (`user_maintenance_services.json`).
   - I servizi di sistema critici (`lsass`, `WinDefend`, ecc.) e nomi non validi restano sempre bloccati dal helper elevato e dal registro locale.
 - **Finestre aperte con consumo risorse e azioni dirette**:
-  - In **Windows → Finestre aperte e lettura UI** l'elenco mostra per ogni finestra attiva **titolo**, **processo**, **PID**, **RAM (`WorkingSet` MB)**, **CPU %**, **stato** (*In primo piano* / *Ridotta*) e dimensioni, con i pulsanti diretti **Porta avanti**, **Elementi** e **Chiudi** (tramite `OsCopilotService`, chiusura immediata senza conferma).
+  - In **Windows → Finestre aperte e lettura UI** l'elenco mostra per ogni finestra attiva **titolo**, **processo**, **PID**, **RAM (`WorkingSet` MB)**, **CPU %**, **stato** (*In primo piano* / *Ridotta*) e dimensioni, con i pulsanti diretti **Porta avanti**, **Elementi** e **Chiudi** (tramite `OsCopilotService`, con conferma per le app protette come editor o browser).
 - **Scheda `RustDesk` dedicata in `Strumenti`**:
   - Nella barra laterale sotto **Strumenti** trovi ora **RustDesk**, con interruttore **Controllo desktop RustDesk**, ID dispositivo, copia rapida, installazione/apertura, link alle istruzioni mobile iOS/Android e pulsante **Apri impostazioni Controllo remoto** che apre direttamente la sezione avanzata dedicata (server personale, password cifrata DPAPI e Tailscale).
 - **Stato reale sui pulsanti `Installa`**:
@@ -1081,7 +1114,7 @@ L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, 
 - **Sentry DSN**: in Dipendenze trovi spiegato cos'è, il pulsante per aprire Sentry gratuito e i passi per creare il progetto .NET e incollare il DSN. È opzionale e gratuito.
 - **Occhi dal widget**: apri la mini-chat sopra Chrome o un'altra app e chiedi «cosa sto guardando?»: Grail guarda l'app sotto il widget, senza dover cliccare via in fretta. Pausa privacy automatica sui campi sensibili.
 - **Voce**: solo Gemini Live, nessun download voce locale.
-- **Browser co-pilota**: «compila questa pagina» compila subito i campi sicuri con Playwright, senza autorizzazione bloccante e senza limite di secondi. Non invia mai il modulo: invia, paga, elimina e download partono senza conferma se richiesti. Password, carte, codici e CAPTCHA restano bloccati.
+- **Browser co-pilota**: «compila questa pagina» compila subito i campi sicuri con Playwright, senza autorizzazione bloccante e senza limite di secondi. Non invia mai il modulo: invia, paga, elimina e download chiedono ancora conferma. Password, carte, codici e CAPTCHA restano bloccati.
 
 
 ---
@@ -1116,4 +1149,32 @@ L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, 
 
 - **Indirizzo Tailscale senza https**: incolla l'indirizzo copiato dal blocco Tailscale in fondo alla scheda Dashboard di Grail anche senza `https://`: la dashboard lo completa da sola.
 - **Schermo solo diretto**: niente interruttore strada e niente fotogrammi via Render. Se Tailscale non risponde, la proiezione si ferma con motivo e rimedio; dati/comandi possono usare Render, per controllare il PC usa RustDesk.
-- **Apri Fotocamera**: comando rapido in dashboard senza conferma; apre l'app Fotocamera di Windows sul PC, nessuna foto scattata o inviata da Grail.
+- **Apri Fotocamera / Chiudi Fotocamera**: comandi rapidi in dashboard con la stessa conferma; **Chiudi Fotocamera** è attivo solo se Grail rileva la Fotocamera in esecuzione, la chiude in modo pulito (solo quel processo) e dichiara l'esito reale. Nessuna foto scattata, salvata o inviata da Grail.
+
+## Apri Grail e non ci pensi più (Task 68) e Impostazioni con pin (Task 69)
+
+- **Tutto riparte da solo**: se hai già configurato browser, Muse,
+  RustDesk, proiezione schermo dashboard e backup, all'apertura di Grail
+  risultano attivi in automatico, senza riaccenderli a mano ogni volta.
+  Intervieni solo se vuoi spegnere qualcosa: lo spegnimento manuale viene
+  ricordato e rispettato ai riavvii. Se qualcosa non può partire (Chrome
+  chiuso, RustDesk non installato, Tailscale non pronto) Grail dichiara il
+  motivo nella sua scheda, senza bloccare il resto dell'app. Le funzioni mai
+  configurate restano spente e guidate.
+- **Browser in Strumenti**: in **Strumenti → Browser** trovi la scheda
+  semplificata con **Collega al browser**, **Disconnetti**, campo token
+  dell'estensione Chrome (se l'estensione lo chiede; incollalo solo dentro
+  Grail, non viene mai mostrato) e stato del collegamento. La scheda
+  completa resta in **Impostazioni → Browser**.
+- **Cartelle autorizzate**: al primissimo avvio sono **Tutte** di default
+  (sola lettura, percorsi sensibili sempre bloccati). Puoi togliere il
+  toggle **Tutte** in **Impostazioni → Cartelle autorizzate** in qualsiasi
+  momento: la scelta viene salvata e rispettata.
+- **Impostazioni tutte in ordine**: cliccando **Impostazioni** vedi subito
+  tutte le voci in ordine, come con "apri tutte", con ricerca in alto e tema
+  (Sistema/Chiaro/Scuro) in testa alla pagina. A destra di ogni voce ci sono
+  il pallino di stato (verde = attivo/configurato) e il **pin**: cliccalo
+  per fissare la voce in alto nel blocco **Fissate**, cliccalo di nuovo per
+  sfissarla e farla tornare al suo posto in ordine. Fissaggi e vista
+  vengono salvati in automatico e restano uguali a ogni riavvio, senza
+  pulsante Salva.
