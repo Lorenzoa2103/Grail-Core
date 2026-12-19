@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Grail.Core.Agent;
-using Grail.Core.Antigravity;
 using Grail.Core.Brain;
 using Grail.Core.Chat;
 using Grail.Core.Config;
@@ -30,7 +29,6 @@ public partial class ChatSectionView : UserControl
     private VoiceSessionService? _voiceService;
     private bool _sessionsUserCollapsed;
     private bool _sessionsAutoCollapsed;
-    private AntigravityCliService? _antigravityCliService;
     private string _activeConversationId = string.Empty;
     private bool _suppressSessionSelection;
     private bool _suppressProviderSelection;
@@ -56,14 +54,8 @@ public partial class ChatSectionView : UserControl
         GroqApiKeyStore groqKeyStore,
         ChatService chatService,
         VoiceSessionService voiceService,
-        AntigravityCliService? antigravityCliService = null,
         BrainConfigStore? brainConfigStore = null)
     {
-        if (_antigravityCliService is not null)
-        {
-            _antigravityCliService.ProgressChanged -= AntigravityCliService_ProgressChanged;
-        }
-
         if (_chatService is not null)
         {
             _chatService.BrainSelectionChanged -= ChatService_BrainSelectionChanged;
@@ -75,12 +67,6 @@ public partial class ChatSectionView : UserControl
         _brainConfigStore = brainConfigStore;
         _chatService = chatService;
         _voiceService = voiceService;
-        _antigravityCliService = antigravityCliService;
-
-        if (_antigravityCliService is not null)
-        {
-            _antigravityCliService.ProgressChanged += AntigravityCliService_ProgressChanged;
-        }
 
         _chatService.BrainSelectionChanged += ChatService_BrainSelectionChanged;
         _chatService.AgentProgressChanged += ChatService_AgentProgressChanged;
@@ -915,12 +901,7 @@ public partial class ChatSectionView : UserControl
                 break;
 
             case SlashCommandKind.Navigation:
-                if (command.Target == "agy" && !string.IsNullOrWhiteSpace(args))
-                {
-                    await SendTextMessageCoreAsync($"Usa AGY CLI per: {args}", emitReplyEvent: true, triggerSource: "slash", CancellationToken.None);
-                    return true;
-                }
-
+                // Task 70: /agy apre solo lo stato del ponte; la chat non delega codice ad AGY.
                 MessageInputBox.Clear();
                 if (!string.IsNullOrWhiteSpace(command.Target))
                 {
@@ -1020,9 +1001,6 @@ public partial class ChatSectionView : UserControl
         }
         finally
         {
-            AgyProgressBanner.Visibility = Visibility.Collapsed;
-            AgyProgressOutputBox.Clear();
-            AgyProgressOutputBox.Visibility = Visibility.Collapsed;
             ChatResponseSkeleton.Visibility = Visibility.Collapsed;
             SetInputEnabled(true);
             RefreshKeyStatus();
@@ -1032,79 +1010,6 @@ public partial class ChatSectionView : UserControl
                 MessageInputBox.Focus();
             }
         }
-    }
-
-    private void AntigravityCliService_ProgressChanged(object? sender, AntigravityProgressUpdate update)
-    {
-        Dispatcher.BeginInvoke(() => ApplyAgyProgress(update));
-    }
-
-    private void ApplyAgyProgress(AntigravityProgressUpdate update)
-    {
-        // Only reflect progress in chat while a chat turn is waiting for a reply.
-        if (ChatResponseSkeleton.Visibility != Visibility.Visible && AgyProgressBanner.Visibility != Visibility.Visible)
-        {
-            return;
-        }
-
-        if (update.IsRunning)
-        {
-            if (string.Equals(update.Phase, "starting", StringComparison.Ordinal))
-            {
-                AgyProgressOutputBox.Clear();
-                AgyProgressOutputBox.Visibility = Visibility.Collapsed;
-                CancelAgyButton.IsEnabled = true;
-                CancelAgyButton.Content = "Annulla AGY";
-            }
-
-            AgyProgressStatusText.Text = update.Message;
-            AgyProgressBanner.Visibility = Visibility.Visible;
-            ChatResponseSkeleton.Caption = update.Message;
-            ChatStatusText.Text = update.Message;
-
-            if (!string.IsNullOrEmpty(update.OutputChunk))
-            {
-                AgyProgressOutputBox.AppendText(update.OutputChunk);
-                if (AgyProgressOutputBox.Text.Length > 4000)
-                {
-                    AgyProgressOutputBox.Text = AgyProgressOutputBox.Text[^4000..];
-                }
-
-                AgyProgressOutputBox.Visibility = Visibility.Visible;
-                AgyProgressOutputBox.ScrollToEnd();
-            }
-
-            return;
-        }
-
-        if (string.Equals(update.Phase, "starting", StringComparison.Ordinal))
-        {
-            ChatResponseSkeleton.Caption = update.Message;
-            ChatStatusText.Text = update.Message;
-            return;
-        }
-
-        AgyProgressBanner.Visibility = Visibility.Collapsed;
-        CancelAgyButton.IsEnabled = false;
-        ChatStatusText.Text = update.Message;
-        if (ChatResponseSkeleton.Visibility == Visibility.Visible)
-        {
-            ChatResponseSkeleton.Caption = "Grail sta preparando la risposta finale...";
-        }
-    }
-
-    private void CancelAgy_Click(object sender, RoutedEventArgs e)
-    {
-        if (_antigravityCliService is null)
-        {
-            return;
-        }
-
-        CancelAgyButton.IsEnabled = false;
-        CancelAgyButton.Content = "Annullamento...";
-        AgyProgressStatusText.Text = "Annullamento di AGY in corso...";
-        ChatStatusText.Text = "Annullamento di AGY in corso...";
-        _antigravityCliService.CancelActiveRun();
     }
 
     private sealed class ChatSessionViewItem : INotifyPropertyChanged

@@ -59,3 +59,22 @@
   (ridiscussione + conferma esplicita obbligatoria) e Task 70 Muse coordinatore Antigravity
   (esplorare soluzioni e verificare fattibilità di nuovo prima del codice).
 - Release: v1.0.0 pubblicata; v1.0.1 solo dopo fase fix + collaudo Windows + approvazione maintainer.
+
+## Task 70 — Ponte Antigravity (verifica fattibilità 2026-12-19)
+
+- Strada scelta: CLI ufficiale headless `agy -p --output-format stream-json`
+  (eventi NDJSON init/step_update/result, envelope con `conversation_id`, ripresa
+  `--continue` / `--conversation <id>`, stdin stream-json multi-turno possibile,
+  credenziali in cache dopo login interattivo una volta, `--mode plan|accept-edits`,
+  `--print-timeout`). Niente app grafica a ogni prompt.
+- Scartati: Remote Control ufficiale (UI umana su antigravity.google.com, non API
+  programmabile per Muse); CDP community (fragile, desktop nasconde token da 2.34);
+  `agy-remote` MIT ma sotto 1000 stelle: modello, non dipendenza.
+- Riuso 1000+ stelle: nessun candidato 1k+ per il ponte stesso; ponte sottile sulla
+  CLI ufficiale riusando guard/runner/audit/policy esistenti. Tailscale già usato
+  (41k stelle, BSD) come canale diretto esistente.
+- Chat Grail non richiama più AGY (tool, router, slash-delega, banner rimossi, niente
+  fallback). Muse coordina da remoto con comandi tipizzati `antigravity_prompt`,
+  `antigravity_continue`, `antigravity_status`, `antigravity_events`,
+  `antigravity_stop` via AgentLink/Tailscale diretto, stessa policy/audit esistenti,
+  output eventi a blocchi dichiarati (seq/has_more). Decisioni/merge al maintainer.

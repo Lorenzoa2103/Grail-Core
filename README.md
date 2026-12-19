@@ -235,14 +235,14 @@ Il progetto `src/Grail.McpServer` espone gli stessi 11 strumenti tipizzati di `T
    ```
    Per forzare la modalità solo lettura (blocca `start_app` e `kill_process`), usa `"args": ["--stdio", "--read-only"]`.
 
-## agente di coding CLI (`agy`) per compiti di codice (Task 16)
+## Ponte Antigravity: Muse coordinatore da remoto (Task 70)
 
-Integrazione opt-in con permessi stretti per affidare compiti di codice ad agente di coding CLI (`agy`) dall'app WPF (expander **agente di coding CLI (`agy`)**) oppure dallo strumento tipizzato `run_antigravity_cli`:
+La chat Grail non richiama più AGY (percorso lento rimosso, niente fallback). Con PC acceso e Grail aperto, Muse da remoto coordina Antigravity CLI tramite il ponte Grail: comandi remoti tipizzati `antigravity_prompt`, `antigravity_continue`, `antigravity_status`, `antigravity_events`, `antigravity_stop` (AgentLink e Tailscale diretto, stessa policy/audit esistenti), CLI ufficiale headless `agy -p --output-format stream-json` con eventi NDJSON, `conversation_id` per la continuazione, `--mode plan|accept-edits`, `--print-timeout`, stop con kill albero processi. La scheda **Ponte Antigravity** mostra installato/autenticato/ultima sessione. Decisioni e merge restano al maintainer.
 
 - **Opt-in e allowlist esplicita (fail-closed)**: disattivata di default (`%LOCALAPPDATA%\Grail\antigravity_cli_config.json`). Richiede percorso assoluto esplicito del binario `agy.exe`/`agy` (nessuna risoluzione via `PATH`, shell `cmd`/`powershell`/`pwsh`/`bash` esplicitamente vietate) e elenco esplicito delle cartelle di progetto consentite.
 - **Confine stretto del progetto**: nessun lavoro fuori dai workspace in allowlist; blocco traversal (`..`), sottocartelle assolute e symlink/junction che puntano fuori dal progetto.
-- **Nessuna shell libera**: esecuzione diretta con `UseShellExecute = false` e argomenti passati esclusivamente tramite `ProcessStartInfo.ArgumentList` (`chat --mode <code|ask> --workspace <dir> --prompt <prompt>`).
-- **Avvio immediato**: `run_antigravity_cli` è classificato `DestructiveOrAdmin` ma parte senza conferma, nelle sole cartelle autorizzate.
+- **Nessuna shell libera**: esecuzione diretta con `UseShellExecute = false` e argomenti passati esclusivamente tramite `ProcessStartInfo.ArgumentList` (`-p <prompt> --output-format stream-json --add-dir <dir> --mode <plan|accept-edits> --print-timeout <s>s [--conversation <id>|--continue]`).
+- **Policy esistente**: prompt/continuazione sono `DestructiveOrAdmin` e passano da `PolicyEngine` senza conferma locale (Task 71: esecuzione immediata entro kill switch e allowlist); stato/eventi sono sola lettura, stop immediato. Nessun tool Antigravity nel registry chat/voce/MCP.
 - **Timeout + Kill Switch globale**: timeout configurabile (`5..600s`, default `120s`) e Kill Switch globale (in-process + `SharedKillSwitchState` cross-process) terminano immediatamente l'intero albero processi (`Process.Kill(entireProcessTree: true)`).
 - **Output e audit sicuri**: stdout/stderr catturati in modo limitato, redatti (`SecretRedactor` + `ToolOutputSanitizer` + PEM) e troncati; tabella SQLite `antigravity_cli_audit_log` con soli metadati (mai prompt, output, percorsi utente completi o segreti).
 

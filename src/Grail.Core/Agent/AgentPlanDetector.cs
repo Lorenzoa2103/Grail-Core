@@ -169,7 +169,6 @@ public static partial class AgentPlanDetector
             "get_file_info" => "Dettagli file",
             "open_in_explorer" => "Apri Esplora file",
             "suspend_pc" => "Alimentazione PC",
-            "run_antigravity_cli" => "AGY CLI",
             "capture_system_snapshot" => "Report PC",
             "compare_system_snapshots" => "Confronta report",
             "verify_snapshot_chain" => "Verifica integrità",

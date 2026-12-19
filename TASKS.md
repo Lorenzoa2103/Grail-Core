@@ -146,7 +146,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** al primo avvio Impostazioni mostra tutte le voci in ordine come «apri tutte»; ogni voce ha pallino verde e pin a destra; fissando una voce col pin va in alto e resta fissata in automatico per sempre, anche dopo riavvio, finché non viene sfissata.
 ### Task 70 — Via AGY lento dalla chat Grail: Muse coordinatore Antigravity da remoto via ponte Grail
-- [ ] 70. `todo`
+- [ ] 70. `review` — implementato su branch `task/70-ponte-antigravity` (PR aperta, non mergiata): verifica fattibilità 2026-12-19 e strada scelta in DECISIONS/PROGRESS; resta prova live su PC con agy autenticata (tempi, prompt vero, continuazione, stop) e build/test Windows.
 
 **Segnalazione maintainer (2026-12-18):** AGY dentro Grail chat, che richiama l'applicazione Antigravity installata sul computer quando l'utente chiede di scrivere codice, è troppo lento: deve sempre aprire l'applicazione, usare la CLI e tutto il giro. Questa cosa va tolta completamente da Grail chat. Al suo posto: Grail fa da intermediario/ponte tra Muse e Antigravity sul PC del maintainer, e Muse da remoto coordina Antigravity al posto suo — accede alle sessioni, scrive prompt, manda avanti il lavoro, legge output — mentre il computer resta acceso. Il canale deve essere veloce ed efficiente; priorità dichiarata dal maintainer a velocità ed efficienza.
 

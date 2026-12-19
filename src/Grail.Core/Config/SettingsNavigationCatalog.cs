@@ -126,11 +126,11 @@ public static class SettingsNavigationCatalog
         new(
             Key: "agy",
             Group: GroupAdvanced,
-            Title: "AGY (Codice)",
-            Description: "Collega Antigravity CLI e imposta le cartelle progetto consentite.",
+            Title: "Ponte Antigravity",
+            Description: "Ponte per far coordinare Antigravity CLI da Muse da remoto: percorso agy.exe e cartelle progetto consentite.",
             IconName: "Code20",
             IsAdvanced: true,
-            Keywords: ["agy", "antigravity", "codice", "cli", "workspace", "progetto", "timeout", "sviluppo"],
+            Keywords: ["agy", "antigravity", "ponte", "codice", "cli", "workspace", "progetto", "timeout", "sviluppo", "muse"],
             Aliases: ["antigravity", "code"]),
         new(
             Key: "agentlink",

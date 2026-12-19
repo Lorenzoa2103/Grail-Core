@@ -7,41 +7,52 @@ using Grail.Core.Policy;
 
 namespace Grail.App.Views;
 
+/// <summary>
+/// Task 70 — scheda stato ponte Antigravity: installato/autenticato/ultima sessione,
+/// stop sessione e configurazione. Niente prompt da qui e niente AGY in chat:
+/// Muse coordina Antigravity da remoto via comandi tipizzati AgentLink/Tailscale.
+/// </summary>
 public partial class AgySectionView : UserControl
 {
-    private AntigravityCliService? _antigravityCliService;
+    private AntigravityBridgeService? _bridge;
     private KillSwitch? _killSwitch;
-    private string? _lastError;
+    private bool _executionEnabled = true;
 
     public event EventHandler? StatusChanged;
     public event EventHandler<string>? OpenGuidedSettingsRequested;
-    public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
 
     public AgySectionView()
     {
         InitializeComponent();
     }
 
-    public void Initialize(AntigravityCliService antigravityCliService, KillSwitch killSwitch)
+    public void Initialize(AntigravityBridgeService bridge, KillSwitch killSwitch)
     {
-        _antigravityCliService = antigravityCliService;
+        if (_bridge is not null)
+        {
+            _bridge.StatusChanged -= Bridge_StatusChanged;
+        }
+
+        _bridge = bridge;
         _killSwitch = killSwitch;
+        _bridge.StatusChanged += Bridge_StatusChanged;
         RefreshUiState();
     }
 
     public void SetExecutionEnabled(bool enabled)
     {
-        RunAgyTaskButton.IsEnabled = enabled && (_killSwitch is null || !_killSwitch.IsEngaged);
+        _executionEnabled = enabled;
+        RefreshBridgeStatus();
     }
 
     public void RefreshUiState()
     {
-        if (_antigravityCliService is null)
+        if (_bridge is null)
         {
             return;
         }
 
-        AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
+        AntigravityCliSettings settings = _bridge.LoadSettings();
         AgyEnabledCheckBox.IsChecked = settings.Enabled;
         string exePath = settings.ExecutablePath;
         if (string.IsNullOrWhiteSpace(exePath))
@@ -54,17 +65,69 @@ public partial class AgySectionView : UserControl
         AgyChatWorkspaceTextBox.Text = settings.ChatDefaultWorkspace ?? string.Empty;
         AgyWorkspacesTextBox.Text = string.Join(Environment.NewLine, settings.EffectiveAllowedWorkspaces);
 
-        FeatureStatusReport report = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
+        FeatureStatusReport report = GuidedSetupHelper.EvaluateAgyStatus(_bridge);
         AgyStatusBanner.Visibility = report.State == FeatureHealthState.Active ? Visibility.Collapsed : Visibility.Visible;
         AgyBannerText.Text = $"{report.ShortStatusLabel}: {report.DetailedReason}";
         AgyStatusText.Text = settings.Enabled
-            ? $"AGY attivo • {settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate • tempo massimo {settings.DefaultTimeoutSeconds}s."
-            : "AGY disattivato.";
+            ? $"Ponte attivo • {settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate • tempo massimo predefinito {settings.DefaultTimeoutSeconds}s."
+            : "Ponte disattivato: Muse non può coordinare Antigravity.";
+        RefreshBridgeStatus();
+    }
+
+    private void Bridge_StatusChanged(object? sender, AntigravityBridgeStatus status) =>
+        Dispatcher.BeginInvoke(RefreshBridgeStatus);
+
+    private void RefreshBridgeStatus()
+    {
+        if (_bridge is null)
+        {
+            return;
+        }
+
+        AntigravityBridgeStatus status = _bridge.GetStatus();
+        string installed = status.Installed
+            ? $"agy installata ({status.ExecutableName})"
+            : "agy non trovata";
+        string session = status.State switch
+        {
+            AntigravityBridgeState.Running =>
+                $"sessione in corso in {status.WorkspaceName ?? "workspace"} (conversation_id {status.ConversationId ?? "in arrivo"})",
+            AntigravityBridgeState.Completed =>
+                $"ultima sessione completata in {status.WorkspaceName ?? "workspace"} (conversation_id {status.ConversationId ?? "n/d"})",
+            AntigravityBridgeState.Failed =>
+                $"ultima sessione non riuscita: {status.LastError ?? status.LastErrorKind.ToString()}",
+            AntigravityBridgeState.Stopped => "ultima sessione fermata",
+            AntigravityBridgeState.TimedOut =>
+                $"ultima sessione in timeout: {status.LastError ?? "nessuna risposta"}",
+            _ => "nessuna sessione ancora in questa apertura di Grail"
+        };
+        BridgeStatusText.Text =
+            $"Installazione: {installed}. Autenticazione: {status.AuthMessage} Sessione: {session}.";
+        StopBridgeButton.IsEnabled = _executionEnabled &&
+                                     status.IsRunning &&
+                                     (_killSwitch is null || !_killSwitch.IsEngaged);
+    }
+
+    private void RefreshBridge_Click(object sender, RoutedEventArgs e) => RefreshUiState();
+
+    private void StopBridge_Click(object sender, RoutedEventArgs e)
+    {
+        if (_bridge is null)
+        {
+            return;
+        }
+
+        bool stopped = _bridge.Stop();
+        AgyStatusText.Text = stopped
+            ? "Stop inviato: generazione Antigravity in chiusura."
+            : "Nessuna sessione Antigravity in corso da fermare.";
+        RefreshBridgeStatus();
+        StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void SaveAgyConfig_Click(object sender, RoutedEventArgs e)
     {
-        if (_antigravityCliService is null)
+        if (_bridge is null)
         {
             return;
         }
@@ -76,13 +139,13 @@ public partial class AgySectionView : UserControl
         string[] workspaces = AgyWorkspacesTextBox.Text
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        string chatWorkspace = AgyChatWorkspaceTextBox.Text.Trim();
-        if (!string.IsNullOrEmpty(chatWorkspace) &&
-            string.Equals(chatWorkspace, AntigravityCliConfigStore.GetDefaultChatWorkspacePath(), StringComparison.OrdinalIgnoreCase))
+        string defaultWorkspace = AgyChatWorkspaceTextBox.Text.Trim();
+        if (!string.IsNullOrEmpty(defaultWorkspace) &&
+            string.Equals(defaultWorkspace, AntigravityCliConfigStore.GetDefaultChatWorkspacePath(), StringComparison.OrdinalIgnoreCase))
         {
             try
             {
-                chatWorkspace = AntigravityCliService.EnsureDefaultChatWorkspace(chatWorkspace);
+                defaultWorkspace = AntigravityBridgeService.EnsureDefaultWorkspace(defaultWorkspace);
             }
             catch
             {
@@ -90,135 +153,25 @@ public partial class AgySectionView : UserControl
             }
         }
 
-        AntigravityCliSettings saved = _antigravityCliService.SaveSettings(new AntigravityCliSettings(
+        AntigravityCliSettings saved = _bridge.SaveSettings(new AntigravityCliSettings(
             Enabled: AgyEnabledCheckBox.IsChecked == true,
             ExecutablePath: AgyExecutableTextBox.Text.Trim(),
             AllowedWorkspaces: workspaces,
             DefaultTimeoutSeconds: timeout,
-            ChatDefaultWorkspace: string.IsNullOrEmpty(chatWorkspace) ? null : chatWorkspace));
+            ChatDefaultWorkspace: string.IsNullOrEmpty(defaultWorkspace) ? null : defaultWorkspace));
 
         RefreshUiState();
         AgyStatusText.Text = saved.Enabled
-            ? $"Configurazione salvata ({saved.EffectiveAllowedWorkspaces.Count} cartelle autorizzate, limite {saved.DefaultTimeoutSeconds}s)."
-            : "Configurazione salvata (AGY disattivato).";
+            ? $"Configurazione ponte salvata ({saved.EffectiveAllowedWorkspaces.Count} cartelle autorizzate, limite predefinito {saved.DefaultTimeoutSeconds}s)."
+            : "Configurazione ponte salvata (ponte disattivato).";
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private async void RunAgyTask_Click(object sender, RoutedEventArgs e)
-    {
-        if (_antigravityCliService is null)
-        {
-            return;
-        }
-
-        string prompt = AgyPromptTextBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(prompt))
-        {
-            AgyOutputTextBox.Text = "Scrivi prima una richiesta o una domanda per AGY.";
-            return;
-        }
-
-        AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
-        string workspace = settings.EffectiveAllowedWorkspaces.FirstOrDefault()
-            ?? settings.ChatDefaultWorkspace
-            ?? string.Empty;
-        string modeTag = (AgyModeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ask";
-        AntigravityTaskMode mode = string.Equals(modeTag, "code", StringComparison.OrdinalIgnoreCase)
-            ? AntigravityTaskMode.Code
-            : AntigravityTaskMode.Ask;
-
-        RunAgyTaskButton.IsEnabled = false;
-        CancelAgyTaskButton.Content = "Annulla";
-        CancelAgyTaskButton.IsEnabled = true;
-        CancelAgyTaskButton.Visibility = Visibility.Visible;
-        AgyResponseSkeleton.Caption = "Avvio AGY...";
-        AgyResponseSkeleton.Visibility = Visibility.Visible;
-        AgyOutputTextBox.Text = "Avvio AGY...";
-        bool streamedAnyOutput = false;
-
-        var progress = new Progress<AntigravityProgressUpdate>(update =>
-        {
-            AgyResponseSkeleton.Caption = update.Message;
-            AgyStatusText.Text = update.Message;
-
-            if (string.Equals(update.Phase, "starting", StringComparison.Ordinal))
-            {
-                streamedAnyOutput = false;
-                AgyOutputTextBox.Text = update.Message + Environment.NewLine;
-            }
-            else if (!string.IsNullOrEmpty(update.OutputChunk))
-            {
-                if (!streamedAnyOutput)
-                {
-                    AgyOutputTextBox.Clear();
-                    streamedAnyOutput = true;
-                }
-
-                AgyOutputTextBox.AppendText(update.OutputChunk);
-                AgyOutputTextBox.ScrollToEnd();
-            }
-        });
-
-        try
-        {
-            AntigravityCliResult result = await _antigravityCliService.RunTaskAsync(
-                new AntigravityCliRequest(
-                    Prompt: prompt,
-                    WorkspacePath: workspace,
-                    Mode: mode,
-                    TriggerSource: "ui"),
-                progress: progress);
-
-            if (result.IsSuccess)
-            {
-                _lastError = null;
-                SendErrorToChatButton.Visibility = Visibility.Collapsed;
-                string preview = string.IsNullOrWhiteSpace(result.Output) ? "(nessuna risposta testuale)" : result.Output;
-                AgyOutputTextBox.Text = $"Completato ({result.WorkspaceName}, {result.DurationMs} ms{(result.WasTruncated ? ", testo abbreviato" : string.Empty)}):\n{preview}";
-                AgyStatusText.Text = $"Ultima esecuzione riuscita in {result.DurationMs} ms.";
-            }
-            else if (result.Outcome == AntigravityCliOutcome.CancelledByUser)
-            {
-                _lastError = null;
-                SendErrorToChatButton.Visibility = Visibility.Collapsed;
-                AgyOutputTextBox.Text = result.ErrorMessage ?? "Esecuzione AGY annullata dall'utente.";
-                AgyStatusText.Text = "Esecuzione annullata.";
-            }
-            else
-            {
-                _lastError = result.ErrorMessage ?? $"Esecuzione AGY non riuscita ({result.Outcome}).";
-                SendErrorToChatButton.Visibility = Visibility.Visible;
-                AgyOutputTextBox.Text = $"Non eseguito: {_lastError}";
-                AgyStatusText.Text = $"Ultima esecuzione non riuscita ({result.Outcome}).";
-            }
-        }
-        finally
-        {
-            CancelAgyTaskButton.Visibility = Visibility.Collapsed;
-            AgyResponseSkeleton.Visibility = Visibility.Collapsed;
-            RunAgyTaskButton.IsEnabled = _killSwitch is null || !_killSwitch.IsEngaged;
-        }
-    }
-
-    private void CancelAgyTask_Click(object sender, RoutedEventArgs e)
-    {
-        if (_antigravityCliService is null)
-        {
-            return;
-        }
-
-        CancelAgyTaskButton.IsEnabled = false;
-        CancelAgyTaskButton.Content = "Annullamento...";
-        AgyResponseSkeleton.Caption = "Annullamento di AGY in corso...";
-        AgyStatusText.Text = "Annullamento di AGY in corso...";
-        _antigravityCliService.CancelActiveRun();
-    }
-
-    private void UseDefaultChatWorkspace_Click(object sender, RoutedEventArgs e)
+    private void UseDefaultWorkspace_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            string created = AntigravityCliService.EnsureDefaultChatWorkspace();
+            string created = AntigravityBridgeService.EnsureDefaultWorkspace();
             AgyChatWorkspaceTextBox.Text = created;
             List<string> lines = AgyWorkspacesTextBox.Text
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -229,23 +182,14 @@ public partial class AgySectionView : UserControl
                 AgyWorkspacesTextBox.Text = string.Join(Environment.NewLine, lines);
             }
 
-            AgyStatusText.Text = $"Cartella chat dedicata pronta: {created}. Premi 'Salva configurazione AGY' per confermare.";
+            AgyStatusText.Text = $"Cartella predefinita ponte pronta: {created}. Premi 'Salva configurazione ponte' per confermare.";
         }
         catch (Exception ex)
         {
-            AgyStatusText.Text = $"Impossibile creare la cartella chat dedicata: {ex.Message}";
+            AgyStatusText.Text = $"Impossibile creare la cartella predefinita del ponte: {ex.Message}";
         }
     }
 
     private void OpenGuidedAgy_Click(object sender, RoutedEventArgs e) =>
         OpenGuidedSettingsRequested?.Invoke(this, "agy");
-
-    private void SendErrorToChat_Click(object sender, RoutedEventArgs e)
-    {
-        if (!string.IsNullOrWhiteSpace(_lastError))
-        {
-            SendErrorToChatRequested?.Invoke(this, ("AGY CLI", _lastError));
-        }
-    }
 }
-

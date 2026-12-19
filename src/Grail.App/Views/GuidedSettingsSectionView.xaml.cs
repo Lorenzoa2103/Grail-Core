@@ -35,7 +35,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private ChatService? _chatService;
     private EncryptedReportSyncService? _syncService;
     private PeriodicReportBackupScheduler? _backupScheduler;
-    private AntigravityCliService? _agyService;
+    private AntigravityBridgeService? _agyService;
     private AgentLinkBridgeService? _agentLinkService;
     private OnlineEndpointsConfigStore? _onlineEndpointsStore;
     private FileNavigationService? _fileNavigationService;
@@ -86,7 +86,7 @@ public partial class GuidedSettingsSectionView : UserControl
         ChatService chatService,
         EncryptedReportSyncService syncService,
         PeriodicReportBackupScheduler backupScheduler,
-        AntigravityCliService agyService,
+        AntigravityBridgeService agyService,
         AgentLinkBridgeService agentLinkService,
         OnlineEndpointsConfigStore onlineEndpointsStore,
         FileNavigationService fileNavigationService,
@@ -580,7 +580,7 @@ public partial class GuidedSettingsSectionView : UserControl
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // --- 3) AGY CLI ---
+    // --- 3) Ponte Antigravity (Task 70) ---
     private void AutoDetectAgy_Click(object sender, RoutedEventArgs e)
     {
         string? detected = GuidedSetupHelper.TryDetectAgyExecutable();
@@ -626,7 +626,7 @@ public partial class GuidedSettingsSectionView : UserControl
     {
         try
         {
-            string created = AntigravityCliService.EnsureDefaultChatWorkspace();
+            string created = AntigravityBridgeService.EnsureDefaultWorkspace();
             AgyChatWorkspaceBox.Text = created;
             List<string> lines = AgyWorkspacesBox.Text
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -637,11 +637,11 @@ public partial class GuidedSettingsSectionView : UserControl
                 AgyWorkspacesBox.Text = string.Join(Environment.NewLine, lines);
             }
 
-            ClearAgyError($"Cartella chat dedicata pronta: {created}. Clicca 'Salva configurazione AGY' per confermare.");
+            ClearAgyError($"Cartella predefinita ponte pronta: {created}. Clicca 'Salva configurazione ponte' per confermare.");
         }
         catch (Exception ex)
         {
-            SetAgyError($"Impossibile creare la cartella chat dedicata: {ex.Message}");
+            SetAgyError($"Impossibile creare la cartella predefinita del ponte: {ex.Message}");
         }
     }
 
@@ -665,7 +665,7 @@ public partial class GuidedSettingsSectionView : UserControl
             if (!string.IsNullOrEmpty(chatWorkspace) &&
                 string.Equals(chatWorkspace, AntigravityCliConfigStore.GetDefaultChatWorkspacePath(), StringComparison.OrdinalIgnoreCase))
             {
-                chatWorkspace = AntigravityCliService.EnsureDefaultChatWorkspace(chatWorkspace);
+                chatWorkspace = AntigravityBridgeService.EnsureDefaultWorkspace(chatWorkspace);
             }
 
             _agyService.SaveSettings(new AntigravityCliSettings(
@@ -933,7 +933,7 @@ public partial class GuidedSettingsSectionView : UserControl
     {
         if (!string.IsNullOrWhiteSpace(_lastAgyError))
         {
-            SendErrorToChatRequested?.Invoke(this, ("Impostazioni AGY CLI", _lastAgyError));
+            SendErrorToChatRequested?.Invoke(this, ("Impostazioni ponte Antigravity", _lastAgyError));
         }
     }
 
