@@ -102,7 +102,7 @@
                                                Tag="github"
                                                Click="NavItem_Click" />
                         <ui:NavigationViewItem x:Name="NavAgyItem"
-                                               Content="AGY (Codice)"
+                                               Content="Ponte Antigravity"
                                                Icon="{ui:SymbolIcon Code24}"
                                                Tag="agy"
                                                Click="NavItem_Click" />

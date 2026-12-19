@@ -109,6 +109,32 @@
 - Aperti: prova live Windows (chat/voce, dashboard Fotocamera, AgentLink
   Spotify/pausa/ibernazione auto, Tailscale, hibernate locale/remoto negato);
   cancellazione 3 file morti via connettore (hold WPF/dashboard, Win32 handler).
+## Task 70 — Ponte Antigravity (branch `task/70-ponte-antigravity`, in review)
+
+- Fattibilità 2026-12-19 (dettaglio in `DECISIONS.md`): strada scelta `agy -p`
+  ufficiale headless `--output-format stream-json` (NDJSON init/step_update/result,
+  `conversation_id`, `--continue`/`--conversation`, credenziali cached dopo login
+  una volta, `--mode plan|accept-edits`, `--print-timeout`). Remote Control = UI
+  umana non API (scartato), CDP community fragile (scartato), `agy-remote` MIT
+  sotto 1000 stelle = modello non dipendenza. Nessun candidato 1k+ per il ponte:
+  ponte sottile su CLI ufficiale + guard/runner/audit/policy esistenti; Tailscale
+  41k stelle BSD già canale diretto.
+- Fatto: AGY rimosso da chat (tool `run_antigravity_cli`, router codice, delega
+  `/agy`, banner progresso; niente fallback), ponte Core
+  (`AntigravityBridgeService` + parser stream-json: sessione singola in background,
+  eventi a blocchi seq, continuazione, stop kill albero, timeout, errori onesti
+  assente/non autenticata/quota/non risponde), comandi remoti tipizzati Muse
+  `antigravity_prompt/continue/status/events/stop` in `RemoteCommandExecutor`
+  (AgentLink + Tailscale diretto, stessa policy/audit), scheda app trasformata in
+  stato ponte (installato/autenticato/ultima sessione + stop + configurazione),
+  test con doppio finto agy (`Task70AntigravityBridgeTests`).
+- Verifiche: solo statiche in ambiente Linux (grep riferimenti, XAML parse);
+  build/test .NET non eseguiti qui. Resta prova live PC con agy autenticata:
+  tempi avvio, prompt vero, continuazione, stop, formato eventi reale.
+- Conflitti possibili con filoni paralleli: policy/conferme (Task 71: prompt ponte
+  è `DestructiveOrAdmin` e segue `PolicyEngine`, eredita la rimozione conferme),
+  impostazioni guidate/scheda (Task 69: solo testi ponte toccati), dashboard
+  (nessuna modifica: comandi passano dal canale esistente).
 
 ## Stato al 2026-12-19 (notte)
 
