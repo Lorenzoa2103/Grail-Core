@@ -18,34 +18,6 @@
                  WindowCornerPreference="Round"
                  SizeChanged="MainWindow_SizeChanged"
                  PreviewKeyDown="Window_PreviewKeyDown">
-    <ui:FluentWindow.Resources>
-        <Style x:Key="OriginMenuItemButtonStyle" TargetType="Button">
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="Margin" Value="0,1" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="ItemBorder"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </ui:FluentWindow.Resources>
 
     <Grid x:Name="RootHostGrid">
         <Grid.RowDefinitions>
@@ -110,7 +82,7 @@
                                        Content="Strumenti"
                                        Icon="{ui:SymbolIcon Wrench24}"
                                        IsExpanded="False"
-                                       ToolTip="Strumenti: Briefing e promemoria, Backup GitHub, AGY, Muse e RustDesk.">
+                                       ToolTip="Strumenti: Briefing e promemoria, Browser, Backup GitHub, AGY, Muse e RustDesk.">
                     <ui:NavigationViewItem.MenuItems>
                         <ui:NavigationViewItem x:Name="NavBriefingItem"
                                                Content="Briefing e promemoria"
@@ -118,13 +90,19 @@
                                                Tag="briefing"
                                                ToolTip="Briefing mattutino, promemoria, email e calendario in sola lettura."
                                                Click="NavItem_Click" />
+                        <ui:NavigationViewItem x:Name="NavBrowserItem"
+                                               Content="Browser"
+                                               Icon="{ui:SymbolIcon Globe24}"
+                                               Tag="browser"
+                                               ToolTip="Browser — Collega Grail al tuo Chrome o Edge; se già configurato si ricollega da solo all'avvio."
+                                               Click="NavItem_Click" />
                         <ui:NavigationViewItem x:Name="NavGitHubItem"
                                                Content="Backup GitHub"
                                                Icon="{ui:SymbolIcon CloudSync24}"
                                                Tag="github"
                                                Click="NavItem_Click" />
                         <ui:NavigationViewItem x:Name="NavAgyItem"
-                                               Content="Ponte Antigravity"
+                                               Content="AGY (Codice)"
                                                Icon="{ui:SymbolIcon Code24}"
                                                Tag="agy"
                                                Click="NavItem_Click" />
@@ -147,7 +125,7 @@
                                        Content="Impostazioni"
                                        Icon="{ui:SymbolIcon Settings24}"
                                        Tag="settings"
-                                       ToolTip="Apri il menu rapido delle Impostazioni e del tema (Ctrl+Alt+G mostra app, Ctrl+Alt+K stop)."
+                                       ToolTip="Impostazioni — tutte le voci in ordine, con ricerca e pin di fissaggio (Ctrl+Alt+G mostra app, Ctrl+Alt+K stop)."
                                        Click="NavSettingsItem_Click" />
             </ui:NavigationView.FooterMenuItems>
 
@@ -160,6 +138,7 @@
                     <views:ChatSectionView x:Name="ChatView" Visibility="Visible" />
                     <views:ReportSectionView x:Name="ReportView" Visibility="Collapsed" />
                     <views:BriefingSectionView x:Name="BriefingView" Visibility="Collapsed" />
+                    <views:BrowserSectionView x:Name="BrowserView" Visibility="Collapsed" />
                     <views:GitHubSyncSectionView x:Name="GitHubSyncView" Visibility="Collapsed" />
                     <views:AgySectionView x:Name="AgyView" Visibility="Collapsed" />
                     <views:AgentLinkSectionView x:Name="AgentLinkView" Visibility="Collapsed" />
@@ -171,205 +150,5 @@
             </ui:NavigationView.ContentOverlay>
         </ui:NavigationView>
 
-        <!-- Menu Origin-Aware per le Impostazioni (si apre dal pulsante che lo ha invocato) -->
-        <Canvas x:Name="SettingsOriginOverlay"
-                Grid.RowSpan="3"
-                Visibility="Collapsed"
-                Background="#18000000"
-                MouseDown="SettingsOriginOverlay_MouseDown">
-            <Border x:Name="SettingsMenuCard"
-                    Width="292"
-                    MaxHeight="560"
-                    Background="{DynamicResource GrailPopupBackgroundBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="12"
-                    Padding="10"
-                    MouseDown="SettingsMenuCard_MouseDown">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.24" Color="#000000" />
-                </Border.Effect>
-                <Border.RenderTransform>
-                    <TransformGroup>
-                        <ScaleTransform x:Name="SettingsMenuScale" ScaleX="1" ScaleY="1" />
-                        <TranslateTransform x:Name="SettingsMenuTranslate" X="0" Y="0" />
-                    </TransformGroup>
-                </Border.RenderTransform>
-
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel>
-                    <DockPanel Margin="6,2,4,8">
-                        <TextBlock Text="Impostazioni rapide"
-                                   FontSize="13.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                   VerticalAlignment="Center" />
-                    </DockPanel>
-
-                    <TextBlock Text="Accesso rapido"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Margin="8,2,0,4" />
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="gemini" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuGeminiDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#EF4444" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Sparkle20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Modelli AI" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="deps" Click="OriginMenuStep_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="ArrowDownload20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Dipendenze e avvio" FontSize="12.5" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="checklist" Click="OriginMenuStep_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="ClipboardCheckmark20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Accedi agli strumenti sviluppatore" FontSize="12.5" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="voice" Click="OriginMenuStep_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Mic20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Voce" FontSize="12.5" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="eyes" Click="OriginMenuStep_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Eye20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Occhi" FontSize="12.5" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="browser" Click="OriginMenuStep_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Globe20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Browser" FontSize="12.5" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="remote" Click="OriginMenuStep_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Desktop20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Controllo remoto" FontSize="12.5" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="github" Click="OriginMenuStep_Click">
-                        <DockPanel>
-                            <Ellipse x:Name="MenuGitHubDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="CloudSync20" FontSize="15" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Backup GitHub" FontSize="12.5" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-
-                    <Expander Header="Altre impostazioni" IsExpanded="False" FontSize="11.5" Margin="2,4,2,0" BorderThickness="0" Background="Transparent">
-                        <StackPanel>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agy" Click="OriginMenuStep_Click">
-                                <DockPanel>
-                                    <Ellipse x:Name="MenuAgyDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                                    <TextBlock Text="Ponte Antigravity" FontSize="12" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agentlink" Click="OriginMenuStep_Click">
-                                <DockPanel>
-                                    <Ellipse x:Name="MenuAgentLinkDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                                    <TextBlock Text="Muse e collegamento" FontSize="12" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="files" Click="OriginMenuStep_Click">
-                                <DockPanel>
-                                    <Ellipse x:Name="MenuFilesDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                                    <TextBlock Text="Cartelle autorizzate" FontSize="12" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="wol" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Risveglio remoto" FontSize="12" VerticalAlignment="Center" />
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="observer" Click="OriginMenuStep_Click">
-                                <DockPanel>
-                                    <Ellipse x:Name="MenuObserverDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                                    <TextBlock Text="Osservatore PC" FontSize="12" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="presence" Click="OriginMenuStep_Click">
-                                <DockPanel>
-                                    <Ellipse x:Name="MenuPresenceDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
-                                    <TextBlock Text="Presenza e widget" FontSize="12" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="memory" Click="OriginMenuStep_Click">
-                                <DockPanel>
-                                    <Ellipse x:Name="MenuMemoryDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" />
-                                    <TextBlock Text="Memoria" FontSize="12" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="skills" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Skill e strumenti" FontSize="12" VerticalAlignment="Center" />
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="perception" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Percezione e avvisi" FontSize="12" VerticalAlignment="Center" />
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="autonomy" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Autonomia sicura" FontSize="12" VerticalAlignment="Center" />
-                            </Button>
-                            <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="worker" Click="OriginMenuStep_Click">
-                                <TextBlock Text="Automazioni" FontSize="12" VerticalAlignment="Center" />
-                            </Button>
-                        </StackPanel>
-                    </Expander>
-
-                    <Separator Margin="6,8" Opacity="0.35" />
-
-                    <TextBlock Text="Aspetto"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Margin="8,0,0,6" />
-
-                    <UniformGrid Columns="3" Margin="4,0,4,6">
-                        <ui:Button x:Name="ThemeSystemButton"
-                                   Content="Sistema"
-                                   FontSize="11.5"
-                                   Padding="6,5"
-                                   Margin="0,0,4,0"
-                                   HorizontalAlignment="Stretch"
-                                   Click="ThemeSystem_Click" />
-                        <ui:Button x:Name="ThemeLightButton"
-                                   Content="Chiaro"
-                                   FontSize="11.5"
-                                   Padding="6,5"
-                                   Margin="2,0"
-                                   HorizontalAlignment="Stretch"
-                                   Click="ThemeLight_Click" />
-                        <ui:Button x:Name="ThemeDarkButton"
-                                   Content="Scuro"
-                                   FontSize="11.5"
-                                   Padding="6,5"
-                                   Margin="4,0,0,0"
-                                   HorizontalAlignment="Stretch"
-                                   Click="ThemeDark_Click" />
-                    </UniformGrid>
-
-                    <ui:Button Content="Apri tutte le impostazioni"
-                               Appearance="Primary"
-                               HorizontalAlignment="Stretch"
-                               Margin="4,4,4,2"
-                               Click="OriginMenuOpenAll_Click" />
-                </StackPanel>
-                </ScrollViewer>
-            </Border>
-        </Canvas>
     </Grid>
 </ui:FluentWindow>

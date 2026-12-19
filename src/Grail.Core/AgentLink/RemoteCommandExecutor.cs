@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Grail.Core.Antigravity;
-using Grail.Core.Autonomy;
 using Grail.Core.Policy;
 using Grail.Core.Remote;
 using Grail.Core.Security;
@@ -18,10 +16,9 @@ namespace Grail.Core.AgentLink;
 /// - Strict device_id binding, expiration, and clock-skew checks
 /// - Anti-replay protection (in-memory + persistent SQLite nonces)
 /// - Zero secrets in arguments or returned results
-/// - Fail-closed ToolRegistry lookup and 3-tier confirmation model (maintainer decision 2026-12-17):
-///   1) SafeNoConfirmation (ReadOnly + explicitly safe conditional actions like suspend/lock/media)
-///   2) RiskyWhatsAppConfirmation (ReversibleWrite -> requires whatsapp_confirmed=true via Muse)
-///   3) IrreversibleLocalOnlyConfirmation (DestructiveOrAdmin / unknown -> ALWAYS requires local PC confirmation)
+/// - Fail-closed ToolRegistry lookup and the shared non-interactive PolicyEngine
+///   (Task 71: no local/WhatsApp confirmation; kill switch, allowlist, read-only
+///   folders and sensitive blocks remain; true Windows hibernate is denied remotely)
 /// - Concise WhatsApp summary + rich sanitized Dashboard detail + metadata-only SQLite audit.
 /// </summary>
 public sealed class RemoteCommandExecutor
@@ -30,27 +27,14 @@ public sealed class RemoteCommandExecutor
     public const int MaxDashboardDetailChars = 3500;
     public const string Pc2ChatCommandName = "pc2_chat";
     public const string Pc2KillSwitchCommandName = "pc2_kill_switch";
-
-    /// <summary>Task 70: comandi ponte Antigravity, solo remoti tipizzati (mai in chat).</summary>
-    public static readonly IReadOnlySet<string> AntigravityBridgeCommands =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            AntigravityBridgeService.PromptCommandName,
-            AntigravityBridgeService.ContinueCommandName,
-            AntigravityBridgeService.StatusCommandName,
-            AntigravityBridgeService.EventsCommandName,
-            AntigravityBridgeService.StopCommandName
-        };
     private static readonly TimeSpan MaxFutureClockSkew = TimeSpan.FromMinutes(2);
 
     private readonly ToolRegistry _toolRegistry;
     private readonly PolicyEngine _policyEngine;
     private readonly SqliteChatStore? _auditStore;
-    private readonly ISafeAutonomyPolicyHook? _autonomyHook;
     private readonly Func<IEnumerable<string?>>? _activeSecretsProvider;
     private readonly TimeProvider _timeProvider;
     private readonly Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? _remoteChatHandler;
-    private readonly AntigravityBridgeService? _antigravityBridge;
     private readonly Lock _nonceLock = new();
     private readonly Dictionary<string, DateTimeOffset> _memoryNonces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _memoryCommandIds = new(StringComparer.Ordinal);
@@ -59,47 +43,16 @@ public sealed class RemoteCommandExecutor
         ToolRegistry toolRegistry,
         PolicyEngine policyEngine,
         SqliteChatStore? auditStore = null,
-        ISafeAutonomyPolicyHook? autonomyHook = null,
         Func<IEnumerable<string?>>? activeSecretsProvider = null,
         TimeProvider? timeProvider = null,
-        Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? remoteChatHandler = null,
-        AntigravityBridgeService? antigravityBridge = null)
+        Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? remoteChatHandler = null)
     {
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _policyEngine = policyEngine ?? throw new ArgumentNullException(nameof(policyEngine));
         _auditStore = auditStore;
-        _autonomyHook = autonomyHook;
         _activeSecretsProvider = activeSecretsProvider;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _remoteChatHandler = remoteChatHandler;
-        _antigravityBridge = antigravityBridge;
-    }
-
-    public static RemoteConfirmationTier ClassifyConfirmationTier(IAgentTool? resolvedTool, JsonElement arguments)
-    {
-        if (resolvedTool is null)
-        {
-            return RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation;
-        }
-
-        if (resolvedTool.Definition.RiskLevel == ToolRiskLevel.ReadOnly)
-        {
-            return RemoteConfirmationTier.SafeNoConfirmation;
-        }
-
-        if (resolvedTool.Definition.RiskLevel == ToolRiskLevel.DestructiveOrAdmin)
-        {
-            return RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation;
-        }
-
-        // ReversibleWrite: check explicit safe conditional tools (e.g. suspend_pc:suspend/lock, os_media_control)
-        if (resolvedTool is IConditionalConfirmationTool conditionalTool &&
-            !conditionalTool.RequiresConfirmation(arguments, out _))
-        {
-            return RemoteConfirmationTier.SafeNoConfirmation;
-        }
-
-        return RemoteConfirmationTier.RiskyWhatsAppConfirmation;
     }
 
     public async Task<(RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event)> ExecuteAsync(
@@ -120,7 +73,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedKillSwitch,
                 "KillSwitchActive",
                 "Comando bloccato: il Kill Switch di Grail è attivo sul PC.",
@@ -135,7 +88,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "InvalidSignature",
                 "Comando remoto rifiutato: firma di sicurezza non valida.",
@@ -150,7 +103,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "DeviceMismatch",
                 "Comando remoto rifiutato: destinato a un altro PC.",
@@ -165,7 +118,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "CommandExpired",
                 "Comando remoto scaduto prima dell'esecuzione.",
@@ -179,7 +132,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "InvalidTimestamp",
                 "Comando remoto rifiutato: timestamp non valido.",
@@ -194,7 +147,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "ReplayDetected",
                 "Comando remoto rifiutato: già ricevuto in precedenza (anti-replay).",
@@ -206,14 +159,14 @@ public sealed class RemoteCommandExecutor
         // 6. Validate arguments JSON & secret guard.
         string rawArgsJson = string.IsNullOrWhiteSpace(command.ArgumentsJson) ? "{}" : command.ArgumentsJson.Trim();
         OutboundGuardResult argSecretCheck = AgentLinkOutboundGuard.ValidateNoSecretsOrCleartext(
-            [safeToolName, rawArgsJson, command.WhatsAppConfirmationRef],
+            [safeToolName, rawArgsJson],
             CollectActiveSecrets());
         if (!argSecretCheck.IsAllowed)
         {
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 argSecretCheck.ReasonCode ?? "SecretBlocked",
                 "Comando remoto bloccato: rilevati dati sensibili negli argomenti.",
@@ -232,7 +185,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 command.Id,
                 safeToolName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "InvalidArgumentsJson",
                 "Comando remoto rifiutato: argomenti JSON non validi.",
@@ -248,7 +201,7 @@ public sealed class RemoteCommandExecutor
                 return BuildDenied(
                     command.Id,
                     safeToolName,
-                    RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                    ToolRiskLevel.DestructiveOrAdmin,
                     PolicyDecision.DeniedByPolicy,
                     "ArgumentsMustBeObject",
                     "Comando remoto rifiutato: gli argomenti devono essere un oggetto JSON.",
@@ -269,26 +222,15 @@ public sealed class RemoteCommandExecutor
                     .ConfigureAwait(false);
             }
 
-            // 6c. Task 70 — Ponte Antigravity per Muse coordinatore (AgentLink e Tailscale
-            // diretto passano entrambi da qui). Comandi tipizzati fuori dal ToolRegistry:
-            // la chat/voce Grail non può richiamare AGY, solo Muse da remoto coordina.
-            if (AntigravityBridgeCommands.Contains(safeToolName))
-            {
-                return await ExecuteAntigravityBridgeAsync(
-                        command.Id, safeToolName, argsDoc.RootElement, stopwatch, nowUtc, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-
             // 7. Resolve tool in fail-closed ToolRegistry.
             _toolRegistry.TryGetTool(safeToolName, out IAgentTool? resolvedTool);
-            RemoteConfirmationTier tier = ClassifyConfirmationTier(resolvedTool, argsDoc.RootElement);
 
             if (resolvedTool is null)
             {
                 return BuildDenied(
                     command.Id,
                     safeToolName,
-                    RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                    ToolRiskLevel.DestructiveOrAdmin,
                     PolicyDecision.DeniedToolNotAllowed,
                     "ToolNotInRegistry",
                     $"Strumento '{safeToolName}' non disponibile su questo PC.",
@@ -297,130 +239,30 @@ public sealed class RemoteCommandExecutor
                     nowUtc);
             }
 
-            // 8. Policy & 3-tier confirmation enforcement.
-            PolicyDecision finalDecision;
-            string policyReasonCode;
+            // 8. Shared non-interactive policy (Task 71): no confirmation prompt
+            // locally or via WhatsApp/dashboard. Kill switch, autonomy blocks
+            // (read-only folders, away-mode bans) and the remote ban on true
+            // Windows hibernate are enforced inside PolicyEngine.
+            PolicyEvaluation eval = await _policyEngine
+                .EvaluateAsync(safeToolName, resolvedTool, argsDoc.RootElement, activeApiKey: null, cancellationToken, isRemoteExecution: true)
+                .ConfigureAwait(false);
 
-            if (tier == RemoteConfirmationTier.SafeNoConfirmation)
+            PolicyDecision finalDecision = eval.Decision;
+            string policyReasonCode = eval.ReasonCode;
+            ToolRiskLevel riskLevel = resolvedTool.Definition.RiskLevel;
+
+            if (!eval.IsPermitted)
             {
-                PolicyEvaluation eval = await _policyEngine
-                    .EvaluateAsync(safeToolName, resolvedTool, argsDoc.RootElement, activeApiKey: null, cancellationToken)
-                    .ConfigureAwait(false);
-
-                finalDecision = eval.Decision;
-                policyReasonCode = eval.ReasonCode;
-
-                if (!eval.IsPermitted)
-                {
-                    return BuildDenied(
-                        command.Id,
-                        safeToolName,
-                        tier,
-                        eval.Decision,
-                        eval.ReasonCode,
-                        eval.UserFacingMessage,
-                        $"Policy locale ha negato '{safeToolName}' ({eval.Decision}: {eval.ReasonCode}).",
-                        stopwatch.ElapsedMilliseconds,
-                        nowUtc);
-                }
-            }
-            else if (tier == RemoteConfirmationTier.RiskyWhatsAppConfirmation)
-            {
-                // Autonomy hook still applies (can Deny, never weakens irreversible).
-                if (_autonomyHook is not null)
-                {
-                    AutonomyDecisionResult autonomyDecision = _autonomyHook.EvaluateTool(
-                        safeToolName,
-                        resolvedTool,
-                        argsDoc.RootElement,
-                        isAwayExecution: false);
-                    if (autonomyDecision.Action == AutonomyPolicyAction.Deny)
-                    {
-                        return BuildDenied(
-                            command.Id,
-                            safeToolName,
-                            tier,
-                            PolicyDecision.DeniedByPolicy,
-                            autonomyDecision.ReasonCode,
-                            autonomyDecision.UserFacingMessage ?? $"Azione '{safeToolName}' bloccata dalle regole locali.",
-                            $"Regola autonomia locale ha bloccato '{safeToolName}' ({autonomyDecision.ReasonCode}).",
-                            stopwatch.ElapsedMilliseconds,
-                            nowUtc);
-                    }
-                }
-
-                if (!command.WhatsAppConfirmed)
-                {
-                    string safePreview = ToolOutputSanitizer.Sanitize(rawArgsJson, activeApiKey: null, maxChars: 160).Text;
-                    string waPrompt =
-                        $"Conferma richiesta su WhatsApp per eseguire '{safeToolName}' ({resolvedTool.Definition.Description}). " +
-                        $"Parametri: {safePreview}. Rispondi a Muse per confermare.";
-                    string dashPrompt =
-                        $"Azione rischiosa '{safeToolName}' in attesa di conferma del maintainer su WhatsApp tramite Muse.\n" +
-                        $"Livello: RiskyWhatsAppConfirmation\nParametri: {safePreview}";
-
-                    return BuildOutcome(
-                        command.Id,
-                        safeToolName,
-                        status: "awaiting_whatsapp_confirmation",
-                        tier,
-                        PolicyDecision.DeniedByUser,
-                        reasonCode: "WhatsAppConfirmationRequired",
-                        whatsAppSummary: waPrompt,
-                        dashboardDetail: dashPrompt,
-                        errorCode: "whatsapp_confirmation_required",
-                        durationMs: stopwatch.ElapsedMilliseconds,
-                        nowUtc: nowUtc);
-                }
-
-                // Re-check KillSwitch right before running WhatsApp-confirmed risky action.
-                if (_policyEngine.KillSwitch.IsEngaged)
-                {
-                    return BuildDenied(
-                        command.Id,
-                        safeToolName,
-                        tier,
-                        PolicyDecision.DeniedKillSwitch,
-                        "KillSwitchActive",
-                        "Comando bloccato: il Kill Switch è attivo sul PC.",
-                        "Kill Switch attivo prima dell'esecuzione confermata via WhatsApp.",
-                        stopwatch.ElapsedMilliseconds,
-                        nowUtc);
-                }
-
-                finalDecision = PolicyDecision.ApprovedByUser;
-                policyReasonCode = "ApprovedByWhatsAppRemote";
-            }
-            else
-            {
-                // IrreversibleLocalOnlyConfirmation: NEVER bypass local PC confirmation, even if whatsapp_confirmed == true!
-                PolicyEvaluation eval = await _policyEngine
-                    .EvaluateAsync(safeToolName, resolvedTool, argsDoc.RootElement, activeApiKey: null, cancellationToken)
-                    .ConfigureAwait(false);
-
-                finalDecision = eval.Decision;
-                policyReasonCode = eval.ReasonCode;
-
-                if (!eval.IsPermitted)
-                {
-                    string waMsg = eval.Decision == PolicyDecision.DeniedNoConfirmationHandler
-                        ? $"Azione irreversibile '{safeToolName}' bloccata: richiede conferma diretta sullo schermo del PC."
-                        : $"Azione irreversibile '{safeToolName}' rifiutata sul PC ({eval.ReasonCode}).";
-                    string dashMsg =
-                        $"Azione irreversibile '{safeToolName}' richiede conferma locale sul PC (WhatsApp non sufficiente). " +
-                        $"Esito policy: {eval.Decision} ({eval.ReasonCode}).";
-
-                    return BuildDenied(
-                        command.Id,
-                        safeToolName,
-                        tier,
-                        eval.Decision,
-                        eval.ReasonCode,
-                        waMsg,
-                        dashMsg,
-                        stopwatch.ElapsedMilliseconds,
-                        nowUtc);
-                }
+                return BuildDenied(
+                    command.Id,
+                    safeToolName,
+                    riskLevel,
+                    eval.Decision,
+                    eval.ReasonCode,
+                    eval.UserFacingMessage,
+                    $"Policy locale ha negato '{safeToolName}' ({eval.Decision}: {eval.ReasonCode}).",
+                    stopwatch.ElapsedMilliseconds,
+                    nowUtc);
             }
 
             // 9. Execute registered typed tool with KillSwitch-linked cancellation token.
@@ -435,7 +277,7 @@ public sealed class RemoteCommandExecutor
                 return BuildDenied(
                     command.Id,
                     safeToolName,
-                    tier,
+                    riskLevel,
                     PolicyDecision.DeniedKillSwitch,
                     "KillSwitchEngagedDuringExecution",
                     $"Esecuzione di '{safeToolName}' interrotta dal Kill Switch sul PC.",
@@ -450,7 +292,7 @@ public sealed class RemoteCommandExecutor
                     command.Id,
                     safeToolName,
                     status: "failed",
-                    tier,
+                    riskLevel,
                     finalDecision,
                     reasonCode: policyReasonCode,
                     whatsAppSummary: $"Errore eseguendo '{safeToolName}': {Truncate(safeErr, 260)}",
@@ -477,7 +319,7 @@ public sealed class RemoteCommandExecutor
                 command.Id,
                 safeToolName,
                 status: toolResult.IsSuccess ? "completed" : "failed",
-                tier,
+                riskLevel,
                 finalDecision,
                 reasonCode: policyReasonCode,
                 whatsAppSummary: waSummary,
@@ -529,7 +371,7 @@ public sealed class RemoteCommandExecutor
     private (RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event) BuildDenied(
         string commandId,
         string toolName,
-        RemoteConfirmationTier tier,
+        ToolRiskLevel riskLevel,
         PolicyDecision decision,
         string reasonCode,
         string whatsAppSummary,
@@ -540,7 +382,7 @@ public sealed class RemoteCommandExecutor
             commandId,
             toolName,
             status: "denied",
-            tier,
+            riskLevel,
             decision,
             reasonCode,
             whatsAppSummary,
@@ -553,7 +395,7 @@ public sealed class RemoteCommandExecutor
         string commandId,
         string toolName,
         string status,
-        RemoteConfirmationTier tier,
+        ToolRiskLevel riskLevel,
         PolicyDecision decision,
         string reasonCode,
         string whatsAppSummary,
@@ -565,12 +407,7 @@ public sealed class RemoteCommandExecutor
         string safeWa = Truncate(RedactAllSecrets(whatsAppSummary), MaxWhatsAppSummaryChars);
         string safeDash = Truncate(RedactAllSecrets(dashboardDetail), MaxDashboardDetailChars);
 
-        ToolRiskLevel auditRisk = tier switch
-        {
-            RemoteConfirmationTier.SafeNoConfirmation => ToolRiskLevel.ReadOnly,
-            RemoteConfirmationTier.RiskyWhatsAppConfirmation => ToolRiskLevel.ReversibleWrite,
-            _ => ToolRiskLevel.DestructiveOrAdmin
-        };
+        ToolRiskLevel auditRisk = riskLevel;
 
         _auditStore?.AppendPolicyAuditEntry(
             conversationId: null,
@@ -587,11 +424,10 @@ public sealed class RemoteCommandExecutor
             messageId: commandId,
             outcome: status,
             itemsCount: 1,
-            summary: $"Tool={toolName} Tier={tier} Decision={decision} Reason={reasonCode}");
+            summary: $"Tool={toolName} Risk={riskLevel} Decision={decision} Reason={reasonCode}");
 
         var payload = new RemoteCommandResultPayload(
             Status: status,
-            ConfirmationTier: tier.ToString(),
             PolicyDecision: decision.ToString(),
             WhatsAppSummary: safeWa,
             DashboardDetail: safeDash,
@@ -602,7 +438,6 @@ public sealed class RemoteCommandExecutor
             CommandId: commandId,
             ToolName: toolName,
             Status: status,
-            ConfirmationTier: tier,
             PolicyDecision: decision,
             WhatsAppSummary: safeWa,
             DashboardDetail: safeDash,
@@ -631,7 +466,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2KillSwitchCommandName,
-                RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+                ToolRiskLevel.DestructiveOrAdmin,
                 PolicyDecision.DeniedByPolicy,
                 "RemoteDisengageForbidden",
                 "Lo Stop emergenza può essere disattivato solo localmente sul PC.",
@@ -653,7 +488,7 @@ public sealed class RemoteCommandExecutor
             commandId,
             Pc2KillSwitchCommandName,
             status: "completed",
-            RemoteConfirmationTier.SafeNoConfirmation,
+            ToolRiskLevel.ReversibleWrite,
             PolicyDecision.Allowed,
             "Pc2KillSwitchEngaged",
             "Stop emergenza attivato sul PC: tutte le azioni e proiezioni sono state fermate.",
@@ -677,7 +512,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2ChatCommandName,
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.DeniedByPolicy,
                 "MissingChatMessage",
                 "Messaggio chat vuoto.",
@@ -692,7 +527,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2ChatCommandName,
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.DeniedByPolicy,
                 "ChatMessageTooLong",
                 "Messaggio troppo lungo (massimo 2000 caratteri).",
@@ -707,7 +542,7 @@ public sealed class RemoteCommandExecutor
                 commandId,
                 Pc2ChatCommandName,
                 status: "failed",
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.Allowed,
                 "ChatHandlerUnavailable",
                 "Grail Chat remota non è collegata in questa sessione.",
@@ -729,7 +564,7 @@ public sealed class RemoteCommandExecutor
                 commandId,
                 Pc2ChatCommandName,
                 status: reply.IsSuccess ? "completed" : "failed",
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.Allowed,
                 reply.IsSuccess ? "Pc2ChatCompleted" : (reply.ErrorCode ?? "Pc2ChatFailed"),
                 BuildWhatsAppSummary("Grail Chat", reply.IsSuccess, reply.ReplyText),
@@ -743,7 +578,7 @@ public sealed class RemoteCommandExecutor
             return BuildDenied(
                 commandId,
                 Pc2ChatCommandName,
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.DeniedKillSwitch,
                 "KillSwitchActive",
                 "Chat remota interrotta dallo Stop emergenza.",
@@ -757,7 +592,7 @@ public sealed class RemoteCommandExecutor
                 commandId,
                 Pc2ChatCommandName,
                 status: "failed",
-                RemoteConfirmationTier.SafeNoConfirmation,
+                ToolRiskLevel.ReversibleWrite,
                 PolicyDecision.Allowed,
                 "Pc2ChatException",
                 "Errore durante la risposta di Grail Chat.",
@@ -766,342 +601,6 @@ public sealed class RemoteCommandExecutor
                 stopwatch.ElapsedMilliseconds,
                 nowUtc);
         }
-    }
-
-    /// <summary>
-    /// Task 70 — comandi ponte Antigravity con stessa policy/audit esistenti:
-    /// prompt/continuazione DestructiveOrAdmin (PolicyEngine decide, conferme incluse
-    /// finché vigenti), stato/eventi ReadOnly, stop immediato senza conferma.
-    /// Output a blocchi dichiarati (seq/has_more) entro i limiti del canale remoto.
-    /// </summary>
-    private async Task<(RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event)> ExecuteAntigravityBridgeAsync(
-        string commandId,
-        string toolName,
-        JsonElement arguments,
-        Stopwatch stopwatch,
-        DateTimeOffset nowUtc,
-        CancellationToken cancellationToken)
-    {
-        bool isPrompt = string.Equals(toolName, AntigravityBridgeService.PromptCommandName, StringComparison.OrdinalIgnoreCase);
-        bool isContinue = string.Equals(toolName, AntigravityBridgeService.ContinueCommandName, StringComparison.OrdinalIgnoreCase);
-        bool isStop = string.Equals(toolName, AntigravityBridgeService.StopCommandName, StringComparison.OrdinalIgnoreCase);
-        ToolRiskLevel risk = isPrompt || isContinue
-            ? ToolRiskLevel.DestructiveOrAdmin
-            : isStop
-                ? ToolRiskLevel.ReversibleWrite
-                : ToolRiskLevel.ReadOnly;
-        RemoteConfirmationTier tier = risk switch
-        {
-            ToolRiskLevel.DestructiveOrAdmin => RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
-            ToolRiskLevel.ReversibleWrite => RemoteConfirmationTier.RiskyWhatsAppConfirmation,
-            _ => RemoteConfirmationTier.SafeNoConfirmation
-        };
-
-        if (_antigravityBridge is null)
-        {
-            return BuildOutcome(
-                commandId, toolName, status: "failed", tier, PolicyDecision.DeniedToolNotAllowed,
-                "AntigravityBridgeUnavailable",
-                "Ponte Antigravity non collegato in questa sessione Grail.",
-                "Il ponte Antigravity non è attivo sul PC: apri Grail aggiornato e riprova.",
-                errorCode: "AntigravityBridgeUnavailable",
-                stopwatch.ElapsedMilliseconds, nowUtc);
-        }
-
-        var descriptor = new AntigravityBridgeDescriptorTool(toolName, risk, bypassConfirmation: isStop);
-        PolicyEvaluation eval = await _policyEngine
-            .EvaluateAsync(toolName, descriptor, arguments, activeApiKey: null, cancellationToken)
-            .ConfigureAwait(false);
-        if (!eval.IsPermitted)
-        {
-            return BuildDenied(
-                commandId, toolName, tier, eval.Decision, eval.ReasonCode,
-                eval.UserFacingMessage,
-                $"Policy locale ha negato '{toolName}' ({eval.Decision}: {eval.ReasonCode}).",
-                stopwatch.ElapsedMilliseconds, nowUtc);
-        }
-
-        try
-        {
-            if (isPrompt || isContinue)
-            {
-                if (!TryParseBridgePrompt(arguments, out AntigravityBridgePromptRequest? bridgeRequest, out int waitSeconds, out string? parseError))
-                {
-                    return BuildDenied(
-                        commandId, toolName, tier, PolicyDecision.DeniedByPolicy,
-                        "InvalidBridgeArguments",
-                        parseError ?? "Argomenti ponte Antigravity non validi.",
-                        parseError ?? "Argomenti ponte Antigravity non validi.",
-                        stopwatch.ElapsedMilliseconds, nowUtc);
-                }
-
-                long sinceSeq = _antigravityBridge.GetStatus().LastEventSeq;
-                AntigravityBridgeStartResult start = isContinue
-                    ? _antigravityBridge.ContinuePrompt(bridgeRequest!)
-                    : _antigravityBridge.StartPrompt(bridgeRequest!);
-                if (!start.IsSuccess)
-                {
-                    return BuildOutcome(
-                        commandId, toolName, status: "failed", tier, eval.Decision,
-                        start.ErrorKind.ToString(),
-                        start.Message,
-                        SerializeBridgePayload(start.Status, events: null, message: start.Message),
-                        errorCode: start.ErrorKind.ToString(),
-                        stopwatch.ElapsedMilliseconds, nowUtc);
-                }
-
-                if (waitSeconds > 0)
-                {
-                    await _antigravityBridge
-                        .WaitForIdleAsync(TimeSpan.FromSeconds(waitSeconds), cancellationToken)
-                        .ConfigureAwait(false);
-                }
-
-                AntigravityBridgeEventsPage page = _antigravityBridge.GetEvents(sinceSeq, maxEvents: 50);
-                bool sessionFailed = page.Status.State is AntigravityBridgeState.Failed or AntigravityBridgeState.TimedOut;
-                string summary = page.Status.IsRunning
-                    ? $"Antigravity sta lavorando ({page.Status.WorkspaceName}): leggi {AntigravityBridgeService.EventsCommandName} da seq {page.NextSeq}."
-                    : sessionFailed
-                        ? page.Status.LastError ?? "Sessione Antigravity non riuscita."
-                        : $"Antigravity completata ({page.Status.WorkspaceName}), conversation_id {page.Status.ConversationId ?? "n/d"}.";
-                return BuildOutcome(
-                    commandId, toolName,
-                    status: sessionFailed ? "failed" : "completed",
-                    tier, eval.Decision,
-                    sessionFailed ? page.Status.LastErrorKind.ToString() : "AntigravityBridgeStarted",
-                    summary,
-                    SerializeBridgePayload(page.Status, page, message: start.Message),
-                    errorCode: sessionFailed ? page.Status.LastErrorKind.ToString() : null,
-                    stopwatch.ElapsedMilliseconds, nowUtc);
-            }
-
-            if (isStop)
-            {
-                bool stopped = _antigravityBridge.Stop();
-                AntigravityBridgeStatus status = _antigravityBridge.GetStatus();
-                return BuildOutcome(
-                    commandId, toolName, status: "completed", tier, eval.Decision,
-                    stopped ? "AntigravityBridgeStopped" : "AntigravityBridgeNotRunning",
-                    stopped
-                        ? "Generazione Antigravity fermata: processo terminato."
-                        : "Nessuna sessione Antigravity in corso da fermare.",
-                    SerializeBridgePayload(status, events: null, message: stopped ? "Stop inviato." : "Nessuna sessione attiva."),
-                    errorCode: null,
-                    stopwatch.ElapsedMilliseconds, nowUtc);
-            }
-
-            if (string.Equals(toolName, AntigravityBridgeService.EventsCommandName, StringComparison.OrdinalIgnoreCase))
-            {
-                long sinceSeq = GetOptionalLong(arguments, "since_seq", 0);
-                int maxEvents = (int)Math.Clamp(GetOptionalLong(arguments, "max_events", 20), 1, 50);
-                AntigravityBridgeEventsPage page = _antigravityBridge.GetEvents(sinceSeq, maxEvents);
-                return BuildOutcome(
-                    commandId, toolName, status: "completed", tier, eval.Decision,
-                    "AntigravityBridgeEvents",
-                    $"Eventi Antigravity: {page.Events.Count} (seq fino a {page.NextSeq}{(page.HasMore ? ", altri disponibili" : string.Empty)}), stato {page.Status.State}.",
-                    SerializeBridgePayload(page.Status, page, message: null),
-                    errorCode: null,
-                    stopwatch.ElapsedMilliseconds, nowUtc);
-            }
-
-            AntigravityBridgeStatus bridgeStatus = _antigravityBridge.GetStatus();
-            return BuildOutcome(
-                commandId, toolName, status: "completed", tier, eval.Decision,
-                "AntigravityBridgeStatus",
-                $"Ponte Antigravity: {(bridgeStatus.Installed ? "agy installata" : "agy non trovata")}, {bridgeStatus.AuthMessage} Stato {bridgeStatus.State}.",
-                SerializeBridgePayload(bridgeStatus, events: null, message: null),
-                errorCode: null,
-                stopwatch.ElapsedMilliseconds, nowUtc);
-        }
-        catch (OperationCanceledException) when (_policyEngine.KillSwitch.IsEngaged)
-        {
-            return BuildDenied(
-                commandId, toolName, tier, PolicyDecision.DeniedKillSwitch,
-                "KillSwitchActive",
-                "Ponte Antigravity interrotto dallo Stop emergenza.",
-                "Esecuzione ponte Antigravity interrotta dal Kill Switch globale.",
-                stopwatch.ElapsedMilliseconds, nowUtc);
-        }
-    }
-
-    private static bool TryParseBridgePrompt(
-        JsonElement arguments,
-        out AntigravityBridgePromptRequest? request,
-        out int waitSeconds,
-        out string? error)
-    {
-        request = null;
-        waitSeconds = 0;
-        error = null;
-
-        if (!arguments.TryGetProperty("prompt", out JsonElement promptEl) ||
-            promptEl.ValueKind != JsonValueKind.String ||
-            string.IsNullOrWhiteSpace(promptEl.GetString()))
-        {
-            error = "Prompt Antigravity mancante o vuoto.";
-            return false;
-        }
-
-        string prompt = promptEl.GetString()!.Trim();
-        if (prompt.Length > AntigravityCliDefaults.MaxPromptLength)
-        {
-            error = $"Prompt troppo lungo (massimo {AntigravityCliDefaults.MaxPromptLength} caratteri).";
-            return false;
-        }
-
-        string? workspace = GetOptionalString(arguments, "workspace", 512);
-        string? subdirectory = GetOptionalString(arguments, "subdirectory", AntigravityCliDefaults.MaxSubdirectoryLength);
-        string? conversationId = GetOptionalString(arguments, "conversation_id", 128);
-        string modeRaw = GetOptionalString(arguments, "mode", 16) ?? "code";
-        if (!string.Equals(modeRaw, "ask", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(modeRaw, "code", StringComparison.OrdinalIgnoreCase))
-        {
-            error = "mode non valida: usa 'ask' (plan, sola lettura) o 'code' (accept-edits).";
-            return false;
-        }
-
-        int? timeoutSeconds = null;
-        if (arguments.TryGetProperty("timeout_seconds", out JsonElement timeoutEl) &&
-            timeoutEl.ValueKind == JsonValueKind.Number &&
-            timeoutEl.TryGetInt32(out int parsedTimeout))
-        {
-            timeoutSeconds = Math.Clamp(
-                parsedTimeout,
-                AntigravityCliDefaults.MinTimeoutSeconds,
-                AntigravityCliDefaults.MaxTimeoutSeconds);
-        }
-
-        if (arguments.TryGetProperty("wait_seconds", out JsonElement waitEl) &&
-            waitEl.ValueKind == JsonValueKind.Number &&
-            waitEl.TryGetInt32(out int parsedWait))
-        {
-            waitSeconds = Math.Clamp(parsedWait, 0, 55);
-        }
-
-        request = new AntigravityBridgePromptRequest(
-            Prompt: prompt,
-            WorkspacePath: workspace,
-            WorkingSubdirectory: subdirectory,
-            Mode: string.Equals(modeRaw, "ask", StringComparison.OrdinalIgnoreCase)
-                ? AntigravityTaskMode.Ask
-                : AntigravityTaskMode.Code,
-            TimeoutSeconds: timeoutSeconds,
-            ConversationId: conversationId,
-            ContinueLatest: false,
-            TriggerSource: "muse");
-        return true;
-    }
-
-    private static string? GetOptionalString(JsonElement arguments, string name, int maxChars)
-    {
-        if (arguments.TryGetProperty(name, out JsonElement el) &&
-            el.ValueKind == JsonValueKind.String &&
-            !string.IsNullOrWhiteSpace(el.GetString()))
-        {
-            string value = el.GetString()!.Trim();
-            return value.Length <= maxChars ? value : value[..maxChars];
-        }
-
-        return null;
-    }
-
-    private static long GetOptionalLong(JsonElement arguments, string name, long fallback)
-    {
-        if (arguments.TryGetProperty(name, out JsonElement el) &&
-            el.ValueKind == JsonValueKind.Number &&
-            el.TryGetInt64(out long value))
-        {
-            return Math.Max(0, value);
-        }
-
-        return fallback;
-    }
-
-    /// <summary>Payload JSON compatto: eventi a blocchi entro il limite dettaglio del canale.</summary>
-    private static string SerializeBridgePayload(
-        AntigravityBridgeStatus status,
-        AntigravityBridgeEventsPage? events,
-        string? message)
-    {
-        var included = new List<object>();
-        long nextSeq = events?.NextSeq ?? status.LastEventSeq;
-        bool hasMore = events?.HasMore ?? false;
-        if (events is not null)
-        {
-            int budget = 2400;
-            foreach (AntigravityBridgeEvent evt in events.Events)
-            {
-                string text = evt.Text.Length <= 600 ? evt.Text : evt.Text[..600] + "…";
-                var item = new
-                {
-                    seq = evt.Seq,
-                    type = evt.Type,
-                    conversation_id = evt.ConversationId,
-                    is_error = evt.IsError,
-                    text
-                };
-                int cost = JsonSerializer.Serialize(item).Length;
-                if (included.Count > 0 && cost > budget)
-                {
-                    hasMore = true;
-                    nextSeq = included.Count > 0
-                        ? events.Events[included.Count - 1].Seq
-                        : nextSeq;
-                    break;
-                }
-
-                budget -= cost;
-                included.Add(item);
-                nextSeq = evt.Seq;
-            }
-
-            if (included.Count < events.Events.Count)
-            {
-                hasMore = true;
-            }
-        }
-
-        return JsonSerializer.Serialize(new
-        {
-            bridge = "antigravity",
-            message,
-            enabled = status.Enabled,
-            installed = status.Installed,
-            executable = status.ExecutableName,
-            auth_state = status.AuthState.ToString(),
-            auth_message = status.AuthMessage,
-            state = status.State.ToString(),
-            is_running = status.IsRunning,
-            conversation_id = status.ConversationId,
-            workspace = status.WorkspaceName,
-            allowed_workspaces = status.AllowedWorkspaceNames,
-            exit_code = status.ExitCode,
-            last_error_kind = status.LastErrorKind.ToString(),
-            last_error = status.LastError,
-            last_event_seq = status.LastEventSeq,
-            next_seq = nextSeq,
-            has_more = hasMore,
-            events = included
-        });
-    }
-
-    private sealed class AntigravityBridgeDescriptorTool(string name, ToolRiskLevel risk, bool bypassConfirmation)
-        : IAgentTool, IConditionalConfirmationTool
-    {
-        public ToolDefinition Definition { get; } = new(
-            Name: name,
-            Description: "Ponte Antigravity coordinato da Muse da remoto (prompt, continuazione, stato, eventi, stop).",
-            RiskLevel: risk,
-            ParametersSchema: JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone());
-
-        public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-        {
-            bypassReasonCode = bypassConfirmation ? "AntigravityBridgeStopImmediate" : string.Empty;
-            return !bypassConfirmation;
-        }
-
-        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("Descriptor only: esecuzione nel RemoteCommandExecutor.");
     }
 
     private string RedactAllSecrets(string? text)

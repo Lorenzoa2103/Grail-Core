@@ -42,16 +42,24 @@
                 <StackPanel Margin="0,0,18,4" MinWidth="240">
                     <TextBlock Text="Impostazioni" FontSize="22" FontWeight="Bold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="Ogni interruttore vale subito. Le opzioni avanzate restano nascoste finché non ti servono."
+                    <TextBlock Text="Tutte le impostazioni in ordine. Ogni interruttore vale subito; col pin fissi in alto quelle che usi di più e restano fissate a ogni riavvio."
                                FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                 </StackPanel>
                 <controls:SquashToggleSwitch x:Name="ShowAdvancedSettingsToggle"
-                                             Content="Mostra opzioni avanzate"
+                                             Content="Mostra tutte le impostazioni"
+                                             IsChecked="True"
                                              VerticalAlignment="Center"
-                                             Margin="0,4,0,4"
-                                             ToolTip="Mostra o nasconde le sezioni tecniche (AGY, Muse, Osservatore, Skill, Percezione, Autonomia, Automazioni). Nessuna funzione viene rimossa."
+                                             Margin="0,4,18,4"
+                                             ToolTip="Di default vedi tutte le impostazioni in ordine, come con apri tutte. Se lo spegni restano solo le essenziali; la scelta viene salvata e ritrovata a ogni riavvio."
                                              Checked="ShowAdvancedSettingsToggle_Changed"
                                              Unchecked="ShowAdvancedSettingsToggle_Changed" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,4">
+                    <TextBlock Text="Tema" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:Button x:Name="ThemeSystemButton" Content="Sistema" FontSize="11.5" Padding="10,5" Margin="0,0,4,0" Click="ThemeSystem_Click" />
+                    <ui:Button x:Name="ThemeLightButton" Content="Chiaro" FontSize="11.5" Padding="10,5" Margin="0,0,4,0" Click="ThemeLight_Click" />
+                    <ui:Button x:Name="ThemeDarkButton" Content="Scuro" FontSize="11.5" Padding="10,5" Click="ThemeDark_Click" />
+                </StackPanel>
             </WrapPanel>
 
             <ui:TextBox x:Name="SettingsSearchBox"
@@ -232,9 +240,9 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Salva Groq" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                                Click="SaveGroqConfig_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
-                                                                  ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Groq salvata su questo PC."
-                                                                  HoldConfirmed="ClearGroqKey_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4"
+                                                                  ToolTip="Rimuove la chiave Groq salvata su questo PC."
+                                                                  Click="ClearGroqKey_Click" />
                                     <ui:Button x:Name="TestGroqButton" Content="Verifica Groq" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
                                                Click="TestGroqConnection_Click" />
                                 </WrapPanel>
@@ -275,9 +283,9 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Salva Gemini" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                                Click="SaveGeminiKey_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
-                                                                  ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Gemini salvata su questo PC."
-                                                                  HoldConfirmed="ClearGeminiKey_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4"
+                                                                  ToolTip="Rimuove la chiave Gemini salvata su questo PC."
+                                                                  Click="ClearGeminiKey_Click" />
                                     <ui:Button x:Name="TestGeminiButton" Content="Verifica Gemini" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
                                                Click="TestGeminiConnection_Click" />
                                 </WrapPanel>
@@ -326,7 +334,7 @@
                                 </Grid>
                                 <WrapPanel Margin="0,0,0,6">
                                     <ui:Button Content="Salva OpenRouter" Appearance="Primary" Padding="14,6" Margin="0,0,8,4" Click="SaveOpenRouter_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearOpenRouter_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4" Click="ClearOpenRouter_Click" />
                                     <ui:Button x:Name="TestOpenRouterButton" Content="Verifica OpenRouter" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestOpenRouter_Click" />
                                 </WrapPanel>
                                 <TextBlock x:Name="OpenRouterFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -392,7 +400,7 @@
                                     <ui:Button x:Name="OllamaDownloadAddButton" Content="Scarica e aggiungi Ollama" Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
                                                ToolTip="Installa Ollama ufficiale (se assente), scarica il modello consigliato per la tua RAM e lo configura senza API key."
                                                Click="OllamaDownloadAdd_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearCustomProviderKey_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4" Click="ClearCustomProviderKey_Click" />
                                     <ui:Button x:Name="TestCustomProviderButton" Content="Test connessione" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestCustomProvider_Click" />
                                 </WrapPanel>
                                 <TextBlock x:Name="CustomProviderFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -538,9 +546,9 @@
                         <WrapPanel Margin="0,0,0,8">
                             <ui:Button Content="Salva configurazione GitHub" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                        Click="SaveGitHubConfig_Click" />
-                            <controls:HoldToConfirmButton Content="Rimuovi token" Margin="0,0,0,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per rimuovere il token GitHub salvato."
-                                                          HoldConfirmed="ClearGitHubToken_Click" />
+                            <ui:Button Appearance="Danger" Content="Rimuovi token" Margin="0,0,0,4"
+                                                          ToolTip="Rimuove il token GitHub salvato."
+                                                          Click="ClearGitHubToken_Click" />
                         </WrapPanel>
 
                         <DockPanel>
@@ -554,17 +562,17 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 3) Ponte Antigravity -->
-            <TabItem x:Name="AgyTab" Header="Ponte Antigravity"
-                     ToolTip="Configura il ponte Antigravity: rilevamento agy.exe e cartelle progetto per Muse da remoto.">
+            <!-- 3) AGY (Codice) -->
+            <TabItem x:Name="AgyTab" Header="AGY (Codice)"
+                     ToolTip="Configura AGY con rilevamento automatico del percorso e creazione cartella progetto.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="Ponte Antigravity per Muse coordinatore" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                        <TextBlock Text="AGY per scrivere codice e fare domande" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="La chat Grail non richiama più AGY: con il ponte attivo, Muse da remoto coordina Antigravity nelle cartelle autorizzate (PC acceso e Grail aperto). Fai login ad agy una volta: le credenziali restano in cache."
+                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente in Grail Chat (con avvio immediato, senza conferma)."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
-                        <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva ponte Antigravity per Muse da remoto"
+                        <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva AGY (avvio immediato, senza conferma)"
                                                      FontWeight="SemiBold" Margin="0,0,0,12"
                                                      Checked="ImmediateAgyToggle_Changed" Unchecked="ImmediateAgyToggle_Changed" />
 
@@ -605,13 +613,13 @@
                                                  ToolTip="Scrivi il nome della nuova cartella progetto (es. MioProgetto)." />
                                     </StackPanel>
                                     <ui:Button Grid.Column="4" Content="Crea e aggiungi" Appearance="Primary" VerticalAlignment="Bottom" MinHeight="36" Padding="12,6"
-                                               ToolTip="Crea la cartella su disco e la aggiunge subito alle cartelle autorizzate per il ponte."
+                                               ToolTip="Crea la cartella su disco e la aggiunge subito alle cartelle autorizzate per AGY."
                                                Click="CreateWorkspaceFolder_Click" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="Cartella di progetto predefinita del ponte (usata se Muse non indica un workspace):" FontSize="11.5"
+                        <TextBlock Text="Cartella dedicata per le richieste da Grail Chat (piccola e veloce, consigliata):" FontSize="11.5"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
@@ -620,9 +628,9 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="AgyChatWorkspaceBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
-                                     ToolTip="Cartella predefinita per i prompt del ponte senza workspace esplicito." />
-                            <ui:Button Grid.Column="2" Content="Crea cartella predefinita" Appearance="Secondary" Padding="12,6"
-                                       ToolTip="Crea e seleziona la cartella predefinita del ponte Antigravity."
+                                     ToolTip="Cartella leggera usata di default quando invochi AGY da Grail Chat senza specificare un progetto." />
+                            <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
+                                       ToolTip="Crea e seleziona una cartella dedicata alle richieste AGY da chat."
                                        Click="CreateDefaultChatWorkspace_Click" />
                         </Grid>
 
@@ -645,7 +653,7 @@
                         </Grid>
 
                         <WrapPanel Margin="0,0,0,8">
-                            <ui:Button Content="Salva configurazione ponte" Appearance="Primary" Padding="14,6"
+                            <ui:Button Content="Salva configurazione AGY" Appearance="Primary" Padding="14,6"
                                        Click="SaveAgyConfig_Click" />
                         </WrapPanel>
 
@@ -754,9 +762,9 @@
                         <WrapPanel Margin="0,0,0,8">
                             <ui:Button Content="Salva configurazione Muse" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                        Click="SaveAgentLinkConfig_Click" />
-                            <controls:HoldToConfirmButton x:Name="RevokeAgentLinkButton" Content="Revoca chiave" Margin="0,0,0,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per revocare questa chiave sul server e rimuoverla dal PC."
-                                                          HoldConfirmed="RevokeAgentLinkKey_Click" />
+                            <ui:Button Appearance="Danger" x:Name="RevokeAgentLinkButton" Content="Revoca chiave" Margin="0,0,0,4"
+                                                          ToolTip="Revoca questa chiave sul server e rimuoverla dal PC."
+                                                          Click="RevokeAgentLinkKey_Click" />
                         </WrapPanel>
 
                         <DockPanel>
@@ -777,7 +785,7 @@
                     <StackPanel>
                         <TextBlock Text="Cartelle autorizzate (sola lettura)" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Grail Chat può elencare i file, cercarli per nome, vedere dimensione e data, o aprire una cartella in Esplora file (con tua conferma) solo dentro le cartelle che autorizzi qui. Non legge mai il contenuto dei file e non può modificare, spostare o eliminare nulla."
+                        <TextBlock Text="Grail Chat può elencare i file, cercarli per nome, vedere dimensione e data, o aprire una cartella in Esplora file subito, solo dentro le cartelle che autorizzi qui. Non legge mai il contenuto dei file e non può modificare, spostare o eliminare nulla."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
                         <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
@@ -1197,7 +1205,7 @@
                                     <ui:Button Content="Aggiungi" Appearance="Primary" Padding="12,5" Margin="0,0,6,4" Click="AddMemoryFact_Click" />
                                     <ui:Button Content="Aggiorna selezionato" Appearance="Secondary" Padding="12,5" Margin="0,0,6,4" Click="UpdateMemoryFact_Click" />
                                     <ui:Button Content="Elimina selezionato" Appearance="Secondary" Padding="12,5" Margin="0,0,6,4" Click="DeleteMemoryFact_Click" />
-                                    <controls:HoldToConfirmButton Content="Svuota memoria" Margin="0,0,0,4" HoldConfirmed="ClearAllMemoryFacts_Click" />
+                                    <ui:Button Appearance="Danger" Content="Svuota memoria" Margin="0,0,0,4" Click="ClearAllMemoryFacts_Click" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -1207,7 +1215,7 @@
                             <StackPanel>
                                 <TextBlock Text="Profilo abitudini (apprendimento prudente)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
                                 <TextBlock x:Name="HabitsSummaryText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                                <controls:HoldToConfirmButton Content="Azzera profilo abitudini" HorizontalAlignment="Left" HoldConfirmed="ResetHabits_Click" />
+                                <ui:Button Appearance="Danger" Content="Azzera profilo abitudini" HorizontalAlignment="Left" Click="ResetHabits_Click" />
                             </StackPanel>
                         </Border>
 
@@ -1235,10 +1243,24 @@
                                     <StackPanel Margin="0,0,12,0">
                                         <TextBlock Text="Leggi la mia email (IMAP)" FontSize="13.5" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="Usa una password app del provider, non la password principale se il provider la distingue." FontSize="11.5" TextWrapping="Wrap"
+                                        <TextBlock Text="Per Gmail non va la password normale dell'account: serve una password app Google (guida sotto)." FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </DockPanel>
+                                <Border CornerRadius="8" Padding="10" Margin="0,0,0,10"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="Gmail in 4 passi (una volta sola)" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                        <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="17"
+                                                   Text="1. Premi Gmail qui sotto: server imap.gmail.com, porta 993, e scrivi il tuo indirizzo completo.&#x0a;2. Nell'account Google attiva la verifica in due passaggi (Sicurezza), poi apri Password per le app col pulsante a destra e creane una per Grail.&#x0a;3. Incolla la password app solo nel campo Password app qui in Grail, mai in chat: resta cifrata su questo PC e non viene più mostrata.&#x0a;4. Premi Salva collegamento, poi Prova email: se Google rifiuta, Grail dice il motivo vero e il passo da correggere." />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <ui:Button Content="Apri Password per le app Google" Appearance="Secondary" Padding="11,5" Margin="0,0,6,4" Click="OpenGoogleAppPasswords_Click" />
+                                            <ui:Button Content="Apri sicurezza account Google" Appearance="Secondary" Padding="11,5" Margin="0,0,0,4" Click="OpenGoogleSecurity_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Gmail" Appearance="Secondary" Padding="12,5" Margin="0,0,6,6" Tag="imap.gmail.com" Click="ImapPreset_Click" />
                                     <ui:Button Content="Outlook" Appearance="Secondary" Padding="12,5" Margin="0,0,6,6" Tag="outlook.office365.com" Click="ImapPreset_Click" />
@@ -1257,8 +1279,13 @@
                                         <TextBox x:Name="ImapUsernameBox" Padding="10,6" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock Text="Password app (lascia vuoto per mantenere quella già salvata)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <PasswordBox x:Name="ImapPasswordBox" Padding="10,6" Margin="0,2,0,14" />
+                                <TextBlock Text="Password app (lascia vuoto per mantenere quella già salvata; scrivine una nuova per sostituirla)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <PasswordBox x:Name="ImapPasswordBox" Padding="10,6" Margin="0,2,0,4" />
+                                <DockPanel Margin="0,0,0,12">
+                                    <ui:Button x:Name="RemoveImapPasswordButton" DockPanel.Dock="Right" Content="Rimuovi password app" Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Click="RemoveImapPassword_Click" />
+                                    <TextBlock x:Name="ImapSecretStateText" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Password app: controllo in corso…" />
+                                </DockPanel>
                                 <DockPanel Margin="0,0,0,10">
                                     <controls:SquashToggleSwitch x:Name="CalendarIntegrationToggle" DockPanel.Dock="Right"
                                                                  VerticalAlignment="Center"
@@ -1267,20 +1294,40 @@
                                     <StackPanel Margin="0,0,12,0">
                                         <TextBlock Text="Leggi il mio calendario (ICS privato)" FontSize="13.5" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="In Google Calendar: Impostazioni del calendario → Indirizzo segreto in formato iCal. In Outlook/iCloud: condividi o pubblica il calendario e copia il collegamento ICS." FontSize="11.5" TextWrapping="Wrap"
+                                        <TextBlock Text="Serve l'indirizzo segreto in formato iCal, non quello pubblico (guida sotto)." FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </DockPanel>
-                                <TextBlock Text="Indirizzo privato ICS (lascia vuoto per mantenere quello già salvato)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <PasswordBox x:Name="CalendarIcsUrlBox" Padding="10,6" Margin="0,2,0,14" />
+                                <Border CornerRadius="8" Padding="10" Margin="0,0,0,10"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="Google Calendar in 4 passi (una volta sola)" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                        <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="17"
+                                                   Text="1. Apri Google Calendar col pulsante qui sotto e vai nelle impostazioni.&#x0a;2. A sinistra scegli il calendario giusto, poi scorri fino a Integra calendario.&#x0a;3. Copia Indirizzo segreto in formato iCal (non l'indirizzo pubblico: quello segreto fa leggere gli eventi, quindi non condividerlo con nessuno e mai in chat).&#x0a;4. Incollalo solo nel campo qui sotto in Grail, premi Salva collegamento, poi Prova calendario." />
+                                        <ui:Button Content="Apri impostazioni Google Calendar" Appearance="Secondary" Padding="11,5" Margin="0,8,0,0" HorizontalAlignment="Left" Click="OpenGoogleCalendarSettings_Click" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Indirizzo segreto iCal (lascia vuoto per mantenere quello già salvato; incollane uno nuovo per sostituirlo)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <PasswordBox x:Name="CalendarIcsUrlBox" Padding="10,6" Margin="0,2,0,4" />
+                                <DockPanel Margin="0,0,0,12">
+                                    <ui:Button x:Name="RemoveCalendarIcsButton" DockPanel.Dock="Right" Content="Rimuovi indirizzo segreto" Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Click="RemoveCalendarIcs_Click" />
+                                    <TextBlock x:Name="CalendarSecretStateText" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Indirizzo segreto iCal: controllo in corso…" />
+                                </DockPanel>
                                 <WrapPanel>
                                     <ui:Button Content="Salva collegamento" Appearance="Primary" Padding="14,7" Margin="0,0,8,6" Click="SaveIntegrations_Click" />
                                     <ui:Button Content="Prova email" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="TestEmail_Click" />
                                     <ui:Button Content="Prova calendario" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="TestCalendar_Click" />
-                                    <ui:Button Content="Rimuovi segreti salvati" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="ClearIntegrationSecrets_Click" />
+                                    <ui:Button Content="Rimuovi entrambi i segreti" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="ClearIntegrationSecrets_Click" />
                                 </WrapPanel>
+                                <TextBlock x:Name="EmailFeedbackText" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,8,0,0" />
+                                <TextBlock x:Name="CalendarFeedbackText" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,4,0,0" />
                                 <TextBlock x:Name="IntegrationsFeedbackText" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,12,0,0" />
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1313,7 +1360,7 @@
             </TabItem>
 
             <TabItem x:Name="BrowserCopilotTab" Header="Browser"
-                     ToolTip="Collega Grail al tuo browser reale tramite Playwright MCP ufficiale con estensione, anteprima campi e conferme.">
+                     ToolTip="Collega Grail al tuo browser reale tramite Playwright MCP ufficiale con estensione, compilazione immediata e blocchi sensibili.">
                 <views:BrowserCopilotControl x:Name="BrowserCopilotPanel" />
             </TabItem>
 

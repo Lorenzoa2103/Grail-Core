@@ -5,60 +5,94 @@
              xmlns:controls="clr-namespace:Grail.App.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,4,14">
-            <TextBlock Text="Ponte Antigravity — Muse coordina da remoto" FontSize="20" FontWeight="Bold"
+            <TextBlock Text="AGY — Codice e domande" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="La chat Grail non richiama più AGY. Con PC acceso e Grail aperto, Muse da remoto manda prompt ad Antigravity tramite questo ponte veloce (CLI headless, niente app grafica a ogni giro), segue gli eventi e continua le sessioni. Decisioni e merge restano tuoi."
+            <TextBlock Text="Chiedi ad AGY di scrivere o modificare codice oppure di rispondere a domande sui tuoi progetti autorizzati. Ogni avvio parte subito, senza conferma."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
+            <!-- Banner stato AGY con accesso rapido configurazione guidata -->
             <Border x:Name="AgyStatusBanner" Visibility="Collapsed" CornerRadius="10" Padding="12,9" Margin="0,0,0,12"
                     Background="#26F59E0B" BorderBrush="#66F59E0B" BorderThickness="1">
                 <DockPanel>
                     <ui:Button DockPanel.Dock="Right" Content="Configura ora" Appearance="Primary" Padding="10,5" Margin="10,0,0,0"
-                               ToolTip="Apre la configurazione guidata del ponte Antigravity (rilevamento agy.exe e cartelle progetto)."
+                               ToolTip="Apre la configurazione guidata AGY (rilevamento automatico e creazione cartella progetto)."
                                Click="OpenGuidedAgy_Click" />
                     <TextBlock x:Name="AgyBannerText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 </DockPanel>
             </Border>
 
+            <!-- Richiesta codice o domanda -->
             <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Stato ponte" FontSize="14.5" FontWeight="SemiBold"
+                    <TextBlock Text="Nuova richiesta per AGY" FontSize="14.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8" />
-                    <TextBlock x:Name="BridgeStatusText" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,10"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Ponte non ancora verificato." />
-                    <WrapPanel VerticalAlignment="Center">
-                        <ui:Button x:Name="RefreshBridgeButton"
-                                   Content="Aggiorna stato"
-                                   Appearance="Secondary"
+
+                    <TextBlock Text="Scrivi la tua richiesta (lavora sulla prima cartella progetto in elenco):" FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                    <TextBox x:Name="AgyPromptTextBox"
+                             Height="78"
+                             Padding="8,6"
+                             Margin="0,0,0,10"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             ToolTip="Descrivi cosa vuoi chiedere o far scrivere ad AGY." />
+
+                    <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
+                        <TextBlock Text="Tipo di richiesta:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <ComboBox x:Name="AgyModeComboBox" MinWidth="360" MinHeight="38" Padding="10,6" SelectedIndex="0" Margin="0,0,10,6" VerticalContentAlignment="Center"
+                                  HorizontalContentAlignment="Left"
+                                  ToolTip="Usa Domanda / analisi (solo lettura, plan) per analisi senza modifiche ai file, oppure Codice (scrivi o modifica, accept-edits) per scrivere o modificare codice.">
+                            <ComboBoxItem Content="Domanda / analisi (solo lettura, plan)" Tag="ask" MinHeight="32" Padding="10,6" VerticalContentAlignment="Center" />
+                            <ComboBoxItem Content="Codice (scrivi o modifica, accept-edits)" Tag="code" MinHeight="32" Padding="10,6" VerticalContentAlignment="Center" />
+                        </ComboBox>
+                        <ui:Button x:Name="RunAgyTaskButton"
+                                   Content="Avvia AGY"
+                                   Appearance="Primary"
+                                   Icon="{ui:SymbolIcon Play20}"
                                    Padding="14,6"
                                    Margin="0,0,8,6"
-                                   ToolTip="Rilegge stato ponte: agy installata, autenticazione nota, ultima sessione."
-                                   Click="RefreshBridge_Click" />
-                        <ui:Button x:Name="StopBridgeButton"
-                                   Content="Ferma sessione"
+                                   ToolTip="Avvia subito AGY nella cartella autorizzata, senza conferma."
+                                   Click="RunAgyTask_Click" />
+                        <ui:Button x:Name="CancelAgyTaskButton"
+                                   Content="Annulla"
                                    Appearance="Danger"
-                                   IsEnabled="False"
+                                   Visibility="Collapsed"
                                    Padding="14,6"
-                                   Margin="0,0,8,6"
-                                   ToolTip="Ferma subito la generazione Antigravity in corso (chiude il processo agy)."
-                                   Click="StopBridge_Click" />
+                                   ToolTip="Interrompe subito l'esecuzione di AGY in corso e chiude il processo."
+                                   Click="CancelAgyTask_Click" />
                     </WrapPanel>
-                    <TextBlock Text="Primo uso: installa Antigravity CLI (agy), fai login una volta dall'app o da CLI — le credenziali restano in cache e il ponte le riusa senza aprire l'app grafica."
-                               FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+                    <!-- Skeleton animato durante l'attesa di risposta AGY -->
+                    <controls:SkeletonPlaceholder x:Name="AgyResponseSkeleton"
+                                                  Caption="AGY sta lavorando sulla tua richiesta..."
+                                                  Margin="0,0,0,10"
+                                                  Visibility="Collapsed" />
+
+                    <TextBlock Text="Risposta / Esito:" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,4" />
+                    <TextBox x:Name="AgyOutputTextBox"
+                             IsReadOnly="True"
+                             MinHeight="78"
+                             MaxHeight="240"
+                             Padding="10,8"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Text="AGY è spento finché non lo attivi nella configurazione qui sotto." />
                 </StackPanel>
             </Border>
 
+            <!-- Configurazione AGY -->
             <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Configurazione ponte" FontSize="14.5" FontWeight="SemiBold"
+                    <TextBlock Text="Configurazione AGY" FontSize="14.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,10" />
 
                     <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox"
                                                  Margin="0,0,0,12"
-                                                 Content="Attiva ponte Antigravity per Muse da remoto"
-                                                 ToolTip="Attiva o disattiva il ponte: spento, Muse non può coordinare Antigravity." />
+                                                 Content="Attiva AGY (avvio immediato, senza conferma)"
+                                                 ToolTip="Attiva o disattiva l'uso di AGY da Grail." />
 
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
@@ -76,11 +110,11 @@
                             <TextBlock Text="Tempo massimo (5-600s):" FontSize="11.5"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                             <TextBox x:Name="AgyTimeoutTextBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Text="120"
-                                     ToolTip="Limite predefinito per prompt se Muse non indica un timeout." />
+                                     ToolTip="Dopo quanti secondi interrompere automaticamente il lavoro se non termina." />
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="Cartella di progetto predefinita del ponte (usata se Muse non indica un workspace):" FontSize="11.5"
+                    <TextBlock Text="Cartella dedicata per le richieste da Grail Chat (piccola e veloce, usata se non indichi un progetto):" FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
@@ -89,29 +123,36 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="AgyChatWorkspaceTextBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
-                                 ToolTip="Cartella predefinita per i prompt del ponte senza workspace esplicito." />
-                        <ui:Button Grid.Column="2" Content="Crea cartella predefinita" Appearance="Secondary" Padding="12,6"
-                                   ToolTip="Crea e seleziona una cartella dedicata al ponte Antigravity."
-                                   Click="UseDefaultWorkspace_Click" />
+                                 ToolTip="Cartella leggera e isolata usata di default quando chiedi qualcosa ad AGY da Grail Chat." />
+                        <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
+                                   ToolTip="Crea e seleziona una cartella piccola dedicata alle richieste AGY da chat."
+                                   Click="UseDefaultChatWorkspace_Click" />
                     </Grid>
 
                     <TextBlock Text="Cartelle di progetto autorizzate (una cartella completa per riga):" FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                     <TextBox x:Name="AgyWorkspacesTextBox" Height="68" Padding="8,6" Margin="0,0,0,12"
                              AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
-                             ToolTip="Antigravity potrà lavorare solo dentro le cartelle elencate qui." />
+                             ToolTip="AGY potrà lavorare solo dentro le cartelle elencate qui." />
 
                     <WrapPanel Margin="0,0,0,8">
-                        <ui:Button x:Name="SaveAgyConfigButton" Content="Salva configurazione ponte"
+                        <ui:Button x:Name="SaveAgyConfigButton" Content="Salva configurazione AGY"
                                    Appearance="Primary"
                                    Padding="14,6"
-                                   ToolTip="Salva attivazione, percorso agy.exe e cartelle autorizzate."
+                                   ToolTip="Salva lo stato di attivazione, il percorso del programma e le cartelle autorizzate."
                                    Click="SaveAgyConfig_Click" />
                     </WrapPanel>
 
-                    <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Ponte non attivo." />
+                    <DockPanel>
+                        <ui:Button x:Name="SendErrorToChatButton" DockPanel.Dock="Right" Content="Invia errore alla chat"
+                                   Appearance="Secondary"
+                                   Padding="10,4" Margin="8,0,0,0" Visibility="Collapsed"
+                                   ToolTip="Porta questo errore in Grail Chat per fartelo spiegare in modo semplice."
+                                   Click="SendErrorToChat_Click" />
+                        <TextBlock x:Name="AgyStatusText" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                                   Text="AGY non attivo." />
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

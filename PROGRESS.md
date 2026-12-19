@@ -3,32 +3,112 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
-## Task 70 — Ponte Antigravity (branch `task/70-ponte-antigravity`, in review)
+## Task 66/67 in review (branch task/66-67-email-playwright)
 
-- Fattibilità 2026-12-19 (dettaglio in `DECISIONS.md`): strada scelta `agy -p`
-  ufficiale headless `--output-format stream-json` (NDJSON init/step_update/result,
-  `conversation_id`, `--continue`/`--conversation`, credenziali cached dopo login
-  una volta, `--mode plan|accept-edits`, `--print-timeout`). Remote Control = UI
-  umana non API (scartato), CDP community fragile (scartato), `agy-remote` MIT
-  sotto 1000 stelle = modello non dipendenza. Nessun candidato 1k+ per il ponte:
-  ponte sottile su CLI ufficiale + guard/runner/audit/policy esistenti; Tailscale
-  41k stelle BSD già canale diretto.
-- Fatto: AGY rimosso da chat (tool `run_antigravity_cli`, router codice, delega
-  `/agy`, banner progresso; niente fallback), ponte Core
-  (`AntigravityBridgeService` + parser stream-json: sessione singola in background,
-  eventi a blocchi seq, continuazione, stop kill albero, timeout, errori onesti
-  assente/non autenticata/quota/non risponde), comandi remoti tipizzati Muse
-  `antigravity_prompt/continue/status/events/stop` in `RemoteCommandExecutor`
-  (AgentLink + Tailscale diretto, stessa policy/audit), scheda app trasformata in
-  stato ponte (installato/autenticato/ultima sessione + stop + configurazione),
-  test con doppio finto agy (`Task70AntigravityBridgeTests`).
-- Verifiche: solo statiche in ambiente Linux (grep riferimenti, XAML parse);
-  build/test .NET non eseguiti qui. Resta prova live PC con agy autenticata:
-  tempi avvio, prompt vero, continuazione, stop, formato eventi reale.
-- Conflitti possibili con filoni paralleli: policy/conferme (Task 71: prompt ponte
-  è `DestructiveOrAdmin` e segue `PolicyEngine`, eredita la rimozione conferme),
-  impostazioni guidate/scheda (Task 69: solo testi ponte toccati), dashboard
-  (nessuna modifica: comandi passano dal canale esistente).
+- Task 66: guide passo passo in Impostazioni → Email e calendario (Gmail password app
+  con verifica in due passaggi + pulsanti Google; Google Calendar indirizzo segreto iCal
+  vs pubblico + pulsante impostazioni), errori email/calendario separati in parole normali
+  (`EmailCalendarDiagnostics`, mai generico `AuthenticationException`), stato segreti
+  salvati senza mostrarli, sostituzione/rimozione singola, Prova email/calendario con
+  esiti separati. Riuso MailKit/Ical.NET esistenti (MIT, 1k+).
+- Task 67: meccanismo ufficiale verificato (microsoft/playwright-mcp): token per profilo
+  mostrato dall'estensione, variabile `PLAYWRIGHT_MCP_EXTENSION_TOKEN` nell'ambiente del
+  processo figlio con `--extension`. Collega al browser lo chiede una volta sola, salvato
+  DPAPI, riusato a ogni avvio, sostituisci/rimuovi, errori separati (estensione assente,
+  token mancante/rifiutato, Chrome chiuso/profilo sbagliato, MCP non avviato); token mai
+  in URL/argomenti/config/log/report/dashboard, incluso in redazione segreti.
+  Aggancio Task 68: scheda browser semplificata in Strumenti riusa servizio/snapshot
+  esistenti, nessun secondo flusso token.
+- File: Integrations (diagnostica/servizio/provider), GuidedSettings XAML+code,
+  BrowserCopilot (token store/diagnostica/servizio/modelli/controllo), Mcp (ambiente
+  runtime trasporto), MainWindow, GUIDA_ALL_USO, test `Task6667EmailPlaywrightTests`.
+  Conflitti possibili: GuidedSettings/BrowserCopilotControl/MainWindow con filoni
+  62-64/68/69; McpClientService/Stdio transport condivisi.
+- Verifiche statiche (niente build/script repo da istruzioni): XAML parse XML ok,
+  handler XAML presenti, riferimenti simboli ok, nessun segreto reale in test.
+  Resta prova live: Gmail+Calendar reali; Chrome reale primo collegamento con token,
+  riavvio Grail e secondo collegamento senza reinserirlo, navigazione/lettura.
+## Task 62–64 dashboard (branch `task/62-64-dashboard`, in review)
+
+- **Task 62 CORS/telefono**: backend autorizza di default origini HTTPS
+  Cloudflare `*.workers.dev`/`*.pages.dev` (incluse anteprime, stessa regola
+  del servizio diretto Tailscale), niente wildcard generico/cookie, chiave
+  sempre obbligatoria; domini personalizzati via
+  `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` esatta. Dashboard distingue con sonda
+  `no-cors` su `/health`: CORS bloccato vs backend irraggiungibile (URL
+  sbagliato/spento/rete) vs chiave errata 401.
+- **Task 63 Apri dashboard**: prefill nel frammento URL solo dati non segreti
+  (backend, indirizzo Tailscale diretto o nome MagicDNS se ponte HTTPS non
+  pronto, nome PC) via `DashboardLaunchUrlBuilder`; dashboard compila i
+  campi, dichiara valori già salvati mantenuti e passo mancante, ripulisce
+  l'URL; nessuna chiave in URL/log/cronologia.
+- **Task 64 Chiudi Fotocamera**: nuovo tool `os_close_camera` stessa
+  policy/conferma di Apri Fotocamera (nessuna conferma nuova), chiusura
+  pulita mirata solo finestra/processo Fotocamera Windows con verifica
+  esito (chiusa/già chiusa/fallita), stato `camera_running` in telemetria,
+  pulsante dashboard con badge attivo/non attivo e refresh automatico.
+- File: backend CORS/contratti, Core (builder launch, OsCopilot, telemetria),
+  Tools (tool + backend Windows), App (Apri dashboard, telemetria),
+  Dashboard (session prefill, diagnosi errori, PC2), test C#/Angular,
+  guida/README. Dettaglio nella PR.
+- Verifiche statiche (Linux): grep coerenza tool/endpoint/campi telemetria,
+  bilancio graffe file toccati, nessun segreto/nome personale nel diff.
+  **Build/test .NET e Angular NON eseguiti** (niente dotnet in questo
+  ambiente; nessun build/script del repo lanciato). Resta prova live:
+  redeploy backend+dashboard, accesso da telefono, Apri dashboard con
+  Tailscale pronto/non pronto, apri→chiudi Fotocamera su Windows.
+## Task 65 — Gemini Live in dashboard (2026-12-19, `review`)
+
+- Confermato dal maintainer e implementato su branch `task/65-gemini-live-dashboard`
+  da `master` `e64a404`, PR verso `master` non mergiata.
+- Backend: `POST /api/pc2/gemini-live/token` (solo ruolo client/dashboard) conia un
+  token effimero Google usa-e-getta (1 uso, ~1 min per iniziare, vincolato a modello
+  Live + AUDIO + trascrizioni, scadenza = tetto sessione) usando `GEMINI_API_KEY`
+  dall'ambiente server, configurata una volta sola; chiave vera mai in browser/URL/log/audit.
+  Senza chiave/quota/rete: errore dichiarato col passo, chat testuale resta.
+  Tetto sessione default 15 min (`GRAIL_GEMINI_LIVE_MAX_SESSION_MINUTES`, max 30).
+- Dashboard: microfono unico verde acceso/rosso spento in Grail Chat (PC2), permesso
+  microfono una volta, audio streaming browser/telefono cuffiette (PCM 16 kHz in,
+  24 kHz out, barge-in), trascrizioni solo a schermo in memoria, contatore minuti +
+  tetto con spegnimento automatico, stop immediato col rosso e con Stop emergenza,
+  nessuna registrazione salvata. WebSocket nativo motivato (stessi frame dell'app
+  desktop, nessuna nuova dipendenza/lockfile) invece di SDK `@google/genai`.
+- Strumenti voce (sottoinsieme tipizzato del catalogo: stato, processi, salute PC,
+  media, `suspend_pc` suspend/lock, apri app, finestre, email/calendario/briefing,
+  ricerca web, apri URL) instradati su `sendPc2Command` esistente: stesso canale
+  dashboard → PC e stessa policy, esito rimandato a Gemini. Niente duplicazione
+  Render/Tailscale: token solo da backend Render, comandi sulla strada esistente.
+- File: `src/Grail.Backend/GeminiLive/GeminiLiveTokenService.cs` (nuovo),
+  `src/Grail.Backend/Program.cs`, `src/Grail.Backend/Models/BackendContracts.cs`,
+  `src/Grail.Dashboard/src/app/services/gemini-live.service.ts` (+ spec, nuovi),
+  `backend-api.service.ts` (+ spec), `models/backend.models.ts`, `pages/pc2-page.ts`,
+  `tests/Grail.Tests/Task65GeminiLiveDashboardTests.cs` (nuovo), `GUIDA_ALL_USO.md`,
+  `THIRD_PARTY_NOTICES.md`, `TASKS.md`, `PROGRESS.md`.
+- Verifiche: solo statiche (import/endpoint/coerenza nomi strumenti-argomenti col
+  catalogo, nessun segreto reale in test/log/URL dashboard). Build/test non eseguiti
+  in questo ambiente per istruzione del maintainer.
+- Resta: impostare `GEMINI_API_KEY` sul backend una volta sola + redeploy, poi prova
+  live da telefono con cuffiette (conversazione, comando vocale sul PC, rosso stop,
+  tetto sessione) prima di segnare `done`.
+## Task 71 — Niente conferme locali (review, 2026-12-19)
+
+- Fatto su branch `task/71-niente-conferme`: rimossi prompt sì/no, hold-to-confirm
+  (app+dashboard), conferma inline dashboard, tier WhatsApp/locale comandi remoti,
+  pulsante Applica AgentLink (indicazioni auto-applicate), anteprima+conferma
+  browser/file/config conversazionale, attesa conferma coda assenza, dialogo MCP.
+  Chat/voce/widget/dashboard (Fotocamera inclusa)/AgentLink/Tailscale/automazioni
+  eseguono subito. Unica eccezione: vera ibernazione Windows `hibernate` con
+  conferma locale e mai da remoto (`suspend`=PC dorme e `lock`=blocco schermo
+  senza conferma, anche da remoto).
+- Restano protezioni non interattive: cartelle sola lettura, allowlist, blocchi
+  sensibili/CAPTCHA, stop emergenza, pausa privacy password/carte/codici.
+- Verifiche statiche grep (niente build/test eseguiti in questo ambiente):
+  `MessageBoxButton.YesNo` solo hibernate; campi protocollo conferma rimossi
+  (colonne DB backend legacy scritte 0/NULL); test aggiornati a esecuzione
+  immediata. Firma comandi remoti bumpata a `v2`.
+- Aperti: prova live Windows (chat/voce, dashboard Fotocamera, AgentLink
+  Spotify/pausa/ibernazione auto, Tailscale, hibernate locale/remoto negato);
+  cancellazione 3 file morti via connettore (hold WPF/dashboard, Win32 handler).
 
 ## Stato al 2026-12-19 (notte)
 
@@ -42,6 +122,30 @@
 - Prove live 2026-12-18 sera: AgentLink ok; Playwright `browser_navigate` fallito subito
   senza dettaglio (estensione/scheda da riverificare, Task 67); ogni comando Muse→Grail
   richiede conferma locale (Spotify/pausa/ibernazione) → Task 71 deve toglierle tutte.
+
+## Task 68/69 in review (2026-12-19)
+
+- Branch `task/68-69-automatico-impostazioni` da `master` `e64a404`, PR verso
+  `master` non mergiata. Task 65/70 non toccati.
+- Task 68: scheda Browser semplificata in Strumenti (Collega al browser,
+  Disconnetti manuale salvato, campo/stato token agganciati al servizio
+  esistente; salvataggio protetto permanente del token resta Task 67, qui
+  token solo di sessione via variabile ufficiale Playwright MCP, mai
+  mostrato/loggato/URL), ricollegamento browser automatico se già
+  configurato, proiezione dashboard attiva di default salvo spegnimento
+  manuale salvato, Muse in ascolto all'avvio, RustDesk attivo di default
+  se installato e non spento a mano, cartelle Tutte di default al
+  primissimo avvio con scelta salvata, backup attivo di default se
+  configurato con spegnimento manuale salvato. Mai configurate spente e
+  guidate, errori dichiarati senza bloccare l'app.
+- Task 69: Impostazioni tutte in ordine come «apri tutte» (via menu accesso
+  rapido/altre impostazioni, tema in testa alla pagina), vista salvata, pin
+  a destra di ogni voce accanto al pallino di stato, fissate in alto,
+  sfissa torna in ordine, salvataggio automatico per sempre, ricerca ok.
+- Test nuovi `Task6869AutoSettingsTests`; verifiche statiche XAML parse,
+  handler e nomi. Nessuna build eseguita in ambiente Linux: resta prova
+  live Windows (build/test .NET, riavvio/persistenza, browser/RustDesk/
+  proiezione/backup veri) nel collaudo.
 
 ## Prossima mossa
 

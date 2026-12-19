@@ -108,43 +108,66 @@ public sealed class GuidedSettingsTests
     }
 
     [Fact]
-    public async Task BridgeStatus_EvaluatesDisabledAndReady_WithoutChatTool()
+    public async Task RunAntigravityCliTool_FromChatWithoutWorkspace_UsesFirstAllowedWorkspace_WithoutConfirmation()
     {
         using var temp = new TempDir();
         string fakeExe = Path.Combine(temp.Path, "agy.exe");
         await File.WriteAllTextAsync(fakeExe, "stub");
-        string wsDir = GuidedSetupHelper.CreateWorkspaceDirectory(temp.Path, "BridgeWorkspace");
+        string wsDir = GuidedSetupHelper.CreateWorkspaceDirectory(temp.Path, "ChatCodeWorkspace");
 
         var configStore = new AntigravityCliConfigStore(Path.Combine(temp.Path, "agy_config.json"));
+        var runner = new StubAgyRunner();
+        var confirmation = new RecordingConfirmationHandler(approve: true);
+        var policyEngine = new PolicyEngine(new KillSwitch(), confirmation);
         var store = new SqliteChatStore(Path.Combine(temp.Path, "audit.db"));
-        var bridge = new AntigravityBridgeService(
-            configStore, new StubAgyRunner(), new PolicyEngine(new KillSwitch()), store);
-
-        FeatureStatusReport disabled = GuidedSetupHelper.EvaluateAgyStatus(bridge);
-        Assert.Equal(FeatureHealthState.Disabled, disabled.State);
-
-        bridge.SaveSettings(new AntigravityCliSettings(
+        var agyService = new AntigravityCliService(configStore, runner, policyEngine, store);
+        agyService.SaveSettings(new AntigravityCliSettings(
             Enabled: true,
             ExecutablePath: fakeExe,
             AllowedWorkspaces: [wsDir],
             DefaultTimeoutSeconds: 30));
-        FeatureStatusReport active = GuidedSetupHelper.EvaluateAgyStatus(bridge);
-        Assert.Equal(FeatureHealthState.Active, active.State);
-        Assert.True(bridge.GetStatus().Installed);
+        var tool = new RunAntigravityCliTool(agyService);
+
+        using JsonDocument argsDoc = JsonDocument.Parse("""{"prompt": "Scrivi una funzione somma in C#", "mode": "code"}""");
+
+        PolicyEvaluation eval = await policyEngine.EvaluateAsync(tool.Definition.Name, tool, argsDoc.RootElement);
+        Assert.True(eval.IsPermitted);
+        Assert.Equal(0, confirmation.Calls);
+
+        ToolExecutionResult exec = await tool.ExecuteAsync(argsDoc.RootElement);
+        Assert.True(exec.IsSuccess);
+        Assert.Equal(wsDir, runner.LastWorkingDirectory);
+        Assert.Contains("OK_FROM_AGY", exec.Output);
     }
 
     private sealed class StubAgyRunner : IAntigravityProcessRunner
     {
+        public string? LastWorkingDirectory { get; private set; }
+
         public Task<AntigravityProcessRunResult> RunAsync(
             AntigravityProcessSpec spec,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new AntigravityProcessRunResult(
+            CancellationToken cancellationToken = default)
+        {
+            LastWorkingDirectory = spec.WorkingDirectory;
+            return Task.FromResult(new AntigravityProcessRunResult(
                 ExitCode: 0,
-                StandardOutput: string.Empty,
+                StandardOutput: "OK_FROM_AGY",
                 StandardError: string.Empty,
                 TimedOut: false,
                 Cancelled: false,
-                DurationMs: 1));
+                DurationMs: 12));
+        }
+    }
+
+    private sealed class RecordingConfirmationHandler(bool approve) : IActionConfirmationHandler
+    {
+        public int Calls { get; private set; }
+
+        public Task<bool> ConfirmAsync(ToolConfirmationRequest request, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(approve);
+        }
     }
 
     private sealed class DummySyncTransport : IReportSyncTransport

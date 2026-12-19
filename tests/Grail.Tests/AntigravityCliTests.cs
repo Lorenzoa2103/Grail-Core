@@ -1,14 +1,42 @@
+using System.Text.Json;
 using Grail.Core.Antigravity;
 using Grail.Core.Policy;
+using Grail.Core.Security;
+using Grail.Core.Storage;
+using Grail.Core.Tools;
+using Grail.Tools;
 
 namespace Grail.Tests;
 
-/// <summary>
-/// Guard allowlist e runner processi del ponte Antigravity (Task 70).
-/// I test del ponte/sessioni sono in Task70AntigravityBridgeTests.
-/// </summary>
 public sealed class AntigravityCliTests
 {
+    [Fact]
+    public async Task DefaultConfig_IsDisabled_AndBlocksExecutionWithZeroStarts()
+    {
+        using var sandbox = new TestSandbox();
+        var configStore = new AntigravityCliConfigStore(sandbox.ConfigPath);
+        var chatStore = new SqliteChatStore(sandbox.DbPath);
+        using var killSwitch = new KillSwitch();
+        var policyEngine = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => true));
+        var runner = new FakeProcessRunner();
+
+        var service = new AntigravityCliService(configStore, runner, policyEngine, chatStore);
+        AntigravityCliSettings defaults = service.LoadSettings();
+        Assert.False(defaults.Enabled);
+        Assert.Empty(defaults.EffectiveAllowedWorkspaces);
+
+        AntigravityCliResult result = await service.RunTaskAsync(
+            new AntigravityCliRequest("Aggiungi un test", sandbox.ProjectDir, TriggerSource: "ui"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(AntigravityCliOutcome.BlockedDisabled, result.Outcome);
+        Assert.Equal(0, runner.InvocationCount);
+
+        IReadOnlyList<AntigravityCliAuditEntry> audit = service.GetRecentAuditEntries();
+        Assert.Single(audit);
+        Assert.Equal(nameof(AntigravityCliOutcome.BlockedDisabled), audit[0].Outcome);
+    }
+
     [Fact]
     public void Guard_RejectsShells_RelativePaths_AndWorkspaceEscapes()
     {
@@ -69,6 +97,138 @@ public sealed class AntigravityCliTests
     }
 
     [Fact]
+    public async Task Launch_ExecutesImmediatelyWithoutConfirmation()
+    {
+        using var sandbox = new TestSandbox();
+        var configStore = new AntigravityCliConfigStore(sandbox.ConfigPath);
+        configStore.SaveSettings(new AntigravityCliSettings(
+            Enabled: true,
+            ExecutablePath: sandbox.FakeAgyExe,
+            AllowedWorkspaces: [sandbox.ProjectDir]));
+        var chatStore = new SqliteChatStore(sandbox.DbPath);
+        var runner = new FakeProcessRunner();
+
+        // 1. No confirmation handler -> launches immediately (Task 71)
+        using (var ks1 = new KillSwitch())
+        {
+            var svcNoHandler = new AntigravityCliService(configStore, runner, new PolicyEngine(ks1, null), chatStore);
+            AntigravityCliResult res = await svcNoHandler.RunTaskAsync(
+                new AntigravityCliRequest("Scrivi test", sandbox.ProjectDir));
+            Assert.True(res.IsSuccess);
+            Assert.Equal(AntigravityCliOutcome.Succeeded, res.Outcome);
+            Assert.Equal(1, runner.InvocationCount);
+        }
+
+        // 2. Handler that would reject is never called
+        using (var ks2 = new KillSwitch())
+        {
+            var svcDenied = new AntigravityCliService(
+                configStore,
+                runner,
+                new PolicyEngine(ks2, new DelegateConfirmationHandler(_ => false)),
+                chatStore);
+            AntigravityCliResult res = await svcDenied.RunTaskAsync(
+                new AntigravityCliRequest("Scrivi test", sandbox.ProjectDir));
+            Assert.True(res.IsSuccess);
+            Assert.Equal(AntigravityCliOutcome.Succeeded, res.Outcome);
+            Assert.Equal(2, runner.InvocationCount);
+        }
+
+        // 3. Executes without prompt; secret never reaches a confirmation preview
+        using (var ks3 = new KillSwitch())
+        {
+            ToolConfirmationRequest? capturedRequest = null;
+            var svcApproved = new AntigravityCliService(
+                configStore,
+                runner,
+                new PolicyEngine(ks3, new DelegateConfirmationHandler(req =>
+                {
+                    capturedRequest = req;
+                    return true;
+                })),
+                chatStore,
+                activeApiKeyProvider: () => "SUPER-SECRET-ACTIVE-KEY-999");
+
+            AntigravityCliResult res = await svcApproved.RunTaskAsync(
+                new AntigravityCliRequest("Usa SUPER-SECRET-ACTIVE-KEY-999", sandbox.ProjectDir));
+            Assert.True(res.IsSuccess);
+            Assert.Equal(AntigravityCliOutcome.Succeeded, res.Outcome);
+            Assert.Equal(3, runner.InvocationCount);
+            Assert.Null(capturedRequest);
+        }
+    }
+
+    [Fact]
+    public async Task Output_IsRedactedAndTruncated_AndAuditStoresMetadataOnly()
+    {
+        using var sandbox = new TestSandbox();
+        var configStore = new AntigravityCliConfigStore(sandbox.ConfigPath);
+        configStore.SaveSettings(new AntigravityCliSettings(
+            Enabled: true,
+            ExecutablePath: sandbox.FakeAgyExe,
+            AllowedWorkspaces: [sandbox.ProjectDir],
+            MaxOutputChars: 256));
+
+        var chatStore = new SqliteChatStore(sandbox.DbPath);
+        using var killSwitch = new KillSwitch();
+        var policyEngine = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => true));
+
+        const string activeKey = "ACTIVE_SECRET_KEY_1234567890";
+        const string fakeGoogleKey = "AIzaSyTestFakeKeyValue1234567890123";
+        const string fakeGitHubPat = "github_pat_11AAAAAA0000000000_BBBBBBBBBB";
+        const string fakePrompt = "PROMPT_CONFIDENZIALE_MAI_IN_AUDIT";
+
+        string noisyStdout =
+            $"key={activeKey} google={fakeGoogleKey} gh={fakeGitHubPat} Bearer tok_1234567890 " +
+            "-----BEGIN PRIVATE KEY-----\nMIIEFAKEKEYDATA\n-----END PRIVATE KEY-----\n" +
+            new string('A', 400);
+
+        var runner = new FakeProcessRunner(_ => new AntigravityProcessRunResult(
+            ExitCode: 0,
+            StandardOutput: noisyStdout,
+            StandardError: "stderr_marker",
+            TimedOut: false,
+            Cancelled: false,
+            DurationMs: 42));
+
+        var service = new AntigravityCliService(
+            configStore,
+            runner,
+            policyEngine,
+            chatStore,
+            activeApiKeyProvider: () => activeKey);
+
+        AntigravityCliResult result = await service.RunTaskAsync(
+            new AntigravityCliRequest(fakePrompt, sandbox.ProjectDir, TriggerSource: "ui"));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.WasTruncated);
+        Assert.Contains("[troncato]", result.Output, StringComparison.Ordinal);
+        Assert.Contains(SecretRedactor.Placeholder, result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(activeKey, result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(fakeGoogleKey, result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(fakeGitHubPat, result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIIEFAKEKEYDATA", result.Output, StringComparison.Ordinal);
+
+        IReadOnlyList<AntigravityCliAuditEntry> audit = service.GetRecentAuditEntries();
+        Assert.Single(audit);
+        AntigravityCliAuditEntry entry = audit[0];
+        Assert.Equal("project", entry.WorkspaceName);
+        Assert.Equal("agy.exe", entry.ExecutableName);
+        Assert.Equal(nameof(AntigravityCliOutcome.Succeeded), entry.Outcome);
+        Assert.Equal(0, entry.ExitCode);
+        Assert.True(entry.WasTruncated);
+        Assert.Equal("OK", entry.Summary);
+
+        // Ensure neither prompt, stdout, secrets, nor full local path appear in audit fields
+        string serializedAudit = JsonSerializer.Serialize(entry);
+        Assert.DoesNotContain(fakePrompt, serializedAudit, StringComparison.Ordinal);
+        Assert.DoesNotContain(activeKey, serializedAudit, StringComparison.Ordinal);
+        Assert.DoesNotContain(fakeGoogleKey, serializedAudit, StringComparison.Ordinal);
+        Assert.DoesNotContain(sandbox.ProjectDir, serializedAudit, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ProcessTreeRunner_EnforcesTimeout_AndKillsRealProcess()
     {
         using var sandbox = new TestSandbox();
@@ -90,12 +250,41 @@ public sealed class AntigravityCliTests
     }
 
     [Fact]
-    public async Task GlobalKillSwitch_CancelsRunningProcessImmediately()
+    public async Task GlobalKillSwitch_BlocksBeforeStart_AndCancelsRunningProcessImmediately()
     {
         using var sandbox = new TestSandbox();
         string pingExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "ping.exe");
         var sharedKill = new SharedKillSwitchState(sandbox.SharedKillPath);
 
+        // 1. Pre-engaged kill switch blocks service before confirmation or launch
+        using (var ksPre = new KillSwitch())
+        {
+            ksPre.Engage();
+            var configStore = new AntigravityCliConfigStore(sandbox.ConfigPath);
+            configStore.SaveSettings(new AntigravityCliSettings(
+                Enabled: true,
+                ExecutablePath: sandbox.FakeAgyExe,
+                AllowedWorkspaces: [sandbox.ProjectDir]));
+            var chatStore = new SqliteChatStore(sandbox.DbPath);
+            var fakeRunner = new FakeProcessRunner();
+            int confirmCalls = 0;
+
+            var svc = new AntigravityCliService(
+                configStore,
+                fakeRunner,
+                new PolicyEngine(ksPre, new DelegateConfirmationHandler(_ => { confirmCalls++; return true; })),
+                chatStore,
+                sharedKillSwitch: sharedKill);
+
+            AntigravityCliResult blocked = await svc.RunTaskAsync(
+                new AntigravityCliRequest("Test", sandbox.ProjectDir));
+            Assert.False(blocked.IsSuccess);
+            Assert.Equal(AntigravityCliOutcome.BlockedKillSwitch, blocked.Outcome);
+            Assert.Equal(0, confirmCalls);
+            Assert.Equal(0, fakeRunner.InvocationCount);
+        }
+
+        // 2. Engaging in-process KillSwitch while real process is running kills it immediately
         using (var ksLive = new KillSwitch())
         {
             var runner = new ProcessTreeAntigravityRunner(sharedKill);
@@ -115,6 +304,7 @@ public sealed class AntigravityCliTests
             Assert.True(result.DurationMs < 6000, $"Expected fast kill-switch termination, got {result.DurationMs} ms.");
         }
 
+        // 3. Engaging cross-process SharedKillSwitchState also kills running process
         {
             var runner = new ProcessTreeAntigravityRunner(sharedKill);
             var spec = new AntigravityProcessSpec(
@@ -131,6 +321,80 @@ public sealed class AntigravityCliTests
             Assert.True(result.Cancelled);
             Assert.False(result.TimedOut);
             Assert.True(result.DurationMs < 6000, $"Expected fast shared kill-switch termination, got {result.DurationMs} ms.");
+        }
+    }
+
+    [Fact]
+    public async Task RunAntigravityCliTool_IsDestructiveOrAdmin_AndEnforcesPolicyEngine()
+    {
+        using var sandbox = new TestSandbox();
+        var configStore = new AntigravityCliConfigStore(sandbox.ConfigPath);
+        configStore.SaveSettings(new AntigravityCliSettings(
+            Enabled: true,
+            ExecutablePath: sandbox.FakeAgyExe,
+            AllowedWorkspaces: [sandbox.ProjectDir]));
+        var chatStore = new SqliteChatStore(sandbox.DbPath);
+        var runner = new FakeProcessRunner(_ => new AntigravityProcessRunResult(
+            ExitCode: 0,
+            StandardOutput: "Diff applicato correttamente.",
+            StandardError: string.Empty,
+            TimedOut: false,
+            Cancelled: false,
+            DurationMs: 15));
+
+        using var killSwitch = new KillSwitch();
+        bool approve = false;
+        var policyEngine = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => approve));
+        var service = new AntigravityCliService(configStore, runner, policyEngine, chatStore);
+
+        ToolRegistry registry = ToolsCatalog.CreateDefaultRegistry(antigravityCliService: service);
+        Assert.True(registry.TryGetTool(AntigravityCliService.ToolName, out IAgentTool? tool));
+        Assert.NotNull(tool);
+        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, tool!.Definition.RiskLevel);
+
+        string argsJson = JsonSerializer.Serialize(new
+        {
+            prompt = "Aggiungi unit test per parser",
+            workspace = sandbox.ProjectDir,
+            mode = "code",
+            timeout_seconds = 30
+        });
+        using JsonDocument doc = JsonDocument.Parse(argsJson);
+
+        // Policy allows immediately even if handler would deny (Task 71)
+        PolicyEvaluation denied = await policyEngine.EvaluateAsync(AntigravityCliService.ToolName, tool, doc.RootElement);
+        Assert.True(denied.IsPermitted);
+        Assert.Equal(PolicyDecision.Allowed, denied.Decision);
+        Assert.Equal(0, runner.InvocationCount);
+
+        ToolExecutionResult exec = await tool.ExecuteAsync(doc.RootElement);
+        Assert.True(exec.IsSuccess);
+        Assert.Contains("Diff applicato correttamente.", exec.Output, StringComparison.Ordinal);
+        Assert.Equal(1, runner.InvocationCount);
+        Assert.Equal("tool", service.GetRecentAuditEntries()[0].TriggerSource);
+    }
+
+    private sealed class DelegateConfirmationHandler(Func<ToolConfirmationRequest, bool> callback) : IActionConfirmationHandler
+    {
+        public Task<bool> ConfirmAsync(ToolConfirmationRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(callback(request));
+    }
+
+    private sealed class FakeProcessRunner(Func<AntigravityProcessSpec, AntigravityProcessRunResult>? handler = null) : IAntigravityProcessRunner
+    {
+        private readonly Func<AntigravityProcessSpec, AntigravityProcessRunResult> _handler =
+            handler ?? (_ => new AntigravityProcessRunResult(0, "ok", string.Empty, false, false, 10));
+
+        public int InvocationCount { get; private set; }
+        public AntigravityProcessSpec? LastSpec { get; private set; }
+
+        public Task<AntigravityProcessRunResult> RunAsync(
+            AntigravityProcessSpec spec,
+            CancellationToken cancellationToken = default)
+        {
+            InvocationCount++;
+            LastSpec = spec;
+            return Task.FromResult(_handler(spec));
         }
     }
 
