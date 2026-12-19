@@ -108,13 +108,13 @@
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <ui:ToggleSwitch x:Name="EnableScreenProjectionToggle"
-                                     Content="Consenti proiezione schermo verso Dashboard PC2 (si attiva solo quando la apri da remoto)"
+                                     Content="Proiezione schermo verso Dashboard PC2 attiva di default (parte solo quando la apri da remoto via Tailscale)"
                                      Checked="EnableScreenProjectionToggle_Changed"
                                      Unchecked="EnableScreenProjectionToggle_Changed" />
 
                     <TextBlock x:Name="ScreenProjectionStatusText" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,8,0,0"
-                               Text="Proiezione schermo spenta (nessuno screenshot salvato su disco)." />
+                               Text="Proiezione schermo attiva di default all'apertura di Grail (nessuno screenshot salvato su disco)." />
                     <TextBlock TextWrapping="Wrap" FontSize="11.5" Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Senza Tailscale la proiezione schermo non parte: non c'è una strada di riserva. Configura Tailscale nel blocco qui sotto, oppure controlla il PC da telefono con RustDesk." />

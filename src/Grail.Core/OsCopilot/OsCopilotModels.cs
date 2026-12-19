@@ -270,12 +270,67 @@ public sealed record OsWindowListResult(
     string OfficialApiUsed,
     string Message);
 
+public sealed record OsCameraCloseResult(
+    bool IsSuccess,
+    string Outcome,
+    bool WasRunning,
+    bool IsRunningAfter,
+    string OfficialApiUsed,
+    string Message);
+
+/// <summary>
+/// Task 64: riconosce SOLO la finestra dell'app Fotocamera di Windows.
+/// Il processo è WindowsCamera; la finestra UWP è ospitata da
+/// ApplicationFrameHost con titolo esatto Fotocamera/Camera. Mai match
+/// generici su titolo o processo: nessun altro processo viene toccato.
+/// </summary>
+public static class OsCameraWindowMatcher
+{
+    public const string CameraProcessName = "WindowsCamera";
+
+    private static readonly IReadOnlySet<string> CameraWindowTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Fotocamera", "Camera", "Windows Camera", "Fotocamera di Windows"
+    };
+
+    public static bool IsCameraWindow(OsWindowSnapshot window)
+    {
+        string process = (window.ProcessName ?? string.Empty).Trim();
+        if (process.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            process = process[..^4];
+        }
+
+        if (string.Equals(process, CameraProcessName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return string.Equals(process, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) &&
+               CameraWindowTitles.Contains((window.Title ?? string.Empty).Trim());
+    }
+}
+
 public interface IOsWindowBackend
 {
     IReadOnlyList<OsWindowSnapshot> ListWindows(string? query, int maxWindows);
     OsWindowSnapshot? GetWindow(long windowHandle);
     OsAppLaunchBackendResult LaunchAllowlistedApp(OsAppEntry app);
     OsWindowBackendActionResult PerformWindowAction(long windowHandle, OsWindowAction action, long? secondaryWindowHandle = null);
+
+    /// <summary>Finestre Fotocamera (Task 64). Default: filtro su ListWindows.</summary>
+    IReadOnlyList<OsWindowSnapshot> FindCameraWindows() =>
+        ListWindows(null, OsCopilotDefaults.HardMaxWindows)
+            .Where(OsCameraWindowMatcher.IsCameraWindow)
+            .ToList();
+
+    /// <summary>Processo in esecuzione per nome esatto (Task 64).</summary>
+    bool IsProcessRunning(string processName) => false;
+
+    /// <summary>Chiusura pulita via finestra principale del processo esatto;
+    /// mai kill generico. Default: non supportato.</summary>
+    OsWindowBackendActionResult CloseProcessMainWindows(string processName) =>
+        new(false, "process_main_window", "Chiusura pulita del processo non supportata da questo backend.");
 }
 
 public enum OsFileWriteMode

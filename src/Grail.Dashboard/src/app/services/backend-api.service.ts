@@ -36,7 +36,57 @@ export class BackendApiService {
     try {
       return await firstValueFrom(this.http.get<HealthResponseDto>(`${baseUrl}/health`));
     } catch (err) {
-      throw this.normalizeError(err);
+      throw await this.diagnoseIfNetworkError(err, baseUrl);
+    }
+  }
+
+  /**
+   * Task 62: il browser collassa CORS, server spento e URL sbagliato nello
+   * stesso status 0. Una sonda `no-cors` su /health li separa: se risponde
+   * (risposta opaca) il backend è vivo ma l'origine non è autorizzata
+   * (CORS); se fallisce anche lei, il backend è irraggiungibile (URL
+   * sbagliato, server spento o rete assente). Nessuna chiave nella sonda.
+   */
+  async diagnoseIfNetworkError(err: unknown, baseUrl: string): Promise<NormalizedApiError> {
+    const normalized = this.normalizeError(err);
+    if (normalized.status !== 0 || normalized.kind !== 'network') {
+      return normalized;
+    }
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'questa dashboard';
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+      try {
+        await fetch(`${baseUrl.replace(/\/+$/, '')}/health`, {
+          method: 'GET',
+          mode: 'no-cors',
+          cache: 'no-store',
+          signal: controller?.signal,
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      return {
+        kind: 'cors_blocked',
+        status: 0,
+        errorCode: 'cors_origin_not_allowed',
+        message:
+          `Il backend risponde, ma il browser blocca la dashboard: origine ${origin} non autorizzata (CORS). ` +
+          'Aggiorna/redeploya il backend (le origini Cloudflare workers.dev/pages.dev sono autorizzate di default) ' +
+          `oppure aggiungi ${origin} a GRAIL_BACKEND_CORS_ALLOWED_ORIGINS su Render. La chiave non c'entra: non è ancora stata controllata.`,
+        retryAfterSeconds: null,
+      };
+    } catch {
+      return {
+        kind: 'backend_unreachable',
+        status: 0,
+        errorCode: 'backend_unreachable',
+        message:
+          `Backend irraggiungibile a ${baseUrl}: URL sbagliato, server spento/in avvio su Render o rete assente sul telefono. ` +
+          `Controlla l'indirizzo del server e riprova tra poco; l'origine ${origin} e la chiave non sono ancora state controllate.`,
+        retryAfterSeconds: null,
+      };
     }
   }
 
@@ -351,7 +401,7 @@ export class BackendApiService {
       );
       return result;
     } catch (err) {
-      throw this.normalizeError(err);
+      throw await this.diagnoseIfNetworkError(err, baseUrl);
     }
   }
 
@@ -396,7 +446,8 @@ export class BackendApiService {
         status: 0,
         errorCode: 'network_or_cors',
         message:
-          'Impossibile raggiungere il backend. Verifica che il server sia avviato, che l\'URL sia corretto e che l\'origine della dashboard sia autorizzata in GRAIL_BACKEND_CORS_ALLOWED_ORIGINS.',
+          'Impossibile raggiungere il backend dal browser (CORS, server spento o URL sbagliato: il browser non li distingue). ' +
+          'Premi Connetti per la diagnosi precisa; se usi un dominio personalizzato aggiungi l\'origine della dashboard a GRAIL_BACKEND_CORS_ALLOWED_ORIGINS.',
         retryAfterSeconds: null,
       };
     }

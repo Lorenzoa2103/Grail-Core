@@ -31,7 +31,7 @@
 Un task per ogni audio del maintainer. Via all'implementazione dato dal maintainer il 2026-12-19 (notte), eccetto Task 65 (conferma obbligatoria dopo ridiscussione) e Task 70 (verifica fattibilità obbligatoria prima del codice).
 
 ### Task 62 — Dashboard da telefono: impossibile raggiungere il backend (CORS)
-- [ ] 62. `todo`
+- [ ] 62. `review` — implementato su branch `task/62-64-dashboard`, in attesa review/prova live Windows+telefono (build .NET non eseguita in ambiente Linux).
 
 **Segnalazione:** da telefono la dashboard dice impossibile raggiungere il backend, verifica che il server sia avviato, l'URL è corretto e l'origine della dashboard sia autorizzata in Grail Backend Cors Allowed Origins. Ipotesi maintainer: origine dashboard da mobile non approvata.
 
@@ -43,7 +43,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** dashboard da telefono raggiunge backend con origine autorizzata, errore residuo dichiarato col motivo vero.
 
 ### Task 63 — Apri dashboard: campi link Tailscale non compilati automaticamente
-- [ ] 63. `todo`
+- [ ] 63. `review` — implementato su branch `task/62-64-dashboard`, in attesa review/prova live Windows+telefono (build .NET non eseguita in ambiente Linux).
 
 **Segnalazione:** cliccando il link/pulsante **Apri dashboard** in Grail, la dashboard si apre ma non compila automaticamente i campi con i link/indizzi di Tailscale attesi; l'utente deve reinserirli a mano.
 
@@ -57,7 +57,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** da Grail, **Apri dashboard** apre la dashboard con i campi link Tailscale già compilati correttamente e pronti alla connessione, senza reinserimento manuale e senza segreti in URL; se Tailscale non è pronto, il motivo viene dichiarato e il form resta correggibile.
 
 ### Task 64 — Dashboard: tasto Chiudi Fotocamera
-- [ ] 64. `todo`
+- [ ] 64. `review` — implementato su branch `task/62-64-dashboard`, in attesa review/prova live Windows+telefono (build .NET non eseguita in ambiente Linux).
 
 **Segnalazione:** in dashboard serve anche un tasto **Chiudi Fotocamera** per chiudere il processo/app Fotocamera del PC quando è attivo, in coppia con il comando esistente **Apri Fotocamera**.
 
@@ -86,7 +86,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione (solo dopo conferma esplicita di Lorenzo):** da dashboard su telefono con cuffiette, microfono verde avvia Gemini Live senza configurazioni ripetute, conversazione audio fluida, comandi Grail eseguiti con stessa policy, microfono rosso chiude subito la sessione, chiave Gemini mai esposta nel browser.
 
 ### Task 66 — Email non funzionano e configurazione calendario poco chiara
-- [ ] 66. `todo`
+- [ ] 66. `review` — branch `task/66-67-email-playwright`: guide Gmail/password app e Google Calendar ICS in app, errori separati, stato/rimozione segreti senza mostrarli, Prova email/calendario esiti separati. Resta prova live Gmail/Calendar reali.
 
 **Segnalazione:** le email non funzionano: in Grail, con server IMAP Gmail `imap.gmail.com`, porta 993 e indirizzo email inserito, **Prova email** restituisce «Email IMAP non raggiungibile o accesso rifiutato (AuthenticationException). Controlla server, utente e password app». Anche il calendario non è chiaro da configurare: il campo **Indirizzo privato ICS** è presente, ma l'utente non sa dove prendere l'indirizzo né se è già salvato.
 
@@ -100,7 +100,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** utente normale configura Gmail con password app e Google Calendar con indirizzo segreto iCal seguendo solo le indicazioni in Grail; **Prova email** e **Prova calendario** riescono oppure dichiarano il motivo vero e il passo da correggere, senza errori generici e senza esporre segreti.
 
 ### Task 67 — Playwright: connessione estensione Chrome con token salvato una volta
-- [ ] 67. `todo`
+- [ ] 67. `review` — branch `task/66-67-email-playwright`: token ufficiale `PLAYWRIGHT_MCP_EXTENSION_TOKEN` chiesto una volta in Collega al browser, salvato DPAPI, riusato via ambiente processo figlio, sostituisci/rimuovi, errori separati. Aggancio Task 68: scheda semplificata Strumenti riusa `HasSavedExtensionToken`/`SaveExtensionToken`/`RemoveExtensionToken`/`ConnectAsync` e snapshot. Resta prova live Chrome reale primo+secondo collegamento.
 
 **Segnalazione:** molto spesso Grail restituisce «Playwright extension not found» e Playwright funziona molto male. L'estensione Chrome di Playwright fornisce un token da inserire, probabilmente come variabile d'ambiente. Richiesta maintainer: spostare la connessione verso il collegamento diretto con l'estensione tramite token; cliccando in Grail **Collega al browser**, Grail chiede il token una volta sola, poi lo salva in locale per sempre e lo riusa senza richiederlo a ogni avvio.
 
@@ -115,7 +115,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** cliccando **Collega al browser**, Grail chiede il token dell'estensione Chrome solo la prima volta, lo salva protetto in locale e ai collegamenti successivi si connette a Playwright senza reinserirlo e senza «extension not found» generico; se estensione, token o Chrome non sono pronti, il motivo vero e il passo mancante vengono dichiarati.
 
 ### Task 68 — Preconfigurato attivo all'apertura: apri Grail e non ci pensi più
-- [ ] 68. `todo`
+- [ ] 68. `review` — branch `task/68-69-automatico-impostazioni`, PR verso `master` (non mergiata). Scheda Browser semplificata in Strumenti con Collega/Disconnetti, campo/stato token agganciati al servizio esistente (salvataggio protetto permanente resta Task 67, qui token solo di sessione via variabile ufficiale Playwright MCP, mai mostrato/loggato); ricollegamento browser automatico se già configurato, Disconnetti manuale salvato; proiezione dashboard attiva di default salvo spegnimento manuale salvato; Muse in ascolto all'avvio da configurazione salvata; RustDesk attivo di default se installato e non spento a mano; cartelle Tutte di default al primissimo avvio con toggle toglibile e scelta salvata; backup attivo di default se configurato, spegnimento manuale salvato; mai configurate restano spente e guidate, errori dichiarati senza bloccare l'app. Verifiche statiche XAML/handler/nomi; resta prova live Windows riavvio/persistenza.
 
 **Segnalazione/principio maintainer:** le cose preconfigurate devono avere il toggle attivo in automatico. Una volta aperta l'app Grail, l'utente non si aspetta di dover attivare le cose a mano ogni volta: apri Grail e non ci pensi più. Le configurazioni già salvate devono ripartire da sole all'avvio, con disattivazione solo manuale esplicita quando l'utente la sceglie.
 
@@ -133,7 +133,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** aprendo Grail con browser, proiezione dashboard, Muse e RustDesk già configurati, tutto riparte attivo da solo: browser collegato dalla scheda semplificata in Strumenti, proiezione schermo dashboard attiva, Muse verde in ascolto, RustDesk attivo di default e pronto da telefono, backup sempre attivo; al primo avvio le cartelle autorizzate sono **Tutte** di default e l'utente può togliere il toggle, con scelta salvata ai riavvii; l'utente interviene solo se vuole disconnettere o spegnere qualcosa, oppure se un errore dichiarato richiede un passo preciso.
 
 ### Task 69 — Impostazioni tutte in ordine con pin di fissaggio salvato
-- [ ] 69. `todo`
+- [ ] 69. `review` — branch `task/68-69-automatico-impostazioni`, PR verso `master` (non mergiata). Impostazioni apre direttamente tutte le voci in ordine come «apri tutte» (via accesso rapido/altre impostazioni, tema in testa alla pagina), vista salvata; pin a destra di ogni voce accanto al pallino di stato, fissate in alto nel blocco Fissate, sfissa torna in ordine, salvataggio automatico immediato per sempre, ricerca funzionante anche con le fissate. Verifiche statiche XAML/handler/nomi; resta prova live Windows riavvio/persistenza pin.
 
 **Segnalazione maintainer:** cliccando su Impostazioni si vedono accesso rapido, un elenco di impostazioni e altre impostazioni. Al primo avvio di Grail devono essere mostrate tutte le impostazioni in ordine, esattamente come cliccando «apri tutte», e questa vista deve restare salvata.
 

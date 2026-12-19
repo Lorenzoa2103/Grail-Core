@@ -486,7 +486,8 @@ public sealed class RustDeskService : IAsyncDisposable
 
         if (!enabled)
         {
-            _configStore.SaveSettings(current with { Enabled = false });
+            // Spegnimento manuale esplicito: salvato e rispettato ai riavvii.
+            _configStore.SaveSettings(current with { Enabled = false, ManuallyDisabled = true });
             RustDeskOperationResult stopRes = await StopAsync(triggerSource, cancellationToken).ConfigureAwait(false);
             return stopRes;
         }
@@ -500,8 +501,41 @@ public sealed class RustDeskService : IAsyncDisposable
                 Message: "Impossibile attivare RustDesk: lo Stop emergenza è attivo.");
         }
 
-        _configStore.SaveSettings(current with { Enabled = true });
+        _configStore.SaveSettings(current with { Enabled = true, ManuallyDisabled = false });
         return await StartAsync(triggerSource, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task 68: apri Grail e non ci pensi più. Se RustDesk è installato e
+    /// l'utente non l'ha spento a mano in modo esplicito, all'avvio risulta
+    /// attivo da solo (ID e stato in scheda Strumenti/dashboard). Se non è
+    /// installato o non parte, il motivo viene dichiarato senza bloccare
+    /// il resto dell'app; mai configurato e non installato resta guidato.
+    /// </summary>
+    public async Task<RustDeskOperationResult> AutoStartIfInstalledAsync(
+        CancellationToken cancellationToken = default)
+    {
+        RustDeskSettings settings = _configStore.LoadSettings();
+        if (settings.ManuallyDisabled)
+        {
+            RustDeskStatusSnapshot stopped = await CheckStatusAsync(cancellationToken).ConfigureAwait(false);
+            return new RustDeskOperationResult(
+                IsSuccess: true,
+                Method: "manually_disabled",
+                Message: stopped.Summary);
+        }
+
+        string? exe = _runner.FindRustDeskExecutable();
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            RustDeskStatusSnapshot missing = await CheckStatusAsync(cancellationToken).ConfigureAwait(false);
+            return new RustDeskOperationResult(
+                IsSuccess: false,
+                Method: "not_installed",
+                Message: missing.Summary);
+        }
+
+        return await SetEnabledAsync(true, "auto_start", cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<RustDeskOperationResult> StartAsync(

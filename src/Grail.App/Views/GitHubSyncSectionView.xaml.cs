@@ -142,8 +142,10 @@ public partial class GitHubSyncSectionView : UserControl
 
         string selectedIntervalLabel = (AutoBackupIntervalComboBox.SelectedItem as BackupIntervalOption)?.Label ?? "Ogni 24 ore";
         AutoBackupStatusText.Text = settings.Enabled && settings.AutoBackupEnabled
-            ? $"Backup automatici attivi: {selectedIntervalLabel}."
-            : "Backup automatici disattivati.";
+            ? $"Backup automatici attivi di default: {selectedIntervalLabel}."
+            : settings.AutoBackupManuallyDisabled
+                ? "Backup automatici spenti a mano: restano spenti finché non li riaccendi."
+                : "Backup automatici attivi di default appena il backup è configurato.";
 
         string tokenState = hasToken ? "salvato" : "mancante";
         string passphraseState = hasKek ? "impostata" : "mancante";
@@ -163,7 +165,9 @@ public partial class GitHubSyncSectionView : UserControl
             Repository: SyncRepoTextBox.Text.Trim(),
             Branch: string.IsNullOrWhiteSpace(SyncBranchTextBox.Text) ? "main" : SyncBranchTextBox.Text.Trim(),
             AutoBackupEnabled: AutoBackupEnabledCheckBox.IsChecked == true,
-            AutoBackupIntervalHours: intervalHours);
+            AutoBackupIntervalHours: intervalHours,
+            // Spegnimento manuale esplicito salvato e rispettato ai riavvii.
+            AutoBackupManuallyDisabled: AutoBackupEnabledCheckBox.IsChecked != true);
     }
 
     private void SyncEnabledCheckBox_Click(object sender, RoutedEventArgs e)

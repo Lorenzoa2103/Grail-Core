@@ -31,6 +31,8 @@ public sealed partial class McpClientService : IAsyncDisposable
     private readonly ConcurrentDictionary<string, McpServerConnection> _connections = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, McpProxyAgentTool> _activeTools = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string> _lastErrors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _runtimeEnvironment =
+        new(StringComparer.OrdinalIgnoreCase);
     private McpToolCallInterceptor? _toolCallInterceptor;
     private bool _disposed;
 
@@ -102,12 +104,30 @@ public sealed partial class McpClientService : IAsyncDisposable
         _killSwitch = killSwitch ?? throw new ArgumentNullException(nameof(killSwitch));
         _sharedKillSwitch = sharedKillSwitch;
         _auditSink = auditSink;
-        _transportFactory = transportFactory ?? (v => new StdioMcpClientTransport(v.ResolvedCommand, v.Arguments, v.WorkingDirectory));
+        _transportFactory = transportFactory ?? (v => new StdioMcpClientTransport(
+            v.ResolvedCommand, v.Arguments, v.WorkingDirectory, v.SafeEnvironmentVariables));
 
         _killSwitch.StateChanged += OnKillSwitchStateChanged;
     }
 
     public McpClientConfig GetConfig() => _configStore.Load();
+
+    /// <summary>
+    /// Task 67: runtime-only environment for one server's child process
+    /// (Playwright extension token). Kept in memory, applied at connect,
+    /// never written to the MCP config file. Empty/null clears it.
+    /// </summary>
+    public void SetServerEnvironmentVariables(string serverId, IReadOnlyDictionary<string, string>? variables)
+    {
+        if (string.IsNullOrWhiteSpace(serverId)) return;
+        if (variables is null || variables.Count == 0)
+            _runtimeEnvironment.TryRemove(serverId, out _);
+        else
+            _runtimeEnvironment[serverId] = new Dictionary<string, string>(variables, StringComparer.Ordinal);
+    }
+
+    private IEnumerable<string?> RuntimeSecrets() =>
+        _runtimeEnvironment.Values.SelectMany(v => v.Values).Cast<string?>();
 
     public McpClientConfig SaveConfig(McpClientConfig config)
     {
@@ -292,6 +312,8 @@ public sealed partial class McpClientService : IAsyncDisposable
 
         await DisconnectServerAsync(server.Id).ConfigureAwait(false);
 
+        if (_runtimeEnvironment.TryGetValue(server.Id, out IReadOnlyDictionary<string, string>? runtimeEnv))
+            validation = validation with { EnvironmentVariables = runtimeEnv };
         IMcpClientTransport transport = _transportFactory(validation);
         var conn = new McpServerConnection(server, transport);
         TimeSpan timeout = TimeSpan.FromSeconds(config.CallTimeoutSeconds);
@@ -338,7 +360,7 @@ public sealed partial class McpClientService : IAsyncDisposable
         catch (Exception ex)
         {
             await conn.DisposeAsync().ConfigureAwait(false);
-            string safeMsg = SecretRedactor.Redact(ex.Message, null);
+            string safeMsg = SecretRedactor.RedactMultiple(ex.Message, RuntimeSecrets().ToArray());
             if (safeMsg.Length > 240) safeMsg = safeMsg[..240] + "…";
             _lastErrors[server.Id] = safeMsg;
             _auditSink?.RecordAgentAudit("mcp", "mcp_connect", "Failed", 0, 0, $"server={server.Id}");
@@ -470,7 +492,7 @@ public sealed partial class McpClientService : IAsyncDisposable
         catch (Exception ex)
         {
             _auditSink?.RecordAgentAudit("mcp", "mcp_call", "Failed", 0, 0, $"tool={descriptor.RegisteredName}");
-            string safeErr = SecretRedactor.Redact(ex.Message, null);
+            string safeErr = SecretRedactor.RedactMultiple(ex.Message, RuntimeSecrets().ToArray());
             return new ToolExecutionResult(false, string.Empty, $"Errore chiamata MCP: {safeErr}");
         }
     }

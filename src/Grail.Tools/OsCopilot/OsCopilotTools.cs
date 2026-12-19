@@ -248,6 +248,45 @@ public sealed class OsOpenAppTool(OsCopilotService service) : IAgentTool, ICondi
     }
 }
 
+/// <summary>
+/// Task 64: chiude solo l'app Fotocamera di Windows. Stessa policy
+/// dell'apertura (os_open_app fotocamera): ReversibleWrite con conferma
+/// richiesta, quindi da dashboard/AgentLink passa dal tier rischioso con
+/// conferma esistente. Nessuna conferma nuova, nessun kill generico.
+/// </summary>
+public sealed class OsCloseCameraTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
+{
+    private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
+
+    public ToolDefinition Definition { get; } = new(
+        Name: "os_close_camera",
+        Description: "Chiude in modo pulito solo l'app Fotocamera di Windows se è attiva (verifica processo/finestra prima e dopo, dichiara chiusa/già chiusa/fallita). Nessuna foto scattata, salvata o inviata; nessun altro processo viene chiuso.",
+        RiskLevel: ToolRiskLevel.ReversibleWrite,
+        ParametersSchema: ToolArgumentParser.ParseSchema("""{"type":"object","properties":{}}"""));
+
+    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
+    {
+        bypassReasonCode = string.Empty;
+        return true;
+    }
+
+    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
+    {
+        OsCameraCloseResult res = await _service.CloseWindowsCameraAsync(
+            "agent_tool", alreadyPolicyApproved: true, cancellationToken).ConfigureAwait(false);
+        string json = JsonSerializer.Serialize(new
+        {
+            ok = res.IsSuccess,
+            outcome = res.Outcome,
+            was_running = res.WasRunning,
+            camera_running = res.IsRunningAfter,
+            official_api = res.OfficialApiUsed,
+            message = res.Message
+        });
+        return new ToolExecutionResult(res.IsSuccess, json, res.IsSuccess ? null : res.Message);
+    }
+}
+
 public sealed class OsWindowActionTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
 {
     private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));

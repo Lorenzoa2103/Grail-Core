@@ -85,6 +85,12 @@ public partial class BrowserCopilotControl : UserControl
             ? $"Rilevata ({string.Join(", ", env.DetectedBrowsers)})"
             : "Non rilevata su Chrome/Edge";
 
+        ExtensionTokenStateText.Text = snapshot.HasSavedExtensionToken
+            ? "Token già salvato in Grail (cifrato, non mostrato): Collega al browser lo riusa da solo, senza richiederlo. Incollane uno nuovo solo per sostituirlo."
+            : "Nessun token salvato: al primo Collega al browser Grail te lo chiede una volta, poi lo salva cifrato e lo riusa da solo.";
+        RemoveExtensionTokenButton.IsEnabled = snapshot.HasSavedExtensionToken;
+        SaveExtensionTokenButton.Content = snapshot.HasSavedExtensionToken ? "Sostituisci token e collega" : "Salva token e collega";
+
         OpenNodeDownloadButton.Visibility = env.NodeInstalled ? Visibility.Collapsed : Visibility.Visible;
         InstallPlaywrightButton.Visibility = env.NodeInstalled && !env.PlaywrightMcpInstalled ? Visibility.Visible : Visibility.Collapsed;
 
@@ -156,6 +162,23 @@ public partial class BrowserCopilotControl : UserControl
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
+        // Task 67: ask the token once, only when none is saved yet.
+        if (!_service.HasSavedExtensionToken && string.IsNullOrWhiteSpace(ExtensionTokenBox.Password))
+        {
+            FeedbackText.Text = "Prima volta: incolla qui sotto il token dell'estensione Playwright MCP Bridge (icona in Chrome, profilo giusto), poi premi Salva token e collega. Verrà salvato cifrato e non te lo richiederò più.";
+            ExtensionTokenBox.Focus();
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(ExtensionTokenBox.Password))
+        {
+            BrowserActionResult saved = _service.SaveExtensionToken(ExtensionTokenBox.Password);
+            ExtensionTokenBox.Clear();
+            if (!saved.IsSuccess)
+            {
+                FeedbackText.Text = saved.Message;
+                return;
+            }
+        }
         FeedbackText.Text = "Collegamento a Playwright MCP ufficiale in corso…";
         BrowserActionResult res = await _service.ConnectAsync();
 
@@ -175,14 +198,46 @@ public partial class BrowserCopilotControl : UserControl
             }
         }
 
+        if (!res.IsSuccess && res.Outcome == BrowserCopilotOutcome.MissingExtensionToken)
+            ExtensionTokenBox.Focus();
         FeedbackText.Text = res.Message;
+        RefreshUi();
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SaveExtensionToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (_service is null) return;
+        if (string.IsNullOrWhiteSpace(ExtensionTokenBox.Password))
+        {
+            FeedbackText.Text = _service.HasSavedExtensionToken
+                ? "Token già salvato: premi Collega al browser, oppure incolla un nuovo token per sostituirlo."
+                : "Incolla prima il token copiato dall'estensione Playwright MCP Bridge in Chrome.";
+            ExtensionTokenBox.Focus();
+            return;
+        }
+        BrowserActionResult saved = _service.SaveExtensionToken(ExtensionTokenBox.Password);
+        ExtensionTokenBox.Clear();
+        FeedbackText.Text = saved.Message;
+        RefreshUi();
+        if (saved.IsSuccess)
+            Connect_Click(sender, e);
+    }
+
+    private void RemoveExtensionToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (_service is null) return;
+        BrowserActionResult removed = _service.RemoveExtensionToken();
+        ExtensionTokenBox.Clear();
+        FeedbackText.Text = removed.Message;
+        RefreshUi();
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async void Disconnect_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
-        await _service.DisconnectAsync();
+        await _service.DisconnectAsync(manual: true);
         FormPreviewPanel.Visibility = Visibility.Collapsed;
         FeedbackText.Text = "Disconnesso subito dal browser. Le tue schede sono rimaste aperte.";
         SettingsChanged?.Invoke(this, EventArgs.Empty);

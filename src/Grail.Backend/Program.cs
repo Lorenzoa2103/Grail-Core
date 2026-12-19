@@ -29,13 +29,19 @@ builder.Services.AddOptions<CorsOptions>()
 
         options.AddPolicy(DashboardCorsPolicy, policy =>
         {
-            if (corsOrigins.Length > 0)
-            {
-                policy.WithOrigins(corsOrigins)
-                    .WithMethods("GET", "POST", "OPTIONS")
-                    .WithHeaders(ApiKeyAuthenticator.ApiKeyHeaderName, "Content-Type")
-                    .WithExposedHeaders("Retry-After");
-            }
+            // Task 62: la dashboard pubblicata su Cloudflare (Workers/Pages,
+            // incluse le anteprime) deve raggiungere il backend anche da
+            // telefono senza dipendere da una variabile dimenticata su Render.
+            // Stessa regola già usata dal servizio diretto Tailscale: solo
+            // origini HTTPS *.workers.dev / *.pages.dev, nessun wildcard
+            // generico, nessuna credenziale/cookie (AllowCredentials mai
+            // impostato) e X-Api-Key resta sempre obbligatoria. Domini
+            // personalizzati: origini HTTPS esatte in
+            // GRAIL_BACKEND_CORS_ALLOWED_ORIGINS.
+            policy.SetIsOriginAllowed(origin => IsDashboardCorsOriginAllowed(origin, corsOrigins))
+                .WithMethods("GET", "POST", "OPTIONS")
+                .WithHeaders(ApiKeyAuthenticator.ApiKeyHeaderName, "Content-Type")
+                .WithExposedHeaders("Retry-After");
         });
     });
 
@@ -1563,7 +1569,8 @@ app.MapPost("/api/pc2/telemetry", async (
         request.RustDeskSummary,
         request.RemoteRouteActive,
         request.TailscaleDirectUrl,
-        request.TailscaleDnsName);
+        request.TailscaleDnsName,
+        request.CameraSummary);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -2044,6 +2051,33 @@ static int ParsePositiveInt(string? raw, int fallback, int min, int max)
     }
 
     return fallback;
+}
+
+static bool IsDashboardCorsOriginAllowed(string? origin, string[] configuredOrigins)
+{
+    if (string.IsNullOrWhiteSpace(origin) ||
+        !Uri.TryCreate(origin.Trim(), UriKind.Absolute, out var uri) ||
+        !string.IsNullOrEmpty(uri.UserInfo) ||
+        !string.IsNullOrEmpty(uri.Query) ||
+        !string.IsNullOrEmpty(uri.Fragment) ||
+        (uri.AbsolutePath.Length > 0 && uri.AbsolutePath != "/"))
+    {
+        return false;
+    }
+
+    string normalized = uri.GetLeftPart(UriPartial.Authority);
+    if (configuredOrigins.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    // Dashboard Cloudflare dell'utente (Workers o Pages, anche anteprime
+    // <hash>.<progetto>.pages.dev): il telefono usa la stessa origine del
+    // desktop, quindi autorizzarla qui risolve l'accesso mobile senza
+    // aprire il backend a origini arbitrarie.
+    return uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+        (uri.Host.EndsWith(".workers.dev", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.EndsWith(".pages.dev", StringComparison.OrdinalIgnoreCase));
 }
 
 static string[] ParseCorsOrigins(string? raw, bool isDevelopment)

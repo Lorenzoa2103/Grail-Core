@@ -290,6 +290,160 @@ public sealed class OsCopilotService
         }
     }
 
+    /// <summary>Task 64: Fotocamera attiva = finestra Fotocamera presente
+    /// oppure processo WindowsCamera in esecuzione.</summary>
+    public bool IsWindowsCameraRunning()
+    {
+        try
+        {
+            return _windowBackend.FindCameraWindows().Count > 0 ||
+                   _windowBackend.IsProcessRunning(OsCameraWindowMatcher.CameraProcessName);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Task 64: chiude SOLO l'app Fotocamera di Windows, in modo pulito
+    /// (WM_CLOSE/UIA sulla sua finestra, mai kill generico di altri
+    /// processi), verifica l'esito reale e lo dichiara: chiusa, già
+    /// chiusa/non attiva, oppure chiusura fallita col motivo. Nessuna foto
+    /// viene scattata, salvata o inviata. Stessa policy/conferma
+    /// dell'apertura Fotocamera (webcam): nessuna conferma nuova.
+    /// </summary>
+    public async Task<OsCameraCloseResult> CloseWindowsCameraAsync(
+        string triggerSource = "chat",
+        bool alreadyPolicyApproved = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (IsKillSwitchEngaged())
+        {
+            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget("fotocamera"), false, false, "none", "KillSwitchActive");
+            return new OsCameraCloseResult(false, "BlockedKillSwitch", IsWindowsCameraRunning(), IsWindowsCameraRunning(), "none",
+                "Chiusura Fotocamera bloccata dallo Stop emergenza.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<OsWindowSnapshot> cameraWindows;
+        bool processRunning;
+        try
+        {
+            cameraWindows = _windowBackend.FindCameraWindows();
+            processRunning = _windowBackend.IsProcessRunning(OsCameraWindowMatcher.CameraProcessName);
+        }
+        catch (Exception ex)
+        {
+            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "FailedBackendError", HashTarget("fotocamera"), false, false, "win32_uia_window", ex.GetType().Name);
+            return new OsCameraCloseResult(false, "FailedBackendError", false, false, "win32_uia_window",
+                $"Impossibile verificare se la Fotocamera è attiva ({ex.GetType().Name}).");
+        }
+
+        if (cameraWindows.Count == 0 && !processRunning)
+        {
+            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "AlreadyClosed", HashTarget("fotocamera"), false, false, "win32_uia_window", "AlreadyClosed");
+            return new OsCameraCloseResult(true, "AlreadyClosed", false, false, "win32_uia_window",
+                "Fotocamera già chiusa: nessuna finestra o processo Fotocamera attivo sul PC.");
+        }
+
+        if (!alreadyPolicyApproved)
+        {
+            PolicyEvaluation eval = await ConfirmWithPolicyAsync(
+                "os_close_camera",
+                "Chiusura applicazione 'Fotocamera' (fotocamera): interrompe l'uso della webcam.",
+                ToolRiskLevel.DestructiveOrAdmin,
+                new { app_key = "fotocamera", display_name = "Fotocamera" },
+                cancellationToken).ConfigureAwait(false);
+
+            if (!eval.IsPermitted)
+            {
+                Audit("app", "close_camera", triggerSource, ToolRiskLevel.DestructiveOrAdmin, eval.Decision.ToString(), HashTarget("fotocamera"), false, false, "none", eval.ReasonCode);
+                return new OsCameraCloseResult(false, eval.Decision.ToString(), true, IsWindowsCameraRunning(), "none", eval.UserFacingMessage);
+            }
+        }
+
+        if (IsKillSwitchEngaged())
+        {
+            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget("fotocamera"), false, false, "none", "KillSwitchAfterConfirm");
+            return new OsCameraCloseResult(false, "BlockedKillSwitch", true, IsWindowsCameraRunning(), "none",
+                "Chiusura Fotocamera bloccata dallo Stop emergenza.");
+        }
+
+        string officialApi = "win32_wm_close";
+        bool closeRequested = false;
+        string? failureDetail = null;
+        try
+        {
+            foreach (OsWindowSnapshot window in cameraWindows)
+            {
+                if (window.ProcessId == _currentProcessId)
+                {
+                    continue;
+                }
+
+                OsWindowBackendActionResult res = _windowBackend.PerformWindowAction(window.WindowHandle, OsWindowAction.Close);
+                officialApi = res.OfficialApiUsed;
+                closeRequested |= res.IsSuccess;
+                if (!res.IsSuccess)
+                {
+                    failureDetail = res.Message;
+                }
+            }
+
+            if (!closeRequested && processRunning)
+            {
+                OsWindowBackendActionResult res = _windowBackend.CloseProcessMainWindows(OsCameraWindowMatcher.CameraProcessName);
+                officialApi = res.OfficialApiUsed;
+                closeRequested = res.IsSuccess;
+                if (!res.IsSuccess)
+                {
+                    failureDetail = res.Message;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            failureDetail = ex.GetType().Name;
+        }
+
+        if (!closeRequested)
+        {
+            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "CloseFailed", HashTarget("fotocamera"), false, false, officialApi, "CloseFailed");
+            return new OsCameraCloseResult(false, "CloseFailed", true, IsWindowsCameraRunning(), officialApi,
+                $"Chiusura Fotocamera fallita: {RedactText(failureDetail ?? "richiesta di chiusura non accettata", 180)}. Nessun altro processo è stato chiuso.");
+        }
+
+        // Verifica esito reale: finestra sparita (e processo uscito, o in
+        // chiusura/sospensione UWP dichiarata onestamente).
+        for (int attempt = 0; attempt < 15; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            bool windowGone = _windowBackend.FindCameraWindows().Count == 0;
+            bool processGone = !_windowBackend.IsProcessRunning(OsCameraWindowMatcher.CameraProcessName);
+            if (windowGone && processGone)
+            {
+                Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "Succeeded", HashTarget("fotocamera"), false, false, officialApi, "Succeeded");
+                return new OsCameraCloseResult(true, "Succeeded", true, false, officialApi,
+                    "Fotocamera chiusa. Nessuna foto scattata, salvata o inviata.");
+            }
+
+            if (windowGone && attempt >= 9)
+            {
+                Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "ClosedWindowProcessLingering", HashTarget("fotocamera"), false, false, officialApi, "ClosedWindowProcessLingering");
+                return new OsCameraCloseResult(true, "ClosedWindowProcessLingering", true, true, officialApi,
+                    "Finestra Fotocamera chiusa; il processo Windows resta in chiusura/sospensione per qualche secondo. Nessuna foto scattata, salvata o inviata.");
+            }
+
+            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+        }
+
+        Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "CloseFailed", HashTarget("fotocamera"), false, false, officialApi, "StillRunningAfterClose");
+        return new OsCameraCloseResult(false, "CloseFailed", true, true, officialApi,
+            "Chiusura Fotocamera fallita: la finestra risulta ancora aperta dopo la richiesta. Nessun altro processo è stato chiuso; chiudila dal PC se resta bloccata.");
+    }
+
     public bool CloseRequiresConfirmation(long? windowHandle, string? targetQuery, out bool hadUnsavedChanges, out string reason)
     {
         hadUnsavedChanges = false;
