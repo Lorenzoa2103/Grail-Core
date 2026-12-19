@@ -215,6 +215,19 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** se Chrome è chiuso o aperto con un altro profilo, Grail dichiara chiaramente che serve aprire Chrome col profilo dove è installato Playwright MCP Bridge e guida quel passo; aperto il profilo giusto con estensione attiva e token già inserito, Playwright si ricollega e ogni comando riesce, inclusi quelli preconfigurati tipo «leggi pagina» e la lettura della struttura accessibile, senza reinstallare né reinserire token; se un comando resta in errore nonostante estensione funzionante e token inserito, il motivo dichiarato è il punto esatto di rottura, distinto dagli altri stati.
 
+### Task 74 — Pulsante «Verifica ultimo report» backup GitHub: ripristinare hold-to-confirm
+- [ ] 74. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+
+**Segnalazione:** nella scheda Backup GitHub, il pulsante «Verifica ultimo report» prima era un hold-to-confirm (tenere premuto con animazione); ora non funziona e non c'è più l'animazione di hold. Il maintainer chiede di ripescare il codice vecchio di quel pulsante, perché ora come ora non è proprio il massimo.
+
+**Interventi:**
+1. Recuperare dalla cronologia Git il codice precedente del pulsante «Verifica ultimo report» nella scheda Backup GitHub: comportamento hold-to-confirm, animazione di avanzamento durante la pressione e attivazione solo a hold completato.
+2. Ripristinare quel comportamento senza reintrodurre conferme locali generiche rimosse dal Task 71: l'hold resta solo su questo pulsante, come protezione mirata già scelta dal maintainer, con spiegazione chiara in scheda (decifratura solo in memoria, non ripristina il PC, non scrive file in chiaro, frase segreta già salvata non richiesta di nuovo).
+3. Verificare che rilasciare prima del completamento annulli senza eseguire la verifica, e che a hold completato la verifica parta davvero con esito dichiarato (report integro, errore, backup non configurato).
+4. Aggiornare guida e test sul pulsante: hold completato, hold rilasciato prima, animazione visibile, nessun doppio avvio.
+
+**Criteri di accettazione:** nella scheda Backup GitHub il pulsante «Verifica ultimo report» torna hold-to-confirm con animazione come prima; tenuto premuto fino in fondo esegue la verifica e dichiara l'esito, rilasciato prima non esegue nulla.
+
 ## Dopo la fase fix
 
 - [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
