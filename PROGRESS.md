@@ -3,7 +3,29 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
-## Task 66/67 in review (branch task/66-67-email-playwright)
+## Fase fix Task 62–71 mergiata su master (2026-12-19)
+
+- PR mergiate in sequenza autorizzata: #71 Task 66/67, #72 Task 62–64,
+  #73 Task 68/69, #74 Task 65, #75 Task 71, #76 Task 70. Master finale
+  `bb02bee` prima di questo aggiornamento documenti. Task 62–71 `done` in
+  TASKS.md con verdetto (review statica; build/test .NET e prove live NON
+  eseguiti in ambiente Linux).
+- Conflitti risolti in merge: PROGRESS/guida uniti tenendo tutte le voci;
+  aggancio token 67–68 corretto (scheda Browser semplificata salva il token
+  cifrato una volta sola via `SaveExtensionToken`, prima era solo-sessione e
+  il primo collegamento da Strumenti sarebbe fallito); Chiudi Fotocamera (64)
+  tenuto senza conferma (71) rimuovendo policy/conferma dal tool e dal
+  servizio; ponte Antigravity (70) vince sul vecchio AGY in chat (servizio e
+  tool vecchi cancellati) e i prompt ponte eseguono subito senza conferma
+  locale (71, via tier/descrittore con conferma); menu impostazioni Task 69
+  mantenuto contro la rinomina etichetta ponte; disconnessione browser
+  manuale (68) rispettata contro niente-conferme (71).
+- Resta: `GEMINI_API_KEY` una volta sola sul backend Render, redeploy
+  backend+dashboard, collaudo Windows completo (build/test .NET, prove live
+  Gemini Live/telefono, Tailscale, Playwright primo+secondo collegamento,
+  Fotocamera, ponte agy, niente-conferme, riavvio/persistenza), poi v1.0.1.
+
+## Task 66/67 (mergiati, PR #71) (branch task/66-67-email-playwright)
 
 - Task 66: guide passo passo in Impostazioni → Email e calendario (Gmail password app
   con verifica in due passaggi + pulsanti Google; Google Calendar indirizzo segreto iCal
@@ -28,7 +50,7 @@
   handler XAML presenti, riferimenti simboli ok, nessun segreto reale in test.
   Resta prova live: Gmail+Calendar reali; Chrome reale primo collegamento con token,
   riavvio Grail e secondo collegamento senza reinserirlo, navigazione/lettura.
-## Task 62–64 dashboard (branch `task/62-64-dashboard`, in review)
+## Task 62–64 dashboard (mergiati, PR #72)
 
 - **Task 62 CORS/telefono**: backend autorizza di default origini HTTPS
   Cloudflare `*.workers.dev`/`*.pages.dev` (incluse anteprime, stessa regola
@@ -57,7 +79,7 @@
   ambiente; nessun build/script del repo lanciato). Resta prova live:
   redeploy backend+dashboard, accesso da telefono, Apri dashboard con
   Tailscale pronto/non pronto, apri→chiudi Fotocamera su Windows.
-## Task 65 — Gemini Live in dashboard (2026-12-19, `review`)
+## Task 65 — Gemini Live in dashboard (mergiato, PR #74)
 
 - Confermato dal maintainer e implementato su branch `task/65-gemini-live-dashboard`
   da `master` `e64a404`, PR verso `master` non mergiata.
@@ -90,7 +112,7 @@
 - Resta: impostare `GEMINI_API_KEY` sul backend una volta sola + redeploy, poi prova
   live da telefono con cuffiette (conversazione, comando vocale sul PC, rosso stop,
   tetto sessione) prima di segnare `done`.
-## Task 71 — Niente conferme locali (review, 2026-12-19)
+## Task 71 — Niente conferme locali (mergiato, PR #75)
 
 - Fatto su branch `task/71-niente-conferme`: rimossi prompt sì/no, hold-to-confirm
   (app+dashboard), conferma inline dashboard, tier WhatsApp/locale comandi remoti,
@@ -109,7 +131,7 @@
 - Aperti: prova live Windows (chat/voce, dashboard Fotocamera, AgentLink
   Spotify/pausa/ibernazione auto, Tailscale, hibernate locale/remoto negato);
   cancellazione 3 file morti via connettore (hold WPF/dashboard, Win32 handler).
-## Task 70 — Ponte Antigravity (branch `task/70-ponte-antigravity`, in review)
+## Task 70 — Ponte Antigravity (mergiato, PR #76)
 
 - Fattibilità 2026-12-19 (dettaglio in `DECISIONS.md`): strada scelta `agy -p`
   ufficiale headless `--output-format stream-json` (NDJSON init/step_update/result,
@@ -149,7 +171,7 @@
   senza dettaglio (estensione/scheda da riverificare, Task 67); ogni comando Muse→Grail
   richiede conferma locale (Spotify/pausa/ibernazione) → Task 71 deve toglierle tutte.
 
-## Task 68/69 in review (2026-12-19)
+## Task 68/69 (mergiati, PR #73)
 
 - Branch `task/68-69-automatico-impostazioni` da `master` `e64a404`, PR verso
   `master` non mergiata. Task 65/70 non toccati.
@@ -175,6 +197,6 @@
 
 ## Prossima mossa
 
-Implementare Task 62, 63, 64, 66, 67, 68, 69, 71 (branch dedicati, PR, merge su `master`
-autorizzato dal maintainer per questa fase), poi collaudo Windows e v1.0.1.
-Task 65 e 70 fermi in attesa di ridiscussione/conferma e verifica fattibilità.
+Impostare `GEMINI_API_KEY` una volta sola sul backend Render, redeploy
+backend+dashboard, collaudo Windows completo post-fix, poi release v1.0.1
+con approvazione del maintainer.
