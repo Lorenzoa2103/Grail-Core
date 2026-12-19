@@ -200,6 +200,20 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** da dashboard su telefono e su browser PC, cliccando il microfono Grail Voice compare il popup Chrome di richiesta microfono quando il permesso non è ancora deciso; concesso il consenso la voce parte, incluso il caso Chrome PC con «Consenti» già impostato nelle impostazioni del sito senza falsa richiesta ripetuta; negato o bloccato il motivo e il passo per sbloccarlo vengono dichiarati chiaramente.
 
+### Task 73 — Playwright: estensione rilevata su disco ma non risponde (Chrome chiuso o altro profilo)
+- [ ] 73. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+
+**Segnalazione:** durante la lettura della struttura accessibile di una pagina, Playwright segnala errore: estensione rilevata su disco ma non risponde; Chrome potrebbe essere chiuso o aperto con un altro profilo, e viene chiesto di aprire Chrome col profilo dove è installato Playwright MCP Bridge.
+
+**Interventi:**
+1. Distinguere e dichiarare in parole normali gli stati reali: estensione non installata, estensione installata su disco ma Chrome chiuso, Chrome aperto con profilo diverso da quello con Playwright MCP Bridge, estensione presente ma non connessa/non rispondente, nessuna scheda concessa, token mancante o non valido.
+2. Guidare il recupero senza attrito inutile: aprire Chrome col profilo giusto (quello con Playwright MCP Bridge), verificare che l'estensione sia attiva e collegata, concedere una scheda se serve; quando possibile proporre l'azione diretta da Grail invece del solo messaggio di errore.
+3. Ricollegamento automatico quando Chrome col profilo giusto viene aperto, coerente con Task 67/68 (token chiesto una volta sola e salvato, connessione automatica all'avvio, disconnetti manuale salvato): la lettura struttura accessibile non deve restare bloccata da uno stato residuo dopo che il browser giusto è tornato disponibile.
+4. Errori onesti e separati in chat/report: niente falso «connesso» se l'estensione non risponde davvero, niente errore generico se la causa è solo profilo Chrome sbagliato.
+5. Aggiornare guida e test sul percorso: Chrome chiuso, profilo sbagliato, profilo giusto riaperto, estensione non rispondente, scheda non concessa, lettura struttura accessibile riuscita dopo recupero.
+
+**Criteri di accettazione:** se Chrome è chiuso o aperto con un altro profilo, Grail dichiara chiaramente che serve aprire Chrome col profilo dove è installato Playwright MCP Bridge e guida quel passo; aperto il profilo giusto con estensione attiva, Playwright si ricollega e la lettura della struttura accessibile della pagina riesce senza reinstallare né reinserire token; se l'estensione resta non rispondente, il motivo dichiarato è quello vero e distinto dagli altri stati.
+
 ## Dopo la fase fix
 
 - [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
