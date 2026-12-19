@@ -193,6 +193,15 @@ public sealed class Task6869AutoSettingsTests
         string guidedXaml = File.ReadAllText(Path.Combine(root, "src/Grail.App/Views/GuidedSettingsSectionView.xaml"));
         Assert.Contains("Content=\"Mostra tutte le impostazioni\"", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"SettingsSearchBox\"", guidedXaml, StringComparison.Ordinal);
+
+        // Crash avvio 2026-12-19: Checked da IsChecked=True in XAML scatta
+        // prima che SettingsSearchBox esista; handler soppresso fino a
+        // InitializeComponent completata e rebuild difensivo sui null.
+        Assert.Contains("private bool _suppressImmediateSave = true;", guidedCode, StringComparison.Ordinal);
+        Assert.Contains("SettingsSearchBox?.Text", guidedCode, StringComparison.Ordinal);
+        Assert.Contains("SettingsNavigation is null", guidedCode, StringComparison.Ordinal);
+        string skeletonXaml = File.ReadAllText(Path.Combine(root, "src/Grail.App/Controls/SkeletonPlaceholder.xaml"));
+        Assert.DoesNotContain("ShimmerTranslate", skeletonXaml, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()

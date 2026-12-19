@@ -4,7 +4,7 @@
     <UserControl.Resources>
         <LinearGradientBrush x:Key="ShimmerBrush" StartPoint="0,0.5" EndPoint="1,0.5">
             <LinearGradientBrush.RelativeTransform>
-                <TranslateTransform x:Name="ShimmerTranslate" X="-1" />
+                <TranslateTransform X="-1" />
             </LinearGradientBrush.RelativeTransform>
             <GradientStop Color="{DynamicResource GrailSkeletonBaseColor}" Offset="0.0" />
             <GradientStop Color="{DynamicResource GrailSkeletonHighlightColor}" Offset="0.5" />

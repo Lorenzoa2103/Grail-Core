@@ -48,7 +48,10 @@ public partial class GuidedSettingsSectionView : UserControl
     private readonly EmailCalendarConfigStore _integrationsStore = new();
     private EmailCalendarService? _emailCalendarService;
     private bool _loadingIntegrations;
-    private bool _suppressImmediateSave;
+    // True finché InitializeComponent non ha creato tutti i controlli:
+    // IsChecked="True" in XAML fa scattare Checked prima che esistano
+    // SettingsSearchBox/SettingsNavigation (crash avvio 2026-12-19).
+    private bool _suppressImmediateSave = true;
     private bool _settingsPaneAutoCollapsed;
     private bool _suppressPaneTracking;
     private string _activeStepKey = SettingsNavigationCatalog.DefaultKey;
@@ -76,6 +79,7 @@ public partial class GuidedSettingsSectionView : UserControl
     public GuidedSettingsSectionView()
     {
         InitializeComponent();
+        _suppressImmediateSave = false;
         BuildSettingsNavigationMenu(string.Empty, showAdvanced: true);
         SelectSettingByKey(SettingsNavigationCatalog.DefaultKey);
         LoadIntegrationsUi();
@@ -1913,7 +1917,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
     private void RebuildSettingsNavigation(bool showAdvanced)
     {
-        BuildSettingsNavigationMenu(SettingsSearchBox.Text ?? string.Empty, showAdvanced);
+        BuildSettingsNavigationMenu(SettingsSearchBox?.Text ?? string.Empty, showAdvanced);
     }
 
     private void SaveSettingsAllVisible(bool visible)
@@ -2107,6 +2111,14 @@ public partial class GuidedSettingsSectionView : UserControl
 
     private void BuildSettingsNavigationMenu(string query, bool showAdvanced)
     {
+        // Durante InitializeComponent i controlli nominati possono non
+        // esistere ancora: il menu viene costruito subito dopo, nel ctor.
+        if (SettingsNavigation is null || SettingsEmptySearchState is null ||
+            ActiveSettingHeader is null || WizardTabs is null)
+        {
+            return;
+        }
+
         IReadOnlyList<SettingsNavigationItem> matches = SettingsNavigationCatalog.Filter(query, showAdvanced);
         IReadOnlyList<string> pinnedKeys = PinnedSettingsKeys;
         IReadOnlyList<SettingsNavigationItem> ordered =
