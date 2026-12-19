@@ -242,6 +242,33 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** causa dei salti AgentLink dimostrata con evidenze e corretta, con prova live di richiesta riuscita; oppure, se la causa non si trova, nessuna modifica effettuata e diagnosi dichiarata onestamente con le verifiche fatte e l'evidenza mancante.
 
+### Task 76 — Agent Desktop integrato silenzioso: via screenshot, occhi da albero accessibilità
+
+**Stato:** da fare, solo segnato su richiesta del maintainer il 2026-12-19. **Non implementare finché il maintainer non lo dice esplicitamente.**
+
+**Problema (prove live maintainer):** gli occhi attuali mandano essenzialmente uno screenshot a Gemini Voice: riconoscono l'app e il nome del file aperto (es. Visual Studio Code) ma non leggono il contenuto del file a schermo, e ogni screenshot consuma molti token API. Il maintainer vuole sostituire questa strada con **Agent Desktop di Vercel Labs** (repo GitHub affermato, circa 29.000 stelle, licenza Apache-2.0 da riverificare in implementazione), che legge l'albero di accessibilità Windows (UI Automation) e restituisce elementi strutturati con riferimenti stabili, integrato **in modo silenzioso come codice/libreria**: nessun account, nessun software separato da installare/configurare per l'utente, nessuna password o setup aggiuntivo al primo avvio. OCR locale/WinRT resta solo eventuale secondo passo futuro, non in questo task.
+
+**Vincoli vincolanti del maintainer:**
+1. Lavoro **obbligatoriamente in un branch separato** da `master` aggiornato; mai diretto su `master`.
+2. **Prima del merge il maintainer testa Grail su quel branch** e decide lui: merge su `master` solo se il test live funziona e lui lo approva.
+3. In quel branch **rimuovere completamente lo screenshot** e tutto il codice collegato (cattura, invio a Gemini Voice/chat, UI, impostazioni, test e guida): **niente fallback screenshot**, niente doppia strada, niente consumo token da immagini.
+4. Resta **solo Agent Desktop** come occhi/percezione strutturata, integrato come libreria/codice riusato da repo 1000+ stelle con licenza compatibile e attribuzione; vietati surrogati silenziosi e reinvenzioni da zero.
+5. Se Agent Desktop non funziona, dichiarare onestamente il motivo (errore/elemento non esposto dall'app) senza ripiegare sullo screenshot rimosso.
+
+**Interventi (quando il maintainer darà il via):**
+1. Verificare repo/licenza/API Agent Desktop e scegliere integrazione silenziosa nell'exe finale (libreria/binario incluso, zero setup utente, zero account, strumenti inutilizzati fermi senza peso RAM/CPU).
+2. Collegare occhi/osservatore e strumenti Grail (chat e Gemini Live) all'albero accessibilità: finestra attiva, elementi, nomi/ruoli/valori/testo esposto, riferimenti stabili per azioni tipizzate con la stessa policy esistente.
+3. Rimuovere completamente screenshot e codice dipeso nel branch, ripulendo UI, impostazioni, test, guida e dipendenze.
+4. Test automatici su lettura albero, rimozione screenshot (nessun riferimento vivo) ed errori dichiarati.
+5. Consegnare al maintainer branch + istruzioni di prova; **fermarsi prima del merge** in attesa del suo test e della sua approvazione.
+
+**Test live obbligatori del maintainer sul branch (prima del merge):**
+1. Aprire un file in **Visual Studio Code** e chiedere a Grail (voce Gemini Live e/o chat): «cosa sto guardando? Riassumimi cosa fa questo modulo/file» — Grail deve leggere il contenuto reale esposto dall'editor e riassumerlo correttamente, non solo riconoscere app e nome file.
+2. Ripetere con un secondo file/app diversa e con una finestra senza testo utile esposto: nel secondo caso deve dichiarare onestamente il limite, senza inventare e senza screenshot.
+3. Verificare che nessuna immagine/screenshot venga catturata o inviata all'API durante le prove.
+
+**Criteri di accettazione:** sul branch separato, Grail legge e riassume correttamente il file aperto in Visual Studio Code tramite Agent Desktop integrato silenzioso (nessun account/software/setup utente), screenshot e codice collegato completamente rimossi senza fallback, errori dichiarati onestamente; merge su `master` solo dopo test live e approvazione esplicita del maintainer.
+
 ## Dopo la fase fix
 
 - [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
