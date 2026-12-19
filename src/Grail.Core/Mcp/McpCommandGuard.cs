@@ -7,7 +7,14 @@ public sealed record McpCommandValidationResult(
     string ResolvedCommand,
     IReadOnlyList<string> Arguments,
     string? WorkingDirectory,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    // Runtime-only child-process environment (e.g. Playwright extension token).
+    // Never persisted in MCP config JSON, never in arguments or logs.
+    IReadOnlyDictionary<string, string>? EnvironmentVariables = null)
+{
+    public IReadOnlyDictionary<string, string> SafeEnvironmentVariables =>
+        EnvironmentVariables ?? new Dictionary<string, string>();
+}
 
 /// <summary>
 /// Strict fail-closed validator for local stdio MCP server commands.

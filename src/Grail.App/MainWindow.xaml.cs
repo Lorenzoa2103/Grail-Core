@@ -298,7 +298,8 @@ public partial class MainWindow : FluentWindow
             memoryService: _memoryService,
             copilotEyesCoordinator: _copilotEyesCoordinator,
             auditSink: chatStore,
-            extraSecretsProvider: CollectActiveLocalSecrets);
+            extraSecretsProvider: CollectActiveLocalSecrets,
+            extensionTokenStore: new Grail.Core.BrowserCopilot.PlaywrightExtensionTokenStore(dpapiProtector));
         _browserCopilotService.StatusChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() => ApplyBrowserCopilotSnapshot(snapshot));
 
@@ -1927,6 +1928,19 @@ public partial class MainWindow : FluentWindow
             if (_emailCalendarService is not null)
             {
                 secrets.AddRange(_emailCalendarService.CollectSecrets());
+            }
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
+        try
+        {
+            // Task 67: Playwright extension token is a secret for redaction too.
+            if (_browserCopilotService is not null)
+            {
+                secrets.AddRange(_browserCopilotService.CollectSecrets());
             }
         }
         catch
