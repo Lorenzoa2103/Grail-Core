@@ -8,10 +8,9 @@ namespace Grail.App.Views;
 /// Task 68: scheda Browser semplificata in Strumenti (fuori dalle
 /// Impostazioni). Solo Collega al browser, campo/stato token estensione e
 /// stato chiaro del collegamento; la scheda completa resta in Impostazioni.
-/// Il token si aggancia al servizio esistente
-/// (<see cref="BrowserCopilotService.GetExtensionTokenStatus"/> e parametro
-/// di sessione di ConnectAsync): il salvataggio protetto permanente è del
-/// collegamento estensione (Task 67), qui non si duplicano segreti.
+/// Il token si aggancia al servizio esistente (Task 67): incollato qui viene
+/// salvato cifrato una volta sola con SaveExtensionToken e riusato a ogni
+/// collegamento, esattamente come nella scheda completa. Nessun secondo flusso.
 /// </summary>
 public partial class BrowserSectionView : UserControl
 {
@@ -112,9 +111,20 @@ public partial class BrowserSectionView : UserControl
 
         string token = ExtensionTokenBox.Password.Trim();
         ExtensionTokenBox.Clear();
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            // Task 67 aggancio: salva cifrato una volta sola, poi ConnectAsync
+            // riusa il token salvato (mai solo-sessione, mai reinserirlo).
+            BrowserActionResult saved = _service.SaveExtensionToken(token);
+            if (!saved.IsSuccess)
+            {
+                FeedbackText.Text = saved.Message;
+                RefreshUiState();
+                return;
+            }
+        }
         FeedbackText.Text = "Collegamento al browser in corso…";
-        BrowserActionResult res = await _service.ConnectAsync(
-            extensionToken: string.IsNullOrWhiteSpace(token) ? null : token);
+        BrowserActionResult res = await _service.ConnectAsync();
         FeedbackText.Text = res.Message;
         RefreshUiState();
         StatusChanged?.Invoke(this, EventArgs.Empty);
