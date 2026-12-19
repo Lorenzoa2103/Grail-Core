@@ -228,6 +228,20 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** nella scheda Backup GitHub il pulsante «Verifica ultimo report» torna hold-to-confirm con animazione come prima; tenuto premuto fino in fondo esegue la verifica e dichiara l'esito, rilasciato prima non esegue nulla.
 
+### Task 75 — Investigare perché la connessione AgentLink salta ogni tanto
+- [ ] 75. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+
+**Segnalazione:** la connessione AgentLink tra Muse e Grail sul PC ogni tanto salta: una richiesta (processo che consuma più RAM) non è arrivata finché la connessione non è tornata, poi è andata. Il maintainer chiede di investigare sul perché.
+
+**Interventi:**
+1. Investigare prima di toccare il codice: raccogliere evidenze su quando la connessione salta (log app/backend, orari, esiti long polling, riconnessioni/backoff, Render Free che dorme o si riavvia, PC in standby/ibernazione, rete/Tailscale, chiave/ruolo, timeout e TTL comandi scaduti in coda) e distinguere le cause con prove, non a intuito.
+2. **Se non si trova il perché giusto, non effettuare modifiche**: niente fix a tentativi, niente workaround silenziosi; dichiarare cosa è stato verificato, cosa resta ignoto e quale evidenza servirebbe per chiudere la diagnosi.
+3. Solo con causa dimostrata: proporre/implementare la correzione mirata sulla causa vera (una strada attiva, riuso librerie/tool maturi e codice GitHub 1000+ stelle con licenza compatibile se serve), con test di regressione sul percorso che saltava.
+4. Verificare live che una richiesta AgentLink arrivi ed esegua dopo il fix, e che un'interruzione vera venga dichiarata col motivo invece di sembrare un silenzio inspiegabile.
+5. Aggiornare guida e test solo se la diagnosi porta a una modifica reale.
+
+**Criteri di accettazione:** causa dei salti AgentLink dimostrata con evidenze e corretta, con prova live di richiesta riuscita; oppure, se la causa non si trova, nessuna modifica effettuata e diagnosi dichiarata onestamente con le verifiche fatte e l'evidenza mancante.
+
 ## Dopo la fase fix
 
 - [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
