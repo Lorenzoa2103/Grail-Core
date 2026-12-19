@@ -221,7 +221,10 @@ public sealed record BrowserCopilotStatusSnapshot(
     bool ShowTopBarBadge,
     // Task 67: presence only, never the token value. Task 68 simplified
     // Strumenti card can bind Collega/stato/token to this same snapshot.
-    bool HasSavedExtensionToken = false);
+    bool HasSavedExtensionToken = false,
+    // Task 73: true only after a live browser_tabs probe reached the
+    // extension; MCP handshake/tools-list alone never counts as connected.
+    bool ExtensionVerified = false);
 
 /// <summary>Stato (mai il valore) del token estensione Playwright.</summary>
 public sealed record BrowserExtensionTokenStatus(

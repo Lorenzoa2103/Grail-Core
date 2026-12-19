@@ -68,7 +68,9 @@ public sealed class ModernUiTests
                 hasSquashToggle = true;
             }
 
-            if (content.Contains("controls:HoldToConfirmButton", StringComparison.Ordinal))
+            // Task 74: hold-to-confirm consentito solo in Backup GitHub (Verifica ultimo report).
+            if (content.Contains("controls:HoldToConfirmButton", StringComparison.Ordinal) &&
+                !file.EndsWith("GitHubSyncSectionView.xaml", StringComparison.OrdinalIgnoreCase))
             {
                 hasHoldToConfirm = true;
             }
@@ -87,7 +89,7 @@ public sealed class ModernUiTests
         Assert.True(hasFluentWindow, "MainWindow must use WPF-UI FluentWindow with Mica backdrop.");
         Assert.True(hasSettingsNavItem, "MainWindow must open Settings directly with all items in order (Task 69).");
         Assert.True(hasSquashToggle, "App views must use SquashToggleSwitch.");
-        Assert.False(hasHoldToConfirm, "No hold-to-confirm anywhere (Task 71).");
+        Assert.False(hasHoldToConfirm, "Hold-to-confirm only on Verifica ultimo report (Task 74); none elsewhere (Task 71).");
         Assert.True(hasChatSkeleton, "ChatSectionView must include SkeletonPlaceholder for waiting state.");
         Assert.True(hasAgySkeleton, "AgySectionView must include SkeletonPlaceholder for waiting state.");
     }

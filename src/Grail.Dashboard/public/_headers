@@ -1,8 +1,13 @@
+# Task 72: microphone=(self) e obbligatorio per Grail Voice in dashboard.
+# Con microphone=() Chrome blocca getUserMedia per l'origine stessa: nessun
+# popup di consenso, anche con permesso sito gia su "Consenti" (telefono e PC).
+# camera/geolocation restano vietate; il microfono resta concesso solo a
+# questa origine e solo dopo il consenso dell'utente nel popup Chrome.
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(), microphone=(self), geolocation=()
 
 /runtime-config.json
   Cache-Control: no-store

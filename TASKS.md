@@ -187,7 +187,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 ## Fase fix futura (segnalazione maintainer, 2026-12-19)
 
 ### Task 72 — Grail Voice dashboard: popup consenso microfono browser telefono e PC
-- [ ] 72. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+- [ ] 72. `review` — implementato in locale il 2026-12-19, in attesa review/prova live telefono+PC e redeploy dashboard. Causa trovata nel codice: `public/_headers` serviva `Permissions-Policy: microphone=()`, che blocca `getUserMedia` per l'origine stessa — nessun popup Chrome, anche con permesso sito già su «Consenti». Fix: `microphone=(self)` (camera/geolocation restano vietate), richiesta solo al clic e subito dentro il gesto, stati distinti mai-chiesto/popup in attesa/consentito/negato/bloccato/assente-occupato/contesto non sicuro, caso «Consenti» già dato senza falso negato (errore vero dichiarato), guida sblocco impostazioni sito telefono+PC. Verifiche: build Angular ok, spec voce 10/10; resta prova live popup telefono+PC dopo redeploy dashboard.
 
 **Segnalazione:** usando Grail Voice dalla dashboard su telefono, il browser nega l'utilizzo del microfono e non compare il popup di consenso Chrome («Grail vuole usare il microfono»); l'utente non può consentire spontaneamente dalle impostazioni di Chrome del telefono. Stessa cosa anche da browser PC, non solo telefono. Integrazione maintainer 2026-12-19: da Chrome PC è possibile impostare manualmente «Consenti» per il microfono di Grail nelle impostazioni del sito, ma nonostante il permesso già concesso la dashboard continua a dire di dare il permesso microfono.
 
@@ -201,7 +201,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** da dashboard su telefono e su browser PC, cliccando il microfono Grail Voice compare il popup Chrome di richiesta microfono quando il permesso non è ancora deciso; concesso il consenso la voce parte, incluso il caso Chrome PC con «Consenti» già impostato nelle impostazioni del sito senza falsa richiesta ripetuta; negato o bloccato il motivo e il passo per sbloccarlo vengono dichiarati chiaramente.
 
 ### Task 73 — Playwright: estensione rilevata su disco ma non risponde (Chrome chiuso o altro profilo)
-- [ ] 73. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+- [ ] 73. `review` — implementato in locale il 2026-12-19, in attesa review/prova live Chrome reale. Causa trovata nel codice: in modalità `--extension` il collegamento all'estensione è pigro, ma `ConnectAsync` dichiarava «connesso» dopo il solo handshake MCP/tools-list (riuscito anche con Chrome chiuso/profilo sbagliato/token non valido): il guasto esplodeva al primo comando e lo stato residuo restava «connesso». Fix: prova live `browser_tabs` obbligatoria prima di dire connesso (fallita = errore distinto col punto di rottura, processo residuo chiuso), stati distinti estensione assente/non rispondente, Chrome chiuso/profilo sbagliato, nessuna scheda concessa, token mancante/rifiutato, timeout estensione, MCP non avviato; ricollegamento automatico al comando successivo quando Chrome col profilo giusto torna disponibile (token salvato riusato, Disconnetti manuale rispettato); preset MCP generico lasciato dov'è. Verifiche: test C# nuovi scritti ma build/test .NET non eseguiti in questo ambiente (SDK non installabile, quota disco); resta prova live Chrome reale.
 
 **Segnalazione:** durante la lettura della struttura accessibile di una pagina, Playwright segnala errore: estensione rilevata su disco ma non risponde; Chrome potrebbe essere chiuso o aperto con un altro profilo, e viene chiesto di aprire Chrome col profilo dove è installato Playwright MCP Bridge. Precisazione maintainer 2026-12-19: l'estensione è installata e funzionante e il token è già stato inserito, ma l'errore compare a ogni comando Playwright, anche quelli preconfigurati tipo «leggi pagina»: non è un problema di setup mancante, è la connessione/comando che fallisce nonostante estensione e token a posto.
 
@@ -216,7 +216,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** se Chrome è chiuso o aperto con un altro profilo, Grail dichiara chiaramente che serve aprire Chrome col profilo dove è installato Playwright MCP Bridge e guida quel passo; aperto il profilo giusto con estensione attiva e token già inserito, Playwright si ricollega e ogni comando riesce, inclusi quelli preconfigurati tipo «leggi pagina» e la lettura della struttura accessibile, senza reinstallare né reinserire token; se un comando resta in errore nonostante estensione funzionante e token inserito, il motivo dichiarato è il punto esatto di rottura, distinto dagli altri stati.
 
 ### Task 74 — Pulsante «Verifica ultimo report» backup GitHub: ripristinare hold-to-confirm
-- [ ] 74. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+- [ ] 74. `review` — implementato localmente il 2026-12-19 su conferma maintainer (hold-to-confirm ripristinato da cronologia Git, solo su questo pulsante); in attesa review Muse, build/test .NET e prova live Windows. Non segnare `done` finché non verificato.
 
 **Segnalazione:** nella scheda Backup GitHub, il pulsante «Verifica ultimo report» prima era un hold-to-confirm (tenere premuto con animazione); ora non funziona e non c'è più l'animazione di hold. Il maintainer chiede di ripescare il codice vecchio di quel pulsante, perché ora come ora non è proprio il massimo.
 
@@ -229,7 +229,9 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** nella scheda Backup GitHub il pulsante «Verifica ultimo report» torna hold-to-confirm con animazione come prima; tenuto premuto fino in fondo esegue la verifica e dichiara l'esito, rilasciato prima non esegue nulla.
 
 ### Task 75 — Investigare perché la connessione AgentLink salta ogni tanto
-- [ ] 75. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+- [ ] 75. `diagnosi` — investigazione codice fatta il 2026-12-19, causa dell'evento riportato NON dimostrata: nessuna modifica codice per questo task, come da vincolo. Resta in attesa di evidenza live (vedi esito sotto) e review Muse.
+
+**Esito diagnosi 2026-12-19 (nessuna modifica codice):** nel clone non ci sono log app/backend, orari dell'evento, esiti long polling, stato Render/PC/rete al momento del salto, quindi la causa non è dimostrabile. Meccanismi plausibili verificati nel codice, nessuno provato per quell'evento: (1) long poll client 20 s contro timeout HttpClient condiviso 30 s — un cold start/riavvio Render Free o latenza di rete oltre ~10 s fa scadere il client prima della risposta, poi il retry con backoff (1/2/5/10/30 s) riconnette e la richiesta in coda arriva; (2) rete o PC in standby; (3) loop fermato dopo 401/disabled senza watchdog periodico di riavvio; (4) comando lungo eseguito in serie nel loop che ritarda il poll successivo; (5) rate limit backend 429 con Retry-After; (6) TTL comandi remoti (default 120 s). Evidenza mancante per chiudere: timestamp dell'evento, audit client `long_poll_commands` (ErrorKind/HTTP), log Render (cold start/riavvio), stato PC/rete/Tailscale, eventuali 401/429, id/TTL del comando, ultimo heartbeat/contatto device.
 
 **Segnalazione:** la connessione AgentLink tra Muse e Grail sul PC ogni tanto salta: una richiesta (processo che consuma più RAM) non è arrivata finché la connessione non è tornata, poi è andata. Il maintainer chiede di investigare sul perché.
 
@@ -271,11 +273,11 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 ### Task 77 — Menu slash skill in chat: leggibilità, contrasto e caricamento istruzioni skill
 
-**Stato:** da fare, solo segnato su richiesta del maintainer il 2026-12-19. **Nessuna implementazione ancora.**
+**Stato:** `review` — implementato localmente il 2026-12-19 su conferma maintainer (menu slash leggibile chiaro/scuro + istruzioni skill complete nel prompt da slash, anche emergency quota); in attesa review Muse, build/test .NET e prova live Windows. Non segnare `done` finché non verificato.
 
 **Segnalazione (prova live maintainer):** invocando una skill con la barra `/` in chat Grail, le voci del menu slash sono un po' nascoste e alcuni colori sono illeggibili: testo/descrizioni a basso contrasto sullo sfondo, difficile da leggere.
 
-**Interventi (quando il maintainer darà il via):**
+**Interventi:**
 1. Rendere il menu slash chiaramente visibile sopra la chat: sfondo opaco/contrasto sufficiente, niente trasparenze che nascondono le voci, dimensioni e spaziature leggibili.
 2. Correggere i colori di nome comando, descrizione e categoria/etichetta (es. Report/Chat) con contrasto adeguato in tema chiaro e scuro, inclusi stati hover/selezionato da tastiera e mouse.
 3. Verificare che la voce selezionata si distingua nettamente e che testo lungo non venga tagliato o sovrapposto.

@@ -3,6 +3,73 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Task 72/73 (implementati in locale, review, 2026-12-19)
+
+- **Task 72 causa dimostrata nel codice**: `src/Grail.Dashboard/public/_headers`
+  serviva `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+  `microphone=()` vieta il microfono all'origine stessa: Chrome rifiuta
+  `getUserMedia` senza popup, su telefono e PC, anche col permesso sito già
+  su «Consenti». Fix `microphone=(self)`; richiesta solo al clic e subito
+  dentro il gesto; stati distinti (mai chiesto, popup in attesa, consentito,
+  negato nel popup, bloccato impostazioni, assente/occupato, contesto non
+  sicuro) con lettura Permissions API; «Consenti» già dato senza falso
+  negato (se il browser rifiuta lo stesso, errore vero dichiarato); guida
+  sblocco impostazioni sito telefono+PC in dashboard e guida.
+- **Task 73 causa dimostrata nel codice**: collegamento estensione pigro in
+  modalità `--extension`, ma `ConnectAsync` dichiarava connesso dopo solo
+  handshake/tools-list: falso connesso e guasto rimandato al primo comando,
+  con stato residuo «connesso» a ogni comando successivo. Fix: prova live
+  `browser_tabs` prima di dire connesso; fallita = causa distinta col punto
+  esatto di rottura (estensione assente/non rispondente, Chrome
+  chiuso/profilo sbagliato, nessuna scheda concessa, token mancante/rifiutato,
+  timeout estensione, MCP non avviato), processo MCP residuo chiuso;
+  ricollegamento automatico al comando successivo (leggi pagina, schede,
+  navigazione, click, compilazione, download, comandi grezzi
+  `mcp__playwright__*` se co-pilota configurato) con token salvato riusato;
+  Disconnetti manuale rispettato; preset MCP generico non toccato.
+- File: dashboard `_headers`, `gemini-live.service.ts` (+spec), `pc2-page.ts`;
+  Core `BrowserCopilotService.cs`, `BrowserCopilotModels.cs`,
+  `PlaywrightExtensionToken.cs` (diagnostica); test
+  `Task73PlaywrightProbeTests.cs`; guida, TASKS, PROGRESS. Nessun file
+  eliminato, nessun segreto, riferimento generico Muse.
+- Verifiche eseguite: `npm ci`, build Angular produzione ok (`_headers`
+  corretto nel dist; solo warning budget bundle preesistente), spec
+  `gemini-live` 10/10, suite dashboard 38/42 con 4 fail preesistenti in
+  `backend-api.service.spec.ts` (fallisce anche da solo, file non toccati).
+  Build/test .NET NON eseguiti: SDK 10 non installabile in questo ambiente
+  (quota disco, `No space left` nonostante spazio libero dichiarato);
+  controlli statici C# (bilancio graffe/parentesi, riferimenti, diff-check).
+- Resta live: redeploy dashboard + popup consenso telefono/PC (primo clic,
+  Consenti già dato, negato, bloccato); Chrome reale Playwright (profilo
+  giusto/altro profilo, Chrome chiuso poi riaperto, leggi pagina e comandi
+  preconfigurati con token già inserito, scheda non concessa), build/test
+  .NET su Windows. Muse revisiona e segna `done`.
+
+## Task 74 + 77 implementati localmente, in review (2026-12-19)
+
+- **Task 74**: causa nel codice = Task 71 aveva sostituito il pulsante con un
+  `ui:Button` a clic e rimosso controllo+stile hold. Ripristinati da cronologia
+  Git locale (`55e73f3^` controllo, `c1308f1^` stile) `HoldToConfirmButton` con
+  animazione avanzamento, solo su «Verifica ultimo report» (1s, rilascio prima
+  annulla, completato esegue una volta, guard anti-doppio, esito dichiarato anche
+  backup non configurato). Nessuna conferma generica reintrodotta.
+- **Task 77**: causa menu = colori generici/traslucidi senza stile selezione
+  dedicato. Brush slash opachi ad alto contrasto chiaro/scuro + item style
+  hover/selezionato in chat e widget, testo a capo. Causa skill = slash diventava
+  messaggio generico, istruzioni solo via `load_skill` opzionale e catalogo omesso
+  in emergency quota: ora slug esplicito nelle opzioni, Grail carica le istruzioni
+  complete nel system prompt del turno (anche emergency, anche piano
+  approvato/modificato), fail-closed dichiarato se skill non attiva/modificata.
+- File: App (controllo hold, tema/App brush, GitHubSync, ChatSection,
+  FloatingWidget), Core (AgentModels, ChatService, SkillService), test
+  `Task7477HoldSlashSkillTests`, guida, TASKS/PROGRESS. Nessun file eliminato.
+- Verifiche: solo statiche in ambiente Linux (parsing XAML, grep riferimenti/
+  handler/risorse, triplo controllo eliminazioni). **Build/test .NET NON eseguiti**
+  (installazione SDK fallita per quota disco nonostante spazio libero dichiarato;
+  WPF comunque da verificare su Windows). Resta: build/test Windows, prova live
+  hold (rilascio/completamento/esito) e menu slash chiaro/scuro + skill slash
+  normale/emergency. Muse revisiona e segna `done`.
+
 ## Fase fix Task 62–71 mergiata su master (2026-12-19)
 
 - PR mergiate in sequenza autorizzata: #71 Task 66/67, #72 Task 62–64,

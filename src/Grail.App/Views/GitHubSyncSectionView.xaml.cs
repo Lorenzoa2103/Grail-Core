@@ -22,6 +22,7 @@ public partial class GitHubSyncSectionView : UserControl
     private PeriodicReportBackupScheduler? _backupScheduler;
     private AgentLinkBridgeService? _agentLinkService;
     private bool _suppressIntervalChange;
+    private bool _restoreVerifyRunning;
     private string? _lastError;
 
     public event EventHandler? StatusChanged;
@@ -297,10 +298,24 @@ public partial class GitHubSyncSectionView : UserControl
         }
     }
 
+    // Task 74: arriva solo a hold completato (HoldConfirmed); il rilascio prima annulla nel controllo.
     private async void RestoreVerify_Click(object sender, RoutedEventArgs e)
     {
+        if (_restoreVerifyRunning)
+        {
+            return;
+        }
+
         if (_syncService is null)
         {
+            SetError("Verifica non riuscita: backup GitHub non configurato su questo PC.");
+            return;
+        }
+
+        ReportSyncSettings settings = _syncService.GetSettings();
+        if (!settings.HasRepositoryTarget || !_syncService.HasGitHubToken())
+        {
+            SetError("Verifica non riuscita: backup GitHub non configurato (mancano repository privato o token). Completa la configurazione qui sotto.");
             return;
         }
 
@@ -315,6 +330,7 @@ public partial class GitHubSyncSectionView : UserControl
             return;
         }
 
+        _restoreVerifyRunning = true;
         RestoreVerifyButton.IsEnabled = false;
         SyncStatusText.Text = string.IsNullOrWhiteSpace(passphrase)
             ? "Download e verifica dell'ultimo report da GitHub con la frase segreta salvata su questo PC..."
@@ -341,6 +357,7 @@ public partial class GitHubSyncSectionView : UserControl
         }
         finally
         {
+            _restoreVerifyRunning = false;
             RestoreVerifyButton.IsEnabled = true;
         }
     }

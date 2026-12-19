@@ -20,6 +20,17 @@
     <Color x:Key="GrailSkeletonBaseColor">#248899AA</Color>
     <Color x:Key="GrailSkeletonHighlightColor">#52AABBCC</Color>
 
+    <!-- Task 77: menu slash skill, colori dedicati opachi e ad alto contrasto (chiaro; scuro in App.SyncCustomThemeBrushes) -->
+    <SolidColorBrush x:Key="GrailSlashMenuBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="GrailSlashMenuBorderBrush" Color="#64748B" />
+    <SolidColorBrush x:Key="GrailSlashMenuTextBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="GrailSlashMenuSecondaryTextBrush" Color="#334155" />
+    <SolidColorBrush x:Key="GrailSlashMenuAccentTextBrush" Color="#075985" />
+    <SolidColorBrush x:Key="GrailSlashMenuHoverBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="GrailSlashMenuSelectedBrush" Color="#BFDBFE" />
+    <SolidColorBrush x:Key="GrailSlashMenuSelectedBorderBrush" Color="#0284C7" />
+    <SolidColorBrush x:Key="GrailSlashMenuCategoryBrush" Color="#E2E8F0" />
+
     <!-- Card Fluent riutilizzabile -->
     <Style x:Key="GrailCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
@@ -87,6 +98,124 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- HoldToConfirmButton: barra di progresso 1s per azioni distruttive -->
+    <Style TargetType="{x:Type controls:HoldToConfirmButton}">
+        <Setter Property="Foreground" Value="{DynamicResource GrailDangerBrush}" />
+        <Setter Property="Background" Value="{DynamicResource GrailDangerSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GrailDangerBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type controls:HoldToConfirmButton}">
+                    <Border x:Name="RootBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="7"
+                            ClipToBounds="True"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
+                        <Grid>
+                            <!-- Progress fill left-to-right -->
+                            <Border x:Name="PART_ProgressFill"
+                                    Background="{DynamicResource GrailDangerFillBrush}"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    RenderTransformOrigin="0,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform x:Name="PART_ProgressScale" ScaleX="0" ScaleY="1" />
+                                </Border.RenderTransform>
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Margin="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center" />
+                                <TextBlock x:Name="HoldHint"
+                                           Text=" (tieni 1s)"
+                                           FontSize="10.5"
+                                           Opacity="0.78"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ShowHoldHint" Value="False">
+                            <Setter TargetName="HoldHint" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource GrailDangerBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsHolding" Value="True">
+                            <Setter TargetName="HoldHint" Property="Text" Value=" ..." />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.1" />
+                                        <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.1" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.14" />
+                                        <DoubleAnimation Storyboard.TargetName="RootScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.14" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.48" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Task 77: voce menu slash con hover/selezione evidenti in tema chiaro e scuro -->
+    <Style x:Key="GrailSlashMenuItemStyle" TargetType="{x:Type ListBoxItem}">
+        <Setter Property="Foreground" Value="{DynamicResource GrailSlashMenuTextBrush}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="2,1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                    <Border x:Name="RootBorder"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="1.5"
+                            CornerRadius="7"
+                            Padding="8,6">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource GrailSlashMenuHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource GrailSlashMenuSelectedBrush}" />
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource GrailSlashMenuSelectedBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.55" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

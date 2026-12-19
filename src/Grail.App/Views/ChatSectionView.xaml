@@ -259,7 +259,7 @@
                                                     CornerRadius="8"
                                                     Padding="7,1.5"
                                                     Margin="8,0,0,0"
-                                                    Background="#1E94A3B8"
+                                                    Background="{DynamicResource GrailSlashMenuCategoryBrush}"
                                                     BorderBrush="#3D94A3B8"
                                                     BorderThickness="1"
                                                     VerticalAlignment="Center"
@@ -337,41 +337,45 @@
                             Margin="0,0,0,6"
                             Padding="4"
                             CornerRadius="10"
-                            Background="{DynamicResource GrailPopupBackgroundBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1">
+                            Background="{DynamicResource GrailSlashMenuBackgroundBrush}"
+                            BorderBrush="{DynamicResource GrailSlashMenuBorderBrush}"
+                            BorderThickness="1.5">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.22" Color="#000000" />
                         </Border.Effect>
                         <ListBox x:Name="SlashCommandList"
-                                 MaxHeight="230"
+                                 MaxHeight="260"
                                  BorderThickness="0"
                                  Background="Transparent"
+                                 Foreground="{DynamicResource GrailSlashMenuTextBrush}"
+                                 ItemContainerStyle="{StaticResource GrailSlashMenuItemStyle}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  HorizontalContentAlignment="Stretch"
                                  PreviewMouseLeftButtonUp="SlashCommandList_PreviewMouseLeftButtonUp">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="4,3">
+                                    <DockPanel>
                                         <Border DockPanel.Dock="Right"
                                                 CornerRadius="6"
                                                 Padding="6,1"
                                                 Margin="8,0,0,0"
-                                                Background="#1E94A3B8"
+                                                Background="{DynamicResource GrailSlashMenuCategoryBrush}"
                                                 VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Category}"
-                                                       FontSize="10"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GrailSlashMenuSecondaryTextBrush}" />
                                         </Border>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Usage}"
-                                                       FontSize="12"
+                                                       FontSize="13"
                                                        FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource GrailAccentBrush}" />
+                                                       Foreground="{DynamicResource GrailSlashMenuAccentTextBrush}"
+                                                       TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding Description}"
-                                                       FontSize="11"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource GrailSlashMenuSecondaryTextBrush}"
+                                                       TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>

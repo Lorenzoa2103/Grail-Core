@@ -102,39 +102,132 @@ public sealed class PlaywrightExtensionTokenStore
     }
 }
 
-/// <summary>Task 67: separate plain-language causes instead of generic "extension not found".</summary>
+/// <summary>
+/// Task 73: punto esatto di rottura del collegamento Playwright, distinto
+/// per causa invece del generico "estensione non risponde".
+/// </summary>
+public enum PlaywrightConnectionFailureKind
+{
+    ExtensionNotInstalled,
+    ExtensionNotResponding,
+    ChromeClosedOrWrongProfile,
+    NoTabGranted,
+    TokenMissing,
+    TokenRejected,
+    McpNotStarted,
+    ExtensionTimeout,
+    Unknown
+}
+
+/// <summary>Task 67/73: separate plain-language causes instead of generic "extension not found".</summary>
 public static class PlaywrightConnectionDiagnostics
 {
-    public static string Classify(string? rawMessage, bool extensionInstalled, bool hasSavedToken)
+    public static PlaywrightConnectionFailureKind ClassifyKind(
+        string? rawMessage, bool extensionInstalled, bool hasSavedToken)
     {
         string message = rawMessage ?? string.Empty;
 
-        if (ContainsAny(message, "unauthorized", "invalid token", "token mismatch", "authentication failed", "403"))
-            return "Token estensione rifiutato: è sbagliato, di un altro profilo Chrome o l'estensione è stata reinstallata e ne ha generato uno nuovo. " +
-                   "Apri l'estensione Playwright MCP Bridge nel profilo Chrome giusto, copia il token attuale e sostituiscilo qui in Grail (una volta sola).";
+        if (ContainsAny(message, "unauthorized", "invalid token", "token mismatch",
+                "authentication failed", "403"))
+            return PlaywrightConnectionFailureKind.TokenRejected;
 
-        if (ContainsAny(message, "extension not found", "extension not installed", "no extension", "not detected"))
+        if (ContainsAny(message, "no tab", "no granted", "select a tab", "tab selection",
+                "approve the connection", "connection approval", "waiting for approval",
+                "approval required", "no page is available", "no pages available"))
+            return PlaywrightConnectionFailureKind.NoTabGranted;
+
+        if (ContainsAny(message, "extension not found", "extension not installed",
+                "no extension", "not detected", "extension not connected",
+                "extension disconnected", "failed to connect to the extension",
+                "could not connect to the extension"))
             return extensionInstalled
-                ? "Estensione rilevata su disco ma non risponde: Chrome potrebbe essere chiuso o aperto con un altro profilo. " +
-                  "Apri Chrome col profilo dove hai installato Playwright MCP Bridge, lascia una scheda aperta e riprova Collega al browser."
-                : "Estensione Playwright MCP Bridge non installata su Chrome/Edge: installala dal Chrome Web Store col pulsante qui sopra, " +
-                  "poi apri la sua icona, copia il token e incollalo in Grail una volta sola.";
+                ? PlaywrightConnectionFailureKind.ExtensionNotResponding
+                : PlaywrightConnectionFailureKind.ExtensionNotInstalled;
 
         if (ContainsAny(message, "token") && !hasSavedToken)
-            return "Token estensione mancante: apri l'icona Playwright MCP Bridge in Chrome, copia il token mostrato e incollalo qui in Grail. " +
-                   "Viene salvato cifrato su questo PC e riusato da solo ai prossimi collegamenti.";
+            return PlaywrightConnectionFailureKind.TokenMissing;
 
-        if (ContainsAny(message, "chrome", "browser closed", "target closed", "no browser", "profile"))
-            return "Chrome chiuso o profilo sbagliato: apri Chrome (o Edge) col profilo dove è installata l'estensione Playwright MCP Bridge, " +
-                   "lascia aperta la scheda da usare e riprova. Il token salvato è legato a quel profilo.";
+        if (ContainsAny(message, "browser closed", "target closed", "no browser",
+                "profile", "chrome is not running", "browser is not running",
+                "last-used profile", "user data directory"))
+            return PlaywrightConnectionFailureKind.ChromeClosedOrWrongProfile;
 
-        if (ContainsAny(message, "timed out", "timeout", "handshake", "closed the connection", "connessione fallita", "failed to start"))
-            return "Playwright MCP non si è avviato o non ha risposto: controlla che Node.js e Playwright MCP risultino installati qui sopra, " +
-                   "che Chrome sia aperto col profilo giusto e riprova. Se l'estensione chiede approvazione, approva la scheda in Chrome.";
+        if (ContainsAny(message, "timed out", "timeout"))
+            return PlaywrightConnectionFailureKind.ExtensionTimeout;
 
-        return "Collegamento browser non riuscito: controlla in ordine Chrome aperto col profilo giusto, estensione Playwright MCP Bridge installata " +
-               "e token salvato in Grail (sostituiscilo se hai reinstallato l'estensione), poi riprova Collega al browser.";
+        if (ContainsAny(message, "handshake", "closed the connection",
+                "connessione fallita", "failed to start", "server closed",
+                "process exited", "econnrefused"))
+            return PlaywrightConnectionFailureKind.McpNotStarted;
+
+        if (ContainsAny(message, "chrome"))
+            return PlaywrightConnectionFailureKind.ChromeClosedOrWrongProfile;
+
+        return PlaywrightConnectionFailureKind.Unknown;
     }
+
+    /// <summary>
+    /// True solo per guasti del collegamento estensione/Chrome/token: un
+    /// errore di pagina (es. timeout di navigazione) non deve far cadere
+    /// una connessione sana ne essere scambiato per "Chrome chiuso".
+    /// </summary>
+    public static bool IsConnectionFailure(string? rawMessage)
+    {
+        string message = rawMessage ?? string.Empty;
+        if (ContainsAny(message, "extension not found", "extension not installed",
+                "extension not connected", "extension disconnected",
+                "unauthorized", "invalid token", "token mismatch",
+                "browser closed", "target closed", "no browser",
+                "no granted", "approve the connection", "waiting for approval",
+                "failed to connect to the extension",
+                "could not connect to the extension", "server closed",
+                "closed the connection"))
+            return true;
+
+        // Timeout generico: conta come guasto collegamento solo se parla
+        // dell'estensione/connessione, non di una navigazione lenta.
+        return ContainsAny(message, "timed out", "timeout") &&
+               ContainsAny(message, "extension", "connect", "browser_tabs", "approval");
+    }
+
+    public static string Classify(string? rawMessage, bool extensionInstalled, bool hasSavedToken) =>
+        ClassifyKind(rawMessage, extensionInstalled, hasSavedToken) switch
+        {
+            PlaywrightConnectionFailureKind.TokenRejected =>
+                "Token estensione rifiutato: è sbagliato, di un altro profilo Chrome o l'estensione è stata reinstallata e ne ha generato uno nuovo. " +
+                "Apri l'estensione Playwright MCP Bridge nel profilo Chrome giusto, copia il token attuale e sostituiscilo qui in Grail (una volta sola).",
+            PlaywrightConnectionFailureKind.NoTabGranted =>
+                "Estensione collegata ma nessuna scheda concessa a Grail: in Chrome approva la connessione Playwright MCP Bridge " +
+                "e concedi la scheda da usare (o lascia che Grail apra una scheda vuota), poi riprova il comando. " +
+                "Token ed estensione risultano a posto: non reinstallare nulla.",
+            PlaywrightConnectionFailureKind.ExtensionNotResponding =>
+                "Estensione rilevata su disco ma non risponde al comando di prova: il server Playwright MCP è partito, " +
+                "ma l'estensione nel browser non si è collegata. Cause distinte da controllare in ordine: Chrome chiuso, " +
+                "Chrome aperto con un altro profilo (senza Playwright MCP Bridge o con token diverso), estensione disattivata. " +
+                "Apri Chrome col profilo dove hai installato Playwright MCP Bridge, verifica che l'estensione sia attiva, " +
+                "lascia una scheda aperta e riprova: Grail si ricollega da solo senza reinserire il token.",
+            PlaywrightConnectionFailureKind.ExtensionNotInstalled =>
+                "Estensione Playwright MCP Bridge non installata su Chrome/Edge: installala dal Chrome Web Store col pulsante qui sopra, " +
+                "poi apri la sua icona, copia il token e incollalo in Grail una volta sola.",
+            PlaywrightConnectionFailureKind.TokenMissing =>
+                "Token estensione mancante: apri l'icona Playwright MCP Bridge in Chrome, copia il token mostrato e incollalo qui in Grail. " +
+                "Viene salvato cifrato su questo PC e riusato da solo ai prossimi collegamenti.",
+            PlaywrightConnectionFailureKind.ChromeClosedOrWrongProfile =>
+                "Chrome chiuso o profilo sbagliato: apri Chrome (o Edge) col profilo dove è installata l'estensione Playwright MCP Bridge, " +
+                "lascia aperta la scheda da usare e riprova il comando: Grail si ricollega da solo. Il token salvato è legato a quel profilo.",
+            PlaywrightConnectionFailureKind.ExtensionTimeout =>
+                "Timeout in attesa dell'estensione: non si è avviato il collegamento tra Playwright MCP e l'estensione Chrome " +
+                "entro il tempo limite (server MCP partito, estensione non collegata). Controlla Chrome aperto col profilo giusto, " +
+                "estensione attiva e nessuna pagina di approvazione in attesa in Chrome, poi riprova il comando: " +
+                "Grail riparte con un collegamento nuovo, senza reinserire il token.",
+            PlaywrightConnectionFailureKind.McpNotStarted =>
+                "Playwright MCP non si è avviato o si è chiuso subito: controlla che Node.js e Playwright MCP risultino installati qui sopra, " +
+                "che Chrome sia aperto col profilo giusto e riprova Collega al browser.",
+            _ =>
+                "Collegamento browser non riuscito nel comando di prova verso l'estensione: controlla in ordine Chrome aperto col profilo giusto, " +
+                "estensione Playwright MCP Bridge attiva, scheda concessa e token salvato in Grail " +
+                "(sostituiscilo se hai reinstallato l'estensione), poi riprova il comando."
+        };
 
     private static bool ContainsAny(string text, params string[] markers) =>
         markers.Any(m => text.Contains(m, StringComparison.OrdinalIgnoreCase));

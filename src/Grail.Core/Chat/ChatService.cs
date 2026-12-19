@@ -262,7 +262,7 @@ public sealed class ChatService(
         return SendMessageCoreAsync(
             conversationId,
             approvedPrompt,
-            new ChatSendOptions(PlanModeOverride: false, SkipAutoPlan: true),
+            new ChatSendOptions(PlanModeOverride: false, SkipAutoPlan: true, ExplicitSkillSlug: plan.ExplicitSkillSlug),
             forcedMode: AgentRunMode.PlanApprovedExecution,
             displayUserMessage: "Approvo il piano. Procedi.",
             cancellationToken);
@@ -301,7 +301,7 @@ public sealed class ChatService(
         return SendMessageCoreAsync(
             conversationId,
             revisedPrompt,
-            new ChatSendOptions(PlanModeOverride: true, SkipAutoPlan: true),
+            new ChatSendOptions(PlanModeOverride: true, SkipAutoPlan: true, ExplicitSkillSlug: plan.ExplicitSkillSlug),
             forcedMode: AgentRunMode.PlanModeReadOnly,
             displayUserMessage: $"Modifica piano: {feedback.Trim()}",
             cancellationToken,
@@ -762,10 +762,34 @@ public sealed class ChatService(
             return new ChatTurnResult(savedUserMessage, null, blocked);
         }
 
+        // Task 77: skill da slash = istruzioni complete caricate da Grail nel prompt
+        // del turno (anche emergency quota), mai dipendenti da load_skill opzionale.
+        // Fail-closed: skill non attiva/modificata/bloccata => esito dichiarato, niente
+        // risposta generica fingendo di averla caricata.
+        string? explicitSkillPromptBlock = null;
+        if (!string.IsNullOrWhiteSpace(options?.ExplicitSkillSlug))
+        {
+            string explicitSlug = options!.ExplicitSkillSlug!.Trim();
+            SkillLoadResult? loadedSkill = _skillService?.LoadEnabledSkillForAgent(explicitSlug);
+            explicitSkillPromptBlock = loadedSkill is null
+                ? null
+                : SkillService.BuildExplicitSkillPromptBlock(loadedSkill);
+            if (explicitSkillPromptBlock is null)
+            {
+                string reason = loadedSkill?.ErrorMessage
+                    ?? $"Skill '{explicitSlug}' non disponibile su questo PC.";
+                string replyText = $"Non posso usare la skill `/{explicitSlug}`: {reason} " +
+                    "Controlla in Strumenti → Skill che sia attiva e revisionata, poi riprova.";
+                ChatMessage skillErrMsg = _store.AddMessage(conversation.Id, "model", replyText, "Grail · Skill");
+                var skillErrApi = new GeminiChatResult(false, "Grail · Skill", replyText, GeminiConnectionErrorKind.ApiError, ReplyText: replyText);
+                return new ChatTurnResult(savedUserMessage, skillErrMsg, skillErrApi);
+            }
+        }
+
         ChatIntentClassification classification = ChatIntentRouter.Classify(userMessage);
 
         // Instant read-only maintenance slash commands (/disk, /health, /clean).
-        if (forcedMode is null && _maintenanceService is not null)
+        if (forcedMode is null && explicitSkillPromptBlock is null && _maintenanceService is not null)
         {
             string? slashReply = await TryHandleMaintenanceSlashCommandAsync(savedUserMessage.Content, cancellationToken).ConfigureAwait(false);
             if (slashReply is not null)
@@ -777,7 +801,7 @@ public sealed class ChatService(
         }
 
         // Safe autonomy conversational config & diagnostics: deterministic zero-LLM with preview + confirmation.
-        ConversationalConfigResult? autonomyResult = forcedMode is null && _safeAutonomyService is not null
+        ConversationalConfigResult? autonomyResult = forcedMode is null && explicitSkillPromptBlock is null && _safeAutonomyService is not null
             ? await _safeAutonomyService.TryHandleChatMessageAsync(conversation.Id, savedUserMessage.Content, cancellationToken).ConfigureAwait(false)
             : null;
         if (autonomyResult is { Matched: true })
@@ -790,7 +814,7 @@ public sealed class ChatService(
         }
 
         // Local reminders: handle explicit "ricordami..." / "remind me..." before memory or AI provider calls.
-        ReminderChatResult? reminderResult = forcedMode is null
+        ReminderChatResult? reminderResult = forcedMode is null && explicitSkillPromptBlock is null
             ? _perceptionService?.TryHandleReminderInChat(savedUserMessage.Content)
             : null;
         if (reminderResult is { Matched: true })
@@ -805,7 +829,7 @@ public sealed class ChatService(
         }
 
         // Layer 2 memory: handle explicit "ricordati..." requests before calling any AI provider.
-        MemoryRememberResult? rememberResult = forcedMode is null
+        MemoryRememberResult? rememberResult = forcedMode is null && explicitSkillPromptBlock is null
             ? _memoryService?.TryHandleRememberInChat(savedUserMessage.Content)
             : null;
         if (rememberResult is { RefusedForSecret: true })
@@ -818,7 +842,7 @@ public sealed class ChatService(
         }
 
         // Browser Co-pilot natural-language commands ("Grail, compila questa pagina", "conferma compilazione", etc.).
-        if (forcedMode is null && _browserCopilotService is not null)
+        if (forcedMode is null && explicitSkillPromptBlock is null && _browserCopilotService is not null)
         {
             string? browserReply = await _browserCopilotService
                 .TryHandleChatCommandAsync(savedUserMessage.Content, cancellationToken)
@@ -835,7 +859,7 @@ public sealed class ChatService(
         string? onDemandScreenContextBlock = null;
         ScreenCommandMatch detectedScreenCmd = new(ScreenCommandKind.None, null);
         CopilotOnDemandContextResult? onDemandScreenResult = null;
-        if (forcedMode is null && _copilotEyesCoordinator is not null)
+        if (forcedMode is null && explicitSkillPromptBlock is null && _copilotEyesCoordinator is not null)
         {
             detectedScreenCmd = ScreenContextCommandDetector.Detect(savedUserMessage.Content);
             if (detectedScreenCmd.Kind != ScreenCommandKind.None)
@@ -930,6 +954,8 @@ public sealed class ChatService(
             PlanReason: planReason)
         {
             ScreenContextPromptBlock = onDemandScreenContextBlock,
+            ExplicitSkillPromptBlock = explicitSkillPromptBlock,
+            ExplicitSkillSlug = string.IsNullOrWhiteSpace(options?.ExplicitSkillSlug) ? null : options!.ExplicitSkillSlug!.Trim(),
             IsRemoteExecution = options?.IsRemoteExecution ?? false,
             IsAwayExecution = options?.IsAwayExecution ?? false
         };
@@ -979,7 +1005,7 @@ public sealed class ChatService(
         {
             // OS Co-pilot natural commands (Voice & Chat): media, apps/windows, natural files with preview/undo,
             // live Agent Timeline, immediate Stop button (linkedCts), and Kill Switch.
-            if (forcedMode is null && _osCopilotService is not null)
+            if (forcedMode is null && runState.ExplicitSkillPromptBlock is null && _osCopilotService is not null)
             {
                 string triggerSource = string.IsNullOrWhiteSpace(options?.TriggerSource) ? "chat" : options!.TriggerSource;
                 OsCopilotNaturalCommandResult osResult = await _osCopilotService.TryHandleNaturalCommandAsync(
@@ -1151,7 +1177,8 @@ public sealed class ChatService(
                 OriginalUserMessage: originalUserMessageForPlan ?? savedUserMessage.Content,
                 PlanText: apiResult.ReplyText,
                 CreatedUtc: DateTimeOffset.UtcNow,
-                ReasonSummary: string.IsNullOrWhiteSpace(planReason) ? "Plan mode (sola lettura)." : planReason);
+                ReasonSummary: string.IsNullOrWhiteSpace(planReason) ? "Plan mode (sola lettura)." : planReason,
+                ExplicitSkillSlug: runState.ExplicitSkillSlug);
             _pendingPlans[conversation.Id] = pendingPlan;
             finalMsg = "Piano pronto: scegli Approva, Modifica o Annulla.";
         }
@@ -1372,6 +1399,13 @@ public sealed class ChatService(
         else if (!emergencyQuotaMode && payload.Tools.Count > 0)
         {
             guidanceParts.Add(AgentDefaults.AgentLoopSystemGuidance);
+        }
+
+        // Task 77: istruzioni complete della skill da slash sempre nel prompt del
+        // turno, anche in emergency quota mode dove il catalogo skill è omesso.
+        if (!runState.IsSubagent && !string.IsNullOrWhiteSpace(runState.ExplicitSkillPromptBlock))
+        {
+            guidanceParts.Add(runState.ExplicitSkillPromptBlock);
         }
 
         if (!runState.IsSubagent && !emergencyQuotaMode && runState.LoadSkillTool is not null && _skillService is not null)
@@ -2895,6 +2929,8 @@ public sealed class ChatService(
         public LoadSkillTool? LoadSkillTool { get; set; }
         public RunSubagentsTool? RunSubagentsTool { get; set; }
         public string? ScreenContextPromptBlock { get; set; }
+        public string? ExplicitSkillPromptBlock { get; set; }
+        public string? ExplicitSkillSlug { get; set; }
         public bool IsRemoteExecution { get; set; }
         public bool IsAwayExecution { get; set; }
         public bool UsedProgressiveDiscovery { get; private set; }

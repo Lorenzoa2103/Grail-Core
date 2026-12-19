@@ -137,7 +137,9 @@ public sealed record AgentPendingPlan(
     string OriginalUserMessage,
     string PlanText,
     DateTimeOffset CreatedUtc,
-    string ReasonSummary);
+    string ReasonSummary,
+    // Task 77: skill da slash da ricaricare anche in approvazione/modifica piano.
+    string? ExplicitSkillSlug = null);
 
 public enum SubagentStatus
 {
@@ -184,7 +186,10 @@ public sealed record ChatSendOptions(
     bool SkipAutoPlan = false,
     string TriggerSource = "chat",
     bool IsRemoteExecution = false,
-    bool IsAwayExecution = false);
+    bool IsAwayExecution = false,
+    // Task 77: skill invocata esplicitamente con slash; Grail ne carica le istruzioni
+    // complete nel prompt senza dipendere dalla scelta del modello di chiamare load_skill.
+    string? ExplicitSkillSlug = null);
 
 public sealed record AgentAuditEntry(
     long Id,
