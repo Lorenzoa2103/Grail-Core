@@ -48,6 +48,12 @@ export interface RuntimeDashboardConfig {
   defaultBackendUrl?: string;
 }
 
+export interface LaunchPrefillResult {
+  applied: string[];
+  keptExisting: string[];
+  warnings: string[];
+}
+
 /**
  * Runtime-only connection and credential state.
  * - Never embeds secrets in the bundle or reads credentials from URL/GET parameters.
@@ -70,6 +76,8 @@ export class SessionConfigService {
   readonly persistInSessionStorage = signal<boolean>(
     this.readSessionValue(SESSION_KEY_PERSIST_SESSION) !== '0',
   );
+  /** Esito del prefill da "Apri dashboard" (Task 63), da dichiarare in UI. */
+  readonly launchPrefill = signal<LaunchPrefillResult | null>(null);
 
   // Strictly in-memory only; never persisted to any Web Storage.
   readonly recoveryPassphrase = signal<string>('');
@@ -120,6 +128,97 @@ export class SessionConfigService {
     if (!this.backendUrl().trim()) {
       this.backendUrl.set(normalized);
     }
+  }
+
+  /**
+   * Task 63: prefill da "Apri dashboard" in Grail. Nel frammento (#...)
+   * viaggiano solo dati non segreti (backend, indirizzo Tailscale diretto o
+   * nome MagicDNS, nome PC); eventuali parametri segreti vengono ignorati
+   * e rimossi. I valori già salvati/modificati non vengono sovrascritti in
+   * silenzio: restano e l'esito lo dichiara. Il frammento viene sempre
+   * ripulito dalla barra degli indirizzi dopo la lettura.
+   */
+  applyLaunchPrefillFromUrl(
+    loc: Location | null = typeof window !== 'undefined' ? window.location : null,
+  ): LaunchPrefillResult | null {
+    if (!loc) return null;
+    const hashParams = new URLSearchParams((loc.hash ?? '').replace(/^#\/?/, ''));
+    const queryParams = new URLSearchParams(loc.search ?? '');
+    const get = (name: string) => hashParams.get(name) ?? queryParams.get(name);
+    const backendRaw = get('grail_backend_url');
+    const directRaw = get('grail_direct_url');
+    const dnsRaw = get('grail_tailscale_dns');
+    const deviceRaw = get('grail_device_id');
+    if (!backendRaw && !directRaw && !dnsRaw && !deviceRaw) {
+      return null;
+    }
+
+    const result: LaunchPrefillResult = { applied: [], keptExisting: [], warnings: [] };
+    const applyField = (
+      label: string,
+      candidate: string,
+      current: string,
+      set: (value: string) => void,
+    ) => {
+      if (!candidate) return;
+      if (!current.trim()) {
+        set(candidate);
+        result.applied.push(label);
+      } else if (current.trim() !== candidate) {
+        result.keptExisting.push(label);
+      }
+    };
+
+    const backend = backendRaw ? this.normalizeOriginOnly(backendRaw) : '';
+    if (backendRaw && !backend) {
+      result.warnings.push('indirizzo backend passato da Grail non valido, campo lasciato modificabile');
+    }
+    applyField('indirizzo server', backend, this.backendUrl(), (v) => {
+      this.backendUrl.set(v);
+      if (this.persistInSessionStorage()) this.writeSessionValue(SESSION_KEY_BACKEND_URL, v);
+    });
+
+    let direct = directRaw ? normalizeDirectBackendUrl(directRaw) : '';
+    if (direct && !/^https:\/\/[^/]+\.ts\.net(:\d+)?$/i.test(direct)) {
+      result.warnings.push('indirizzo Tailscale passato da Grail non valido, campo lasciato modificabile');
+      direct = '';
+    }
+    if (!direct && dnsRaw) {
+      const dns = dnsRaw.trim().toLowerCase().replace(/\.$/, '');
+      if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(dns)) {
+        direct = `https://${dns}`;
+        result.warnings.push(
+          'nome Tailscale precompilato, ma il ponte HTTPS sul PC non risulta ancora pronto: in Grail premi "Verifica Tailscale e dashboard" (MagicDNS e certificati HTTPS), poi riapri la dashboard',
+        );
+      } else {
+        result.warnings.push('nome Tailscale passato da Grail non valido, campo lasciato modificabile');
+      }
+    }
+    applyField('indirizzo Tailscale diretto', direct, this.directBackendUrl(), (v) => {
+      this.directBackendUrl.set(v);
+      if (this.persistInSessionStorage()) this.writeSessionValue(SESSION_KEY_DIRECT_URL, v);
+    });
+
+    const device = (deviceRaw ?? '').trim();
+    if (device && /^[A-Za-z0-9._-]{1,64}$/.test(device)) {
+      applyField('nome PC', device, this.deviceId(), (v) => {
+        this.deviceId.set(v);
+        if (this.persistInSessionStorage()) this.writeSessionValue(SESSION_KEY_DEVICE_ID, v);
+      });
+    } else if (device) {
+      result.warnings.push('nome PC passato da Grail non valido, campo lasciato modificabile');
+    }
+
+    // Ripulisci URL: via frammento/query di prefill (e qualsiasi segreto).
+    try {
+      if (typeof window !== 'undefined' && window.history?.replaceState) {
+        window.history.replaceState(null, '', loc.pathname || '/');
+      }
+    } catch {
+      // Ignore history API restrictions in synthetic test environments.
+    }
+    this.launchPrefill.set(result);
+    return result;
   }
 
   /**

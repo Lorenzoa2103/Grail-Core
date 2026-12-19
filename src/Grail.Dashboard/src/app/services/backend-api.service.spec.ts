@@ -306,5 +306,32 @@ describe('BackendApiService', () => {
     expect(session.directRouteError()).toContain('HTTP 403');
     expect(session.directRouteError()).toContain('rete privata Tailscale');
   });
+  it('Task 62: separates CORS block from unreachable backend on status 0', async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      // Backend vivo ma origine non autorizzata: sonda no-cors risponde opaca.
+      globalThis.fetch = (async () => new Response(null, { status: 200 })) as typeof fetch;
+      const corsErr = await api.diagnoseIfNetworkError(
+        { kind: 'network', status: 0, errorCode: 'network_or_cors', message: 'x', retryAfterSeconds: null },
+        'https://api.example.test',
+      );
+      expect(corsErr.kind).toBe('cors_blocked');
+      expect(corsErr.message).toContain('CORS');
+
+      // Backend spento/URL sbagliato: anche la sonda fallisce.
+      globalThis.fetch = (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch;
+      const downErr = await api.diagnoseIfNetworkError(
+        { kind: 'network', status: 0, errorCode: 'network_or_cors', message: 'x', retryAfterSeconds: null },
+        'https://api.example.test',
+      );
+      expect(downErr.kind).toBe('backend_unreachable');
+      expect(downErr.message).toContain('irraggiungibile');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
 });
 

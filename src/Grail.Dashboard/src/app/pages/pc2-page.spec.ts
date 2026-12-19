@@ -98,6 +98,13 @@ describe('Pc2Page', () => {
     expect(text).toContain('solo via Tailscale diretto');
     expect(text).not.toContain('Cifrato via Render');
     expect(text).toContain('Apri Fotocamera');
+    // Task 64: Chiudi Fotocamera presente ma disabilitato se non attiva.
+    expect(text).toContain('Chiudi Fotocamera');
+    expect(text).toContain('Fotocamera non attiva');
+    const closeBtn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find((b) => b.textContent?.includes('Chiudi Fotocamera'));
+    expect(closeBtn?.disabled).toBe(true);
 
     // Trigger Kill Switch
     const ksPromise = fixture.componentInstance.triggerKillSwitch();

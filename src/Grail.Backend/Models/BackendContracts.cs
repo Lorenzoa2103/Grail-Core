@@ -236,7 +236,9 @@ public sealed record Pc2TelemetryDto(
     [property: JsonPropertyName("remote_route_active")] string? RemoteRouteActive = null,
     [property: JsonPropertyName("tailscale_direct_active")] bool TailscaleDirectActive = false,
     [property: JsonPropertyName("tailscale_direct_url")] string? TailscaleDirectUrl = null,
-    [property: JsonPropertyName("tailscale_dns_name")] string? TailscaleDnsName = null);
+    [property: JsonPropertyName("tailscale_dns_name")] string? TailscaleDnsName = null,
+    [property: JsonPropertyName("camera_running")] bool CameraRunning = false,
+    [property: JsonPropertyName("camera_summary")] string? CameraSummary = null);
 
 public sealed record Pc2ChatRequest(
     [property: JsonPropertyName("device_id")] string? DeviceId,
