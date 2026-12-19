@@ -184,6 +184,22 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** nessuna conferma locale sì/no compare in app o dashboard per le azioni Grail; Apri Fotocamera da dashboard apre e basta; comandi Muse via AgentLink tipo «apri Spotify e riproduci», «pausa musica» e «ibernazione PC» vengono eseguiti da soli in automatico senza «applica»/conferma locale; protezioni non interattive (sola lettura cartelle, allowlist, blocchi sensibili, stop emergenza, pausa privacy automatica) restano attive e dichiarate.
 
+## Fase fix futura (segnalazione maintainer, 2026-12-19)
+
+### Task 72 — Grail Voice dashboard: popup consenso microfono browser telefono e PC
+- [ ] 72. `todo` — solo segnato su richiesta maintainer il 2026-12-19, nessuna implementazione ancora.
+
+**Segnalazione:** usando Grail Voice dalla dashboard su telefono, il browser nega l'utilizzo del microfono e non compare il popup di consenso Chrome («Grail vuole usare il microfono»); l'utente non può consentire spontaneamente dalle impostazioni di Chrome del telefono. Stessa cosa anche da browser PC, non solo telefono.
+
+**Interventi:**
+1. Al clic sul microfono Grail Voice in dashboard, richiedere il permesso microfono dal gesto utente in modo che Chrome mostri il popup di consenso, su telefono e su browser PC.
+2. Distinguere e dichiarare gli stati: permesso mai chiesto, popup in attesa, consentito, negato dall'utente, negato/bloccato dal browser o da impostazioni sito, microfono assente/non disponibile, contesto non sicuro.
+3. Se il permesso risulta già negato/bloccato e il popup non può ricomparire, guidare in parole normali a sbloccarlo dalle impostazioni del sito in Chrome (telefono e PC), senza lasciare l'utente davanti a un errore generico.
+4. Nessuna richiesta microfono all'apertura dashboard senza gesto utente; microfono rosso resta spento e sessione voce non parte finché il consenso non è concesso.
+5. Aggiornare guida e test dashboard sul percorso consenso microfono telefono e PC: primo clic con popup, consenso concesso, consenso negato, permesso già bloccato.
+
+**Criteri di accettazione:** da dashboard su telefono e su browser PC, cliccando il microfono Grail Voice compare il popup Chrome di richiesta microfono quando il permesso non è ancora deciso; concesso il consenso la voce parte, negato o bloccato il motivo e il passo per sbloccarlo vengono dichiarati chiaramente.
+
 ## Dopo la fase fix
 
 - [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
