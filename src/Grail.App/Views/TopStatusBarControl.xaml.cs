@@ -17,7 +17,6 @@ public partial class TopStatusBarControl : UserControl
     public event EventHandler? CopilotEyesSettingsRequested;
     public event EventHandler? BrowserCopilotSettingsRequested;
 
-    private bool _onDemandVisionLooking;
     private CopilotEyesSnapshot? _copilotEyesSnapshot;
 
     public TopStatusBarControl()
@@ -42,12 +41,6 @@ public partial class TopStatusBarControl : UserControl
 
     internal void SetAgentLinkStatus(StatusDotTone tone, string tooltip) =>
         ApplyPill(AgentLinkPill, AgentLinkDot, AgentLinkLabel, tone, tooltip);
-
-    public void SetVisionLookingState(bool isLooking)
-    {
-        _onDemandVisionLooking = isLooking;
-        RefreshVisionBadge();
-    }
 
     public void SetCopilotEyesState(CopilotEyesSnapshot snapshot)
     {
@@ -95,7 +88,7 @@ public partial class TopStatusBarControl : UserControl
 
     private void RefreshVisionBadge()
     {
-        if (_onDemandVisionLooking || _copilotEyesSnapshot?.State == CopilotEyesState.Watching)
+        if (_copilotEyesSnapshot?.State == CopilotEyesState.Watching)
         {
             VisionBadge.Visibility = Visibility.Visible;
             VisionBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;

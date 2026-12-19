@@ -285,8 +285,8 @@ l'app è ancora viva in tray: chiudila da lì o con
   singola operazione da lista chiusa (stato/riavvio servizi non critici e flush DNS) via
   named pipe con ACL utente corrente, poi esce. L'app principale non gira mai come admin.
 - **UI Automation e fallback Computer Use**: lettura libera redatta di finestre/controlli,
-  click/testo con selettori stabili senza conferma; screenshot/click coordinate solo come
-  fallback esplicito con motivazione, senza conferma.
+  click/testo con selettori stabili senza conferma; click coordinate solo come
+  fallback esplicito con motivazione, senza conferma. Nessuno screenshot degli occhi.
 - **Agente multi-passo, Plan mode e Annulla ultima azione (Task 33)**:
   - **Lavori in più passi**: quando chiedi qualcosa che richiede più controlli o azioni, Grail
     pianifica brevemente, esegue gli strumenti in sequenza, osserva i risultati, si adatta in caso
@@ -597,8 +597,8 @@ Da questa versione Grail può compiere azioni concrete sul PC, sempre attraverso
 - Il contenuto web viene sempre trattato come **dato da leggere**, mai come istruzione da eseguire. Le pagine protette da verifiche anti-bot o CAPTCHA non vengono aggirate e gli indirizzi della rete locale restano bloccati.
 
 ### Occhi sullo schermo
-- Su tua richiesta esplicita Grail può catturare una schermata dello schermo o di una finestra **solo in memoria** (non salva mai file in silenzio).
-- L'immagine viene inviata al modello AI **solo** se lo chiedi e hai scelto un provider/modello che supporta la visione (es. Gemini). Mentre guarda compare chiaramente il badge **Sta guardando lo schermo** nella barra in alto.
+- Gli occhi leggono l'**albero di accessibilità** della finestra attiva tramite agent-desktop incluso nel pacchetto: app, controlli e testo dell'editor/documento, **senza immagini** e senza consumare token immagine.
+- Se l'app non espone testo (contenuto disegnato, canvas) o il testo supera 2048 caratteri per lettura, Grail dichiara il limite con i numeri invece di inventare. Badge **Sta guardando lo schermo** sempre visibile.
 - Le azioni di click e scrittura su altre finestre continuano a passare da UI Automation con selettori stabili, senza conferma.
 
 ### Manutenzione PC e comandi rapidi
@@ -752,7 +752,7 @@ chiude la sessione subito.
 
 ## 15. Occhi co-pilota (contesto schermo con pausa privacy)
 
-Gli **Occhi co-pilota** sono **sempre attivi finché Grail è aperto**: capiscono quale programma e quale finestra stai guardando, senza salvare schermate sul computer. Per fermarli chiudi Grail; lo Stop emergenza li blocca subito.
+Gli **Occhi co-pilota** sono **sempre attivi finché Grail è aperto**: leggono programma, finestra, controlli e testo esposto dall'albero di accessibilità Windows tramite **agent-desktop incluso** (nessun account, nessuna installazione separata, nessuna immagine). Per fermarli chiudi Grail; lo Stop emergenza li blocca subito.
 
 ### Come si attiva
 - **Nessun interruttore**: aprendo Grail gli occhi sono attivi e impliciti; la scheda Occhi mostra solo lo stato e la privacy.
@@ -767,11 +767,11 @@ Gli **Occhi co-pilota** sono **sempre attivi finché Grail è aperto**: capiscon
 ### Comandi naturali sullo schermo
 Quando gli Occhi co-pilota sono attivi puoi chiedere in **Grail Chat** o a **voce**:
 - *"Cosa sto guardando?"* — spiega che programma/finestra è aperta e quali controlli principali ci sono.
-- *"Riassumi questa pagina"* — legge in memoria solo il testo visibile ripulito dai segreti (o usa un modello con visione solo in memoria se la pagina non espone testo) e ne fa un riassunto chiaro.
+- *"Riassumi questa pagina"* / *"cosa sto guardando? riassumimi cosa fa questo file"* (es. file Python in Visual Studio Code) — legge il testo vero esposto dall'editor (max 2048 caratteri per lettura; VS Code a freddo può richiedere 10–25 s) e ne fa un riassunto; se il testo non è esposto o è troppo lungo, dichiara il limite.
 - *"Dove clicco per...?"* — indica il pulsante o controllo esatto da premere tra quelli visibili (i click automatici partono senza conferma, con pausa privacy).
 
 ### Risorse e privacy
-- **Nessuno screenshot salvato su disco**: le eventuali immagini per i modelli con visione restano solo in memoria e spariscono subito.
+- **Nessuna immagine**: gli occhi non catturano né inviano immagini; solo testo/controlli redatti quando chiedi. Il binario agent-desktop incluso è non firmato: su Windows 11 pulito Smart App Control può bloccarlo e Grail lo dichiara.
 - **Risparmio CPU automatico**: Grail rallenta i controlli quando lo schermo è fermo, mette in pausa quando stai già guardando la finestra di Grail e rispetta un tetto massimo di CPU configurabile (predefinito 3%).
 - **Stop immediato**: lo **Stop emergenza (`Ctrl+Alt+K`)** ferma all'istante gli Occhi co-pilota.
 - **Registro solo metadati**: il log locale salva solo orario, nome app, stato, eventuale pausa privacy e consumo CPU, mai titoli completi, testi della pagina o segreti.
@@ -875,7 +875,7 @@ La **Dashboard Web** ora è il tuo **PC2 remoto**: dal telefono o da un altro co
 ### 1. Proiezione schermo cifrata (mai salvata su disco)
 - **Spenta di default sul PC**: per attivarla apri in Grail **Impostazioni → Dashboard Web** e abilita **Consenti proiezione schermo verso Dashboard PC2**.
 - **Parte solo quando la guardi davvero**: anche quando è abilitata sul PC, Grail non invia nulla finché non premi **Avvia proiezione** nella Dashboard PC2 (il permesso si rinnova solo finché tieni aperta la vista e si spegne appena premi **Ferma** o chiudi la scheda).
-- **Cifrata end-to-end e solo in memoria (RAM)**: ogni fotogramma viene cifrato con **AES-256-GCM** usando la tua chiave della dashboard prima di partire dal PC e decifrato solo nel tuo browser. Né il PC né il server su Render salvano mai screenshot su disco; i fotogrammi identici non vengono reinviati per risparmiare banda e batteria.
+- **Cifrata end-to-end e solo in memoria (RAM)**: ogni fotogramma viene cifrato con **AES-256-GCM** usando la tua chiave della dashboard prima di partire dal PC e decifrato solo nel tuo browser. Né il PC né il server su Render salvano mai fotogrammi su disco; questa proiezione per te non è gli occhi di Grail; i fotogrammi identici non vengono reinviati per risparmiare banda e batteria.
 - **Pausa privacy automatica (Task 39)**: appena sul PC apri un campo password, una carta di pagamento, un codice OTP/2FA, un gestore password o una pagina di login/banca, Grail oscura subito la proiezione, invia zero pixel, svuota il fotogramma sul server e mostra il badge verde **Pausa privacy attiva**. Quando esci dal campo sensibile la vista riprende da sola.
 
 ### 2. Grail Chat e comandi remoti
@@ -998,7 +998,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 | 2 | **Chat e cascata AI** | Fai una domanda normale e una sul PC (es. stato RAM). Cambia provider al volo in *1. Modelli AI* (Auto, Gemini, Groq, OpenRouter o Ollama). Controlla badge modello e contatore token. | Risposte ben formattate, badge modello visibile, cascata attiva su errore/quota, token aggiornati. | `[ ] Pass` `[ ] Fail` | |
 | 3 | **Memoria** | Scrivi *"Ricordati che preferisco risposte brevi"*. Controlla *9. Memoria*, modifica o elimina, riavvia Grail. Prova a scrivere una finta chiave API per verificare che non venga salvata. | Il ricordo resta dopo il riavvio, è modificabile e nessun segreto finisce in memoria. | `[ ] Pass` `[ ] Fail` | |
 | 4 | **Voce "Hey Grail" e microfono** | Controlla icona microfono in Grail Chat e mini-chat. Attiva *"Hey Grail"* in *14. Voce sempre pronta*, verifica il badge sempre visibile, prova voicechat accesa (voce+testo) e spenta (solo testo). Premi **Stop emergenza**. | Ascolto solo su scelta, badge visibile, voicechat rispetta on/off, Stop emergenza taglia subito il microfono. | `[ ] Pass` `[ ] Fail` | |
-| 5 | **Occhi e pausa privacy** | Attiva **Occhi co-pilota**, apri un'altra finestra e chiedi *"vedi il mio schermo?"* / *"cosa vedi?"* (anche forzando **Gemini 3.5 Flash-Lite**). Poi clicca in un campo password. | Grail descrive la finestra aperta senza negare di vedere lo schermo; pausa privacy attiva su password; zero screenshot su disco. | `[ ] Pass` `[ ] Fail` | |
+| 5 | **Occhi agent-desktop e pausa privacy** | Apri un file Python in Visual Studio Code e chiedi in chat e a voce *"cosa sto guardando? riassumimi cosa fa questo file"*; ripeti con Blocco note/Impostazioni; poi clicca in un campo password. | Grail riassume il contenuto vero letto dall'albero (non solo nome file), dichiara il limite 2048 se il testo è più lungo, pausa privacy su password, nessuna immagine catturata/inviata. | `[ ] Pass` `[ ] Fail` | |
 | 6 | **Browser co-pilota Playwright** | In *16. Browser co-pilota* verifica stato Playwright MCP + estensione. Compila un modulo di prova, controlla anteprima campo per campo, verifica compilazione immediata senza conferma e blocco password/CAPTCHA. | Usa il browser reale via Playwright MCP ufficiale, compila subito, blocca sensibili/CAPTCHA. | `[ ] Pass` `[ ] Fail` | |
 | 7 | **App, file e media** | Autorizza una cartella di prova. Prova: *"passa alla prossima canzone"*, volume, crea/modifica un file di testo (scrittura immediata e *"annulla l'ultima azione"*), apri/affianca una finestra. | Comandi naturali funzionanti, modifiche immediate con undo, chiusure senza conferma. | `[ ] Pass` `[ ] Fail` | |
 | 8 | **Osservatore e percezione** | In *7. Osservatore PC* premi *Controlla ora*. In *12. Percezione e avvisi* imposta un promemoria breve e controlla ore silenziose e budget notifiche. | Controllo ok senza admin; promemoria arrivato senza doppioni e senza chiamare l'AI. | `[ ] Pass` `[ ] Fail` | |

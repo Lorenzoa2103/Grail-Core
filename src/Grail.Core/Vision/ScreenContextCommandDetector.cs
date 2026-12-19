@@ -90,7 +90,7 @@ public static partial class ScreenContextCommandDetector
     private static partial Regex ScreenAccessDenialRegex();
 
     [GeneratedRegex(
-        @"\b(riassumi\s+(questa\s+)?(pagina|schermata|lo\s+schermo|quello\s+che\s+vedo|cosa\s+sto\s+guardando)|fammi\s+un\s+riassunto\s+di\s+questa\s+pagina|summarize\s+this\s+(page|screen))\b",
+        @"\b(riassumi(mi)?\s+(questa\s+|questo\s+)?(pagina|schermata|lo\s+schermo|file|modulo|codice|quello\s+che\s+vedo|cosa\s+sto\s+guardando|cosa\s+fa\s+(questo\s+)?(file|modulo|codice))|fammi\s+un\s+riassunto\s+di\s+questa\s+pagina|summarize\s+this\s+(page|screen|file))\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SummarizePageRegex();
 

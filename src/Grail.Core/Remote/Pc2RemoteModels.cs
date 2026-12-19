@@ -191,5 +191,5 @@ public sealed record Pc2ScreenProjectionStatus(
     public static Pc2ScreenProjectionStatus Off { get; } = new(
         Enabled: false,
         State: Pc2ScreenProjectionState.Off,
-        Message: "Proiezione schermo spenta (opt-in, nessuno screenshot salvato su disco).");
+        Message: "Proiezione schermo spenta (opt-in, nessun fotogramma salvato su disco).");
 }

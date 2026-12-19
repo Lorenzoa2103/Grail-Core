@@ -208,60 +208,6 @@ public sealed class UiSetControlTextTool(UiAutomationService service) : IAgentTo
 }
 
 /// <summary>
-/// DestructiveOrAdmin: explicit on-demand screenshot fallback (never default, always requires reason).
-/// </summary>
-public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service) : IAgentTool
-{
-    private readonly UiAutomationService _service = service ?? throw new ArgumentNullException(nameof(service));
-
-    public ToolDefinition Definition { get; } = new(
-        Name: UiAutomationService.ToolCaptureScreenshotFallback,
-        Description: "FALLBACK ESPLICITO Computer Use: cattura un singolo screenshot on-demand solo quando UI Automation non basta (mai di default, richiede motivazione; nessuna conferma).",
-        RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
-        ParametersSchema: ToolArgumentParser.ParseSchema("""
-            {
-              "type": "object",
-              "properties": {
-                "window_handle": { "type": "integer", "description": "Handle finestra opzionale; se omesso cattura lo schermo principale." },
-                "reason": { "type": "string", "description": "Motivazione obbligatoria del perché UI Automation non è sufficiente." },
-                "max_width": { "type": "integer", "description": "Larghezza massima PNG (320-1920, default 1280)." },
-                "max_height": { "type": "integer", "description": "Altezza massima PNG (240-1080, default 720)." }
-              },
-              "required": ["reason"]
-            }
-            """));
-
-    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
-    {
-        if (!UiToolArgHelpers.TryGetOptionalInt64(arguments, "window_handle", out long? windowHandle, out string? err) ||
-            !ToolArgumentParser.TryGetRequiredString(arguments, "reason", UiAutomationService.MaxReasonChars, out string reason, out err) ||
-            !ToolArgumentParser.TryGetClampedInt(arguments, "max_width", UiAutomationService.DefaultScreenshotMaxWidth, 320, UiAutomationService.MaxScreenshotWidth, out int maxWidth, out err) ||
-            !ToolArgumentParser.TryGetClampedInt(arguments, "max_height", UiAutomationService.DefaultScreenshotMaxHeight, 240, UiAutomationService.MaxScreenshotHeight, out int maxHeight, out err))
-        {
-            return new ToolExecutionResult(false, string.Empty, err);
-        }
-
-        UiScreenshotFallbackResult result = await _service
-            .CaptureScreenshotFallbackAfterPolicyEvaluationAsync(windowHandle, reason, maxWidth, maxHeight, "agent_tool", cancellationToken)
-            .ConfigureAwait(false);
-
-        string json = JsonSerializer.Serialize(new
-        {
-            outcome = result.Outcome.ToString(),
-            capture_id = result.CaptureId,
-            file_name = result.FileName,
-            width = result.Width,
-            height = result.Height,
-            size_bytes = result.SizeBytes,
-            sha256_prefix = result.Sha256Prefix,
-            message = result.Message
-        });
-
-        return new ToolExecutionResult(result.IsSuccess, json, result.IsSuccess ? null : result.Message);
-    }
-}
-
-/// <summary>
 /// DestructiveOrAdmin: explicit last-resort Computer Use fallback (window-relative coordinates or keyboard input).
 /// Never default; requires explicit reason and non-self target window. No local confirmation (Task 71).
 /// </summary>

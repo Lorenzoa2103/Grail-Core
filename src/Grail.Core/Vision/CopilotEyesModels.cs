@@ -33,7 +33,6 @@ public sealed record CopilotEyesSettings(
     [property: JsonPropertyName("idleAfterSeconds")] int IdleAfterSeconds = 12,
     [property: JsonPropertyName("cpuCapPercent")] double CpuCapPercent = 3.0,
     [property: JsonPropertyName("pauseWhenGrailForeground")] bool PauseWhenGrailForeground = true,
-    [property: JsonPropertyName("saveScreenshotsToDisk")] bool SaveScreenshotsToDisk = false,
     [property: JsonPropertyName("maxPrimaryControls")] int MaxPrimaryControls = 20,
     [property: JsonPropertyName("includeContextInAgentLoop")] bool IncludeContextInAgentLoop = true)
 {
@@ -67,7 +66,6 @@ public sealed record CopilotEyesSettings(
             IdleAfterSeconds: idleAfter,
             CpuCapPercent: cpuCap,
             PauseWhenGrailForeground: PauseWhenGrailForeground,
-            SaveScreenshotsToDisk: false, // Privacy guarantee: never save screenshots silently to disk.
             MaxPrimaryControls: maxControls,
             IncludeContextInAgentLoop: true);
     }
@@ -100,7 +98,8 @@ public sealed record RawForegroundScreenSample(
     IReadOnlyList<UiControlNode> Controls,
     RawFocusedControlProbe? FocusedControl,
     long IdleTimeMs,
-    string? VisibleTextOnDemand = null);
+    string? VisibleTextOnDemand = null,
+    string? ReadLimitation = null);
 
 public sealed record CopilotControlSummary(
     string ControlType,
@@ -117,7 +116,8 @@ public sealed record CopilotScreenContext(
     IReadOnlyList<CopilotControlSummary> PrimaryControls,
     string ContextFingerprint,
     bool HasVisibleTextExcerpt = false,
-    string? RedactedVisibleText = null);
+    string? RedactedVisibleText = null,
+    string? ReadLimitation = null);
 
 public sealed record CopilotEyesSnapshot(
     CopilotEyesState State,
@@ -131,8 +131,7 @@ public sealed record CopilotEyesSnapshot(
     int PrimaryControlsCount,
     DateTimeOffset? LastSampleUtc,
     int CurrentIntervalMs,
-    double EstimatedCpuPercent,
-    bool SaveScreenshotsToDisk = false)
+    double EstimatedCpuPercent)
 {
     public static string FormatBadgeText(CopilotEyesState state) => state switch
     {
@@ -158,9 +157,6 @@ public sealed record CopilotOnDemandContextResult(
     CopilotEyesState State,
     SensitiveReasonKind PrivacyReason,
     CopilotScreenContext? Context,
-    bool UsedVision,
-    string? VisionAnalysis,
-    bool SavedToDisk,
     string Message);
 
 public sealed record CopilotEyesAuditEntry(
@@ -171,7 +167,6 @@ public sealed record CopilotEyesAuditEntry(
     string? ProcessName,
     string? PrivacyReason,
     int ControlsCount,
-    bool SentScreenshotToVision,
     double CpuPercent,
     string ReasonCode);
 
@@ -192,7 +187,6 @@ public interface ICopilotEyesAuditSink
         string? processName,
         string? privacyReason,
         int controlsCount,
-        bool sentScreenshotToVision,
         double cpuPercent,
         string reasonCode);
 }

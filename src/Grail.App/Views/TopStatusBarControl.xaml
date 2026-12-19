@@ -103,7 +103,7 @@
                         Visibility="Collapsed"
                         Cursor="Hand"
                         Background="#26F59E0B" BorderBrush="#80F59E0B" BorderThickness="1"
-                        ToolTip="Grail sta osservando la finestra attiva su tua richiesta. Nessuno screenshot viene salvato su disco."
+                        ToolTip="Grail legge la finestra attiva dall'albero di accessibilità (agent-desktop). Nessuna immagine."
                         MouseLeftButtonUp="VisionBadge_Click">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon x:Name="VisionBadgeIcon" Symbol="Eye20" FontSize="13" Foreground="#F59E0B" Margin="0,0,5,0" />

@@ -44,6 +44,17 @@ if ($Mode -eq 'Local') {
 
 $exe = Join-Path $out 'Grail.App.exe'
 if (-not (Test-Path $exe)) { throw "Exe non trovato in $out" }
+# Task 76: agent-desktop incluso accanto all'exe (occhi, nessuna installazione utente).
+# Preparalo prima con .\scripts\fetch-agent-desktop.ps1; senza, gli occhi dichiarano l'assenza.
+$agentDesktopSrc = Join-Path $root 'artifacts\runtime\agent-desktop'
+$agentDesktopDst = Join-Path $out 'agent-desktop'
+if (Test-Path (Join-Path $agentDesktopSrc 'agent-desktop.exe')) {
+    if (Test-Path $agentDesktopDst) { Remove-Item $agentDesktopDst -Recurse -Force }
+    Copy-Item $agentDesktopSrc $agentDesktopDst -Recurse -Force
+    Write-Host "agent-desktop incluso: $agentDesktopDst" -ForegroundColor Green
+} else {
+    Write-Warning 'agent-desktop non trovato in artifacts\runtime\agent-desktop: esegui .\scripts\fetch-agent-desktop.ps1 prima della release, altrimenti gli occhi dichiareranno il componente assente.'
+}
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
 "$hash  Grail.App.exe" | Set-Content (Join-Path $out 'SHA256.txt') -Encoding ascii
 $zip = Join-Path $out 'Grail-win-x64.zip'
@@ -52,6 +63,7 @@ $helper = Join-Path $out 'Grail.ElevatedHelper.exe'
 if (Test-Path $helper) { $packageItems += $helper }
 $runtime = Join-Path $out 'runtime'
 if (Test-Path $runtime) { $packageItems += $runtime }
+if (Test-Path $agentDesktopDst) { $packageItems += $agentDesktopDst }
 Compress-Archive -Path $packageItems -DestinationPath $zip -Force
 Write-Host "Fatto: $exe" -ForegroundColor Green
 Write-Host "SHA256: $hash"

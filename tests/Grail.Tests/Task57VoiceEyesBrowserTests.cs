@@ -1,6 +1,5 @@
 using Grail.Core.Chat;
-using Grail.Core.UiAutomation;
-using Grail.Tools.Vision;
+using Grail.Core.Vision;
 using Xunit;
 
 namespace Grail.Tests;
@@ -22,14 +21,14 @@ public sealed class Task57VoiceEyesBrowserTests
     {
         var windows = new[]
         {
-            new UiWindowInfo(1, 100, "Grail.App", "Grail Widget", "Window", true, false, new UiBoundingBox(0, 0, 400, 600)),
-            new UiWindowInfo(2, 200, "chrome", "Modulo", "Chrome_WidgetWin_1", true, true, new UiBoundingBox(0, 0, 1200, 800)),
-            new UiWindowInfo(3, 300, "chrome", "Modulo", "Chrome_WidgetWin_1", true, false, new UiBoundingBox(0, 0, 1200, 800))
+            new AgentDesktopWindow("w-1", "Grail.App", "Grail Widget", true, false, true),
+            new AgentDesktopWindow("w-2", "chrome", "Modulo", false, true, true),
+            new AgentDesktopWindow("w-3", "chrome", "Modulo", false, false, true)
         };
 
-        UiWindowInfo? selected = WindowsCopilotScreenProbe.SelectExternalWindow(windows, currentProcessId: 100);
+        AgentDesktopWindow? selected = AgentDesktopEyes.SelectExternalWindow(windows);
 
         Assert.NotNull(selected);
-        Assert.Equal(3, selected.WindowHandle);
+        Assert.Equal("w-3", selected.Id);
     }
 }

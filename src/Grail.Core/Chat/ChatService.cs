@@ -865,9 +865,8 @@ public sealed class ChatService(
                 }
 
                 bool needVisibleText = detectedScreenCmd.Kind is ScreenCommandKind.SummarizePage or ScreenCommandKind.DescribeCurrentView;
-                bool allowVision = detectedScreenCmd.Kind == ScreenCommandKind.SummarizePage;
                 onDemandScreenResult = await _copilotEyesCoordinator
-                    .ReadScreenContextOnDemandAsync(needVisibleText, allowVision, savedUserMessage.Content, cancellationToken)
+                    .ReadScreenContextOnDemandAsync(needVisibleText, cancellationToken)
                     .ConfigureAwait(false);
 
                 if (onDemandScreenResult.State == CopilotEyesState.PausedPrivacy)
@@ -1107,7 +1106,7 @@ public sealed class ChatService(
                     if (fallbackCtx is null && detectedScreenCmd.Kind == ScreenCommandKind.None)
                     {
                         fallbackCtx = await _copilotEyesCoordinator
-                            .ReadScreenContextOnDemandAsync(includeVisibleText: false, allowVisionIfNeeded: false, savedUserMessage.Content, cancellationToken)
+                            .ReadScreenContextOnDemandAsync(includeVisibleText: false, cancellationToken)
                             .ConfigureAwait(false);
                     }
 

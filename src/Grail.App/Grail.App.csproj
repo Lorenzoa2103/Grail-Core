@@ -24,6 +24,16 @@
     <PackageReference Include="Sentry" Version="7.1.0" />
   </ItemGroup>
 
+  <!-- Task 76: agent-desktop incluso (occhi). In dev viene copiato accanto all'exe;
+       nel pacchetto finale lo aggiunge scripts/build-exe.ps1 da artifacts/runtime. -->
+  <ItemGroup Condition="Exists('..\..\artifacts\runtime\agent-desktop\agent-desktop.exe')">
+    <Content Include="..\..\artifacts\runtime\agent-desktop\**\*">
+      <Link>agent-desktop\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Grail.Core\Grail.Core.csproj" />
     <ProjectReference Include="..\Grail.Tools\Grail.Tools.csproj" />

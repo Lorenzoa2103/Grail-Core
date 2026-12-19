@@ -759,7 +759,8 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
     }
 
     /// <summary>
-    /// Metadata-only audit for Copilot Eyes (never stores window titles, control text, visible screen text, screenshots, or secrets).
+    /// Metadata-only audit for Copilot Eyes (never stores window titles, control text, visible screen text or secrets).
+    /// La colonna storica sent_screenshot_to_vision resta nello schema per compatibilita' DB esistenti e vale sempre 0 (Task 76).
     /// </summary>
     public void AppendCopilotEyesAuditEntry(
         string eventKind,
@@ -767,7 +768,6 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         string? processName,
         string? privacyReason,
         int controlsCount,
-        bool sentScreenshotToVision,
         double cpuPercent,
         string reasonCode)
     {
@@ -787,7 +787,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         cmd.Parameters.AddWithValue("$proc", processName is null ? DBNull.Value : processName);
         cmd.Parameters.AddWithValue("$priv", privacyReason is null ? DBNull.Value : privacyReason);
         cmd.Parameters.AddWithValue("$ctrls", Math.Max(0, controlsCount));
-        cmd.Parameters.AddWithValue("$vision", sentScreenshotToVision ? 1 : 0);
+        cmd.Parameters.AddWithValue("$vision", 0);
         cmd.Parameters.AddWithValue("$cpu", Math.Max(0.0, cpuPercent));
         cmd.Parameters.AddWithValue("$reason", reasonCode);
         cmd.ExecuteNonQuery();
@@ -801,7 +801,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
         using SqliteCommand cmd = connection.CreateCommand();
         cmd.CommandText = """
             SELECT id, timestamp_utc, event_kind, state_after, process_name,
-                   privacy_reason, controls_count, sent_screenshot_to_vision, cpu_percent, reason_code
+                   privacy_reason, controls_count, cpu_percent, reason_code
             FROM copilot_eyes_audit_log
             ORDER BY id DESC
             LIMIT $limit;
@@ -819,9 +819,8 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
                 ProcessName: reader.IsDBNull(4) ? null : reader.GetString(4),
                 PrivacyReason: reader.IsDBNull(5) ? null : reader.GetString(5),
                 ControlsCount: reader.GetInt32(6),
-                SentScreenshotToVision: reader.GetInt32(7) != 0,
-                CpuPercent: reader.GetDouble(8),
-                ReasonCode: reader.GetString(9)));
+                CpuPercent: reader.GetDouble(7),
+                ReasonCode: reader.GetString(8)));
         }
 
         return entries;
@@ -1810,7 +1809,7 @@ public sealed class SqliteChatStore : IFileNavigationAuditSink, IPowerAuditSink,
 
     /// <summary>
     /// Metadata-only audit for UI Automation and Computer Use fallback operations.
-    /// Never stores window titles, control names, typed text, screenshots, or secrets.
+    /// Never stores window titles, control names, typed text, or secrets.
     /// </summary>
     public void AppendUiAutomationAuditEntry(
         string operation,

@@ -44,7 +44,7 @@ public sealed class CopilotEyesTests : IDisposable
     }
 
     [Fact]
-    public async Task CopilotEyes_AlwaysOn_SaveScreenshotsForcedFalse_AndConfigRoundTrip()
+    public async Task CopilotEyes_AlwaysOn_AndConfigRoundTrip()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var probe = new FakeScreenProbe();
@@ -55,7 +55,6 @@ public sealed class CopilotEyesTests : IDisposable
 
         // Task 61: occhi sempre attivi e impliciti con Grail aperto.
         Assert.True(eyes.Settings.Enabled);
-        Assert.False(eyes.Settings.SaveScreenshotsToDisk);
         Assert.Equal(CopilotEyesState.Watching, snap.State);
         Assert.True(snap.ShowAlwaysVisibleBadge);
         Assert.Equal("Sta guardando lo schermo", snap.BadgeText);
@@ -67,7 +66,6 @@ public sealed class CopilotEyesTests : IDisposable
             IdleAfterSeconds: 1,         // clamped to 5
             CpuCapPercent: 99.0,         // clamped to 10.0
             PauseWhenGrailForeground: true,
-            SaveScreenshotsToDisk: true, // must be forced false
             MaxPrimaryControls: 200,     // clamped to 40
             IncludeContextInAgentLoop: true));
 
@@ -76,35 +74,23 @@ public sealed class CopilotEyesTests : IDisposable
         Assert.Equal(CopilotEyesSettings.MaxIdleIntervalMs, saved.IdleIntervalMs);
         Assert.Equal(CopilotEyesSettings.MinIdleAfterSeconds, saved.IdleAfterSeconds);
         Assert.Equal(CopilotEyesSettings.MaxCpuCapPercent, saved.CpuCapPercent);
-        Assert.False(saved.SaveScreenshotsToDisk);
         Assert.Equal(CopilotEyesSettings.MaxPrimaryControlsLimit, saved.MaxPrimaryControls);
         Assert.Equal(saved, store.Load());
     }
 
     [Fact]
-    public async Task CopilotEyes_SensitiveFields_AutoPausePrivacy_BlockScreenshotAndText_AndAutoResume()
+    public async Task CopilotEyes_SensitiveFields_AutoPausePrivacy_BlockText_AndAutoResume()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var db = new SqliteChatStore(_dbPath);
         var probe = new FakeScreenProbe();
         using var ks = new KillSwitch();
-        var uiBackend = new FakeUiBackend();
         var snapshots = new List<CopilotEyesSnapshot>();
 
-        CopilotEyesCoordinator? eyes = null;
-        var vision = new ScreenVisionService(
-            uiBackend,
-            ks,
-            brainSettingsProvider: () => BrainSettings.Default with { ActiveProviderMode = AiProviderMode.Gemini },
-            visionAnalyzer: (_, _, _) => Task.FromResult<string?>("Dovrebbe essere bloccato."),
-            currentProcessId: 9999,
-            sensitiveScreenChecker: () => eyes?.CheckCurrentSensitivity() ?? SensitiveScreenDetection.None);
-
-        eyes = new CopilotEyesCoordinator(
+        var eyes = new CopilotEyesCoordinator(
             store,
             probe,
             ks,
-            screenVisionService: vision,
             auditSink: db,
             currentProcessId: 9999);
         eyes.StateChanged += (_, s) => snapshots.Add(s);
@@ -142,18 +128,11 @@ public sealed class CopilotEyesTests : IDisposable
             Assert.Equal(0, pausedPwd.PrimaryControlsCount);
             Assert.Contains("IN PAUSA PRIVACY", eyes.BuildAgentLoopContextBlock()!, StringComparison.Ordinal);
 
-            // On-demand read AND ScreenVisionService capture both blocked!
-            CopilotOnDemandContextResult blockedOnDemand = await eyes.ReadScreenContextOnDemandAsync(true, true, "Cosa vedi?");
+            // Lettura su richiesta bloccata in pausa privacy (nessuna immagine, Task 76).
+            CopilotOnDemandContextResult blockedOnDemand = await eyes.ReadScreenContextOnDemandAsync(true);
             Assert.False(blockedOnDemand.IsSuccess);
             Assert.Equal(CopilotEyesState.PausedPrivacy, blockedOnDemand.State);
             Assert.Null(blockedOnDemand.Context);
-            Assert.False(blockedOnDemand.UsedVision);
-            Assert.False(blockedOnDemand.SavedToDisk);
-
-            ScreenCaptureResult blockedShot = await vision.CaptureAsync(windowHandle: 102, sendToModel: true);
-            Assert.False(blockedShot.IsSuccess);
-            Assert.Equal(ScreenVisionOutcome.BlockedSensitiveScreen, blockedShot.Outcome);
-            Assert.Equal(0, uiBackend.CaptureCalls);
 
             // 3) Masked control (••••) -> PausedPrivacy
             probe.NextSample = new RawForegroundScreenSample(
@@ -288,7 +267,7 @@ public sealed class CopilotEyesTests : IDisposable
         // Attempting to enable or read on demand while kill switch is engaged remains blocked.
         CopilotEyesSnapshot blockedEnable = eyes.SetEnabled(true);
         Assert.Equal(CopilotEyesState.BlockedByKillSwitch, blockedEnable.State);
-        CopilotOnDemandContextResult blockedRead = await eyes.ReadScreenContextOnDemandAsync(true, false);
+        CopilotOnDemandContextResult blockedRead = await eyes.ReadScreenContextOnDemandAsync(true);
         Assert.False(blockedRead.IsSuccess);
         Assert.Equal(CopilotEyesState.BlockedByKillSwitch, blockedRead.State);
 
@@ -559,24 +538,6 @@ public sealed class CopilotEyesTests : IDisposable
             LastIncludeVisibleText = includeVisibleText;
             return NextSample;
         }
-    }
-
-    private sealed class FakeUiBackend : IUiAutomationBackend
-    {
-        public int CaptureCalls { get; private set; }
-        public IReadOnlyList<UiWindowInfo> ListWindows(string? titleFilter, string? processFilter, int maxWindows) => [];
-        public UiWindowInfo? GetWindowInfo(long windowHandle) =>
-            new(windowHandle, 2002, "msedge", "Window", "Chrome", true, false, new UiBoundingBox(0, 0, 800, 600));
-        public UiBackendTreeSnapshot InspectWindowTree(long windowHandle, int maxDepth, int maxNodes) => new(null, [], false);
-        public UiBackendActionResult ClickControl(long windowHandle, UiControlSelector selector) => new(true, UiAutomationOutcome.Succeeded, "Button", "OK");
-        public UiBackendActionResult SetControlText(long windowHandle, UiControlSelector selector, string text) => new(true, UiAutomationOutcome.Succeeded, "Edit", "OK");
-        public UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight)
-        {
-            CaptureCalls++;
-            return new(true, UiAutomationOutcome.Succeeded, [0x89, 0x50, 0x4E, 0x47], 640, 360, "msedge", "OK");
-        }
-        public UiBackendActionResult ExecuteFallbackAction(long windowHandle, UiFallbackActionKind action, int? x, int? y, string? text) =>
-            new(true, UiAutomationOutcome.Succeeded, null, "OK");
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler

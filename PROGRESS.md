@@ -3,6 +3,33 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Task 75/76 — branch locale task/76-agent-desktop (2026-12-19, NON mergiato)
+
+- Task 75: diagnosi codice AgentLink, causa del salto riportato non dimostrata
+  (nessun log/orario/evento nel clone) → nessuna modifica codice per 75.
+  Plausibili non provati: long poll 20 s vs timeout client 30 s con cold
+  start Render, rete/standby PC, loop fermo dopo 401/disabled senza watchdog,
+  comando lungo in serie nel loop, 429, TTL comandi 120 s. Evidenza mancante
+  elencata in TASKS.md Task 75.
+- Task 76: occhi solo agent-desktop Vercel Labs (Apache-2.0, ~29k stelle)
+  binario nativo incluso `agent-desktop/agent-desktop.exe` (fetch script
+  v1.4.1 + SHA256, build-exe zip, attribuzione THIRD_PARTY_NOTICES), snapshot/
+  get/list-windows invisibili, drill-down, assestamento Electron fino a ~25 s,
+  limite testo 2048 caratteri dichiarato con numeri, campi secure esclusi,
+  pausa privacy invariata. Rimossi screenshot occhi senza fallback:
+  `ScreenVisionService`, `CaptureScreenTool`, `WindowsCopilotScreenProbe`,
+  `ui_capture_screenshot_fallback`, `AnalyzeImageAsync`, fallback vision.
+  Proiezione dashboard Tailscale/RustDesk separata e mantenuta
+  (`CaptureProjectionFrame`); colonna DB storica `sent_screenshot_to_vision`
+  resta solo compatibilità schema, sempre 0.
+- Verifiche: grep statico/triplo controllo file eliminati (codice,
+  csproj/solution/scripts, test/docs/guida). Build/test .NET NON eseguiti:
+  installazione SDK bloccata da quota ambiente, Linux/WPF. agent-desktop
+  Windows non eseguito live. Prossima mossa: maintainer builda su Windows dal
+  branch, prova VS Code («cosa sto guardando? riassumimi cosa fa questo
+  file»), Blocco note/Impostazioni, limite onesto e password; merge solo dopo
+  sua approvazione esplicita.
+
 ## Fase fix Task 62–71 mergiata su master (2026-12-19)
 
 - PR mergiate in sequenza autorizzata: #71 Task 66/67, #72 Task 62–64,

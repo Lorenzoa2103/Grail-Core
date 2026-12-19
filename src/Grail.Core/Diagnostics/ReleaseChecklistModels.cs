@@ -146,7 +146,7 @@ public static class ReleaseChecklistCatalog
             IsRemote: false,
             Title: "Occhi sempre attivi",
             HowToTest: "Con Grail aperto gli occhi sono già attivi, senza toggle. Apri un'altra finestra e chiedi in chat o a Gemini Live cosa vedi. Poi apri un campo password e verifica che il contenuto sensibile non venga descritto né salvato.",
-            ExpectedResult: "Occhi impliciti con app aperta, sola lettura, contenuti sensibili protetti e nessuno screenshot salvato su disco.",
+            ExpectedResult: "Occhi impliciti via agent-desktop con app aperta, sola lettura albero accessibilità, contenuti sensibili protetti, nessuna immagine.",
             TargetRoute: "eyes",
             TargetLabel: "Apri Occhi"),
         new(

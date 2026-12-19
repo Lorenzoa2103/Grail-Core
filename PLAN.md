@@ -14,7 +14,8 @@ dashboard web come finestra remota, RustDesk da telefono.
 
 - **Grail.App** (WPF): chat cascata AI (Gemini/Groq/OpenRouter/custom+Ollama),
   voce solo Gemini Live (microfono verde/rosso), widget/tray, impostazioni guidate,
-  scheda Strumenti, scheda Report unica, occhi/osservatore impliciti.
+  scheda Strumenti, scheda Report unica, occhi impliciti via agent-desktop incluso
+  (albero accessibilità, nessuna immagine), osservatore implicito.
 - **Grail.Core / Grail.Tools**: motore comandi tipizzati e policy unica per tutti gli
   ingressi (chat, voce, widget, dashboard, AgentLink, Tailscale diretto, automazioni),
   memoria, snapshot/report, backup GitHub cifrato, email IMAP/calendario ICS sola lettura,

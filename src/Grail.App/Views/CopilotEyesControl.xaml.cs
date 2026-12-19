@@ -58,7 +58,7 @@ public partial class CopilotEyesControl : UserControl
 
         ResourceMetricText.Text = string.Format(
             CultureInfo.GetCultureInfo("it-IT"),
-            "CPU occhi co-pilota: {0:0.00}% · Cadenza attuale: {1:0.0} s · Screenshot salvati su disco: MAI",
+            "CPU occhi co-pilota: {0:0.00}% · Cadenza attuale: {1:0.0} s · agent-desktop incluso, nessuna immagine",
             snapshot.EstimatedCpuPercent,
             snapshot.CurrentIntervalMs / 1000.0);
 
