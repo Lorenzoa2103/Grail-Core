@@ -19,10 +19,6 @@ public static class BrowserCopilotDefaults
     public const string OfficialNodeDownloadUrl = "https://nodejs.org/";
     public const string OfficialDocsUrl = "https://github.com/microsoft/playwright-mcp";
     public const string ConfigFileName = "config.json";
-    // Variabile ufficiale Playwright MCP per il token dell'estensione Chrome.
-    // Il salvataggio protetto del token è del collegamento estensione (Task 67):
-    // qui il token viene solo letto/usato per la sessione, mai salvato in chiaro.
-    public const string OfficialExtensionTokenEnvVar = "PLAYWRIGHT_MCP_EXTENSION_TOKEN";
     public const int MaxTimelineEntries = 50;
     public const int MaxFieldsPerPage = 60;
     public const int MaxButtonsPerPage = 40;

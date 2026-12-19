@@ -530,7 +530,7 @@ public sealed class OsCopilotService
         catch (Exception ex)
         {
             Audit("window", action.ToString(), triggerSource, ToolRiskLevel.ReversibleWrite, "FailedBackendError", HashTarget(safeTarget.ProcessName), hadUnsavedWarning, false, "win32_uia_window", ex.GetType().Name);
-            return new OsWindowActionResult(false, "FailedBackendError", action, safeTarget, safeSecondary, requiredConfirmation, hadUnsavedWarning, "win32_uia_window",
+            return new OsWindowActionResult(false, "FailedBackendError", action, safeTarget, safeSecondary, sensitiveClose, hadUnsavedWarning, "win32_uia_window",
                 $"Errore gestione finestra ({ex.GetType().Name}).");
         }
     }

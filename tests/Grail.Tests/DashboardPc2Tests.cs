@@ -119,7 +119,7 @@ public sealed class DashboardPc2Tests
             frameUploader: (payload, _) =>
             {
                 uploaded.Add(payload);
-                return Task.FromResult(new AgentLinkOperationResult(true, AgentLinkErrorKind.None, "OK"));
+                return Task.FromResult(true);
             },
             credentialsProvider: () => ("primary-pc", TestClientKey),
             killSwitch: killSwitch,
@@ -251,7 +251,7 @@ public sealed class DashboardPc2Tests
             Pc2KillSwitchResponseDto? ksDto = await ksRes.Content.ReadFromJsonAsync<Pc2KillSwitchResponseDto>();
             Assert.NotNull(ksDto);
             Assert.True(ksDto.KillSwitchRequested);
-            Assert.True(ksDto.ScreenCleared);
+            Assert.NotNull(ksDto.Command);
         }
 
         await pollKsTask;

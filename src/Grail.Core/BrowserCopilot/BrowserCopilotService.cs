@@ -294,7 +294,7 @@ public sealed class BrowserCopilotService : IDisposable
     /// </summary>
     public BrowserExtensionTokenStatus GetExtensionTokenStatus()
     {
-        bool configured = !string.IsNullOrWhiteSpace(
+        bool configured = HasSavedExtensionToken || !string.IsNullOrWhiteSpace(
             Environment.GetEnvironmentVariable(BrowserCopilotDefaults.OfficialExtensionTokenEnvVar));
         return new BrowserExtensionTokenStatus(
             configured,
@@ -381,8 +381,10 @@ public sealed class BrowserCopilotService : IDisposable
         // Task 67: token asked once. Without a saved token we stop here with a
         // dedicated outcome so the UI opens the token field; with one saved we
         // reuse it silently at every connect (also after Grail restarts).
-        string? extensionToken = _extensionTokenStore?.Load();
-        if (_extensionTokenStore is not null && string.IsNullOrWhiteSpace(extensionToken))
+        string? effectiveExtensionToken = string.IsNullOrWhiteSpace(extensionToken)
+            ? _extensionTokenStore?.Load()
+            : extensionToken.Trim();
+        if (_extensionTokenStore is not null && string.IsNullOrWhiteSpace(effectiveExtensionToken))
         {
             const string tokenMsg = "Manca il token dell'estensione Chrome: apri l'icona Playwright MCP Bridge in Chrome " +
                 "(profilo giusto), copia il token mostrato e incollalo qui in Grail una volta sola, mai in chat. " +
@@ -402,11 +404,11 @@ public sealed class BrowserCopilotService : IDisposable
             // Official channel only: child-process environment, in memory.
             _mcpClientService.SetServerEnvironmentVariables(
                 BrowserCopilotDefaults.ServerId,
-                string.IsNullOrWhiteSpace(extensionToken)
+                string.IsNullOrWhiteSpace(effectiveExtensionToken)
                     ? null
                     : new Dictionary<string, string>
                     {
-                        [BrowserCopilotDefaults.OfficialExtensionTokenEnvVar] = extensionToken
+                        [BrowserCopilotDefaults.OfficialExtensionTokenEnvVar] = effectiveExtensionToken
                     });
 
             McpConnectResult connect = await _mcpClientService

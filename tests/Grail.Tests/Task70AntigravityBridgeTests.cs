@@ -300,7 +300,7 @@ public sealed class Task70AntigravityBridgeTests
         string hash = RemoteCommandSigner.ComputeArgumentsSha256(argsJson);
         DateTimeOffset expires = now.AddMinutes(2);
         string signature = RemoteCommandSigner.ComputeSignature(
-            signingKey, id, "primary-pc", toolName, hash, nonce, now, expires, whatsAppConfirmed: false);
+            signingKey, id, "primary-pc", toolName, hash, nonce, now, expires);
         return new RemoteCommandEnvelope(
             Id: id,
             DeviceId: "primary-pc",
@@ -309,8 +309,6 @@ public sealed class Task70AntigravityBridgeTests
             ArgumentsSha256: hash,
             Nonce: nonce,
             Signature: signature,
-            WhatsAppConfirmed: false,
-            WhatsAppConfirmationRef: null,
             IssuedUtc: now,
             ExpiresUtc: expires);
     }

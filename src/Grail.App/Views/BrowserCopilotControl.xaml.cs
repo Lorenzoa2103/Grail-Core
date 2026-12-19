@@ -207,7 +207,6 @@ public partial class BrowserCopilotControl : UserControl
     {
         if (_service is null) return;
         await _service.DisconnectAsync(manual: true);
-        FormPreviewPanel.Visibility = Visibility.Collapsed;
         FeedbackText.Text = "Disconnesso subito dal browser. Le tue schede sono rimaste aperte.";
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -332,4 +331,10 @@ public partial class BrowserCopilotControl : UserControl
             BrowserActionStatus.Failed or BrowserActionStatus.BlockedKillSwitch or BrowserActionStatus.BlockedCaptcha => UiStatusPalette.RedText,
             _ => UiStatusPalette.GrayText
         };
+
+    private sealed record TimelineDisplayItem(
+        string TitleLine,
+        string Summary,
+        string StatusLabel,
+        Brush StatusBrush);
 }

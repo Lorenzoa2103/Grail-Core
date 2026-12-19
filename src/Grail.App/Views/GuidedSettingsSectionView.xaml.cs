@@ -44,6 +44,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private PresenceConfigStore? _presenceStore;
     private BrainConfigStore? _brainConfigStore;
     private MemoryService? _memoryService;
+    private PerceptionService? _perceptionService;
     private readonly EmailCalendarConfigStore _integrationsStore = new();
     private EmailCalendarService? _emailCalendarService;
     private bool _loadingIntegrations;
@@ -124,6 +125,7 @@ public partial class GuidedSettingsSectionView : UserControl
         _presenceStore = presenceStore;
         _brainConfigStore = brainConfigStore;
         _memoryService = memoryService;
+        _perceptionService = perceptionService;
         _ollamaService = ollamaService;
         _firstRunStore = firstRunStore ?? new FirstRunConfigStore();
         _emailCalendarService = emailCalendarService;
@@ -992,7 +994,7 @@ public partial class GuidedSettingsSectionView : UserControl
     private void AddQuickDownloads_Click(object sender, RoutedEventArgs e)
     {
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        AddAuthorizedFolderCore(Path.Combine(profile, "Downloads"));
+        AddAuthorizedFolderCore(System.IO.Path.Combine(profile, "Downloads"));
     }
 
     private void AddQuickPictures_Click(object sender, RoutedEventArgs e) =>
