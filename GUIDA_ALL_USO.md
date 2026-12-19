@@ -396,7 +396,7 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
 3. In **Environment Variables** imposta (generando chiavi lunghe casuali e **distinte**, mai nel repo):
    - `GRAIL_BACKEND_CLIENT_API_KEY` = `<chiave-client-lunga-casuale>`
    - `GRAIL_BACKEND_AGENTLINK_API_KEY` = `<chiave-agentlink-lunga-casuale-diversa>`
-   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (la compilerai al punto C appena hai il dominio Pages; finché è vuota il backend in produzione è **fail-closed** e blocca ogni origine browser).
+   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = (facoltativa per dashboard Cloudflare: origini HTTPS `*.workers.dev`/`*.pages.dev`, incluse anteprime e telefono, sono autorizzate di default senza wildcard generico e senza cookie; serve solo per domini personalizzati, come origini HTTPS esatte).
 4. Avvia il deploy e annota l'URL pubblico del backend (es. `https://<tuo-backend>.onrender.com`). Verifica `https://<tuo-backend>.onrender.com/health`.
 
 #### Parte B — Pubblica la dashboard su Cloudflare Pages
@@ -411,11 +411,10 @@ Nessuna credenziale reale va nel repo o nel bundle. Segui questi passi una volta
    - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com` (solo origine, senza path o parametri)
 5. Avvia il deploy: Cloudflare Pages pubblica la dashboard su `https://<tuo-progetto>.pages.dev` con redirect SPA (`_redirects`), header di sicurezza (`_headers`) e `runtime-config.json` con URL backend precompilato.
 
-#### Parte C — Restringi il CORS sul backend al solo dominio Pages
-1. Torna su Render → **Environment Variables** del backend.
-2. Imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, niente `*`, niente path).
-3. Salva e riavvia il servizio Render.
-4. Apri `https://<tuo-progetto>.pages.dev` dal browser o telefono (o dal pulsante **Apri dashboard** in `Grail.App`): il campo **Backend URL** è già compilato; inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+#### Parte C — CORS e primo accesso (anche da telefono)
+1. Dashboard su Cloudflare (`*.workers.dev`/`*.pages.dev`): nessuna variabile CORS da impostare, il backend la autorizza di default (chiave sempre obbligatoria in header, nessun cookie). Solo per un dominio personalizzato imposta su Render `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = origine HTTPS esatta (niente `*`, niente path) e riavvia.
+2. Apri la dashboard dal browser o telefono, oppure col pulsante **Apri dashboard** in `Grail.App`: da Grail arrivano già compilati indirizzo server, indirizzo Tailscale diretto (se il ponte HTTPS è pronto) e nome PC, senza nessuna chiave nell'URL; valori già salvati diversi non vengono sovrascritti in silenzio. Inserisci la `GRAIL_BACKEND_CLIENT_API_KEY` una sola volta (ricordata nella sessione del browser, mai in GET/URL e mai nel bundle) e clicca **Connetti**.
+3. Se il collegamento fallisce, il messaggio distingue il motivo vero: backend vivo ma origine bloccata (CORS), backend irraggiungibile (URL sbagliato/server spento/rete) oppure chiave errata (401).
 
 ## 6. Server MCP per agente di coding
 
@@ -596,9 +595,10 @@ In Grail Chat puoi scrivere direttamente:
 - `/clean` — cerca file temporanei utente vecchi che puoi spostare in quarantena ripristinabile (con anteprima e conferma prima di spostarli).
 
 ### Email e calendario veri, in sola lettura
-- In **Impostazioni → Email e calendario** puoi collegare davvero email e calendario, spenti di default. Email via **IMAP** con MailKit: scegli il preset Gmail/Outlook/iCloud o scrivi il server, aggiungi indirizzo e **password app**, poi **Salva collegamento** e **Prova email**. Grail legge solo mittente, oggetto, data e stato non letto: non invia, non elimina, non archivia.
-- Calendario via **indirizzo privato ICS** con Ical.NET, ricorrenze incluse: in Google Calendar copia l'**indirizzo segreto in formato iCal**, in Outlook/iCloud copia il collegamento ICS di condivisione, poi **Salva collegamento** e **Prova calendario**. Grail non crea e non modifica eventi.
-- Password app e indirizzo ICS privato sono segreti: restano cifrati su questo PC con **DPAPI**, non compaiono in chiaro dopo il salvataggio e **non vanno mai incollati in chat**. Con **Rimuovi segreti salvati** li cancelli dal PC.
+- In **Impostazioni → Email e calendario** puoi collegare davvero email e calendario, spenti di default, con **guide passo passo dentro Grail**. Email via **IMAP** con MailKit: per Gmail premi il preset Gmail (`imap.gmail.com`, porta 993), scrivi l'indirizzo completo e crea una **password app** Google (serve la verifica in due passaggi attiva; la password normale dell'account non va bene) col pulsante **Apri Password per le app Google**, incollala solo in Grail, poi **Salva collegamento** e **Prova email**. Grail legge solo mittente, oggetto, data e stato non letto: non invia, non elimina, non archivia.
+- Calendario via **indirizzo segreto in formato iCal** con Ical.NET, ricorrenze incluse: in Google Calendar apri le impostazioni, scegli il calendario, scorri a **Integra calendario** e copia l'**indirizzo segreto in formato iCal** (non quello pubblico: il segreto fa leggere gli eventi, non condividerlo). Incollalo solo in Grail, poi **Salva collegamento** e **Prova calendario**. Grail non crea e non modifica eventi.
+- **Prova email** e **Prova calendario** danno esiti separati: successo con conteggi (non lette / prossimi eventi) oppure motivo vero e passo da correggere (password app sbagliata o mancante, IMAP disabilitato, server/porta, rete, indirizzo segreto scaduto), mai un errore generico.
+- Password app e indirizzo segreto iCal sono segreti: restano cifrati su questo PC con **DPAPI**, Grail dice solo se sono già salvati senza mostrarli, campo vuoto li mantiene, scrivendone uno nuovo lo sostituisci, e puoi rimuoverli singolarmente (**Rimuovi password app** / **Rimuovi indirizzo segreto**) o entrambi. **Non vanno mai incollati in chat.**
 - In sidebar, **Strumenti → Briefing e promemoria** genera il briefing con calendario ed email collegati, mostra lo stato onesto se non sono configurati e gestisce i promemoria locali (aggiungi, fatto, elimina). Il briefing automatico del mattino si imposta in **Percezione e avvisi**.
 - Il collaudo guidato non è più tra le sezioni normali: sta in **Impostazioni → Accedi agli strumenti sviluppatore** (visibile con le opzioni avanzate o cercando «collaudo»).
 
@@ -750,7 +750,8 @@ Apri **Impostazioni → 16. Browser co-pilota** (o **15. Browser co-pilota** dal
 1. **Node.js**: se non è presente sul PC, compare il pulsante **Scarica Node.js** per aprire il sito ufficiale.
 2. **Playwright MCP (Microsoft)**: se non è ancora installato, premi **Installa Playwright MCP** e Grail installa in autonomia il pacchetto ufficiale nella sua cartella locale.
 3. **Estensione browser (Playwright MCP Bridge)**: premi **Installa estensione browser** per aprire la pagina ufficiale sul Chrome Web Store e aggiungerla a Chrome o Edge.
-4. Premi **Collega al browser**: quando Grail interagisce per la prima volta, l'estensione del browser ti chiede quali schede concedere. In alto compare il badge **Browser connesso**; puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede.
+4. Premi **Collega al browser**: la prima volta Grail chiede **una volta sola il token dell'estensione Chrome**. Apri Chrome col profilo che usi di solito, clicca l'icona **Playwright MCP Bridge**, copia il token mostrato (va bene anche tutta la riga `PLAYWRIGHT_MCP_EXTENSION_TOKEN=...`) e incollalo solo in Grail, mai in chat. Grail lo salva cifrato su questo PC (DPAPI), non lo mostra più e lo riusa da solo a ogni collegamento e riavvio, passandolo a Playwright MCP solo tramite l'ambiente del processo figlio ufficiale: mai in URL, log, report o dashboard.
+5. Lascia aperta in Chrome la scheda da usare: in alto compare il badge **Browser connesso**; puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede. Se reinstalli l'estensione o cambi profilo Chrome il token cambia: sostituiscilo nel riquadro **Token estensione Chrome** (o rimuovilo e Grail te lo richiederà una volta). Se qualcosa manca, Grail dice il motivo separato: estensione non installata, token mancante, token rifiutato/di altro profilo, Chrome chiuso o profilo sbagliato, Playwright MCP non avviato.
 
 ### "Grail, compila questa pagina" (sempre con anteprima)
 - Scrivi in Grail Chat (o chiedi a voce): *"Grail, compila questa pagina"* (oppure premi **Prepara anteprima compilazione** nelle impostazioni).
@@ -1114,32 +1115,4 @@ L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, 
 
 - **Indirizzo Tailscale senza https**: incolla l'indirizzo copiato dal blocco Tailscale in fondo alla scheda Dashboard di Grail anche senza `https://`: la dashboard lo completa da sola.
 - **Schermo solo diretto**: niente interruttore strada e niente fotogrammi via Render. Se Tailscale non risponde, la proiezione si ferma con motivo e rimedio; dati/comandi possono usare Render, per controllare il PC usa RustDesk.
-- **Apri Fotocamera**: comando rapido in dashboard con conferma; apre l'app Fotocamera di Windows sul PC, nessuna foto scattata o inviata da Grail.
-
-## Apri Grail e non ci pensi più (Task 68) e Impostazioni con pin (Task 69)
-
-- **Tutto riparte da solo**: se hai già configurato browser, Muse,
-  RustDesk, proiezione schermo dashboard e backup, all'apertura di Grail
-  risultano attivi in automatico, senza riaccenderli a mano ogni volta.
-  Intervieni solo se vuoi spegnere qualcosa: lo spegnimento manuale viene
-  ricordato e rispettato ai riavvii. Se qualcosa non può partire (Chrome
-  chiuso, RustDesk non installato, Tailscale non pronto) Grail dichiara il
-  motivo nella sua scheda, senza bloccare il resto dell'app. Le funzioni mai
-  configurate restano spente e guidate.
-- **Browser in Strumenti**: in **Strumenti → Browser** trovi la scheda
-  semplificata con **Collega al browser**, **Disconnetti**, campo token
-  dell'estensione Chrome (se l'estensione lo chiede; incollalo solo dentro
-  Grail, non viene mai mostrato) e stato del collegamento. La scheda
-  completa resta in **Impostazioni → Browser**.
-- **Cartelle autorizzate**: al primissimo avvio sono **Tutte** di default
-  (sola lettura, percorsi sensibili sempre bloccati). Puoi togliere il
-  toggle **Tutte** in **Impostazioni → Cartelle autorizzate** in qualsiasi
-  momento: la scelta viene salvata e rispettata.
-- **Impostazioni tutte in ordine**: cliccando **Impostazioni** vedi subito
-  tutte le voci in ordine, come con "apri tutte", con ricerca in alto e tema
-  (Sistema/Chiaro/Scuro) in testa alla pagina. A destra di ogni voce ci sono
-  il pallino di stato (verde = attivo/configurato) e il **pin**: cliccalo
-  per fissare la voce in alto nel blocco **Fissate**, cliccalo di nuovo per
-  sfissarla e farla tornare al suo posto in ordine. Fissaggi e vista
-  vengono salvati in automatico e restano uguali a ogni riavvio, senza
-  pulsante Salva.
+- **Apri Fotocamera / Chiudi Fotocamera**: comandi rapidi in dashboard con la stessa conferma; **Chiudi Fotocamera** è attivo solo se Grail rileva la Fotocamera in esecuzione, la chiude in modo pulito (solo quel processo) e dichiara l'esito reale. Nessuna foto scattata, salvata o inviata da Grail.
