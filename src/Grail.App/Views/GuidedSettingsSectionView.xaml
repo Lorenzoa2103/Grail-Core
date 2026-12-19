@@ -1243,10 +1243,24 @@
                                     <StackPanel Margin="0,0,12,0">
                                         <TextBlock Text="Leggi la mia email (IMAP)" FontSize="13.5" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="Usa una password app del provider, non la password principale se il provider la distingue." FontSize="11.5" TextWrapping="Wrap"
+                                        <TextBlock Text="Per Gmail non va la password normale dell'account: serve una password app Google (guida sotto)." FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </DockPanel>
+                                <Border CornerRadius="8" Padding="10" Margin="0,0,0,10"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="Gmail in 4 passi (una volta sola)" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                        <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="17"
+                                                   Text="1. Premi Gmail qui sotto: server imap.gmail.com, porta 993, e scrivi il tuo indirizzo completo.&#x0a;2. Nell'account Google attiva la verifica in due passaggi (Sicurezza), poi apri Password per le app col pulsante a destra e creane una per Grail.&#x0a;3. Incolla la password app solo nel campo Password app qui in Grail, mai in chat: resta cifrata su questo PC e non viene più mostrata.&#x0a;4. Premi Salva collegamento, poi Prova email: se Google rifiuta, Grail dice il motivo vero e il passo da correggere." />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <ui:Button Content="Apri Password per le app Google" Appearance="Secondary" Padding="11,5" Margin="0,0,6,4" Click="OpenGoogleAppPasswords_Click" />
+                                            <ui:Button Content="Apri sicurezza account Google" Appearance="Secondary" Padding="11,5" Margin="0,0,0,4" Click="OpenGoogleSecurity_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Gmail" Appearance="Secondary" Padding="12,5" Margin="0,0,6,6" Tag="imap.gmail.com" Click="ImapPreset_Click" />
                                     <ui:Button Content="Outlook" Appearance="Secondary" Padding="12,5" Margin="0,0,6,6" Tag="outlook.office365.com" Click="ImapPreset_Click" />
@@ -1265,8 +1279,13 @@
                                         <TextBox x:Name="ImapUsernameBox" Padding="10,6" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock Text="Password app (lascia vuoto per mantenere quella già salvata)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <PasswordBox x:Name="ImapPasswordBox" Padding="10,6" Margin="0,2,0,14" />
+                                <TextBlock Text="Password app (lascia vuoto per mantenere quella già salvata; scrivine una nuova per sostituirla)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <PasswordBox x:Name="ImapPasswordBox" Padding="10,6" Margin="0,2,0,4" />
+                                <DockPanel Margin="0,0,0,12">
+                                    <ui:Button x:Name="RemoveImapPasswordButton" DockPanel.Dock="Right" Content="Rimuovi password app" Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Click="RemoveImapPassword_Click" />
+                                    <TextBlock x:Name="ImapSecretStateText" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Password app: controllo in corso…" />
+                                </DockPanel>
                                 <DockPanel Margin="0,0,0,10">
                                     <controls:SquashToggleSwitch x:Name="CalendarIntegrationToggle" DockPanel.Dock="Right"
                                                                  VerticalAlignment="Center"
@@ -1275,20 +1294,40 @@
                                     <StackPanel Margin="0,0,12,0">
                                         <TextBlock Text="Leggi il mio calendario (ICS privato)" FontSize="13.5" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="In Google Calendar: Impostazioni del calendario → Indirizzo segreto in formato iCal. In Outlook/iCloud: condividi o pubblica il calendario e copia il collegamento ICS." FontSize="11.5" TextWrapping="Wrap"
+                                        <TextBlock Text="Serve l'indirizzo segreto in formato iCal, non quello pubblico (guida sotto)." FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </DockPanel>
-                                <TextBlock Text="Indirizzo privato ICS (lascia vuoto per mantenere quello già salvato)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <PasswordBox x:Name="CalendarIcsUrlBox" Padding="10,6" Margin="0,2,0,14" />
+                                <Border CornerRadius="8" Padding="10" Margin="0,0,0,10"
+                                        Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="Google Calendar in 4 passi (una volta sola)" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                                        <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="17"
+                                                   Text="1. Apri Google Calendar col pulsante qui sotto e vai nelle impostazioni.&#x0a;2. A sinistra scegli il calendario giusto, poi scorri fino a Integra calendario.&#x0a;3. Copia Indirizzo segreto in formato iCal (non l'indirizzo pubblico: quello segreto fa leggere gli eventi, quindi non condividerlo con nessuno e mai in chat).&#x0a;4. Incollalo solo nel campo qui sotto in Grail, premi Salva collegamento, poi Prova calendario." />
+                                        <ui:Button Content="Apri impostazioni Google Calendar" Appearance="Secondary" Padding="11,5" Margin="0,8,0,0" HorizontalAlignment="Left" Click="OpenGoogleCalendarSettings_Click" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Indirizzo segreto iCal (lascia vuoto per mantenere quello già salvato; incollane uno nuovo per sostituirlo)" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <PasswordBox x:Name="CalendarIcsUrlBox" Padding="10,6" Margin="0,2,0,4" />
+                                <DockPanel Margin="0,0,0,12">
+                                    <ui:Button x:Name="RemoveCalendarIcsButton" DockPanel.Dock="Right" Content="Rimuovi indirizzo segreto" Appearance="Secondary" Padding="10,4" Margin="8,0,0,0" Click="RemoveCalendarIcs_Click" />
+                                    <TextBlock x:Name="CalendarSecretStateText" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Indirizzo segreto iCal: controllo in corso…" />
+                                </DockPanel>
                                 <WrapPanel>
                                     <ui:Button Content="Salva collegamento" Appearance="Primary" Padding="14,7" Margin="0,0,8,6" Click="SaveIntegrations_Click" />
                                     <ui:Button Content="Prova email" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="TestEmail_Click" />
                                     <ui:Button Content="Prova calendario" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="TestCalendar_Click" />
-                                    <ui:Button Content="Rimuovi segreti salvati" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="ClearIntegrationSecrets_Click" />
+                                    <ui:Button Content="Rimuovi entrambi i segreti" Appearance="Secondary" Padding="14,7" Margin="0,0,8,6" Click="ClearIntegrationSecrets_Click" />
                                 </WrapPanel>
+                                <TextBlock x:Name="EmailFeedbackText" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,8,0,0" />
+                                <TextBlock x:Name="CalendarFeedbackText" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,4,0,0" />
                                 <TextBlock x:Name="IntegrationsFeedbackText" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource GrailAccentBrush}" Margin="0,12,0,0" />
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

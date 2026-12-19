@@ -335,14 +335,30 @@ public partial class FrontendSectionView : UserControl
             return;
         }
 
+        // Task 63: passa alla dashboard solo dati non segreti (backend,
+        // indirizzo Tailscale diretto o nome MagicDNS, nome PC) nel
+        // frammento dell'URL, così i campi arrivano già compilati.
+        // Nessuna chiave viaggia mai nell'URL.
+        RemoteRouteStatusSnapshot? route = _routeCoordinator?.Status;
+        string? directUrl = route?.DirectDnsUrl;
+        string? dnsName = route?.TailscaleDnsName ?? _tailscaleService?.LastKnownStatus?.DeviceDnsName;
+        string backendUrl = _endpointsStore.ResolveBackendUrl(_agentLinkService?.GetSettings().BackendBaseUrl);
+        string deviceId = _agentLinkService?.GetSettings().DeviceId ?? string.Empty;
+        string launchUrl = DashboardLaunchUrlBuilder.Build(
+            normalized, backendUrl, directUrl, dnsName, deviceId) ?? normalized;
+
         try
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = normalized,
+                FileName = launchUrl,
                 UseShellExecute = true
             });
-            ClearError($"Dashboard online aperta nel browser: {normalized}");
+            ClearError(!string.IsNullOrWhiteSpace(directUrl)
+                ? $"Dashboard aperta con indirizzo Tailscale già compilato: {normalized}"
+                : !string.IsNullOrWhiteSpace(dnsName)
+                    ? $"Dashboard aperta con nome Tailscale precompilato, ma il ponte HTTPS non è ancora pronto: premi 'Verifica Tailscale e dashboard' nel blocco in fondo (MagicDNS e certificati HTTPS), poi riapri la dashboard. {normalized}"
+                    : $"Dashboard aperta: {normalized}. Indirizzo Tailscale non ancora pronto: completa la verifica Tailscale nel blocco in fondo, poi riapri la dashboard per trovarlo compilato.");
         }
         catch (Exception ex)
         {

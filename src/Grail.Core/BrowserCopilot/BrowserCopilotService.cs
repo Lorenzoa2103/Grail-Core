@@ -33,6 +33,7 @@ public sealed class BrowserCopilotService : IDisposable
     private readonly CopilotEyesCoordinator? _copilotEyesCoordinator;
     private readonly IBrowserCopilotAuditSink? _auditSink;
     private readonly Func<IEnumerable<string?>>? _extraSecretsProvider;
+    private readonly PlaywrightExtensionTokenStore? _extensionTokenStore;
     private readonly TimeProvider _timeProvider;
 
     private readonly Lock _stateLock = new();
@@ -58,7 +59,8 @@ public sealed class BrowserCopilotService : IDisposable
         CopilotEyesCoordinator? copilotEyesCoordinator = null,
         IBrowserCopilotAuditSink? auditSink = null,
         Func<IEnumerable<string?>>? extraSecretsProvider = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        PlaywrightExtensionTokenStore? extensionTokenStore = null)
     {
         _configStore = configStore ?? throw new ArgumentNullException(nameof(configStore));
         _mcpClientService = mcpClientService ?? throw new ArgumentNullException(nameof(mcpClientService));
@@ -72,6 +74,7 @@ public sealed class BrowserCopilotService : IDisposable
         _copilotEyesCoordinator = copilotEyesCoordinator;
         _auditSink = auditSink;
         _extraSecretsProvider = extraSecretsProvider;
+        _extensionTokenStore = extensionTokenStore;
         _timeProvider = timeProvider ?? TimeProvider.System;
 
         _killSwitch.StateChanged += OnKillSwitchStateChanged;
@@ -93,6 +96,40 @@ public sealed class BrowserCopilotService : IDisposable
         PublishStatus();
         return saved;
     }
+
+    // --- Task 67: extension token asked once, saved protected, reused ---
+    // Task 68 hook: the simplified Strumenti browser card binds to
+    // HasSavedExtensionToken / SaveExtensionToken / RemoveExtensionToken /
+    // ConnectAsync exactly like BrowserCopilotControl does; no second flow.
+
+    public bool HasSavedExtensionToken => _extensionTokenStore?.HasToken == true;
+
+    public BrowserActionResult SaveExtensionToken(string? rawToken)
+    {
+        if (_extensionTokenStore is null)
+            return new BrowserActionResult(false, BrowserCopilotOutcome.NotReady,
+                "Archivio protetto del token non disponibile in questa installazione.");
+        if (!PlaywrightExtensionTokenStore.TryNormalize(rawToken, out string normalized, out string? error))
+            return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments, error!);
+        _extensionTokenStore.Save(normalized);
+        RecordAudit("save_extension_token", "OK", 0, 0, ToolRiskLevel.ReversibleWrite, false, "TokenSaved", "tokenSaved=true");
+        PublishStatus();
+        return new BrowserActionResult(true, BrowserCopilotOutcome.Ok,
+            "Token estensione salvato cifrato su questo PC (non mostrato). Ai prossimi collegamenti Grail lo riusa da solo, senza richiederlo.");
+    }
+
+    public BrowserActionResult RemoveExtensionToken()
+    {
+        _extensionTokenStore?.Clear();
+        _mcpClientService.SetServerEnvironmentVariables(BrowserCopilotDefaults.ServerId, null);
+        RecordAudit("remove_extension_token", "OK", 0, 0, ToolRiskLevel.ReversibleWrite, false, "TokenRemoved", "tokenSaved=false");
+        PublishStatus();
+        return new BrowserActionResult(true, BrowserCopilotOutcome.Ok,
+            "Token estensione rimosso da questo PC. Al prossimo Collega al browser Grail te lo richiederà una volta.");
+    }
+
+    public IEnumerable<string?> CollectSecrets() =>
+        _extensionTokenStore?.CollectSecrets() ?? [];
 
     public BrowserPageSnapshot? LatestSnapshot
     {
@@ -190,7 +227,8 @@ public sealed class BrowserCopilotService : IDisposable
                 ActiveActionLabel: _activeActionLabel,
                 StatusMessage: _statusMessage,
                 BadgeText: badgeText,
-                ShowTopBarBadge: showBadge);
+                ShowTopBarBadge: showBadge,
+                HasSavedExtensionToken: HasSavedExtensionToken);
         }
     }
 
@@ -340,6 +378,20 @@ public sealed class BrowserCopilotService : IDisposable
                 "L'estensione ufficiale \"Playwright MCP Bridge\" non è stata rilevata nei profili Chrome o Edge. Installala dal Chrome Web Store (pulsante dedicato) così Grail potrà collegarsi alle sole schede che concedi tu.");
         }
 
+        // Task 67: token asked once. Without a saved token we stop here with a
+        // dedicated outcome so the UI opens the token field; with one saved we
+        // reuse it silently at every connect (also after Grail restarts).
+        string? extensionToken = _extensionTokenStore?.Load();
+        if (_extensionTokenStore is not null && string.IsNullOrWhiteSpace(extensionToken))
+        {
+            const string tokenMsg = "Manca il token dell'estensione Chrome: apri l'icona Playwright MCP Bridge in Chrome " +
+                "(profilo giusto), copia il token mostrato e incollalo qui in Grail una volta sola, mai in chat. " +
+                "Viene salvato cifrato su questo PC e riusato da solo ai prossimi collegamenti.";
+            SetConnectionState(BrowserCopilotConnectionState.Disconnected, tokenMsg);
+            RecordAudit("connect", "NotReady", 0, 0, ToolRiskLevel.ReversibleWrite, false, "MissingExtensionToken", "Token missing");
+            return new BrowserActionResult(false, BrowserCopilotOutcome.MissingExtensionToken, tokenMsg);
+        }
+
         string actionId = AddTimeline("connect", "Collegamento a Playwright MCP (--extension)", BrowserActionStatus.Running, ToolRiskLevel.ReversibleWrite, "Avvio server MCP ufficiale");
         SetConnectionState(BrowserCopilotConnectionState.Connecting, "Collegamento al server ufficiale Playwright MCP in modalità estensione…");
 
@@ -347,6 +399,15 @@ public sealed class BrowserCopilotService : IDisposable
         try
         {
             ConfigureOfficialPlaywrightServer(env);
+            // Official channel only: child-process environment, in memory.
+            _mcpClientService.SetServerEnvironmentVariables(
+                BrowserCopilotDefaults.ServerId,
+                string.IsNullOrWhiteSpace(extensionToken)
+                    ? null
+                    : new Dictionary<string, string>
+                    {
+                        [BrowserCopilotDefaults.OfficialExtensionTokenEnvVar] = extensionToken
+                    });
 
             McpConnectResult connect = await _mcpClientService
                 .ConnectServerAsync(BrowserCopilotDefaults.ServerId, linked.Token)
@@ -354,10 +415,11 @@ public sealed class BrowserCopilotService : IDisposable
 
             if (!connect.IsSuccess)
             {
-                SetConnectionState(BrowserCopilotConnectionState.Error, connect.Message);
-                UpdateTimeline(actionId, BrowserActionStatus.Failed, connect.Message);
+                string classified = ClassifyPlaywrightError(connect.Message, env);
+                SetConnectionState(BrowserCopilotConnectionState.Error, classified);
+                UpdateTimeline(actionId, BrowserActionStatus.Failed, classified);
                 RecordAudit("connect", "Failed", 0, 0, ToolRiskLevel.ReversibleWrite, false, "McpConnectFailed", "Handshake failed");
-                return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, connect.Message);
+                return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, classified);
             }
 
             IReadOnlyList<McpDiscoveredTool> tools = _mcpClientService.GetServerTools(BrowserCopilotDefaults.ServerId);
@@ -384,7 +446,7 @@ public sealed class BrowserCopilotService : IDisposable
             return new BrowserActionResult(
                 true,
                 BrowserCopilotOutcome.Ok,
-                $"Browser co-pilota collegato a Playwright MCP ufficiale ({tools.Count} strumenti). Quando usi il browser per la prima volta, approva la scheda nell'estensione Playwright MCP Bridge.");
+                $"Browser co-pilota collegato a Playwright MCP ufficiale ({tools.Count} strumenti) col token estensione salvato: non dovrai reinserirlo. Lascia aperta in Chrome la scheda da usare.");
         }
         catch (OperationCanceledException)
         {
@@ -503,7 +565,7 @@ public sealed class BrowserCopilotService : IDisposable
 
             if (!snapRes.IsSuccess)
             {
-                string err = BrowserCopilotGuards.RedactPageText(snapRes.ErrorMessage ?? "Errore lettura pagina.", GetExtraSecrets(), 240);
+                string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(snapRes.ErrorMessage ?? "Errore lettura pagina.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
                 RecordAudit("read_page", "Failed", tabs.Count, 0, ToolRiskLevel.ReadOnly, false, "SnapshotFailed", "browser_snapshot failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
@@ -712,7 +774,7 @@ public sealed class BrowserCopilotService : IDisposable
             ToolExecutionResult mcpRes = await InvokePlaywrightFillFormAsync(safeApproved, linked.Token).ConfigureAwait(false);
             if (!mcpRes.IsSuccess)
             {
-                string safeErr = BrowserCopilotGuards.RedactPageText(mcpRes.ErrorMessage ?? "Errore durante la compilazione.", GetExtraSecrets(), 240);
+                string safeErr = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(mcpRes.ErrorMessage ?? "Errore durante la compilazione.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, safeErr);
                 RecordAudit("fill_form", "Failed", 0, safeApproved.Count, ToolRiskLevel.ReversibleWrite, false, "McpFillFailed", "Fill failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, safeErr);
@@ -787,7 +849,7 @@ public sealed class BrowserCopilotService : IDisposable
 
             if (!res.IsSuccess)
             {
-                string err = BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Navigazione non riuscita.", GetExtraSecrets(), 240);
+                string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Navigazione non riuscita.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
                 RecordAudit("navigate", "Failed", 0, 0, ToolRiskLevel.ReversibleWrite, false, "NavigateFailed", "Failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
@@ -866,7 +928,7 @@ public sealed class BrowserCopilotService : IDisposable
             ToolExecutionResult res = await InvokePlaywrightClickAsync(elementRef.Trim(), safeLabel, linked.Token).ConfigureAwait(false);
             if (!res.IsSuccess)
             {
-                string err = BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Click non riuscito.", GetExtraSecrets(), 240);
+                string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Click non riuscito.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
                 RecordAudit("click", "Failed", 0, 0, riskLevel, false, "ClickFailed", $"highRisk={highRisk}");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
@@ -923,7 +985,7 @@ public sealed class BrowserCopilotService : IDisposable
 
             if (!res.IsSuccess)
             {
-                string err = BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Impossibile tornare indietro.", GetExtraSecrets(), 240);
+                string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Impossibile tornare indietro.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
                 RecordAudit("navigate_back", "Failed", 0, 0, ToolRiskLevel.ReversibleWrite, false, "BackFailed", "Failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
@@ -1022,7 +1084,7 @@ public sealed class BrowserCopilotService : IDisposable
 
             if (!res.IsSuccess)
             {
-                string err = BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Errore gestione schede.", GetExtraSecrets(), 240);
+                string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Errore gestione schede.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
                 RecordAudit($"tabs_{normAction}", "Failed", 0, 0, risk, false, "TabsFailed", "Failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
@@ -1108,7 +1170,7 @@ public sealed class BrowserCopilotService : IDisposable
             ToolExecutionResult res = await InvokePlaywrightClickAsync(elementRef.Trim(), safeLabel, linked.Token).ConfigureAwait(false);
             if (!res.IsSuccess)
             {
-                string err = BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Download non riuscito.", GetExtraSecrets(), 240);
+                string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(res.ErrorMessage ?? "Download non riuscito.", GetExtraSecrets(), 240));
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
                 RecordAudit("download_file", "Failed", 0, 0, ToolRiskLevel.DestructiveOrAdmin, false, "DownloadFailed", "Click failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
@@ -1647,7 +1709,24 @@ public sealed class BrowserCopilotService : IDisposable
     }
 
     private IEnumerable<string?> GetExtraSecrets() =>
-        _extraSecretsProvider?.Invoke() ?? [];
+        (_extraSecretsProvider?.Invoke() ?? []).Concat(CollectSecrets());
+
+    /// <summary>Replaces only connection-level failures; page errors stay as-is (redacted).</summary>
+    private string MaybeClassifyConnectionError(string redacted)
+    {
+        string[] markers = ["extension not found", "extension not installed", "unauthorized", "invalid token",
+            "token mismatch", "browser closed", "target closed", "no browser"];
+        return markers.Any(m => redacted.Contains(m, StringComparison.OrdinalIgnoreCase))
+            ? ClassifyPlaywrightError(redacted)
+            : redacted;
+    }
+
+    private string ClassifyPlaywrightError(string? rawMessage, BrowserEnvironmentStatus? env = null)
+    {
+        env ??= InspectEnvironment();
+        string redacted = BrowserCopilotGuards.RedactPageText(rawMessage ?? string.Empty, GetExtraSecrets(), 240);
+        return PlaywrightConnectionDiagnostics.Classify(redacted, env.ExtensionInstalled, HasSavedExtensionToken);
+    }
 
     private bool IsAnyKillSwitchEngaged() =>
         _killSwitch.IsEngaged || (_sharedKillSwitch?.IsEngaged() ?? false);

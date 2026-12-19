@@ -99,6 +99,53 @@ public sealed class OnlineOnlyConfigTests : IDisposable
     }
 
     [Fact]
+    public void DashboardLaunchUrlBuilder_PrefillsNonSecretFieldsOnly()
+    {
+        // Task 63: Apri dashboard compila backend + Tailscale diretto + nome PC.
+        string? url = DashboardLaunchUrlBuilder.Build(
+            "https://grail-dashboard.example.workers.dev/",
+            "https://grail-backend.onrender.com/",
+            "mio-pc.tail1234.ts.net",
+            null,
+            "primary-pc");
+        Assert.NotNull(url);
+        Assert.StartsWith("https://grail-dashboard.example.workers.dev/#", url, StringComparison.Ordinal);
+        Assert.Contains("grail_backend_url=https%3A%2F%2Fgrail-backend.onrender.com", url, StringComparison.Ordinal);
+        Assert.Contains("grail_direct_url=https%3A%2F%2Fmio-pc.tail1234.ts.net", url, StringComparison.Ordinal);
+        Assert.Contains("grail_device_id=primary-pc", url, StringComparison.Ordinal);
+        // Regressione: nessuna chiave/segreto in URL.
+        Assert.DoesNotContain("api_key", url, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("token", url, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("passphrase", url, StringComparison.OrdinalIgnoreCase);
+
+        // Porta alternativa del ponte HTTPS mantenuta; vecchia 18470 normalizzata.
+        Assert.Contains(
+            "grail_direct_url=https%3A%2F%2Fmio-pc.tail1234.ts.net%3A8443",
+            DashboardLaunchUrlBuilder.Build("https://d.pages.dev", null, "https://mio-pc.tail1234.ts.net:8443", null, null)!,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "grail_direct_url=https%3A%2F%2Fmio-pc.tail1234.ts.net&",
+            DashboardLaunchUrlBuilder.Build("https://d.pages.dev", null, "http://mio-pc.tail1234.ts.net:18470", null, "pc")!,
+            StringComparison.Ordinal);
+
+        // Ponte non pronto: solo nome MagicDNS, dichiarato lato dashboard.
+        string? dnsOnly = DashboardLaunchUrlBuilder.Build(
+            "https://d.pages.dev", null, null, "Mio-PC.tail1234.ts.net.", null);
+        Assert.Contains("grail_tailscale_dns=mio-pc.tail1234.ts.net", dnsOnly!, StringComparison.Ordinal);
+        Assert.DoesNotContain("grail_direct_url", dnsOnly!, StringComparison.Ordinal);
+
+        // Valori non validi/segreti scartati; dashboard non valida -> null.
+        Assert.Null(DashboardLaunchUrlBuilder.Build("http://d.pages.dev", null, null, null, null));
+        string? cleaned = DashboardLaunchUrlBuilder.Build(
+            "https://d.pages.dev",
+            "https://backend.example.test/?api_key=segreto",
+            "https://evil.example.test",
+            "non-un-nome-ts",
+            "pc con spazi!");
+        Assert.Equal("https://d.pages.dev", cleaned);
+    }
+
+    [Fact]
     public void GuidedSetupHelper_EvaluateOnlineDashboardStatus_ReflectsCloudflareConfiguration()
     {
         string configPath = Path.Combine(_tempDir, "dash_status.json");

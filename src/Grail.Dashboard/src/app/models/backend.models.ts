@@ -131,6 +131,8 @@ export interface Pc2TelemetryDto {
   tailscale_direct_active?: boolean;
   tailscale_direct_url?: string | null;
   tailscale_dns_name?: string | null;
+  camera_running?: boolean;
+  camera_summary?: string | null;
 }
 
 export interface Pc2OverviewDto {
@@ -325,6 +327,8 @@ export type ApiErrorKind =
   | 'rate_limited'
   | 'not_found'
   | 'network'
+  | 'cors_blocked'
+  | 'backend_unreachable'
   | 'server'
   | 'unknown';
 

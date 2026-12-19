@@ -19,7 +19,7 @@ npm ci
 npm start
 ```
 
-Apri `http://localhost:4200`. Il campo Backend URL è precompilato su `http://localhost:5080`; in modalità `Development` il backend autorizza automaticamente `http://localhost:4200` via CORS (in produzione il CORS è fail-closed finché non imposti `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS`).
+Apri `http://localhost:4200`. Il campo Backend URL è precompilato su `http://localhost:5080`; in modalità `Development` il backend autorizza automaticamente `http://localhost:4200` via CORS (in produzione le origini Cloudflare HTTPS `*.workers.dev`/`*.pages.dev` sono autorizzate di default; `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` serve solo per domini personalizzati).
 
 ## Test e Build di produzione
 
@@ -39,7 +39,7 @@ Output statico pronto per Cloudflare Pages in `dist/grail-dashboard/browser` (in
 - **Environment variables (non segrete)**:
   - `NODE_VERSION` = `22` (anche dichiarato in `.node-version`)
   - `GRAIL_DASHBOARD_BACKEND_URL` = `https://<tuo-backend>.onrender.com`
-- **Backend CORS (Render Free)**: imposta `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tuo-progetto>.pages.dev` (solo HTTPS esatto, nessun wildcard).
+- **Backend CORS (Render Free)**: dashboard Cloudflare (`*.workers.dev`/`*.pages.dev`, incluse anteprime e accesso da telefono) autorizzata di default, senza wildcard generico e senza cookie; `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` solo per origini HTTPS esatte di domini personalizzati.
 
 ## Librerie UI e design riusate (licenze open source)
 

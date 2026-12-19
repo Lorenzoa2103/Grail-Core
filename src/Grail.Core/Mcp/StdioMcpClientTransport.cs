@@ -14,6 +14,7 @@ public sealed class StdioMcpClientTransport : IMcpClientTransport
     private readonly string _command;
     private readonly IReadOnlyList<string> _arguments;
     private readonly string? _workingDirectory;
+    private readonly IReadOnlyDictionary<string, string> _environmentVariables;
     private Process? _process;
     private StreamWriter? _stdin;
     private StreamReader? _stdout;
@@ -21,11 +22,16 @@ public sealed class StdioMcpClientTransport : IMcpClientTransport
 
     public bool IsConnected => !_disposed && _process is { HasExited: false } && _stdin is not null && _stdout is not null;
 
-    public StdioMcpClientTransport(string command, IReadOnlyList<string> arguments, string? workingDirectory = null)
+    public StdioMcpClientTransport(
+        string command,
+        IReadOnlyList<string> arguments,
+        string? workingDirectory = null,
+        IReadOnlyDictionary<string, string>? environmentVariables = null)
     {
         _command = command ?? throw new ArgumentNullException(nameof(command));
         _arguments = arguments ?? throw new ArgumentNullException(nameof(arguments));
         _workingDirectory = workingDirectory;
+        _environmentVariables = environmentVariables ?? new Dictionary<string, string>();
     }
 
     public Task StartAsync(CancellationToken cancellationToken = default)
@@ -56,6 +62,17 @@ public sealed class StdioMcpClientTransport : IMcpClientTransport
         foreach (string arg in _arguments)
         {
             psi.ArgumentList.Add(arg);
+        }
+
+        // Official secret channel for child MCP servers (Task 67 Playwright
+        // token): environment of this process only, never arguments/URLs/logs.
+        foreach ((string name, string value) in _environmentVariables)
+        {
+            if (!string.IsNullOrWhiteSpace(name) &&
+                !name.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c == '='))
+            {
+                psi.Environment[name] = value;
+            }
         }
 
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };

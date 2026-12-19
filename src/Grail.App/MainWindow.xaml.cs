@@ -301,7 +301,8 @@ public partial class MainWindow : FluentWindow
             memoryService: _memoryService,
             copilotEyesCoordinator: _copilotEyesCoordinator,
             auditSink: chatStore,
-            extraSecretsProvider: CollectActiveLocalSecrets);
+            extraSecretsProvider: CollectActiveLocalSecrets,
+            extensionTokenStore: new Grail.Core.BrowserCopilot.PlaywrightExtensionTokenStore(dpapiProtector));
         _browserCopilotService.StatusChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() => ApplyBrowserCopilotSnapshot(snapshot));
 
@@ -1824,6 +1825,19 @@ public partial class MainWindow : FluentWindow
             // Ignore read errors.
         }
 
+        try
+        {
+            // Task 67: Playwright extension token is a secret for redaction too.
+            if (_browserCopilotService is not null)
+            {
+                secrets.AddRange(_browserCopilotService.CollectSecrets());
+            }
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
         return secrets;
     }
 
@@ -1973,6 +1987,8 @@ public partial class MainWindow : FluentWindow
                 ? "Attiva, nessun promemoria in sospeso."
                 : $"Attiva con {pendingReminders} promemoria in sospeso.");
 
+        bool cameraRunning = _osCopilotService.IsWindowsCameraRunning();
+
         return new Pc2TelemetryPayload(
             DeviceId: linkSettings.DeviceId,
             ObserverEnabled: obsSettings.Enabled,
@@ -2001,7 +2017,11 @@ public partial class MainWindow : FluentWindow
             RemoteRouteActive: route?.RouteCode,
             TailscaleDirectActive: route?.DirectServerRunning ?? false,
             TailscaleDirectUrl: route?.DirectDnsUrl,
-            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName);
+            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName,
+            CameraRunning: cameraRunning,
+            CameraSummary: cameraRunning
+                ? "Fotocamera di Windows attiva sul PC."
+                : "Fotocamera di Windows non attiva.");
     }
 
     private async Task PushPc2TelemetryAsync()

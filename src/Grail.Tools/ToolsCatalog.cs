@@ -170,6 +170,7 @@ public static class ToolsCatalog
             tools.Add(new OsMediaControlTool(osCopilotService));
             tools.Add(new OsListWindowsTool(osCopilotService));
             tools.Add(new OsOpenAppTool(osCopilotService));
+            tools.Add(new OsCloseCameraTool(osCopilotService));
             tools.Add(new OsWindowActionTool(osCopilotService));
             tools.Add(new OsOpenFileTool(osCopilotService));
             tools.Add(new OsSearchAndOpenFileTool(osCopilotService));
