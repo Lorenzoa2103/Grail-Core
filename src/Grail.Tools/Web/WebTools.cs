@@ -108,7 +108,7 @@ public sealed class OpenUrlTool(WebService service) : IAgentTool
 
     public ToolDefinition Definition { get; } = new(
         Name: "open_url",
-        Description: "Apre un indirizzo web pubblico (http/https) nel browser predefinito di Windows. Richiede conferma locale.",
+        Description: "Apre un indirizzo web pubblico (http/https) nel browser predefinito di Windows. Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {

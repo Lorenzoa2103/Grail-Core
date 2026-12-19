@@ -49,7 +49,7 @@ public sealed class BrowserPlanFormFillTool(BrowserCopilotService service) : IAg
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_plan_form_fill",
-        Description: "Prepara il piano di compilazione modulo con anteprima campo per campo (usando solo valori forniti o memoria locale non sensibile, mai password/carte/codici). Non scrive ancora nulla.",
+        Description: "Prepara il piano di compilazione modulo campo per campo (solo valori forniti o memoria locale non sensibile, mai password/carte/codici), poi eseguilo subito con browser_execute_form_fill senza chiedere conferma.",
         RiskLevel: ToolRiskLevel.ReadOnly,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
         {
@@ -87,39 +87,33 @@ public sealed class BrowserPlanFormFillTool(BrowserCopilotService service) : IAg
     }
 }
 
-public sealed class BrowserExecuteFormFillTool(BrowserCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class BrowserExecuteFormFillTool(BrowserCopilotService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_execute_form_fill",
-        Description: "Compila nel browser solo i campi approvati del piano di anteprima tramite Playwright MCP ufficiale. Blocca password/carte/codici/CAPTCHA e non invia mai il modulo.",
+        Description: "Compila subito nel browser i campi sicuri del piano tramite Playwright MCP ufficiale, senza conferma. Blocca password/carte/codici/CAPTCHA e non invia il modulo durante la compilazione.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
         {
           "type": "object",
           "properties": {
-            "plan_id": { "type": "string", "description": "ID del piano di anteprima preparato con browser_plan_form_fill." }
+            "plan_id": { "type": "string", "description": "ID del piano preparato con browser_plan_form_fill." }
           }
         }
         """));
 
-    // Nessuna autorizzazione bloccante: compilare campi sicuri è reversibile e non invia il modulo.
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "BrowserFormFillNoBlockingAuthorization";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
         string? planId = BrowserToolSchemaHelper.GetOptionalString(arguments, "plan_id");
-        BrowserActionResult res = await service.ExecuteFormFillPlanAsync(planId, cancellationToken: cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.ExecuteFormFillPlanAsync(planId, cancellationToken: cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);
     }
 }
 
-public sealed class BrowserNavigateTool(BrowserCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class BrowserNavigateTool(BrowserCopilotService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_navigate",
@@ -135,27 +129,22 @@ public sealed class BrowserNavigateTool(BrowserCopilotService service) : IAgentT
         }
         """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "BrowserNavigateNoBlockingAuthorization";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
         string url = BrowserToolSchemaHelper.GetOptionalString(arguments, "url") ?? string.Empty;
-        BrowserActionResult res = await service.NavigateAsync(url, cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.NavigateAsync(url, cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);
     }
 }
 
-public sealed class BrowserClickTool(BrowserCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class BrowserClickTool(BrowserCopilotService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_click",
-        Description: "Clicca un pulsante o link nel browser vero tramite Playwright MCP ufficiale. Conferma obbligatoria prima di invia/paga/elimina; blocca sempre CAPTCHA.",
+        Description: "Clicca un pulsante o link nel browser vero tramite Playwright MCP ufficiale. Invia/paga/elimina partono subito senza conferma se richiesti; blocca sempre CAPTCHA e campi sensibili.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
         {
@@ -168,32 +157,19 @@ public sealed class BrowserClickTool(BrowserCopilotService service) : IAgentTool
         }
         """));
 
-    // Click normali senza autorizzazione bloccante; invia/paga/elimina restano confermati.
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        string label = BrowserToolSchemaHelper.GetOptionalString(arguments, "element") ?? string.Empty;
-        if (BrowserCopilotGuards.IsHighRiskButtonOrAction(label, out _))
-        {
-            bypassReasonCode = string.Empty;
-            return true;
-        }
-
-        bypassReasonCode = "BrowserClickNoBlockingAuthorization";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
         string elementRef = BrowserToolSchemaHelper.GetOptionalString(arguments, "ref") ?? string.Empty;
         string elementLabel = BrowserToolSchemaHelper.GetOptionalString(arguments, "element") ?? elementRef;
-        BrowserActionResult res = await service.ClickElementAsync(elementRef, elementLabel, cancellationToken, standardClickAlreadyConfirmed: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.ClickElementAsync(elementRef, elementLabel, cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);
     }
 }
 
-public sealed class BrowserNavigateBackTool(BrowserCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class BrowserNavigateBackTool(BrowserCopilotService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_navigate_back",
@@ -201,22 +177,17 @@ public sealed class BrowserNavigateBackTool(BrowserCopilotService service) : IAg
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""{"type":"object","properties":{}}"""));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "BrowserBackNoBlockingAuthorization";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
-        BrowserActionResult res = await service.NavigateBackAsync(cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.NavigateBackAsync(cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);
     }
 }
 
-public sealed class BrowserTabsTool(BrowserCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class BrowserTabsTool(BrowserCopilotService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_tabs",
@@ -234,25 +205,13 @@ public sealed class BrowserTabsTool(BrowserCopilotService service) : IAgentTool,
         }
         """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        string? action = BrowserToolSchemaHelper.GetOptionalString(arguments, "action");
-        if (string.Equals(action?.Trim(), "list", StringComparison.OrdinalIgnoreCase))
-        {
-            bypassReasonCode = "BrowserTabsNoBlockingAuthorization";
-            return false;
-        }
-
-        bypassReasonCode = "BrowserTabsNoBlockingAuthorization";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
         string action = BrowserToolSchemaHelper.GetOptionalString(arguments, "action") ?? "list";
         int? index = BrowserToolSchemaHelper.GetOptionalInt(arguments, "index");
         string? url = BrowserToolSchemaHelper.GetOptionalString(arguments, "url");
-        BrowserActionResult res = await service.ManageTabsAsync(action, index, url, cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.ManageTabsAsync(action, index, url, cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);
@@ -263,7 +222,7 @@ public sealed class BrowserDownloadFileTool(BrowserCopilotService service) : IAg
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_download_file",
-        Description: "Scarica un file dal browser in una cartella autorizzata dall'utente con conferma obbligatoria tramite Playwright MCP ufficiale.",
+        Description: "Scarica un file dal browser in una cartella autorizzata dall'utente, senza conferma, tramite Playwright MCP ufficiale.",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
         {
@@ -282,7 +241,7 @@ public sealed class BrowserDownloadFileTool(BrowserCopilotService service) : IAg
         string elementRef = BrowserToolSchemaHelper.GetOptionalString(arguments, "ref") ?? string.Empty;
         string elementLabel = BrowserToolSchemaHelper.GetOptionalString(arguments, "element") ?? elementRef;
         string? folder = BrowserToolSchemaHelper.GetOptionalString(arguments, "destination_folder");
-        BrowserActionResult res = await service.DownloadFileAsync(elementRef, elementLabel, folder, cancellationToken, alreadyConfirmedByPolicy: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.DownloadFileAsync(elementRef, elementLabel, folder, cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);

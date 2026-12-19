@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
+using Grail.Backend.GeminiLive;
 using Grail.Backend.Models;
 using Grail.Backend.Security;
 using Grail.Backend.Storage;
@@ -28,13 +29,19 @@ builder.Services.AddOptions<CorsOptions>()
 
         options.AddPolicy(DashboardCorsPolicy, policy =>
         {
-            if (corsOrigins.Length > 0)
-            {
-                policy.WithOrigins(corsOrigins)
-                    .WithMethods("GET", "POST", "OPTIONS")
-                    .WithHeaders(ApiKeyAuthenticator.ApiKeyHeaderName, "Content-Type")
-                    .WithExposedHeaders("Retry-After");
-            }
+            // Task 62: la dashboard pubblicata su Cloudflare (Workers/Pages,
+            // incluse le anteprime) deve raggiungere il backend anche da
+            // telefono senza dipendere da una variabile dimenticata su Render.
+            // Stessa regola già usata dal servizio diretto Tailscale: solo
+            // origini HTTPS *.workers.dev / *.pages.dev, nessun wildcard
+            // generico, nessuna credenziale/cookie (AllowCredentials mai
+            // impostato) e X-Api-Key resta sempre obbligatoria. Domini
+            // personalizzati: origini HTTPS esatte in
+            // GRAIL_BACKEND_CORS_ALLOWED_ORIGINS.
+            policy.SetIsOriginAllowed(origin => IsDashboardCorsOriginAllowed(origin, corsOrigins))
+                .WithMethods("GET", "POST", "OPTIONS")
+                .WithHeaders(ApiKeyAuthenticator.ApiKeyHeaderName, "Content-Type")
+                .WithExposedHeaders("Retry-After");
         });
     });
 
@@ -55,6 +62,11 @@ builder.Services.AddSingleton(sp =>
     return new BackendSqliteStore(configuredDbPath);
 });
 builder.Services.AddSingleton<ApiKeyAuthenticator>();
+// Task 65: conia token effimeri Gemini Live con la chiave server (GEMINI_API_KEY).
+builder.Services.AddHttpClient<GeminiLiveTokenService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddSingleton<RemoteCommandSignalHub>();
 builder.Services.AddSingleton<Pc2RemoteHub>();
 
@@ -695,7 +707,6 @@ app.MapPost("/agentlink/replies", async (
         kind,
         title,
         instruction,
-        request.RequiresLocalConfirmation ?? true,
         expiresUtc,
         cancellationToken);
 
@@ -1117,13 +1128,7 @@ app.MapPost("/agentlink/commands", async (
         }
     }
 
-    string? waRef = string.IsNullOrWhiteSpace(request.WhatsAppConfirmationRef) ? null : request.WhatsAppConfirmationRef.Trim();
-    if (waRef is not null && waRef.Length > 120)
-    {
-        return await BadRequestAsync(context, store, caller, "field_too_long", "whatsapp_confirmation_ref must be <= 120 chars.", cancellationToken);
-    }
-
-    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(toolName, argumentsJson, waRef, request.Reason);
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(toolName, argumentsJson, request.Reason);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -1140,7 +1145,6 @@ app.MapPost("/agentlink/commands", async (
     string commandId = Guid.NewGuid().ToString("N");
     string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
-    bool whatsAppConfirmed = request.WhatsAppConfirmed ?? false;
     string signature = RemoteCommandSigner.ComputeSignature(
         authenticator.CommandSigningKey,
         commandId,
@@ -1149,8 +1153,7 @@ app.MapPost("/agentlink/commands", async (
         argsSha256,
         nonce,
         nowUtc,
-        expiresUtc,
-        whatsAppConfirmed);
+        expiresUtc);
 
     RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
         commandId,
@@ -1160,8 +1163,6 @@ app.MapPost("/agentlink/commands", async (
         argsSha256,
         nonce,
         signature,
-        whatsAppConfirmed,
-        waRef,
         caller.KeyId,
         nowUtc,
         expiresUtc,
@@ -1176,7 +1177,7 @@ app.MapPost("/agentlink/commands", async (
         caller.Role,
         StatusCodes.Status201Created,
         "remote_command_enqueued",
-        $"Enqueued remote command id={created.Id} tool={created.ToolName} device={created.DeviceId} wa_confirmed={whatsAppConfirmed}.",
+        $"Enqueued remote command id={created.Id} tool={created.ToolName} device={created.DeviceId} .",
         cancellationToken);
 
     return Results.Created($"/agentlink/commands/{created.Id}", created);
@@ -1276,9 +1277,9 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     }
 
     string status = request.Status.Trim().ToLowerInvariant();
-    if (status is not ("completed" or "failed" or "denied" or "awaiting_whatsapp_confirmation"))
+    if (status is not ("completed" or "failed" or "denied"))
     {
-        return await BadRequestAsync(context, store, caller, "invalid_status", "status must be completed, failed, denied, or awaiting_whatsapp_confirmation.", cancellationToken);
+        return await BadRequestAsync(context, store, caller, "invalid_status", "status must be completed, failed, or denied.", cancellationToken);
     }
 
     string waSummary = string.IsNullOrWhiteSpace(request.WhatsAppSummary) ? $"Stato comando: {status}." : request.WhatsAppSummary.Trim();
@@ -1289,7 +1290,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     }
 
     var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(
-        waSummary, dashDetail, request.ConfirmationTier, request.PolicyDecision, request.ErrorCode);
+        waSummary, dashDetail, request.PolicyDecision, request.ErrorCode);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -1298,7 +1299,6 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     RemoteCommandRecordDto? updated = await store.CompleteRemoteCommandAsync(
         id,
         status,
-        request.ConfirmationTier?.Trim(),
         request.PolicyDecision?.Trim(),
         waSummary,
         dashDetail,
@@ -1314,7 +1314,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     signalHub.NotifyCommandCompleted(updated.Id);
 
     // Mirror concise summary to agentlink_outbox so Muse's inbox sees remote command outcomes too.
-    string severity = status == "completed" ? "info" : (status == "awaiting_whatsapp_confirmation" ? "warning" : "error");
+    string severity = status == "completed" ? "info" : "error";
     await store.CreateAgentLinkOutboxItemAsync(
         itemType: "report",
         deviceId: updated.DeviceId,
@@ -1334,7 +1334,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
         caller.Role,
         StatusCodes.Status200OK,
         "remote_command_result_stored",
-        $"Command id={updated.Id} tool={updated.ToolName} status={updated.Status} tier={updated.ConfirmationTier}.",
+        $"Command id={updated.Id} tool={updated.ToolName} status={updated.Status}.",
         cancellationToken);
 
     return Results.Ok(updated);
@@ -1557,7 +1557,8 @@ app.MapPost("/api/pc2/telemetry", async (
         request.RustDeskSummary,
         request.RemoteRouteActive,
         request.TailscaleDirectUrl,
-        request.TailscaleDnsName);
+        request.TailscaleDnsName,
+        request.CameraSummary);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -1664,9 +1665,6 @@ app.MapPost("/api/pc2/commands", async (
     string commandId = Guid.NewGuid().ToString("N");
     string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
-    bool confirmed = request.DashboardConfirmed ?? false;
-    string? confirmRef = confirmed ? $"dashboard:{nowUtc:yyyyMMddHHmmss}" : null;
-
     string signature = RemoteCommandSigner.ComputeSignature(
         authenticator.CommandSigningKey,
         commandId,
@@ -1675,8 +1673,7 @@ app.MapPost("/api/pc2/commands", async (
         argsSha256,
         nonce,
         nowUtc,
-        expiresUtc,
-        confirmed);
+        expiresUtc);
 
     RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
         commandId,
@@ -1686,8 +1683,6 @@ app.MapPost("/api/pc2/commands", async (
         argsSha256,
         nonce,
         signature,
-        confirmed,
-        confirmRef,
         caller.KeyId,
         nowUtc,
         expiresUtc,
@@ -1702,7 +1697,7 @@ app.MapPost("/api/pc2/commands", async (
         caller.Role,
         StatusCodes.Status201Created,
         "pc2_command_enqueued",
-        $"PC2 command id={created.Id} tool={created.ToolName} device={created.DeviceId} confirmed={confirmed}.",
+        $"PC2 command id={created.Id} tool={created.ToolName} device={created.DeviceId}.",
         cancellationToken);
 
     int clampedWait = Math.Clamp(request.WaitSeconds ?? 0, 0, 25);
@@ -1773,8 +1768,7 @@ app.MapPost("/api/pc2/chat", async (
         argsSha256,
         nonce,
         nowUtc,
-        expiresUtc,
-        whatsAppConfirmed: false);
+        expiresUtc);
 
     RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
         commandId,
@@ -1784,8 +1778,6 @@ app.MapPost("/api/pc2/chat", async (
         argsSha256,
         nonce,
         signature,
-        false,
-        null,
         caller.KeyId,
         nowUtc,
         expiresUtc,
@@ -1811,6 +1803,55 @@ app.MapPost("/api/pc2/chat", async (
     }
 
     return Results.Created($"/agentlink/commands/{created.Id}", created);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+// Task 65 — Gemini Live in dashboard: il backend (chiave dashboard, ruolo
+// client) conia un token effimero Google usa-e-getta con la chiave Gemini
+// vera che vive solo nell'ambiente server (GEMINI_API_KEY). La dashboard
+// parla poi direttamente con Gemini Live usando quel token; i comandi
+// vocali tornano sullo stesso canale /api/pc2/commands e stessa policy PC.
+// Niente duplicazione Render/Tailscale: il token si conia solo qui.
+app.MapPost("/api/pc2/gemini-live/token", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    GeminiLiveTokenService tokenService,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required for Gemini Live dashboard voice.", cancellationToken);
+    }
+
+    GeminiLiveTokenResult result = await tokenService.CreateTokenAsync(cancellationToken);
+
+    // Audit senza segreti: mai token, mai chiave, solo esito/modello/tetto.
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/gemini-live/token",
+        caller.KeyId,
+        caller.Role,
+        result.HttpStatusCode,
+        result.IsSuccess ? "gemini_live_token_minted" : result.ErrorCode ?? "gemini_live_token_failed",
+        result.IsSuccess
+            ? $"Minted ephemeral Gemini Live token model={result.Model} max_session_seconds={result.MaxSessionSeconds}."
+            : "Gemini Live token not minted; reason declared to dashboard, chat remains available.",
+        cancellationToken);
+
+    context.Response.Headers.CacheControl = "no-store";
+    if (!result.IsSuccess)
+    {
+        return Results.Json(
+            new ApiErrorResponse(result.ErrorCode ?? "gemini_token_failed", result.ErrorMessage ?? "Voce non disponibile."),
+            statusCode: result.HttpStatusCode);
+    }
+
+    return Results.Ok(new GeminiLiveTokenDto(
+        result.Token!,
+        result.Model!,
+        result.ExpiresUtc!.Value,
+        result.NewSessionExpiresUtc!.Value,
+        result.MaxSessionSeconds));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.MapPost("/api/pc2/killswitch", async (
@@ -1868,8 +1909,7 @@ app.MapPost("/api/pc2/killswitch", async (
             argsSha256,
             nonce,
             nowUtc,
-            expiresUtc,
-            whatsAppConfirmed: false);
+            expiresUtc);
 
         created = await store.CreateRemoteCommandAsync(
             commandId,
@@ -1879,8 +1919,6 @@ app.MapPost("/api/pc2/killswitch", async (
             argsSha256,
             nonce,
             signature,
-            false,
-            null,
             caller.KeyId,
             nowUtc,
             expiresUtc,
@@ -1989,6 +2027,33 @@ static int ParsePositiveInt(string? raw, int fallback, int min, int max)
     }
 
     return fallback;
+}
+
+static bool IsDashboardCorsOriginAllowed(string? origin, string[] configuredOrigins)
+{
+    if (string.IsNullOrWhiteSpace(origin) ||
+        !Uri.TryCreate(origin.Trim(), UriKind.Absolute, out var uri) ||
+        !string.IsNullOrEmpty(uri.UserInfo) ||
+        !string.IsNullOrEmpty(uri.Query) ||
+        !string.IsNullOrEmpty(uri.Fragment) ||
+        (uri.AbsolutePath.Length > 0 && uri.AbsolutePath != "/"))
+    {
+        return false;
+    }
+
+    string normalized = uri.GetLeftPart(UriPartial.Authority);
+    if (configuredOrigins.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    // Dashboard Cloudflare dell'utente (Workers o Pages, anche anteprime
+    // <hash>.<progetto>.pages.dev): il telefono usa la stessa origine del
+    // desktop, quindi autorizzarla qui risolve l'accesso mobile senza
+    // aprire il backend a origini arbitrarie.
+    return uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+        (uri.Host.EndsWith(".workers.dev", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.EndsWith(".pages.dev", StringComparison.OrdinalIgnoreCase));
 }
 
 static string[] ParseCorsOrigins(string? raw, bool isDevelopment)

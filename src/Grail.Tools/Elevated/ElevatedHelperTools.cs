@@ -15,7 +15,7 @@ public sealed class ElevatedHelperTool(ElevatedHelperClientService service) : IA
 
     public ToolDefinition Definition { get; } = new(
         Name: ElevatedHelperClientService.ToolName,
-        Description: "Operazioni amministrative da lista chiusa tramite helper elevato separato (stato/riavvio di pochi servizi Windows non critici, svuota cache DNS; richiede conferma locale e approvazione elevazione Windows).",
+        Description: "Operazioni amministrative da lista chiusa tramite helper elevato separato (stato/riavvio di pochi servizi Windows non critici, svuota cache DNS; nessuna conferma Grail; resta l'approvazione elevazione Windows (UAC)).",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: BuildSchema());
 
@@ -35,7 +35,7 @@ public sealed class ElevatedHelperTool(ElevatedHelperClientService service) : IA
         }
 
         ElevatedOperationResult result = await _service
-            .ExecuteAfterPolicyApprovalAsync(operation, serviceId, "agent_tool", cancellationToken)
+            .ExecuteAfterPolicyEvaluationAsync(operation, serviceId, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
         string json = JsonSerializer.Serialize(new
         {

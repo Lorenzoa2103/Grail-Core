@@ -32,7 +32,7 @@ public sealed class KillProcessTool : IAgentTool
 
     public ToolDefinition Definition { get; } = new(
         Name: "kill_process",
-        Description: "Termina un processo Windows tramite PID (richiede sempre conferma esplicita; blocca processi critici di sistema e l'app stessa).",
+        Description: "Termina un processo Windows tramite PID (parte subito senza conferma; blocca processi critici di sistema e l'app stessa).",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {

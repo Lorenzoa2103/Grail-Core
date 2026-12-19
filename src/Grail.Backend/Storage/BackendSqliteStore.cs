@@ -431,7 +431,6 @@ public sealed class BackendSqliteStore
         string kind,
         string title,
         string instruction,
-        bool requiresLocalConfirmation,
         DateTimeOffset expiresUtc,
         CancellationToken cancellationToken)
     {
@@ -456,7 +455,7 @@ public sealed class BackendSqliteStore
         cmd.Parameters.AddWithValue("$kind", kind);
         cmd.Parameters.AddWithValue("$title", title);
         cmd.Parameters.AddWithValue("$instruction", instruction);
-        cmd.Parameters.AddWithValue("$requiresConfirmation", requiresLocalConfirmation ? 1 : 0);
+        cmd.Parameters.AddWithValue("$requiresConfirmation", 0); // legacy column, Task 71: no local confirmation
         cmd.Parameters.AddWithValue("$createdUtc", now.ToString("O", CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$expiresUtc", normalizedExpires.ToString("O", CultureInfo.InvariantCulture));
 
@@ -464,7 +463,7 @@ public sealed class BackendSqliteStore
 
         return new AgentLinkReplyDto(
             id, inReplyToId, targetDeviceId, kind, title, instruction,
-            requiresLocalConfirmation, "pending", null, now, normalizedExpires, null);
+            "pending", null, now, normalizedExpires, null);
     }
 
     public async Task<IReadOnlyList<AgentLinkReplyDto>> GetAgentLinkRepliesAsync(
@@ -495,7 +494,7 @@ public sealed class BackendSqliteStore
         var whereClause = conditions.Count > 0 ? $"WHERE {string.Join(" AND ", conditions)}" : string.Empty;
         cmd.CommandText = $"""
             SELECT id, in_reply_to_id, target_device_id, kind, title, instruction,
-                   requires_local_confirmation, status, outcome, created_utc, expires_utc, acknowledged_utc
+                   status, outcome, created_utc, expires_utc, acknowledged_utc
             FROM agentlink_replies
             {whereClause}
             ORDER BY created_utc ASC
@@ -506,7 +505,7 @@ public sealed class BackendSqliteStore
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            var expires = DateTimeOffset.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            var expires = DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
             if (!includeExpired && expires <= now)
             {
                 continue;
@@ -519,12 +518,11 @@ public sealed class BackendSqliteStore
                 reader.GetString(3),
                 reader.GetString(4),
                 reader.GetString(5),
-                reader.GetInt32(6) != 0,
-                reader.GetString(7),
-                reader.IsDBNull(8) ? null : reader.GetString(8),
-                DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                reader.GetString(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7),
+                DateTimeOffset.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
                 expires,
-                reader.IsDBNull(11) ? null : DateTimeOffset.Parse(reader.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
+                reader.IsDBNull(10) ? null : DateTimeOffset.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
         }
 
         return items;
@@ -933,8 +931,6 @@ public sealed class BackendSqliteStore
         string argumentsSha256,
         string nonce,
         string signature,
-        bool whatsAppConfirmed,
-        string? whatsAppConfirmationRef,
         string requestedByKeyId,
         DateTimeOffset createdUtc,
         DateTimeOffset expiresUtc,
@@ -964,8 +960,8 @@ public sealed class BackendSqliteStore
         cmd.Parameters.AddWithValue("$argumentsSha256", argumentsSha256);
         cmd.Parameters.AddWithValue("$nonce", nonce);
         cmd.Parameters.AddWithValue("$signature", signature);
-        cmd.Parameters.AddWithValue("$waConfirmed", whatsAppConfirmed ? 1 : 0);
-        cmd.Parameters.AddWithValue("$waRef", (object?)whatsAppConfirmationRef ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$waConfirmed", 0); // legacy column, Task 71: no confirmation
+        cmd.Parameters.AddWithValue("$waRef", DBNull.Value);
         cmd.Parameters.AddWithValue("$requestedBy", requestedByKeyId);
         cmd.Parameters.AddWithValue("$createdUtc", createdUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$expiresUtc", expiresUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
@@ -973,8 +969,8 @@ public sealed class BackendSqliteStore
         await cmd.ExecuteNonQueryAsync(cancellationToken);
 
         return new RemoteCommandRecordDto(
-            id, deviceId, toolName, "pending", whatsAppConfirmed,
-            null, null, null, null, null, null,
+            id, deviceId, toolName, "pending",
+            null, null, null, null, null,
             createdUtc.ToUniversalTime(), expiresUtc.ToUniversalTime(), null, null);
     }
 
@@ -1012,8 +1008,7 @@ public sealed class BackendSqliteStore
             selectCmd.Transaction = tx;
             selectCmd.CommandText = """
                 SELECT id, device_id, tool_name, arguments_json, arguments_sha256,
-                       nonce, signature, whatsapp_confirmed, whatsapp_confirmation_ref,
-                       created_utc, expires_utc
+                       nonce, signature, created_utc, expires_utc
                 FROM agentlink_commands
                 WHERE device_id = $deviceId AND status = 'pending' AND expires_utc > $nowIso
                 ORDER BY created_utc ASC
@@ -1040,10 +1035,8 @@ public sealed class BackendSqliteStore
                     reader.GetString(4),
                     reader.GetString(5),
                     reader.GetString(6),
-                    reader.GetInt32(7) != 0,
-                    reader.IsDBNull(8) ? null : reader.GetString(8),
-                    DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                    DateTimeOffset.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
+                    DateTimeOffset.Parse(reader.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                    DateTimeOffset.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)));
             }
         }
 
@@ -1068,7 +1061,6 @@ public sealed class BackendSqliteStore
     public async Task<RemoteCommandRecordDto?> CompleteRemoteCommandAsync(
         string commandId,
         string status,
-        string? confirmationTier,
         string? policyDecision,
         string? whatsAppSummary,
         string? dashboardDetail,
@@ -1088,7 +1080,7 @@ public sealed class BackendSqliteStore
             updCmd.CommandText = """
                 UPDATE agentlink_commands
                 SET status = $status,
-                    confirmation_tier = $tier,
+                    confirmation_tier = NULL,
                     policy_decision = $policyDecision,
                     whatsapp_summary = $waSummary,
                     dashboard_detail = $dashDetail,
@@ -1099,7 +1091,6 @@ public sealed class BackendSqliteStore
                 """;
             updCmd.Parameters.AddWithValue("$id", commandId.Trim());
             updCmd.Parameters.AddWithValue("$status", status);
-            updCmd.Parameters.AddWithValue("$tier", (object?)confirmationTier ?? DBNull.Value);
             updCmd.Parameters.AddWithValue("$policyDecision", (object?)policyDecision ?? DBNull.Value);
             updCmd.Parameters.AddWithValue("$waSummary", (object?)whatsAppSummary ?? DBNull.Value);
             updCmd.Parameters.AddWithValue("$dashDetail", (object?)dashboardDetail ?? DBNull.Value);
@@ -1129,8 +1120,8 @@ public sealed class BackendSqliteStore
         await using var conn = await OpenConnectionAsync(cancellationToken);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT id, device_id, tool_name, status, whatsapp_confirmed,
-                   confirmation_tier, policy_decision, whatsapp_summary, dashboard_detail,
+            SELECT id, device_id, tool_name, status,
+                   policy_decision, whatsapp_summary, dashboard_detail,
                    error_code, duration_ms, created_utc, expires_utc, dispatched_utc, completed_utc
             FROM agentlink_commands
             WHERE id = $id
@@ -1154,16 +1145,16 @@ public sealed class BackendSqliteStore
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = string.IsNullOrWhiteSpace(deviceId)
             ? """
-              SELECT id, device_id, tool_name, status, whatsapp_confirmed,
-                     confirmation_tier, policy_decision, whatsapp_summary, dashboard_detail,
+              SELECT id, device_id, tool_name, status,
+                     policy_decision, whatsapp_summary, dashboard_detail,
                      error_code, duration_ms, created_utc, expires_utc, dispatched_utc, completed_utc
               FROM agentlink_commands
               ORDER BY created_utc DESC
               LIMIT $limit;
               """
             : """
-              SELECT id, device_id, tool_name, status, whatsapp_confirmed,
-                     confirmation_tier, policy_decision, whatsapp_summary, dashboard_detail,
+              SELECT id, device_id, tool_name, status,
+                     policy_decision, whatsapp_summary, dashboard_detail,
                      error_code, duration_ms, created_utc, expires_utc, dispatched_utc, completed_utc
               FROM agentlink_commands
               WHERE device_id = $deviceId
@@ -1209,17 +1200,15 @@ public sealed class BackendSqliteStore
             reader.GetString(1),
             reader.GetString(2),
             reader.GetString(3),
-            reader.GetInt32(4) != 0,
+            reader.IsDBNull(4) ? null : reader.GetString(4),
             reader.IsDBNull(5) ? null : reader.GetString(5),
             reader.IsDBNull(6) ? null : reader.GetString(6),
             reader.IsDBNull(7) ? null : reader.GetString(7),
-            reader.IsDBNull(8) ? null : reader.GetString(8),
-            reader.IsDBNull(9) ? null : reader.GetString(9),
-            reader.IsDBNull(10) ? null : reader.GetInt64(10),
-            DateTimeOffset.Parse(reader.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            DateTimeOffset.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            reader.IsDBNull(13) ? null : DateTimeOffset.Parse(reader.GetString(13), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            reader.IsDBNull(14) ? null : DateTimeOffset.Parse(reader.GetString(14), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+            reader.IsDBNull(8) ? null : reader.GetInt64(8),
+            DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            DateTimeOffset.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            reader.IsDBNull(11) ? null : DateTimeOffset.Parse(reader.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            reader.IsDBNull(12) ? null : DateTimeOffset.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
 
     private static AgentLinkWakeRecordDto ReadWakeRecord(SqliteDataReader reader) =>
         new(

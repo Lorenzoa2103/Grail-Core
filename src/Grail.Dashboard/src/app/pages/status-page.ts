@@ -13,7 +13,6 @@ import {
 import { BackendApiService } from '../services/backend-api.service';
 import { ReportCryptoService } from '../services/report-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
-import { HoldToConfirmButtonComponent } from '../ui/hold-to-confirm-button.component';
 import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
 @Component({
@@ -24,7 +23,6 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
     DecimalPipe,
     FormsModule,
     RouterLink,
-    HoldToConfirmButtonComponent,
     SkeletonCardComponent,
   ],
   template: `
@@ -203,7 +201,6 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                     <tr>
                       <th>Data</th>
                       <th>Strumento</th>
-                      <th>Conferma</th>
                       <th>Esito</th>
                       <th>Dettaglio</th>
                     </tr>
@@ -213,12 +210,11 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                       <tr>
                         <td class="whitespace-nowrap">{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }}</td>
                         <td><code>{{ cmd.tool_name }}</code></td>
-                        <td>{{ formatConfirmationTier(cmd.confirmation_tier) }}</td>
                         <td>
                           <span
                             class="badge"
                             [class.badge-ok]="cmd.status === 'completed'"
-                            [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched' || cmd.status === 'awaiting_whatsapp_confirmation'"
+                            [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched'"
                             [class.badge-danger]="cmd.status === 'failed' || cmd.status === 'denied' || cmd.status === 'expired'"
                           >
                             {{ formatRemoteStatus(cmd.status) }}
@@ -268,11 +264,9 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               {{ decrypting() ? 'Apertura in corso...' : 'Apri report' }}
             </button>
             @if (session.hasPassphrase() || decryptedSnapshot()) {
-              <app-hold-to-confirm-button
-                label="Blocca e pulisci"
-                hint="Tieni premuto per 1 secondo per chiudere il report e dimenticare la frase segreta."
-                (confirmed)="lockDecrypted()"
-              />
+              <button class="grail-btn" type="button" (click)="lockDecrypted()">
+                Blocca e pulisci
+              </button>
             }
           </form>
           @if (decrypting()) {
@@ -593,8 +587,6 @@ export class StatusPage {
         return 'In coda';
       case 'dispatched':
         return 'In esecuzione';
-      case 'awaiting_whatsapp_confirmation':
-        return 'Attesa conferma WhatsApp';
       case 'denied':
         return 'Negato';
       case 'failed':
@@ -606,16 +598,4 @@ export class StatusPage {
     }
   }
 
-  formatConfirmationTier(tier: string | null): string {
-    switch (tier) {
-      case 'SafeNoConfirmation':
-        return 'Sicuro (automatico)';
-      case 'RiskyWhatsAppConfirmation':
-        return 'Conferma WhatsApp';
-      case 'IrreversibleLocalOnlyConfirmation':
-        return 'Solo conferma locale PC';
-      default:
-        return 'In valutazione';
-    }
-  }
 }

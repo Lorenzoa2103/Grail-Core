@@ -155,8 +155,8 @@ public static class ReleaseChecklistCatalog
             Category: "Co-pilota",
             IsRemote: false,
             Title: "Browser co-pilota Playwright",
-            HowToTest: "In Impostazioni → 16. Browser co-pilota verifica che Playwright MCP e l'estensione del browser risultino pronti (oppure installali). Chiedi di compilare un semplice modulo di prova: controlla l'anteprima campo per campo, verifica che chieda conferma prima di inviare/pagare/eliminare e che non tocchi password o CAPTCHA.",
-            ExpectedResult: "Usa il tuo browser reale tramite Playwright MCP ufficiale, mostra l'anteprima, blocca password/CAPTCHA e chiede sempre conferma sulle azioni decisive.",
+            HowToTest: "In Impostazioni → 16. Browser co-pilota verifica che Playwright MCP e l'estensione del browser risultino pronti (oppure installali). Chiedi di compilare un semplice modulo di prova: verifica che compili subito i campi sicuri senza conferma, che invia/paga/elimina partano solo se richiesti e che non tocchi password o CAPTCHA.",
+            ExpectedResult: "Usa il tuo browser reale tramite Playwright MCP ufficiale, compila subito senza conferma e blocca password/CAPTCHA.",
             TargetRoute: "browser",
             TargetLabel: "Apri Browser co-pilota"),
         new(
@@ -165,8 +165,8 @@ public static class ReleaseChecklistCatalog
             Category: "Co-pilota",
             IsRemote: false,
             Title: "App, file e media",
-            HowToTest: "Autorizza una cartella di prova in Impostazioni → Cartelle autorizzate. Prova comandi naturali: \"passa alla prossima canzone\", \"alza/abbassa il volume\", \"crea o modifica un file di testo nella cartella di prova\" (controlla anteprima e prova \"annulla l'ultima azione\"), e \"apri/affianca una finestra\".",
-            ExpectedResult: "I comandi media, finestre e file funzionano; le modifiche mostrano l'anteprima e si possono annullare; le chiusure rischiose chiedono conferma.",
+            HowToTest: "Autorizza una cartella di prova in Impostazioni → Cartelle autorizzate. Prova comandi naturali: \"passa alla prossima canzone\", \"alza/abbassa il volume\", \"crea o modifica un file di testo nella cartella di prova\" (verifica scrittura immediata e prova \"annulla l'ultima azione\"), e \"apri/affianca una finestra\".",
+            ExpectedResult: "I comandi media, finestre e file funzionano subito senza conferma; le modifiche si possono annullare; Fotocamera si apre e basta.",
             TargetRoute: "files",
             TargetLabel: "Apri Cartelle"),
         new(
@@ -196,7 +196,7 @@ public static class ReleaseChecklistCatalog
             IsRemote: false,
             Title: "Operaio delegato n8n e Zapier",
             HowToTest: "Apri Impostazioni → 17. Operaio delegato. Controlla stato/avvio di n8n locale (se installato) e un flusso di prova. Poi passa al motore Zapier (verifica l'avviso trasparente sui limiti del piano gratuito) e controlla che n8n locale venga fermato subito.",
-            ExpectedResult: "I toggle hanno effetto immediato, gira un solo motore alla volta, i limiti Zapier sono chiari e le conferme/sicurezza restano invariate.",
+            ExpectedResult: "I toggle hanno effetto immediato, gira un solo motore alla volta, i limiti Zapier sono chiari e i blocchi di sicurezza restano invariati.",
             TargetRoute: "worker",
             TargetLabel: "Apri Operaio"),
         new(
@@ -236,8 +236,8 @@ public static class ReleaseChecklistCatalog
             Category: "Remoto",
             IsRemote: true,
             Title: "Comandi Muse da remoto",
-            HowToTest: "Chiedi a Muse (via WhatsApp) di eseguire: 1) un comando sicuro (es. stato del PC); 2) un comando rischioso reversibile (verifica richiesta di conferma su WhatsApp); 3) un comando irreversibile (verifica che chieda conferma SOLO localmente sul PC).",
-            ExpectedResult: "Tutti e 3 i livelli di conferma sono rispettati. Esito breve su WhatsApp, dettaglio in dashboard e nessuna chiave nei log.",
+            HowToTest: "Chiedi a Muse di eseguire: 1) stato del PC; 2) apri Spotify e riproduci / pausa musica; 3) ibernazione (PC che dorme). Verifica che partano da soli, senza Applica né conferma locale.",
+            ExpectedResult: "Tutti i comandi partono subito senza conferma. Esito breve, dettaglio in dashboard e nessuna chiave nei log.",
             TargetRoute: "main:agentlink",
             TargetLabel: "Apri Muse / AgentLink"),
         new(

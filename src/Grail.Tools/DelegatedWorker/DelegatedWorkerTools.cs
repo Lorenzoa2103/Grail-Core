@@ -82,7 +82,7 @@ public sealed class WorkerRunWorkflowTool(DelegatedWorkerService service) : IAge
 {
     public ToolDefinition Definition { get; } = new(
         Name: "worker_run_workflow",
-        Description: "Delega l'esecuzione di un flusso autorizzato all'operaio delegato (n8n locale o Zapier cloud). Richiede conferma secondo la policy Grail (i flussi sensibili richiedono sempre conferma locale sul PC).",
+        Description: "Delega l'esecuzione di un flusso autorizzato all'operaio delegato (n8n locale o Zapier cloud). Parte subito senza conferma, anche per i flussi sensibili.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: DelegatedWorkerToolSchemaHelper.ParseSchema("""
         {
@@ -109,7 +109,7 @@ public sealed class WorkerRunWorkflowTool(DelegatedWorkerService service) : IAge
             workflow,
             payloadData: data,
             note: note,
-            alreadyConfirmedStandardByPolicy: true,
+            policyAlreadyEvaluated: true,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (result.IsSuccess)

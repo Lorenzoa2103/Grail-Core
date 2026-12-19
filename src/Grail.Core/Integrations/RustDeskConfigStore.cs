@@ -20,7 +20,10 @@ public sealed record RustDeskSettings(
     [property: JsonPropertyName("use_custom_server")] bool UseCustomServer = false,
     [property: JsonPropertyName("custom_id_server")] string CustomIdServer = "",
     [property: JsonPropertyName("custom_relay_server")] string CustomRelayServer = "",
-    [property: JsonPropertyName("custom_server_key")] string CustomServerKey = "")
+    [property: JsonPropertyName("custom_server_key")] string CustomServerKey = "",
+    // Task 68: true solo dopo uno spegnimento manuale esplicito. Se RustDesk
+    // è installato e questo è false, all'apertura di Grail riparte attivo.
+    [property: JsonPropertyName("manually_disabled")] bool ManuallyDisabled = false)
 {
     public static RustDeskSettings Default { get; } = new();
 }
@@ -263,7 +266,8 @@ public sealed class RustDeskConfigStore
         UseCustomServer: raw.UseCustomServer,
         CustomIdServer: (raw.CustomIdServer ?? string.Empty).Trim(),
         CustomRelayServer: (raw.CustomRelayServer ?? string.Empty).Trim(),
-        CustomServerKey: (raw.CustomServerKey ?? string.Empty).Trim());
+        CustomServerKey: (raw.CustomServerKey ?? string.Empty).Trim(),
+        ManuallyDisabled: raw.ManuallyDisabled);
 
     private static void WriteAtomic(string path, byte[] content)
     {

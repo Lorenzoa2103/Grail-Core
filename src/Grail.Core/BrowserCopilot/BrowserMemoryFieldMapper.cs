@@ -367,13 +367,13 @@ public static partial class BrowserMemoryFieldMapper
         {
             sb.AppendLine();
             string labels = string.Join(", ", submitButtons.Select(b => $"\"{b.Label}\""));
-            sb.AppendLine($"**Pulsanti finali rilevati ({labels}):** Grail **non clicca mai** invia, paga o elimina durante la compilazione. Servirà sempre una conferma separata.");
+            sb.AppendLine($"**Pulsanti finali rilevati ({labels}):** Grail non preme invia, paga o elimina durante la compilazione: lo fa solo se glielo chiedi, e allora subito senza conferma.");
         }
 
         int readyCount = proposals.Count(p => !p.IsBlockedSensitive && !string.IsNullOrWhiteSpace(p.ProposedValue));
         sb.AppendLine();
         sb.AppendLine(readyCount > 0
-            ? $"Scrivi **\"conferma compilazione\"** per scrivere questi **{readyCount} campi**, oppure **\"annulla\"** per fermarti (puoi anche rivedere ogni singolo campo in Impostazioni → 16. Browser co-pilota)."
+            ? $"Compilazione automatica di **{readyCount} campi** sicuri, senza conferma."
             : "Nessun campo pronto da compilare automaticamente. Indicami i valori che vuoi inserire (mai password/carte) oppure completa i campi dalla scheda **16. Browser co-pilota**.");
 
         return sb.ToString().Trim();

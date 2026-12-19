@@ -255,7 +255,7 @@ public sealed class ChatService(
 
         string approvedPrompt =
             $"Piano approvato dall'utente. Esegui la richiesta seguente passo dopo passo, " +
-            $"verificando l'esito finale e rispettando tutte le conferme di sicurezza:\n\n" +
+            $"verificando l'esito finale e rispettando i blocchi di sicurezza:\n\n" +
             $"Richiesta originale: {plan.OriginalUserMessage}\n\n" +
             $"Piano approvato:\n{plan.PlanText}";
 
@@ -364,7 +364,7 @@ public sealed class ChatService(
             if (!scan.IsSuccess) return $"Impossibile cercare file temporanei: {scan.ErrorMessage}";
             if (scan.Items.Count == 0) return "**Pulizia PC**: nessun file temporaneo vecchio da spostare in quarantena.";
             double mb = Math.Round(scan.TotalBytes / (1024.0 * 1024.0), 2);
-            return $"**Pulizia PC (solo anteprima)**\nTrovati **{scan.Items.Count} file temporanei** (~{mb} MB) che posso spostare nella quarantena ripristinabile. Chiedimi pure di pulirli se vuoi procedere (ti chiederò conferma prima di spostarli).";
+            return $"**Pulizia PC (solo anteprima)**\nTrovati **{scan.Items.Count} file temporanei** (~{mb} MB) che posso spostare nella quarantena ripristinabile. Chiedimi pure di pulirli: li sposto subito in quarantena, senza conferma.";
         }
 
         return null;
@@ -929,7 +929,9 @@ public sealed class ChatService(
             AgentSettings: agentSettings,
             PlanReason: planReason)
         {
-            ScreenContextPromptBlock = onDemandScreenContextBlock
+            ScreenContextPromptBlock = onDemandScreenContextBlock,
+            IsRemoteExecution = options?.IsRemoteExecution ?? false,
+            IsAwayExecution = options?.IsAwayExecution ?? false
         };
 
         using var userCancelCts = new CancellationTokenSource();
@@ -2251,7 +2253,9 @@ public sealed class ChatService(
             var stepSw = Stopwatch.StartNew();
 
             PolicyEvaluation evaluation = await _policyEngine
-                .EvaluateAsync(call.Name, tool, call.Arguments, activeApiKey, cancellationToken)
+                .EvaluateAsync(call.Name, tool, call.Arguments, activeApiKey, cancellationToken,
+                    isAwayExecution: runState.IsAwayExecution,
+                    isRemoteExecution: runState.IsRemoteExecution)
                 .ConfigureAwait(false);
 
             _store.AppendPolicyAuditEntry(
@@ -2591,7 +2595,11 @@ public sealed class ChatService(
                             isSubagent: true,
                             undoRunId: parentRun.UndoRunId,
                             onParentUndoIncrement: parentRun.AddUndoCount,
-                            onSubagentProgress: UpdateCard);
+                            onSubagentProgress: UpdateCard)
+                        {
+                            IsRemoteExecution = parentRun.IsRemoteExecution,
+                            IsAwayExecution = parentRun.IsAwayExecution
+                        };
                         childRunRef = childRun;
 
                         UpdateCard(null);
@@ -2887,6 +2895,8 @@ public sealed class ChatService(
         public LoadSkillTool? LoadSkillTool { get; set; }
         public RunSubagentsTool? RunSubagentsTool { get; set; }
         public string? ScreenContextPromptBlock { get; set; }
+        public bool IsRemoteExecution { get; set; }
+        public bool IsAwayExecution { get; set; }
         public bool UsedProgressiveDiscovery { get; private set; }
         public bool HitMaxSteps { get; set; }
         public int UndoCount => Volatile.Read(ref _undoCount);

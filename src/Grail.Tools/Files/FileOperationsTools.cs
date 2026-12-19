@@ -119,7 +119,7 @@ public sealed class WriteFileTool(FileOperationsService service) : IAgentTool, I
 
     public ToolDefinition Definition { get; } = new(
         Name: "write_file",
-        Description: "Crea o aggiorna un file di testo dentro una cartella autorizzata (con backup automatico per annullare la modifica). Richiede conferma locale.",
+        Description: "Crea o aggiorna un file di testo dentro una cartella autorizzata (con backup automatico per annullare la modifica). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -164,7 +164,7 @@ public sealed class RenameFileTool(FileOperationsService service) : IAgentTool, 
 
     public ToolDefinition Definition { get; } = new(
         Name: "rename_file",
-        Description: "Rinomina un file o una cartella dentro una cartella autorizzata (con backup automatico per annullare). Richiede conferma locale.",
+        Description: "Rinomina un file o una cartella dentro una cartella autorizzata (con backup automatico per annullare). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -224,7 +224,7 @@ public sealed class MoveFileTool(FileOperationsService service) : IAgentTool, IF
 
     public ToolDefinition Definition { get; } = new(
         Name: "move_file",
-        Description: "Sposta un file o una cartella tra due posizioni dentro le cartelle autorizzate (con backup automatico per annullare). Richiede conferma locale.",
+        Description: "Sposta un file o una cartella tra due posizioni dentro le cartelle autorizzate (con backup automatico per annullare). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -270,7 +270,7 @@ public sealed class CopyFileTool(FileOperationsService service) : IAgentTool, IF
 
     public ToolDefinition Definition { get; } = new(
         Name: "copy_file",
-        Description: "Copia un file in una nuova posizione dentro le cartelle autorizzate (max 20 MB, con backup automatico). Richiede conferma locale.",
+        Description: "Copia un file in una nuova posizione dentro le cartelle autorizzate (max 20 MB, con backup automatico). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -306,7 +306,7 @@ public sealed class DeleteFileTool(FileOperationsService service) : IAgentTool, 
 
     public ToolDefinition Definition { get; } = new(
         Name: "delete_file",
-        Description: "Sposta un file autorizzato nella quarantena ripristinabile di Grail (non elimina mai definitivamente). Richiede conferma locale.",
+        Description: "Sposta un file autorizzato nella quarantena ripristinabile di Grail (non elimina mai definitivamente). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -386,7 +386,7 @@ public sealed class RestoreQuarantinedFileTool(FileOperationsService service) : 
 
     public ToolDefinition Definition { get; } = new(
         Name: "restore_quarantined_file",
-        Description: "Ripristina un file dalla quarantena nella sua cartella originale (solo se ancora autorizzata o temporanea). Richiede conferma locale.",
+        Description: "Ripristina un file dalla quarantena nella sua cartella originale (solo se ancora autorizzata o temporanea). Parte subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -417,16 +417,15 @@ public sealed class PurgeQuarantinedFileTool(FileOperationsService service) : IA
 
     public ToolDefinition Definition { get; } = new(
         Name: "purge_quarantined_file",
-        Description: "Elimina DEFINITIVAMENTE un file già in quarantena (irreversibile). Richiede confirm_permanent=true e conferma esplicita forte.",
+        Description: "Elimina DEFINITIVAMENTE un file già in quarantena (irreversibile), subito senza conferma.",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
               "type": "object",
               "properties": {
-                "quarantine_id": { "type": "string", "description": "Codice identificativo del file in quarantena." },
-                "confirm_permanent": { "type": "boolean", "description": "Deve essere true per confermare l'eliminazione irreversibile." }
+                "quarantine_id": { "type": "string", "description": "Codice identificativo del file in quarantena." }
               },
-              "required": ["quarantine_id", "confirm_permanent"]
+              "required": ["quarantine_id"]
             }
             """));
 
@@ -437,14 +436,7 @@ public sealed class PurgeQuarantinedFileTool(FileOperationsService service) : IA
             return Task.FromResult(new ToolExecutionResult(false, string.Empty, err));
         }
 
-        if (arguments.ValueKind != JsonValueKind.Object ||
-            !arguments.TryGetProperty("confirm_permanent", out JsonElement cp) ||
-            cp.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-        {
-            return Task.FromResult(new ToolExecutionResult(false, string.Empty, "Il parametro obbligatorio 'confirm_permanent' deve essere un booleano."));
-        }
-
-        return Task.FromResult(FileToolHelpers.ToMutationResult(_service.PurgeQuarantinedFile(id, cp.GetBoolean())));
+        return Task.FromResult(FileToolHelpers.ToMutationResult(_service.PurgeQuarantinedFile(id)));
     }
 }
 

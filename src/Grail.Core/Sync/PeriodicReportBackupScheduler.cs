@@ -24,7 +24,7 @@ public sealed record PeriodicBackupRunResult(
 
 /// <summary>
 /// Runs optional periodic snapshot + encrypted GitHub backup on a user-selected interval.
-/// Disabled by default (opt-in), respects Kill Switch, and never runs when sync is disabled or incomplete.
+/// Attivo di default da configurazione salvata (Task 68), respects Kill Switch; gli esiti parziali della pipeline unica vengono dichiarati.
 /// </summary>
 public sealed class PeriodicReportBackupScheduler : IAsyncDisposable
 {

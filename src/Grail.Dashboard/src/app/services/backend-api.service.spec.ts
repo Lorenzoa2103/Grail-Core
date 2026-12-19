@@ -159,8 +159,6 @@ describe('BackendApiService', () => {
           device_id: 'workstation-1',
           tool_name: 'get_system_status',
           status: 'completed',
-          whatsapp_confirmed: false,
-          confirmation_tier: 'SafeNoConfirmation',
           policy_decision: 'Allowed',
           whatsapp_summary: 'OK (get_system_status): CPU 10%',
           dashboard_detail: 'CPU 10%, RAM 8 GB liberi',
@@ -195,8 +193,6 @@ describe('BackendApiService', () => {
       device_id: 'workstation-1',
       tool_name: 'pc2_chat',
       status: 'completed',
-      whatsapp_confirmed: false,
-      confirmation_tier: 'SafeNoConfirmation',
       policy_decision: 'Allowed',
       whatsapp_summary: 'OK',
       dashboard_detail: 'Disco C libero 120 GB',
@@ -305,6 +301,65 @@ describe('BackendApiService', () => {
     expect(session.routeFallbackUsed()).toBe(true);
     expect(session.directRouteError()).toContain('HTTP 403');
     expect(session.directRouteError()).toContain('rete privata Tailscale');
+  });
+  it('Task 62: separates CORS block from unreachable backend on status 0', async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      // Backend vivo ma origine non autorizzata: sonda no-cors risponde opaca.
+      globalThis.fetch = (async () => new Response(null, { status: 200 })) as typeof fetch;
+      const corsErr = await api.diagnoseIfNetworkError(
+        { kind: 'network', status: 0, errorCode: 'network_or_cors', message: 'x', retryAfterSeconds: null },
+        'https://api.example.test',
+      );
+      expect(corsErr.kind).toBe('cors_blocked');
+      expect(corsErr.message).toContain('CORS');
+
+      // Backend spento/URL sbagliato: anche la sonda fallisce.
+      globalThis.fetch = (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch;
+      const downErr = await api.diagnoseIfNetworkError(
+        { kind: 'network', status: 0, errorCode: 'network_or_cors', message: 'x', retryAfterSeconds: null },
+        'https://api.example.test',
+      );
+      expect(downErr.kind).toBe('backend_unreachable');
+      expect(downErr.message).toContain('irraggiungibile');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+
+  it('mints Gemini Live token only via cloud backend, key in header, declared errors kept', async () => {
+    const promise = api.createGeminiLiveToken();
+    const req = httpMock.expectOne('https://api.example.test/api/pc2/gemini-live/token');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    expect(req.request.urlWithParams).not.toContain('test-client-secret-key');
+    req.flush({
+      token: 'auth_tokens/fake-ephemeral-token-not-a-secret',
+      model: 'gemini-2.5-flash-native-audio-latest',
+      expires_utc: '2026-12-19T00:15:00Z',
+      new_session_expires_utc: '2026-12-19T00:01:00Z',
+      max_session_seconds: 900,
+    });
+    const token = await promise;
+    expect(token.max_session_seconds).toBe(900);
+    expect(token.model).toContain('gemini');
+
+    const failing = api.createGeminiLiveToken();
+    const failReq = httpMock.expectOne('https://api.example.test/api/pc2/gemini-live/token');
+    failReq.flush(
+      {
+        error: 'gemini_key_missing',
+        message: 'Imposta GEMINI_API_KEY una volta sola sul backend. La chat resta.',
+      },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await expect(failing).rejects.toMatchObject<Partial<NormalizedApiError>>({
+      errorCode: 'gemini_key_missing',
+      message: expect.stringContaining('GEMINI_API_KEY'),
+    });
   });
 });
 

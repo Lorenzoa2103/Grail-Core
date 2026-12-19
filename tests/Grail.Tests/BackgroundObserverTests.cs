@@ -334,7 +334,8 @@ public sealed class BackgroundObserverTests
         Assert.DoesNotContain("ObserverIntervalMinutesBox", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"RunObserverNowButton\"", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"ObserverLastCheckText\"", guidedXaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"MenuObserverDot\"", mainXaml, StringComparison.Ordinal);
+        // Task 69: pallino di stato nella lista Impostazioni, non nel vecchio menu rapido.
+        Assert.DoesNotContain("MenuObserverDot", mainXaml, StringComparison.Ordinal);
     }
 
     private sealed class StubObserverProbe(ObserverProbeSnapshot snapshot) : IObserverProbe

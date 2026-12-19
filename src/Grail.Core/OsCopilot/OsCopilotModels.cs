@@ -11,7 +11,6 @@ public static class OsCopilotDefaults
     public const int MaxMediaTextChars = 140;
     public const int MaxSnippetChars = 320;
     public const int MaxNaturalWriteChars = 256 * 1024;
-    public const int PendingPreviewTtlMinutes = 5;
     public const string BadgeLabel = "Grail · Co-pilota OS";
 
     /// <summary>
@@ -118,7 +117,6 @@ public sealed record OsAppEntry(
     string ProcessName,
     string[] Aliases,
     string[] AdditionalProcessNames,
-    bool RequireConfirmationToOpen = false,
     string? LaunchUri = null);
 
 public static class OsAppCatalog
@@ -131,15 +129,15 @@ public static class OsAppCatalog
         new("explorer", "Esplora file", "explorer.exe", "explorer", ["explorer", "esplora file", "esplora risorse", "file explorer"], []),
         new("taskmgr", "Gestione attività", "taskmgr.exe", "taskmgr", ["taskmgr", "task manager", "gestione attività", "gestione attivita"], []),
         new("snippingtool", "Strumento di cattura", "snippingtool.exe", "snippingtool", ["snippingtool", "snipping tool", "strumento di cattura", "cattura schermo"], ["screenclippinghost"]),
-        new("mstsc", "Desktop remoto", "mstsc.exe", "mstsc", ["mstsc", "desktop remoto", "remote desktop"], [], RequireConfirmationToOpen: true),
+        new("mstsc", "Desktop remoto", "mstsc.exe", "mstsc", ["mstsc", "desktop remoto", "remote desktop"], []),
         new("edge", "Microsoft Edge", "msedge.exe", "msedge", ["edge", "microsoft edge", "msedge"], []),
         new("chrome", "Google Chrome", "chrome.exe", "chrome", ["chrome", "google chrome"], []),
         new("spotify", "Spotify", "Spotify.exe", "spotify", ["spotify"], []),
         new("vscode", "Visual Studio Code", "Code.exe", "code", ["vscode", "vs code", "visual studio code", "code"], []),
         new("word", "Microsoft Word", "WINWORD.EXE", "winword", ["word", "microsoft word", "winword"], []),
         new("excel", "Microsoft Excel", "EXCEL.EXE", "excel", ["excel", "microsoft excel"], []),
-        // Fotocamera Windows: protocollo ufficiale microsoft.windows.camera:, conferma obbligatoria (webcam).
-        new("fotocamera", "Fotocamera", "microsoft.windows.camera:", "WindowsCamera", ["fotocamera", "camera", "webcam", "windows camera"], [], RequireConfirmationToOpen: true, LaunchUri: "microsoft.windows.camera:")
+        // Fotocamera Windows: protocollo ufficiale microsoft.windows.camera:, si apre subito (Task 71).
+        new("fotocamera", "Fotocamera", "microsoft.windows.camera:", "WindowsCamera", ["fotocamera", "camera", "webcam", "windows camera"], [], LaunchUri: "microsoft.windows.camera:")
     ];
 
     public static bool TryResolve(string? query, out OsAppEntry? entry)
@@ -257,7 +255,7 @@ public sealed record OsWindowActionResult(
     OsWindowAction Action,
     OsWindowSnapshot? TargetWindow,
     OsWindowSnapshot? SecondaryWindow,
-    bool RequiredConfirmation,
+    bool SensitiveClose,
     bool HadUnsavedWarning,
     string OfficialApiUsed,
     string Message);
@@ -270,12 +268,67 @@ public sealed record OsWindowListResult(
     string OfficialApiUsed,
     string Message);
 
+public sealed record OsCameraCloseResult(
+    bool IsSuccess,
+    string Outcome,
+    bool WasRunning,
+    bool IsRunningAfter,
+    string OfficialApiUsed,
+    string Message);
+
+/// <summary>
+/// Task 64: riconosce SOLO la finestra dell'app Fotocamera di Windows.
+/// Il processo è WindowsCamera; la finestra UWP è ospitata da
+/// ApplicationFrameHost con titolo esatto Fotocamera/Camera. Mai match
+/// generici su titolo o processo: nessun altro processo viene toccato.
+/// </summary>
+public static class OsCameraWindowMatcher
+{
+    public const string CameraProcessName = "WindowsCamera";
+
+    private static readonly IReadOnlySet<string> CameraWindowTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Fotocamera", "Camera", "Windows Camera", "Fotocamera di Windows"
+    };
+
+    public static bool IsCameraWindow(OsWindowSnapshot window)
+    {
+        string process = (window.ProcessName ?? string.Empty).Trim();
+        if (process.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            process = process[..^4];
+        }
+
+        if (string.Equals(process, CameraProcessName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return string.Equals(process, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) &&
+               CameraWindowTitles.Contains((window.Title ?? string.Empty).Trim());
+    }
+}
+
 public interface IOsWindowBackend
 {
     IReadOnlyList<OsWindowSnapshot> ListWindows(string? query, int maxWindows);
     OsWindowSnapshot? GetWindow(long windowHandle);
     OsAppLaunchBackendResult LaunchAllowlistedApp(OsAppEntry app);
     OsWindowBackendActionResult PerformWindowAction(long windowHandle, OsWindowAction action, long? secondaryWindowHandle = null);
+
+    /// <summary>Finestre Fotocamera (Task 64). Default: filtro su ListWindows.</summary>
+    IReadOnlyList<OsWindowSnapshot> FindCameraWindows() =>
+        ListWindows(null, OsCopilotDefaults.HardMaxWindows)
+            .Where(OsCameraWindowMatcher.IsCameraWindow)
+            .ToList();
+
+    /// <summary>Processo in esecuzione per nome esatto (Task 64).</summary>
+    bool IsProcessRunning(string processName) => false;
+
+    /// <summary>Chiusura pulita via finestra principale del processo esatto;
+    /// mai kill generico. Default: non supportato.</summary>
+    OsWindowBackendActionResult CloseProcessMainWindows(string processName) =>
+        new(false, "process_main_window", "Chiusura pulita del processo non supportata da questo backend.");
 }
 
 public enum OsFileWriteMode
@@ -296,7 +349,7 @@ public interface IOsFileOpenerBackend
     OsFileOpenBackendResult OpenDocumentFile(string canonicalFilePath);
 }
 
-public sealed record OsFileEditPreview(
+public sealed record OsFileWritePlan(
     string ProposalId,
     string ConversationId,
     OsFileWriteMode Mode,
@@ -308,9 +361,7 @@ public sealed record OsFileEditPreview(
     string BeforeSnippetRedacted,
     string AfterSnippetRedacted,
     bool OpenAfterWrite,
-    bool RequiresConfirmation,
-    DateTimeOffset CreatedUtc,
-    DateTimeOffset ExpiresUtc);
+    DateTimeOffset CreatedUtc);
 
 public sealed record OsFileActionResult(
     bool IsSuccess,
@@ -320,8 +371,6 @@ public sealed record OsFileActionResult(
     string? UndoRunId,
     bool UndoAvailable,
     bool OpenedAfter,
-    bool PendingConfirmation,
-    OsFileEditPreview? Preview,
     IReadOnlyList<string>? CandidateDisplayPaths,
     string OfficialApiUsed,
     string Message);
@@ -338,8 +387,6 @@ public enum OsNaturalCommandKind
     WriteOrAppendFile,
     CreateDocument,
     RenameFile,
-    ConfirmPendingFileEdit,
-    CancelPendingFileEdit,
     UndoLastAction
 }
 

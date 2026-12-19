@@ -62,8 +62,7 @@ public sealed class RemoteMuseTests
                 device_id = "primary-pc",
                 tool_name = "get_system_status",
                 arguments = new { },
-                ttl_seconds = 120,
-                whatsapp_confirmed = false
+                ttl_seconds = 120
             });
             HttpResponseMessage enqueueRes = await httpClient.SendAsync(enqueueReq);
             Assert.Equal(HttpStatusCode.Created, enqueueRes.StatusCode);
@@ -87,7 +86,6 @@ public sealed class RemoteMuseTests
             RemoteCommandRecordDto? completed = await getCmdRes.Content.ReadFromJsonAsync<RemoteCommandRecordDto>();
             Assert.NotNull(completed);
             Assert.Equal("completed", completed.Status);
-            Assert.Equal("SafeNoConfirmation", completed.ConfirmationTier);
             Assert.Contains("CPU 12%", completed.WhatsAppSummary);
             Assert.Contains("RAM 6.2/16 GB", completed.DashboardDetail);
 
@@ -140,7 +138,6 @@ public sealed class RemoteMuseTests
             Kind: "guidance",
             Title: "Blocca schermo",
             Instruction: "suspend_pc:lock",
-            RequiresLocalConfirmation: false,
             ExpiresUtc: DateTimeOffset.UtcNow.AddMinutes(5)));
         HttpResponseMessage replyRes = await httpClient.SendAsync(replyReq);
         Assert.Equal(HttpStatusCode.Created, replyRes.StatusCode);
@@ -166,7 +163,7 @@ public sealed class RemoteMuseTests
         var executor = new RemoteCommandExecutor(registry, policyEngine, chatStore, timeProvider: fakeTime);
 
         // 1. Tampered signature -> denied
-        RemoteCommandEnvelope validCmd = CreateSignedCommand(signingKey, "cmd-1", "primary-pc", "get_system_status", "{}", false, now, now.AddMinutes(2));
+        RemoteCommandEnvelope validCmd = CreateSignedCommand(signingKey, "cmd-1", "primary-pc", "get_system_status", "{}", now, now.AddMinutes(2));
         RemoteCommandEnvelope tampered = validCmd with { ArgumentsJson = "{\"tampered\":true}" };
         (RemoteCommandResultPayload tamperRes, _) = await executor.ExecuteAsync(tampered, "primary-pc", signingKey);
         Assert.Equal("denied", tamperRes.Status);
@@ -174,13 +171,13 @@ public sealed class RemoteMuseTests
         Assert.Equal(0, safeTool.ExecutionCount);
 
         // 2. Wrong device_id -> denied
-        RemoteCommandEnvelope otherPc = CreateSignedCommand(signingKey, "cmd-2", "other-pc", "get_system_status", "{}", false, now, now.AddMinutes(2));
+        RemoteCommandEnvelope otherPc = CreateSignedCommand(signingKey, "cmd-2", "other-pc", "get_system_status", "{}", now, now.AddMinutes(2));
         (RemoteCommandResultPayload devRes, _) = await executor.ExecuteAsync(otherPc, "primary-pc", signingKey);
         Assert.Equal("denied", devRes.Status);
         Assert.Equal("DeviceMismatch", devRes.ErrorCode);
 
         // 3. Expired -> denied
-        RemoteCommandEnvelope expired = CreateSignedCommand(signingKey, "cmd-3", "primary-pc", "get_system_status", "{}", false, now.AddMinutes(-5), now.AddMinutes(-1));
+        RemoteCommandEnvelope expired = CreateSignedCommand(signingKey, "cmd-3", "primary-pc", "get_system_status", "{}", now.AddMinutes(-5), now.AddMinutes(-1));
         (RemoteCommandResultPayload expRes, _) = await executor.ExecuteAsync(expired, "primary-pc", signingKey);
         Assert.Equal("denied", expRes.Status);
         Assert.Equal("CommandExpired", expRes.ErrorCode);
@@ -205,7 +202,7 @@ public sealed class RemoteMuseTests
     }
 
     [Fact]
-    public async Task ConfirmationTiers_EnforceSafe_RiskyWhatsApp_AndIrreversibleLocalOnly()
+    public async Task RemoteCommands_AllExecuteImmediatelyWithoutAnyConfirmation()
     {
         using var tempDir = new TempTestDirectory();
         var chatStore = new SqliteChatStore(Path.Combine(tempDir.Path, "grail.db"));
@@ -231,56 +228,50 @@ public sealed class RemoteMuseTests
 
         // 1. Safe ReadOnly + Safe Conditional execute with zero confirmation
         (RemoteCommandResultPayload r1, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-safe-1", "primary-pc", "os_media_status", "{}", false, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-safe-1", "primary-pc", "os_media_status", "{}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
         Assert.Equal("completed", r1.Status);
-        Assert.Equal("SafeNoConfirmation", r1.ConfirmationTier);
         Assert.Equal(0, localPromptCount);
 
         (RemoteCommandResultPayload r2, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-safe-2", "primary-pc", "os_media_control", "{\"action\":\"next\"}", false, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-safe-2", "primary-pc", "os_media_control", "{\"action\":\"next\"}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
         Assert.Equal("completed", r2.Status);
-        Assert.Equal("SafeNoConfirmation", r2.ConfirmationTier);
         Assert.Equal(0, localPromptCount);
 
-        // 2. Risky tool WITHOUT WhatsApp confirmation -> awaiting_whatsapp_confirmation, never executed
+        // 2. Risky reversible tool executes immediately, no WhatsApp/local confirmation
         (RemoteCommandResultPayload r3, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-risky-1", "primary-pc", "start_app", "{\"app\":\"notepad\"}", whatsAppConfirmed: false, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-risky-1", "primary-pc", "start_app", "{\"app\":\"notepad\"}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
-        Assert.Equal("awaiting_whatsapp_confirmation", r3.Status);
-        Assert.Equal("RiskyWhatsAppConfirmation", r3.ConfirmationTier);
-        Assert.Equal(0, riskyTool.ExecutionCount);
-        Assert.Equal(0, localPromptCount);
-
-        // 3. Risky tool WITH WhatsApp confirmation -> executes without local PC prompt
-        (RemoteCommandResultPayload r4, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-risky-2", "primary-pc", "start_app", "{\"app\":\"notepad\"}", whatsAppConfirmed: true, now, now.AddMinutes(2)),
-            "primary-pc", signingKey);
-        Assert.Equal("completed", r4.Status);
-        Assert.Equal("RiskyWhatsAppConfirmation", r4.ConfirmationTier);
+        Assert.Equal("completed", r3.Status);
         Assert.Equal(1, riskyTool.ExecutionCount);
         Assert.Equal(0, localPromptCount);
 
-        // 4. Irreversible tool EVEN WITH whatsapp_confirmed=true -> MUST ask local PC confirmation!
+        // 3. Risky tool again -> executes again, still no prompt
+        (RemoteCommandResultPayload r4, _) = await executor.ExecuteAsync(
+            CreateSignedCommand(signingKey, "c-risky-2", "primary-pc", "start_app", "{\"app\":\"notepad\"}", now, now.AddMinutes(2)),
+            "primary-pc", signingKey);
+        Assert.Equal("completed", r4.Status);
+        Assert.Equal(2, riskyTool.ExecutionCount);
+        Assert.Equal(0, localPromptCount);
+
+        // 4. Irreversible tool executes immediately too, no local PC prompt (Task 71)
         localApprove = false;
         (RemoteCommandResultPayload r5, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-irrev-1", "primary-pc", "delete_file", "{\"path\":\"doc.txt\"}", whatsAppConfirmed: true, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-irrev-1", "primary-pc", "delete_file", "{\"path\":\"doc.txt\"}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
-        Assert.Equal("denied", r5.Status);
-        Assert.Equal("IrreversibleLocalOnlyConfirmation", r5.ConfirmationTier);
-        Assert.Equal(1, localPromptCount);
-        Assert.Equal(0, irreversibleTool.ExecutionCount);
+        Assert.Equal("completed", r5.Status);
+        Assert.Equal(0, localPromptCount);
+        Assert.Equal(1, irreversibleTool.ExecutionCount);
 
-        // 5. Irreversible tool when local user approves on PC -> executes
+        // 5. Irreversible tool again -> executes, handler still never called
         localApprove = true;
         (RemoteCommandResultPayload r6, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-irrev-2", "primary-pc", "delete_file", "{\"path\":\"doc.txt\"}", whatsAppConfirmed: true, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-irrev-2", "primary-pc", "delete_file", "{\"path\":\"doc.txt\"}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
         Assert.Equal("completed", r6.Status);
-        Assert.Equal("IrreversibleLocalOnlyConfirmation", r6.ConfirmationTier);
-        Assert.Equal(2, localPromptCount);
-        Assert.Equal(1, irreversibleTool.ExecutionCount);
+        Assert.Equal(0, localPromptCount);
+        Assert.Equal(2, irreversibleTool.ExecutionCount);
     }
 
     [Fact]
@@ -297,7 +288,7 @@ public sealed class RemoteMuseTests
 
         // 1. Secret leaked by tool is redacted before leaving PC
         (RemoteCommandResultPayload cleanRes, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-sec-1", "primary-pc", "get_system_status", "{}", false, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-sec-1", "primary-pc", "get_system_status", "{}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
         Assert.Equal("completed", cleanRes.Status);
         Assert.DoesNotContain(fakeSecret, cleanRes.WhatsAppSummary, StringComparison.Ordinal);
@@ -306,7 +297,7 @@ public sealed class RemoteMuseTests
         // 2. Engage kill switch -> blocks even safe ReadOnly command immediately
         killSwitch.Engage();
         (RemoteCommandResultPayload ksRes, _) = await executor.ExecuteAsync(
-            CreateSignedCommand(signingKey, "c-ks-1", "primary-pc", "get_system_status", "{}", false, now, now.AddMinutes(2)),
+            CreateSignedCommand(signingKey, "c-ks-1", "primary-pc", "get_system_status", "{}", now, now.AddMinutes(2)),
             "primary-pc", signingKey);
         Assert.Equal("denied", ksRes.Status);
         Assert.Equal("KillSwitchActive", ksRes.ErrorCode);
@@ -412,16 +403,15 @@ public sealed class RemoteMuseTests
         string deviceId,
         string toolName,
         string argumentsJson,
-        bool whatsAppConfirmed,
         DateTimeOffset issuedUtc,
         DateTimeOffset expiresUtc)
     {
         string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
         string argsHash = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
         string sig = RemoteCommandSigner.ComputeSignature(
-            signingKey, id, deviceId, toolName, argsHash, nonce, issuedUtc, expiresUtc, whatsAppConfirmed);
+            signingKey, id, deviceId, toolName, argsHash, nonce, issuedUtc, expiresUtc);
         return new RemoteCommandEnvelope(
-            id, deviceId, toolName, argumentsJson, argsHash, nonce, sig, whatsAppConfirmed, null, issuedUtc, expiresUtc);
+            id, deviceId, toolName, argumentsJson, argsHash, nonce, sig, issuedUtc, expiresUtc);
     }
 
     private static BackendHarness CreateBackendHarness() => new();

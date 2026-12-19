@@ -7,7 +7,6 @@ import { App } from '../app';
 import { routes } from '../app.routes';
 import { ThemeService } from '../services/theme.service';
 import { GrailOrbComponent } from './grail-orb.component';
-import { HoldToConfirmButtonComponent } from './hold-to-confirm-button.component';
 import { SkeletonCardComponent } from './skeleton-card.component';
 import { SquashToggleComponent } from './squash-toggle.component';
 
@@ -15,40 +14,6 @@ describe('Modern UI components (Task 25)', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.documentElement.classList.remove('dark');
-  });
-
-  it('HoldToConfirmButton cancels on early release and confirms only after 1s hold', () => {
-    vi.useFakeTimers();
-    const fixture = TestBed.createComponent(HoldToConfirmButtonComponent);
-    fixture.componentRef.setInput('label', 'Disconnetti');
-    fixture.componentRef.setInput('durationMs', 1000);
-
-    let confirmedCount = 0;
-    fixture.componentInstance.confirmed.subscribe(() => confirmedCount++);
-    fixture.detectChanges();
-
-    const btn = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-
-    // Early release at 450ms -> must cancel and NOT confirm.
-    btn.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }));
-    vi.advanceTimersByTime(450);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.holding()).toBe(true);
-    expect(fixture.componentInstance.progress()).toBeGreaterThan(0);
-
-    btn.dispatchEvent(new MouseEvent('pointerup'));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.holding()).toBe(false);
-    expect(fixture.componentInstance.progress()).toBe(0);
-    expect(confirmedCount).toBe(0);
-
-    // Full 1000ms hold -> must confirm exactly once and reset.
-    btn.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }));
-    vi.advanceTimersByTime(1050);
-    fixture.detectChanges();
-    expect(confirmedCount).toBe(1);
-    expect(fixture.componentInstance.holding()).toBe(false);
-    expect(fixture.componentInstance.progress()).toBe(0);
   });
 
   it('SquashToggleComponent renders Spartan switch and emits checkedChange with squash state', () => {

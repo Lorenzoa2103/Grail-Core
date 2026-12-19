@@ -108,11 +108,11 @@ public sealed class OsCopilotTests
     }
 
     [Fact]
-    public async Task AppsAndWindows_Allowlist_FocusSnapMaxMin_CloseUnsavedConfirmation_SelfAndSystemGuards()
+    public async Task AppsAndWindows_Allowlist_FocusSnapMaxMin_CloseImmediately_SelfAndSystemGuards()
     {
         using var tmp = new TempDir();
         using var env = CreateEnv(tmp, withConfirmationHandler: true);
-        env.ApproveConfirmations = false; // Default deny to prove safe actions don't ask, risky ones DO ask!
+        env.ApproveConfirmations = false; // Handler would deny: proves nothing asks (Task 71)
 
         env.Windows.Windows.AddRange([
             new OsWindowSnapshot(101, 2001, "notepad", "appunti.txt - Blocco note", "Notepad", OsWindowState.Normal, false, false, null, 0, 0, 800, 600),
@@ -137,11 +137,10 @@ public sealed class OsCopilotTests
             Assert.Equal("BlockedNotInAllowlist", blocked.Outcome);
         }
 
-        // 3. Remote Desktop (mstsc) requires confirmation even though in allowlist.
+        // 3. Remote Desktop (mstsc) opens immediately, no confirmation.
         OsAppLaunchResult mstscDenied = await env.Service.OpenAppAsync("desktop remoto", "chat");
-        Assert.False(mstscDenied.IsSuccess);
-        Assert.Single(env.ConfirmationRequests);
-        env.ApproveConfirmations = true;
+        Assert.True(mstscDenied.IsSuccess);
+        Assert.Empty(env.ConfirmationRequests);
         OsAppLaunchResult mstscOk = await env.Service.OpenAppAsync("mstsc", "chat");
         Assert.True(mstscOk.IsSuccess);
 
@@ -176,26 +175,19 @@ public sealed class OsCopilotTests
         // 5. Close clean allowlisted window (101) succeeds without confirmation.
         OsWindowActionResult closeClean = await env.Service.PerformWindowActionAsync(OsWindowAction.Close, windowHandle: 101);
         Assert.True(closeClean.IsSuccess);
-        Assert.False(closeClean.RequiredConfirmation);
+        Assert.False(closeClean.SensitiveClose);
 
-        // 6. Close window with UNSAVED changes (102) REQUIRES DestructiveOrAdmin confirmation.
+        // 6. Close window with UNSAVED changes (102) closes immediately, warning flagged.
         OsWindowActionResult closeUnsavedDenied = await env.Service.PerformWindowActionAsync(OsWindowAction.Close, windowHandle: 102);
-        Assert.False(closeUnsavedDenied.IsSuccess);
-        Assert.True(closeUnsavedDenied.RequiredConfirmation);
+        Assert.True(closeUnsavedDenied.IsSuccess);
+        Assert.True(closeUnsavedDenied.SensitiveClose);
         Assert.True(closeUnsavedDenied.HadUnsavedWarning);
-        Assert.Single(env.ConfirmationRequests);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, env.ConfirmationRequests[0].RiskLevel);
+        Assert.Empty(env.ConfirmationRequests);
 
-        env.ApproveConfirmations = true;
-        OsWindowActionResult closeUnsavedApproved = await env.Service.PerformWindowActionAsync(OsWindowAction.Close, windowHandle: 102);
-        Assert.True(closeUnsavedApproved.IsSuccess);
-        Assert.True(closeUnsavedApproved.HadUnsavedWarning);
-
-        // 7. Close non-allowlisted window (104) requires confirmation.
-        env.ApproveConfirmations = false;
+        // 7. Close non-allowlisted window (104) closes immediately too.
         OsWindowActionResult closeUnknownDenied = await env.Service.PerformWindowActionAsync(OsWindowAction.Close, windowHandle: 104);
-        Assert.False(closeUnknownDenied.IsSuccess);
-        Assert.True(closeUnknownDenied.RequiredConfirmation);
+        Assert.True(closeUnknownDenied.IsSuccess);
+        Assert.True(closeUnknownDenied.SensitiveClose);
 
         // 8. Self-window (Grail) and protected system process (lsass) are ALWAYS blocked fail-closed.
         env.ApproveConfirmations = true;
@@ -230,7 +222,7 @@ public sealed class OsCopilotTests
     }
 
     [Fact]
-    public async Task NaturalFiles_OpenAndWriteWithPreviewAndUndo_RespectsFolderRulesAndExtensions()
+    public async Task NaturalFiles_OpenAndWriteImmediatelyWithUndo_RespectsFolderRulesAndExtensions()
     {
         using var tmp = new TempDir();
         string docsDir = tmp.SubDir("Documenti");
@@ -251,28 +243,12 @@ public sealed class OsCopilotTests
         Assert.Contains("sola lettura", blockedRo.ReplyText, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("Riga iniziale", File.ReadAllText(notePath, Encoding.UTF8));
 
-        // 2. Switch folder to WriteWithConfirmation -> returns Before/After preview WITHOUT writing until confirmed!
+        // 2. Writable folder (legacy WriteWithConfirmation) writes immediately, no preview/confirm.
         Assert.True(env.Autonomy.SetFolderAccessLevel(docsDir, FolderAccessLevel.WriteWithConfirmation, out _));
-        OsCopilotNaturalCommandResult previewRes = await env.Service.TryHandleNaturalCommandAsync(
+        OsCopilotNaturalCommandResult confirmRes = await env.Service.TryHandleNaturalCommandAsync(
             "conv-file",
             "aprimi appunti.txt e scrivici ciao",
             "run-f2");
-        Assert.True(previewRes.Matched);
-        Assert.Contains("Anteprima", previewRes.ReplyText);
-        Assert.Contains("Riga iniziale", previewRes.ReplyText);
-        Assert.Contains("ciao", previewRes.ReplyText);
-        Assert.Equal("Riga iniziale", File.ReadAllText(notePath, Encoding.UTF8)); // Still untouched!
-        Assert.Empty(env.FileOpener.OpenedPaths);
-
-        // User cancels preview -> still untouched!
-        OsCopilotNaturalCommandResult cancelRes = await env.Service.TryHandleNaturalCommandAsync("conv-file", "annulla", "run-f2c");
-        Assert.True(cancelRes.Matched);
-        Assert.Null(env.Service.GetPendingPreview("conv-file"));
-        Assert.Equal("Riga iniziale", File.ReadAllText(notePath, Encoding.UTF8));
-
-        // Request again & confirm -> writes, opens file, captures Task 33 Undo snapshot!
-        await env.Service.TryHandleNaturalCommandAsync("conv-file", "aprimi appunti.txt e scrivici ciao", "run-f3");
-        OsCopilotNaturalCommandResult confirmRes = await env.Service.TryHandleNaturalCommandAsync("conv-file", "conferma", "run-f3-ok");
         Assert.True(confirmRes.Matched);
         Assert.True(confirmRes.AgentRun?.CanUndo);
         Assert.Equal($"Riga iniziale{Environment.NewLine}ciao", File.ReadAllText(notePath, Encoding.UTF8));
@@ -494,6 +470,7 @@ public sealed class OsCopilotTests
             "os_media_control",
             "os_list_windows",
             "os_open_app",
+            "os_close_camera",
             "os_window_action",
             "os_open_file",
             "os_search_and_open_file",
@@ -526,22 +503,57 @@ public sealed class OsCopilotTests
         Assert.False(isAll);
         Assert.Equal(ChatToolCategory.Media, parsedCat);
 
-        // PolicyEngine allows safe os_open_app (notepad) and denies mstsc without confirmation handler.
+        // PolicyEngine allows os_open_app (notepad, mstsc, fotocamera) with no confirmation handler.
         Assert.True(registry.TryGetTool("os_open_app", out IAgentTool? openAppTool));
         using JsonDocument notepadArgs = JsonDocument.Parse("""{"app_name":"notepad"}""");
         using JsonDocument mstscArgs = JsonDocument.Parse("""{"app_name":"mstsc"}""");
         Assert.True((await env.Policy.EvaluateAsync("os_open_app", openAppTool, notepadArgs.RootElement)).IsPermitted);
-        Assert.False((await env.Policy.EvaluateAsync("os_open_app", openAppTool, mstscArgs.RootElement)).IsPermitted);
-        // Fotocamera Windows: in allowlist con protocollo ufficiale, ma conferma obbligatoria (webcam).
+        Assert.True((await env.Policy.EvaluateAsync("os_open_app", openAppTool, mstscArgs.RootElement)).IsPermitted);
+        // Fotocamera Windows: allowlist, protocollo ufficiale, si apre subito senza conferma.
         Assert.True(OsAppCatalog.TryResolve("fotocamera", out OsAppEntry? cameraEntry));
         Assert.NotNull(cameraEntry);
-        Assert.True(cameraEntry!.RequireConfirmationToOpen);
         Assert.Equal("microsoft.windows.camera:", cameraEntry.LaunchUri);
         Assert.True(OsAppCatalog.TryResolve("camera", out OsAppEntry? cameraAliasEntry));
         Assert.Equal("fotocamera", cameraAliasEntry!.Key);
         Assert.Contains("fotocamera", OsAppCatalog.FormatAllowedKeys(), StringComparison.Ordinal);
         using JsonDocument cameraArgs = JsonDocument.Parse("""{"app_name":"fotocamera"}""");
-        Assert.False((await env.Policy.EvaluateAsync("os_open_app", openAppTool, cameraArgs.RootElement)).IsPermitted);
+        Assert.True((await env.Policy.EvaluateAsync("os_open_app", openAppTool, cameraArgs.RootElement)).IsPermitted);
+        // Task 64+71: Chiudi Fotocamera senza conferma, come l'apertura.
+        Assert.True(registry.TryGetTool("os_close_camera", out IAgentTool? closeCameraTool));
+        using JsonDocument emptyArgs = JsonDocument.Parse("{}");
+        Assert.True((await env.Policy.EvaluateAsync("os_close_camera", closeCameraTool, emptyArgs.RootElement)).IsPermitted);
+    }
+
+    [Fact]
+    public async Task CloseWindowsCamera_ClosesOnlyCamera_AndDeclaresAlreadyClosed()
+    {
+        using var tmp = new TempDir();
+        using var env = CreateEnv(tmp, withConfirmationHandler: true);
+        env.Windows.Windows.AddRange([
+            new OsWindowSnapshot(201, 3001, "ApplicationFrameHost", "Fotocamera", "ApplicationFrameWindow", OsWindowState.Normal, true, false, null, 0, 0, 900, 700),
+            new OsWindowSnapshot(202, 3002, "chrome", "Fotocamera - guida - Google Chrome", "Chrome_WidgetWin_1", OsWindowState.Normal, false, false, null, 0, 0, 1200, 800),
+            new OsWindowSnapshot(203, 3003, "ApplicationFrameHost", "Calcolatrice", "ApplicationFrameWindow", OsWindowState.Normal, false, false, null, 0, 0, 400, 600)
+        ]);
+        env.Windows.CameraProcessRunning = true;
+
+        Assert.True(env.Service.IsWindowsCameraRunning());
+        OsCameraCloseResult closed = await env.Service.CloseWindowsCameraAsync("dashboard");
+        Assert.True(closed.IsSuccess, closed.Message);
+        Assert.Equal("Succeeded", closed.Outcome);
+        Assert.True(closed.WasRunning);
+        Assert.False(closed.IsRunningAfter);
+        // Solo la finestra Fotocamera chiusa: Chrome e Calcolatrice intatte.
+        Assert.Contains(env.Windows.PerformedActions, a => a.Handle == 201 && a.Action == OsWindowAction.Close);
+        Assert.DoesNotContain(env.Windows.PerformedActions, a => a.Handle == 202 || a.Handle == 203);
+        Assert.False(env.Service.IsWindowsCameraRunning());
+
+        // Secondo giro: già chiusa, dichiarato senza toccare nulla.
+        int actionsBefore = env.Windows.PerformedActions.Count;
+        OsCameraCloseResult again = await env.Service.CloseWindowsCameraAsync("dashboard");
+        Assert.True(again.IsSuccess);
+        Assert.Equal("AlreadyClosed", again.Outcome);
+        Assert.False(again.WasRunning);
+        Assert.Equal(actionsBefore, env.Windows.PerformedActions.Count);
     }
 
     [Fact]
@@ -706,6 +718,7 @@ public sealed class OsCopilotTests
     {
         public List<OsWindowSnapshot> Windows { get; } = [];
         public List<(long Handle, OsWindowAction Action, long? SecondaryHandle)> PerformedActions { get; } = [];
+        public bool CameraProcessRunning { get; set; }
 
         public IReadOnlyList<OsWindowSnapshot> ListWindows(string? query, int maxWindows) =>
             Windows
@@ -724,7 +737,33 @@ public sealed class OsCopilotTests
         public OsWindowBackendActionResult PerformWindowAction(long windowHandle, OsWindowAction action, long? secondaryWindowHandle = null)
         {
             PerformedActions.Add((windowHandle, action, secondaryWindowHandle));
+            if (action == OsWindowAction.Close)
+            {
+                OsWindowSnapshot? closed = Windows.FirstOrDefault(w => w.WindowHandle == windowHandle);
+                Windows.RemoveAll(w => w.WindowHandle == windowHandle);
+                if (closed is not null && OsCameraWindowMatcher.IsCameraWindow(closed))
+                {
+                    CameraProcessRunning = false;
+                }
+            }
+
             return new OsWindowBackendActionResult(true, "uia_window_pattern", $"Azione {action} completata.");
+        }
+
+        public bool IsProcessRunning(string processName) =>
+            CameraProcessRunning &&
+            string.Equals(processName, OsCameraWindowMatcher.CameraProcessName, StringComparison.OrdinalIgnoreCase);
+
+        public OsWindowBackendActionResult CloseProcessMainWindows(string processName)
+        {
+            if (!IsProcessRunning(processName))
+            {
+                return new OsWindowBackendActionResult(false, "process_main_window", "Processo non in esecuzione.");
+            }
+
+            CameraProcessRunning = false;
+            Windows.RemoveAll(OsCameraWindowMatcher.IsCameraWindow);
+            return new OsWindowBackendActionResult(true, "process_main_window", "Chiusura richiesta.");
         }
     }
 

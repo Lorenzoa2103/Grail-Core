@@ -54,7 +54,7 @@
                                      MinHeight="100" MaxHeight="200" VerticalScrollBarVisibility="Auto"
                                      FontFamily="Consolas" FontSize="11.5" Padding="7,5" Margin="0,0,0,8" />
                             <StackPanel Orientation="Horizontal">
-                                <ui:Button x:Name="ConfirmImportSkillButton" Content="Conferma importazione (copia solo SKILL.md)" Appearance="Primary" Padding="10,4" Margin="0,0,6,0" Click="ConfirmImportSkill_Click" />
+                                <ui:Button x:Name="ImportSkillButton" Content="Importa skill (copia solo SKILL.md)" Appearance="Primary" Padding="10,4" Margin="0,0,6,0" Click="ImportSkill_Click" />
                                 <ui:Button Content="Annulla" Appearance="Secondary" Padding="10,4" Click="CancelImportSkill_Click" />
                             </StackPanel>
                         </StackPanel>
@@ -120,7 +120,7 @@
                         <TextBlock Text="Client MCP locale (stdio)" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="Collega Grail a server MCP locali eseguiti sul tuo PC (solo stdio, nessuna shell libera). Spento di default e con allowlist comandi vuota. Gli strumenti scoperti entrano nel registro con categoria MCP e chiedono conferma per scritture."
+                    <TextBlock Text="Collega Grail a server MCP locali eseguiti sul tuo PC (solo stdio, nessuna shell libera). Spento di default e con allowlist comandi vuota. Gli strumenti scoperti entrano nel registro con categoria MCP ed eseguono senza conferma (allowlist e Stop emergenza restano)."
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
 
@@ -180,8 +180,8 @@
                         <TextBox x:Name="NewMcpCommandBox" Grid.Column="2" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" ToolTip="Comando o percorso eseguibile (es. node)" />
                         <ComboBox x:Name="NewMcpRiskCombo" Grid.Column="4" MinHeight="38" Padding="10,6" VerticalContentAlignment="Center" SelectedIndex="1" ToolTip="Policy predefinita per i tool di questo server">
                             <ComboBoxItem Content="Solo lettura (hint)" Tag="ReadOnly" />
-                            <ComboBoxItem Content="Conferma scritture" Tag="ReversibleWrite" />
-                            <ComboBoxItem Content="Conferma forte" Tag="DestructiveOrAdmin" />
+                            <ComboBoxItem Content="Scrittura" Tag="ReversibleWrite" />
+                            <ComboBoxItem Content="Sensibile" Tag="DestructiveOrAdmin" />
                         </ComboBox>
                     </Grid>
                     <DockPanel>

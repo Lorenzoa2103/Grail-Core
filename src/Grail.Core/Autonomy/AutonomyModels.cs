@@ -15,7 +15,6 @@ public static class AutonomyDefaults
     public const int MaxAwayTasks = 100;
     public const int MaxAwayTitleChars = 140;
     public const int MaxAwayInstructionChars = 600;
-    public const int ProposalTtlMinutes = 5;
 
     public const double LowDiskWarningPercent = 15.0;
     public const double LowDiskErrorPercent = 5.0;
@@ -90,7 +89,7 @@ public static class AutonomyDefaults
 public enum FolderAccessLevel
 {
     ReadOnly = 0,
-    WriteWithConfirmation = 1,
+    WriteWithConfirmation = 1, // legacy name: plain write, no confirmation (Task 71)
     ReversibleWriteFree = 2
 }
 
@@ -107,7 +106,7 @@ public enum AwayTaskStatus
     Pending = 0,
     Running = 1,
     Completed = 2,
-    PendingConfirmation = 3,
+    PendingConfirmation = 3, // legacy saved value only, never assigned (Task 71)
     Blocked = 4,
     Failed = 5,
     Cancelled = 6
@@ -235,19 +234,18 @@ public sealed record AwayTaskExecutionOutcome(
 
 public sealed record AwayReturnSummary(
     int CompletedCount,
-    int PendingConfirmationCount,
     int BlockedCount,
     int FailedCount,
     int PendingCount,
     string PlainTextSummary,
     IReadOnlyList<AwayTaskItem> Items);
 
-public sealed record PendingConfigProposal(
+public sealed record ConversationalConfigProposal(
     string Id,
     string ConversationId,
     ConversationalConfigActionKind ActionKind,
-    string PreviewTitle,
-    string PreviewDetails,
+    string Title,
+    string Details,
     string? TargetValue,
     int? DurationMinutes,
     DateTimeOffset CreatedUtc,
@@ -257,7 +255,6 @@ public sealed record ConversationalConfigResult(
     bool Matched,
     bool RefusedForSecret = false,
     bool Applied = false,
-    bool RequiresConfirmation = false,
     string? UserReply = null,
     string BadgeLabel = "Grail · Autonomia")
 {

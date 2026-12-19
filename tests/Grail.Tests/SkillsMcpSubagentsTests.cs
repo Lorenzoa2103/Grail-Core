@@ -246,7 +246,7 @@ public sealed class SkillsMcpSubagentsTests
         // Category mapped to Mcp.
         Assert.Equal(ChatToolCategory.Mcp, ChatIntentRouter.GetToolCategory("mcp__demo__ping"));
 
-        // Execute through ChatService + PolicyEngine (deny first, approve second).
+        // Execute through ChatService + PolicyEngine: immediate, no confirmation.
         bool approve = false;
         int confirmations = 0;
         int call = 0;
@@ -257,13 +257,6 @@ public sealed class SkillsMcpSubagentsTests
             if (call == 1)
             {
                 return GeminiToolCall("i1", "c1", "mcp__demo__write_item", """{"value":"abc"}""");
-            }
-
-            if (call == 2)
-            {
-                Assert.Contains("rifiutata", body);
-                approve = true;
-                return GeminiToolCall("i2", "c2", "mcp__demo__write_item", """{"value":"abc"}""");
             }
 
             // Output secret redacted.
@@ -283,7 +276,7 @@ public sealed class SkillsMcpSubagentsTests
         ChatConversation conv = env.Chat.EnsureActiveConversation();
         ChatTurnResult turn = await env.Chat.SendMessageAsync(conv.Id, "Scrivi su MCP.");
         Assert.True(turn.ApiResult.IsSuccess);
-        Assert.Equal(2, confirmations);
+        Assert.Equal(0, confirmations);
 
         // Audit is metadata-only (no payload/secret).
         Assert.DoesNotContain(audit.Entries, e => e.Summary.Contains("AIzaSy", StringComparison.Ordinal));

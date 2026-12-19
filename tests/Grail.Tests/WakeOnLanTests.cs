@@ -205,7 +205,7 @@ public sealed class WakeOnLanTests
     }
 
     [Fact]
-    public void GuidedSettingsAndOriginMenu_ContainWakeOnLanControls()
+    public void GuidedSettings_ContainWakeOnLanControls()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         string? repoRoot = null;
@@ -229,8 +229,9 @@ public sealed class WakeOnLanTests
         Assert.Contains("x:Name=\"WolStatusBadgeText\"", guidedXaml, StringComparison.Ordinal);
         Assert.Contains("BIOS/UEFI", guidedXaml, StringComparison.Ordinal);
 
-        string mainXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.App", "MainWindow.xaml"));
-        Assert.Contains("Tag=\"wol\"", mainXaml, StringComparison.Ordinal);
+        // Task 69: niente menu rapido; la voce sta nel catalogo Impostazioni.
+        string catalog = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.Core", "Config", "SettingsNavigationCatalog.cs"));
+        Assert.Contains("Key: \"wol\"", catalog, StringComparison.Ordinal);
     }
 
     private static WolBackendHarness CreateHarness()

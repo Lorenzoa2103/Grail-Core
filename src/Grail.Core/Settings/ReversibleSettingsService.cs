@@ -55,24 +55,24 @@ public sealed class ReversibleSettingsService
 
     /// <summary>UI / direct callers: asks local confirmation through PolicyEngine.</summary>
     public Task<SettingsOperationResult> ApplyAsync(string settingId, string optionLabel, string triggerSource = "ui", CancellationToken cancellationToken = default) =>
-        ApplyCoreAsync(settingId, optionLabel, triggerSource, requireConfirmation: true, cancellationToken);
+        ApplyCoreAsync(settingId, optionLabel, triggerSource, evaluatePolicy: true, cancellationToken);
 
     /// <summary>Tool path: the ToolRegistry/PolicyEngine pipeline already obtained confirmation (ReversibleWrite).</summary>
-    public Task<SettingsOperationResult> ApplyAfterPolicyApprovalAsync(string settingId, string optionLabel, string triggerSource = "agent_tool", CancellationToken cancellationToken = default) =>
-        ApplyCoreAsync(settingId, optionLabel, triggerSource, requireConfirmation: false, cancellationToken);
+    public Task<SettingsOperationResult> ApplyAfterPolicyEvaluationAsync(string settingId, string optionLabel, string triggerSource = "agent_tool", CancellationToken cancellationToken = default) =>
+        ApplyCoreAsync(settingId, optionLabel, triggerSource, evaluatePolicy: false, cancellationToken);
 
     /// <summary>Undo a change (latest undoable one when <paramref name="changeId"/> is null), with local confirmation.</summary>
     public Task<SettingsOperationResult> UndoAsync(string? changeId, string triggerSource = "ui", CancellationToken cancellationToken = default) =>
-        UndoCoreAsync(changeId, triggerSource, requireConfirmation: true, cancellationToken);
+        UndoCoreAsync(changeId, triggerSource, evaluatePolicy: true, cancellationToken);
 
-    public Task<SettingsOperationResult> UndoAfterPolicyApprovalAsync(string? changeId, string triggerSource = "agent_tool", CancellationToken cancellationToken = default) =>
-        UndoCoreAsync(changeId, triggerSource, requireConfirmation: false, cancellationToken);
+    public Task<SettingsOperationResult> UndoAfterPolicyEvaluationAsync(string? changeId, string triggerSource = "agent_tool", CancellationToken cancellationToken = default) =>
+        UndoCoreAsync(changeId, triggerSource, evaluatePolicy: false, cancellationToken);
 
     private async Task<SettingsOperationResult> ApplyCoreAsync(
         string settingId,
         string optionLabel,
         string trigger,
-        bool requireConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken)
     {
         const string op = "apply";
@@ -112,7 +112,7 @@ public sealed class ReversibleSettingsService
                     $"'{def.DisplayName}' è già '{option.Label}'.", isSuccess: true);
             }
 
-            if (requireConfirmation)
+            if (evaluatePolicy)
             {
                 SettingsOperationResult? denied = await ConfirmAsync(
                     SetToolName,
@@ -170,7 +170,7 @@ public sealed class ReversibleSettingsService
     private async Task<SettingsOperationResult> UndoCoreAsync(
         string? changeId,
         string trigger,
-        bool requireConfirmation,
+        bool evaluatePolicy,
         CancellationToken cancellationToken)
     {
         const string op = "undo";
@@ -215,7 +215,7 @@ public sealed class ReversibleSettingsService
                 ? def.LabelFor(prev)
                 : $"default ({def.LabelFor(def.DefaultWhenMissing)}, valore assente)";
 
-            if (requireConfirmation)
+            if (evaluatePolicy)
             {
                 SettingsOperationResult? denied = await ConfirmAsync(
                     UndoToolName,
@@ -278,7 +278,7 @@ public sealed class ReversibleSettingsService
     {
         using JsonDocument previewDoc = JsonDocument.Parse(JsonSerializer.Serialize(preview));
         PolicyEvaluation evaluation = await _policyEngine
-            .EvaluateAsync(toolName, new ConfirmationDescriptor(toolName, description), previewDoc.RootElement, null, cancellationToken)
+            .EvaluateAsync(toolName, new PolicyDescriptor(toolName, description), previewDoc.RootElement, null, cancellationToken)
             .ConfigureAwait(false);
 
         _store.AppendPolicyAuditEntry(
@@ -296,8 +296,7 @@ public sealed class ReversibleSettingsService
         SettingsOperationOutcome outcome = evaluation.Decision switch
         {
             PolicyDecision.DeniedKillSwitch => SettingsOperationOutcome.BlockedKillSwitch,
-            PolicyDecision.DeniedNoConfirmationHandler => SettingsOperationOutcome.BlockedNoConfirmationHandler,
-            _ => SettingsOperationOutcome.BlockedConfirmationDenied
+            _ => SettingsOperationOutcome.BlockedByPolicy
         };
         return Record(op, trigger, settingId, changeId, outcome, evaluation.UserFacingMessage);
     }
@@ -360,7 +359,7 @@ public sealed class ReversibleSettingsService
             : "invalid";
     }
 
-    private sealed class ConfirmationDescriptor(string name, string description) : IAgentTool
+    private sealed class PolicyDescriptor(string name, string description) : IAgentTool
     {
         public ToolDefinition Definition { get; } = new(
             Name: name,

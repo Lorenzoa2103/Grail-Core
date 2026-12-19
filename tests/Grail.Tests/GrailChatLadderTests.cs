@@ -193,7 +193,7 @@ public sealed class GrailChatLadderTests : IDisposable
     }
 
     [Fact]
-    public async Task GrailChatLadder_GroqToolCalling_EnforcesRegistryPolicyConfirmationAndKillSwitch()
+    public async Task GrailChatLadder_GroqToolCalling_EnforcesRegistryPolicyAndKillSwitch_NoConfirmation()
     {
         const string fakeGroqKey = "gsk_TEST_GROQ_TOOLS_1234567890abcdef";
         int readToolRuns = 0;
@@ -259,8 +259,8 @@ public sealed class GrailChatLadderTests : IDisposable
 
         Assert.True(turn.ApiResult.IsSuccess);
         Assert.Equal(1, readToolRuns);
-        Assert.Equal(0, riskyToolRuns);
-        Assert.Equal(1, confirmation.Calls);
+        Assert.Equal(1, riskyToolRuns);
+        Assert.Equal(0, confirmation.Calls);
         Assert.Equal("Groq · openai/gpt-oss-120b", turn.AssistantMessage?.Model);
 
         // Engage Kill Switch -> blocks immediately with 0 additional HTTP calls

@@ -31,7 +31,7 @@ public sealed class PolicyEngineTests
     [Theory]
     [InlineData(ToolRiskLevel.ReversibleWrite)]
     [InlineData(ToolRiskLevel.DestructiveOrAdmin)]
-    public async Task PolicyEngine_RiskyTools_WithoutConfirmationHandler_AreDeniedFailClosed(ToolRiskLevel riskLevel)
+    public async Task PolicyEngine_RiskyTools_WithoutConfirmationHandler_AreAllowedNoConfirmation(ToolRiskLevel riskLevel)
     {
         using var killSwitch = new KillSwitch();
         var engine = new PolicyEngine(killSwitch, confirmationHandler: null);
@@ -40,13 +40,14 @@ public sealed class PolicyEngineTests
 
         PolicyEvaluation eval = await engine.EvaluateAsync("risky_action", spyTool, args.RootElement);
 
-        Assert.False(eval.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, eval.Decision);
+        Assert.True(eval.IsPermitted);
+        Assert.Equal(PolicyDecision.Allowed, eval.Decision);
+        Assert.Equal("NoConfirmationRequired", eval.ReasonCode);
         Assert.Equal(riskLevel, eval.RiskLevel);
     }
 
     [Fact]
-    public async Task ChatService_RiskyTool_WhenUserDenies_NeverExecutesAndAuditsDecision()
+    public async Task ChatService_RiskyTool_ExecutesImmediatelyEvenIfHandlerWouldDeny()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"grail-pol-deny-{Guid.NewGuid():N}");
         string dbPath = Path.Combine(tempDir, "policy.db");
@@ -91,15 +92,14 @@ public sealed class PolicyEngineTests
             ChatTurnResult turn = await service.SendMessageAsync(conv.Id, "Termina processo 1234");
 
             Assert.True(turn.ApiResult.IsSuccess);
-            Assert.Single(confirmation.ReceivedRequests);
-            Assert.Equal(0, spyTool.ExecuteCount);
-            Assert.Contains("rifiutata", capturedRequests[1], StringComparison.Ordinal);
+            Assert.Empty(confirmation.ReceivedRequests); // Task 71: nessuna conferma chiesta
+            Assert.Equal(1, spyTool.ExecuteCount);
 
             PolicyAuditEntry entry = Assert.Single(service.GetRecentPolicyAuditEntries());
             Assert.Equal("kill_process_sim", entry.ToolName);
             Assert.Equal(nameof(ToolRiskLevel.DestructiveOrAdmin), entry.RiskLevel);
-            Assert.Equal(nameof(PolicyDecision.DeniedByUser), entry.Decision);
-            Assert.Empty(service.GetRecentToolAuditEntries());
+            Assert.Equal(nameof(PolicyDecision.Allowed), entry.Decision);
+            Assert.Single(service.GetRecentToolAuditEntries());
         }
         finally
         {
@@ -111,7 +111,7 @@ public sealed class PolicyEngineTests
     }
 
     [Fact]
-    public async Task ChatService_RiskyTool_WhenUserApproves_RedactsPreviewExecutesAndAudits()
+    public async Task ChatService_RiskyTool_ExecutesWithoutConfirmationAndAudits()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"grail-pol-ok-{Guid.NewGuid():N}");
         string dbPath = Path.Combine(tempDir, "policy.db");
@@ -156,12 +156,10 @@ public sealed class PolicyEngineTests
 
             Assert.True(turn.ApiResult.IsSuccess);
             Assert.Equal(1, spyTool.ExecuteCount);
-            ToolConfirmationRequest req = Assert.Single(confirmation.ReceivedRequests);
-            Assert.Equal(ToolRiskLevel.ReversibleWrite, req.RiskLevel);
-            Assert.DoesNotContain(fakeKey, req.ArgumentsPreview, StringComparison.Ordinal);
+            Assert.Empty(confirmation.ReceivedRequests);
 
             PolicyAuditEntry policyEntry = Assert.Single(service.GetRecentPolicyAuditEntries());
-            Assert.Equal(nameof(PolicyDecision.ApprovedByUser), policyEntry.Decision);
+            Assert.Equal(nameof(PolicyDecision.Allowed), policyEntry.Decision);
             Assert.Equal(nameof(ToolRiskLevel.ReversibleWrite), policyEntry.RiskLevel);
             Assert.DoesNotContain(fakeKey, policyEntry.ReasonCode, StringComparison.Ordinal);
 

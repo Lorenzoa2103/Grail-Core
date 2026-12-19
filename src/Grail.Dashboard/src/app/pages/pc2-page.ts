@@ -16,6 +16,7 @@ import {
   lucideListChecks,
   lucideLock,
   lucideMessageSquare,
+  lucideMic,
   lucideMonitor,
   lucideMoonStar,
   lucideNetwork,
@@ -36,17 +37,11 @@ import {
   RemoteCommandRecordDto,
 } from '../models/backend.models';
 import { BackendApiService } from '../services/backend-api.service';
+import { GeminiLiveService, formatElapsed } from '../services/gemini-live.service';
 import { ScreenCryptoService } from '../services/screen-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
 import { GrailOrbComponent, GrailOrbState } from '../ui/grail-orb.component';
 import { SkeletonCardComponent } from '../ui/skeleton-card.component';
-
-interface PendingRiskyConfirmation {
-  toolName: string;
-  args: Record<string, unknown>;
-  label: string;
-  detail: string;
-}
 
 @Component({
   selector: 'app-pc2-page',
@@ -66,6 +61,7 @@ interface PendingRiskyConfirmation {
       lucideListChecks,
       lucideLock,
       lucideMessageSquare,
+      lucideMic,
       lucideMonitor,
       lucideMoonStar,
       lucideNetwork,
@@ -322,9 +318,74 @@ interface PendingRiskyConfirmation {
               <div>
                 <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Grail Chat</h3>
                 <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
-                  Scrivi o usa un comando rapido. Le azioni sicure partono subito; quelle rischiose chiedono conferma; quelle irreversibili solo sul PC.
+                  Scrivi o usa un comando rapido: le azioni partono subito, senza conferma. Restano Stop emergenza, allowlist, cartelle in sola lettura e blocchi sensibili; l'ibernazione Windows vera si chiede solo sul PC.
                 </p>
               </div>
+            </div>
+
+            <!-- Voce Gemini Live in dashboard (Task 65): microfono unico
+                 verde acceso / rosso spento, come nell'app. Audio in
+                 streaming a Google solo a microfono verde; nessuna
+                 registrazione salvata; comandi sulla stessa policy del PC. -->
+            <div class="flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  class="grail-btn min-h-11 px-4"
+                  type="button"
+                  [disabled]="!session.isConfigured() || voice.status() === 'connecting'"
+                  [style.background]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok)' : 'var(--danger-solid)'"
+                  [style.border-color]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-border)' : 'var(--danger-border)'"
+                  style="color: #fff"
+                  [attr.aria-pressed]="voice.status() === 'live'"
+                  [attr.aria-label]="voice.status() === 'live' ? 'Spegni microfono Gemini Live' : 'Accendi microfono Gemini Live'"
+                  (click)="toggleVoice()"
+                >
+                  <ng-icon name="lucideMic" size="18" aria-hidden="true" />
+                  <span>
+                    {{
+                      voice.status() === 'live'
+                        ? 'Microfono acceso — parla pure'
+                        : voice.status() === 'connecting'
+                          ? 'Connessione voce...'
+                          : 'Parla con Grail (Gemini Live)'
+                    }}
+                  </span>
+                </button>
+                @if (voice.status() === 'live') {
+                  <span class="badge badge-ok" role="status">
+                    <span class="grail-dot" aria-hidden="true"></span>
+                    In ascolto {{ formatVoiceElapsed(voice.elapsedSeconds()) }} / tetto
+                    {{ formatVoiceElapsed(voice.maxSessionSeconds()) }}
+                  </span>
+                }
+                @if (voice.totalVoiceSeconds() > 0) {
+                  <span class="text-xs text-[var(--fg-secondary)]">
+                    Voce usata in questa apertura: {{ formatVoiceElapsed(voice.totalVoiceSeconds()) }} minuti
+                    (a carico della tua chiave Gemini)
+                  </span>
+                }
+              </div>
+              <p class="m-0 text-xs text-[var(--fg-secondary)]">
+                Con cuffiette puoi parlare ovunque: l'audio va a Google solo a microfono verde,
+                nessuna registrazione viene salvata e il rosso chiude subito. I comandi vocali
+                passano dalla stessa policy del PC. Senza chiave Gemini sul backend, quota o rete
+                la voce non parte e il motivo viene dichiarato qui; la chat testuale resta.
+              </p>
+              @if (voice.errorMessage(); as voiceError) {
+                <div class="alert alert-danger" role="alert">{{ voiceError }}</div>
+              }
+              @if (voice.transcript().length > 0) {
+                <div class="flex max-h-40 flex-col gap-1.5 overflow-y-auto" aria-live="polite" aria-label="Trascrizione voce">
+                  @for (line of voice.transcript(); track line.id) {
+                    <p class="m-0 text-xs leading-relaxed text-[var(--fg-secondary)]">
+                      <strong class="text-[var(--fg-primary)]">
+                        {{ line.role === 'user' ? 'Tu:' : line.role === 'assistant' ? 'Grail:' : 'Avviso:' }}
+                      </strong>
+                      {{ line.text }}
+                    </p>
+                  }
+                </div>
+              }
             </div>
 
             <!-- Comandi rapidi sicuri (Task 43) -->
@@ -392,31 +453,20 @@ interface PendingRiskyConfirmation {
                 <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
                 <span>Apri Fotocamera</span>
               </button>
+              <button
+                class="grail-chip"
+                type="button"
+                [disabled]="commandBusy() || !session.isConfigured() || !cameraRunning()"
+                [title]="cameraRunning() ? 'Chiudi Fotocamera' : 'Fotocamera non attiva sul PC'"
+                (click)="runQuickTool('os_close_camera', {}, 'Chiudi Fotocamera')"
+              >
+                <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
+                <span>Chiudi Fotocamera</span>
+              </button>
+              <span class="badge" [class.badge-ok]="cameraRunning()" [class.badge-neutral]="!cameraRunning()">
+                {{ cameraRunning() ? 'Fotocamera attiva' : 'Fotocamera non attiva' }}
+              </span>
             </div>
-
-            <!-- Conferma inline per azioni rischiose (Tier 2) -->
-            @if (pendingConfirmation(); as conf) {
-              <div class="alert alert-warn space-y-2.5" role="alertdialog" aria-label="Conferma azione richiesta">
-                <div class="flex items-center gap-2 text-sm font-semibold">
-                  <ng-icon name="lucideShieldAlert" size="16" aria-hidden="true" />
-                  <span>Conferma richiesta: {{ conf.label }}</span>
-                </div>
-                <p class="m-0 text-xs">{{ conf.detail }}</p>
-                <div class="flex flex-wrap gap-2">
-                  <button
-                    class="grail-btn grail-btn-primary min-h-8 px-3 py-1 text-xs"
-                    type="button"
-                    [disabled]="commandBusy()"
-                    (click)="confirmPendingRiskyAction()"
-                  >Conferma ed esegui</button>
-                  <button
-                    class="grail-btn min-h-8 px-3 py-1 text-xs"
-                    type="button"
-                    (click)="cancelPendingConfirmation()"
-                  >Annulla</button>
-                </div>
-              </div>
-            }
 
             <!-- Area messaggi chat -->
             <div
@@ -490,7 +540,7 @@ interface PendingRiskyConfirmation {
               <div>
                 <h3 class="m-0 text-base font-semibold text-[var(--fg-primary)]">Timeline azioni e comandi</h3>
                 <p class="m-0 mt-0.5 text-xs text-[var(--fg-secondary)]">
-                  Cronologia delle richieste inviate a Grail da remoto, con livello di sicurezza ed esito.
+                  Cronologia delle richieste inviate a Grail da remoto, con esito.
                 </p>
               </div>
             </div>
@@ -509,7 +559,7 @@ interface PendingRiskyConfirmation {
                     <span
                       class="badge"
                       [class.badge-ok]="cmd.status === 'completed'"
-                      [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched' || cmd.status === 'awaiting_whatsapp_confirmation'"
+                      [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched'"
                       [class.badge-danger]="cmd.status === 'failed' || cmd.status === 'denied' || cmd.status === 'expired'"
                     >
                       {{ formatRemoteStatus(cmd.status) }}
@@ -517,8 +567,6 @@ interface PendingRiskyConfirmation {
                   </div>
                   <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-secondary)]">
                     <span>{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }} UTC</span>
-                    <span>·</span>
-                    <span>{{ formatConfirmationTier(cmd.confirmation_tier) }}</span>
                   </div>
                   <p class="m-0 mt-1.5 whitespace-pre-wrap text-[var(--fg-primary)]">
                     {{ cmd.dashboard_detail || cmd.whatsapp_summary || 'In elaborazione...' }}
@@ -534,7 +582,6 @@ interface PendingRiskyConfirmation {
                   <tr>
                     <th>Ora</th>
                     <th>Azione</th>
-                    <th>Sicurezza</th>
                     <th>Esito</th>
                     <th>Risposta</th>
                   </tr>
@@ -544,12 +591,11 @@ interface PendingRiskyConfirmation {
                     <tr>
                       <td class="whitespace-nowrap text-xs text-[var(--fg-secondary)]">{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }}</td>
                       <td class="text-xs font-semibold text-[var(--fg-primary)]">{{ formatToolLabel(cmd.tool_name) }}</td>
-                      <td class="text-xs text-[var(--fg-secondary)]">{{ formatConfirmationTier(cmd.confirmation_tier) }}</td>
                       <td>
                         <span
                           class="badge"
                           [class.badge-ok]="cmd.status === 'completed'"
-                          [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched' || cmd.status === 'awaiting_whatsapp_confirmation'"
+                          [class.badge-warn]="cmd.status === 'pending' || cmd.status === 'dispatched'"
                           [class.badge-danger]="cmd.status === 'failed' || cmd.status === 'denied' || cmd.status === 'expired'"
                         >
                           {{ formatRemoteStatus(cmd.status) }}
@@ -863,6 +909,8 @@ interface PendingRiskyConfirmation {
 export class Pc2Page implements OnDestroy {
   readonly session = inject(SessionConfigService);
   private readonly api = inject(BackendApiService);
+  readonly voice = inject(GeminiLiveService);
+  readonly formatVoiceElapsed = formatElapsed;
   private readonly screenCrypto = inject(ScreenCryptoService);
 
   readonly rustDeskAndroidApkUrl = 'https://github.com/rustdesk/rustdesk/releases/latest';
@@ -893,13 +941,13 @@ export class Pc2Page implements OnDestroy {
   readonly chatBusy = signal(false);
   readonly commandBusy = signal(false);
   readonly chatMessages = signal<Pc2ChatMessageItem[]>([]);
-  readonly pendingConfirmation = signal<PendingRiskyConfirmation | null>(null);
 
   // Kill switch state
   readonly killSwitchBusy = signal(false);
   readonly killSwitchTriggered = signal(false);
 
   readonly recentCommands = computed(() => this.overview()?.remote_status.recent_commands ?? []);
+  readonly cameraRunning = computed(() => this.overview()?.telemetry?.camera_running === true);
 
   readonly heroOrbState = computed<GrailOrbState>(() => {
     if (this.killSwitchTriggered() || this.screenKillSwitchActive() || this.overview()?.telemetry?.kill_switch_engaged) {
@@ -952,6 +1000,10 @@ export class Pc2Page implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // Lasciando la pagina il microfono si spegne subito (rosso).
+    if (this.voice.isActive) {
+      this.voice.stop();
+    }
     this.stopLocalScreenTimers(true);
     if (this.screenWatching() && this.session.isConfigured()) {
       void this.api.setPc2ScreenLease(false, 10).catch(() => {});
@@ -1132,11 +1184,18 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
+  async toggleVoice(): Promise<void> {
+    if (!this.session.isConfigured() && !this.voice.isActive) return;
+    await this.voice.toggle();
+    if (this.voice.status() === 'live' || this.voice.status() === 'off') {
+      void this.refreshOverview();
+    }
+  }
+
   async runQuickTool(
     toolName: string,
     args: Record<string, unknown>,
     label: string,
-    confirmed = false,
   ): Promise<void> {
     if (!this.session.isConfigured()) return;
     this.commandBusy.set(true);
@@ -1144,9 +1203,14 @@ export class Pc2Page implements OnDestroy {
     this.actionBanner.set(null);
 
     try {
-      const cmd = await this.api.sendPc2Command(toolName, args, confirmed, 15);
-      this.handleCommandResult(cmd, toolName, args, label);
+      const cmd = await this.api.sendPc2Command(toolName, args, 15);
+      this.handleCommandResult(cmd, label);
       void this.refreshOverview();
+      if (toolName === 'os_close_camera' || toolName === 'os_open_app') {
+        // Stato Fotocamera aggiornato senza refresh manuale (il processo
+        // UWP può metterci qualche secondo a uscire/avviarsi).
+        setTimeout(() => void this.refreshOverview(), 2500);
+      }
     } catch (err) {
       this.error.set(this.api.normalizeError(err));
     } finally {
@@ -1154,22 +1218,13 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
-  async confirmPendingRiskyAction(): Promise<void> {
-    const conf = this.pendingConfirmation();
-    if (!conf) return;
-    this.pendingConfirmation.set(null);
-    await this.runQuickTool(conf.toolName, conf.args, conf.label, true);
-  }
-
-  cancelPendingConfirmation(): void {
-    this.pendingConfirmation.set(null);
-    this.actionBanner.set({ kind: 'warn', text: 'Azione annullata.' });
-  }
-
   async triggerKillSwitch(): Promise<void> {
     if (!this.session.isConfigured()) return;
     this.killSwitchBusy.set(true);
     this.error.set(null);
+    if (this.voice.isActive) {
+      this.voice.stop('Stop emergenza: microfono spento subito.');
+    }
     this.screenWatching.set(false);
     this.stopLocalScreenTimers(true);
 
@@ -1301,23 +1356,14 @@ export class Pc2Page implements OnDestroy {
         return 'Servizi Windows';
       case 'os_media_control':
         return 'Controllo musica';
+      case 'os_open_app':
+        return 'Apri app';
+      case 'os_close_camera':
+        return 'Chiudi Fotocamera';
       case 'suspend_pc':
         return 'Alimentazione PC';
       default:
         return toolName;
-    }
-  }
-
-  formatConfirmationTier(tier: string | null): string {
-    switch (tier) {
-      case 'SafeNoConfirmation':
-        return 'Sicura (automatica)';
-      case 'RiskyWhatsAppConfirmation':
-        return 'Conferma remota';
-      case 'IrreversibleLocalOnlyConfirmation':
-        return 'Solo conferma sul PC';
-      default:
-        return 'In valutazione';
     }
   }
 
@@ -1329,8 +1375,6 @@ export class Pc2Page implements OnDestroy {
         return 'In coda';
       case 'dispatched':
         return 'In esecuzione';
-      case 'awaiting_whatsapp_confirmation':
-        return 'Attesa conferma';
       case 'denied':
         return 'Bloccato';
       case 'failed':
@@ -1342,30 +1386,7 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
-  private handleCommandResult(
-    cmd: RemoteCommandRecordDto,
-    toolName: string,
-    args: Record<string, unknown>,
-    label: string,
-  ): void {
-    if (cmd.status === 'awaiting_whatsapp_confirmation') {
-      this.pendingConfirmation.set({
-        toolName,
-        args,
-        label,
-        detail: cmd.dashboard_detail || cmd.whatsapp_summary || 'Questa azione modifica il PC e richiede conferma.',
-      });
-      return;
-    }
-
-    if (cmd.confirmation_tier === 'IrreversibleLocalOnlyConfirmation' && cmd.status === 'denied') {
-      this.actionBanner.set({
-        kind: 'warn',
-        text: 'Azione irreversibile: per sicurezza può essere confermata solo fisicamente sul PC.',
-      });
-      return;
-    }
-
+  private handleCommandResult(cmd: RemoteCommandRecordDto, label: string): void {
     this.actionBanner.set({
       kind: cmd.status === 'completed' ? 'ok' : cmd.status === 'pending' || cmd.status === 'dispatched' ? 'warn' : 'danger',
       text: cmd.dashboard_detail || cmd.whatsapp_summary || `${label}: ${this.formatRemoteStatus(cmd.status)}.`,

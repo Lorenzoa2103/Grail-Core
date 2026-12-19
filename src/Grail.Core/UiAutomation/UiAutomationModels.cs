@@ -4,8 +4,7 @@ public enum UiAutomationOutcome
 {
     Succeeded,
     BlockedKillSwitch,
-    BlockedConfirmationDenied,
-    BlockedNoConfirmationHandler,
+    BlockedByPolicy,
     BlockedInvalidSelector,
     BlockedAmbiguousControl,
     BlockedControlNotFound,
@@ -171,8 +170,7 @@ public sealed record UiFallbackActionRequest(
     int? X,
     int? Y,
     string? Text,
-    string Reason,
-    bool ConfirmFallback);
+    string Reason);
 
 public sealed record UiAutomationAuditEntry(
     long Id,

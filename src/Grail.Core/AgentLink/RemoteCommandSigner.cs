@@ -12,7 +12,7 @@ namespace Grail.Core.AgentLink;
 public static class RemoteCommandSigner
 {
     public const string SigningKeyEnvVar = "GRAIL_AGENTLINK_COMMAND_SIGNING_KEY";
-    public const string SignatureVersion = "v1";
+    public const string SignatureVersion = "v2";
     private const string KeyDerivationContext = "grail:agentlink:command-signing:v1";
 
     public static byte[] DeriveSigningKey(string? clientApiKey, string? explicitSigningKey = null)
@@ -46,8 +46,7 @@ public static class RemoteCommandSigner
         string argumentsSha256,
         string nonce,
         DateTimeOffset issuedUtc,
-        DateTimeOffset expiresUtc,
-        bool whatsAppConfirmed)
+        DateTimeOffset expiresUtc)
     {
         return string.Join(
             '|',
@@ -58,8 +57,7 @@ public static class RemoteCommandSigner
             argumentsSha256.Trim().ToLowerInvariant(),
             nonce.Trim(),
             issuedUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-            expiresUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-            whatsAppConfirmed ? "1" : "0");
+            expiresUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
     }
 
     public static string ComputeSignature(
@@ -70,8 +68,7 @@ public static class RemoteCommandSigner
         string argumentsSha256,
         string nonce,
         DateTimeOffset issuedUtc,
-        DateTimeOffset expiresUtc,
-        bool whatsAppConfirmed)
+        DateTimeOffset expiresUtc)
     {
         ArgumentNullException.ThrowIfNull(signingKey);
         if (signingKey.Length == 0)
@@ -80,7 +77,7 @@ public static class RemoteCommandSigner
         }
 
         string canonical = BuildCanonicalPayload(
-            id, deviceId, toolName, argumentsSha256, nonce, issuedUtc, expiresUtc, whatsAppConfirmed);
+            id, deviceId, toolName, argumentsSha256, nonce, issuedUtc, expiresUtc);
         byte[] mac = HMACSHA256.HashData(signingKey, Encoding.UTF8.GetBytes(canonical));
         return Convert.ToHexString(mac).ToLowerInvariant();
     }
@@ -114,8 +111,7 @@ public static class RemoteCommandSigner
             actualArgsHash,
             envelope.Nonce,
             envelope.IssuedUtc,
-            envelope.ExpiresUtc,
-            envelope.WhatsAppConfirmed);
+            envelope.ExpiresUtc);
 
         return FixedTimeStringEquals(expectedSig, envelope.Signature.Trim().ToLowerInvariant());
     }

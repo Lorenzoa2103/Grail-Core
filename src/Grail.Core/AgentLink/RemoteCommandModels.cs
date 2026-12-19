@@ -29,13 +29,6 @@ public sealed record RemoteChannelStatus(
         "Canale remoto non attivo.");
 }
 
-public enum RemoteConfirmationTier
-{
-    SafeNoConfirmation,
-    RiskyWhatsAppConfirmation,
-    IrreversibleLocalOnlyConfirmation
-}
-
 public sealed record RemoteCommandEnvelope(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("device_id")] string DeviceId,
@@ -44,8 +37,6 @@ public sealed record RemoteCommandEnvelope(
     [property: JsonPropertyName("arguments_sha256")] string ArgumentsSha256,
     [property: JsonPropertyName("nonce")] string Nonce,
     [property: JsonPropertyName("signature")] string Signature,
-    [property: JsonPropertyName("whatsapp_confirmed")] bool WhatsAppConfirmed,
-    [property: JsonPropertyName("whatsapp_confirmation_ref")] string? WhatsAppConfirmationRef,
     [property: JsonPropertyName("issued_utc")] DateTimeOffset IssuedUtc,
     [property: JsonPropertyName("expires_utc")] DateTimeOffset ExpiresUtc)
 {
@@ -69,7 +60,6 @@ public sealed record AgentLinkLongPollResult(
 
 public sealed record RemoteCommandResultPayload(
     [property: JsonPropertyName("status")] string Status,
-    [property: JsonPropertyName("confirmation_tier")] string ConfirmationTier,
     [property: JsonPropertyName("policy_decision")] string PolicyDecision,
     [property: JsonPropertyName("whatsapp_summary")] string WhatsAppSummary,
     [property: JsonPropertyName("dashboard_detail")] string DashboardDetail,
@@ -80,7 +70,6 @@ public sealed record RemoteCommandExecutionEvent(
     string CommandId,
     string ToolName,
     string Status,
-    RemoteConfirmationTier ConfirmationTier,
     PolicyDecision PolicyDecision,
     string WhatsAppSummary,
     string DashboardDetail,

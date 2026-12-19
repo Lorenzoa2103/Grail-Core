@@ -43,7 +43,7 @@ public sealed class OsMediaStatusTool(OsCopilotService service) : IAgentTool
     }
 }
 
-public sealed class OsMediaControlTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class OsMediaControlTool(OsCopilotService service) : IAgentTool
 {
     private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
 
@@ -73,11 +73,6 @@ public sealed class OsMediaControlTool(OsCopilotService service) : IAgentTool, I
             }
             """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "ReversibleOsMediaAllowed";
-        return false;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
@@ -191,7 +186,7 @@ public sealed class OsListWindowsTool(OsCopilotService service) : IAgentTool
     }
 }
 
-public sealed class OsOpenAppTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class OsOpenAppTool(OsCopilotService service) : IAgentTool
 {
     private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
 
@@ -209,22 +204,6 @@ public sealed class OsOpenAppTool(OsCopilotService service) : IAgentTool, ICondi
             }
             """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        if (arguments.ValueKind == JsonValueKind.Object &&
-            arguments.TryGetProperty("app_name", out JsonElement el) &&
-            el.ValueKind == JsonValueKind.String &&
-            OsAppCatalog.TryResolve(el.GetString(), out OsAppEntry? entry) &&
-            entry is not null &&
-            !entry.RequireConfirmationToOpen)
-        {
-            bypassReasonCode = "AllowlistedSafeAppOpen";
-            return false;
-        }
-
-        bypassReasonCode = string.Empty;
-        return true;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
@@ -233,7 +212,7 @@ public sealed class OsOpenAppTool(OsCopilotService service) : IAgentTool, ICondi
             return new ToolExecutionResult(false, string.Empty, err);
         }
 
-        OsAppLaunchResult res = await _service.OpenAppAsync(appName, "agent_tool", alreadyPolicyApproved: true, cancellationToken).ConfigureAwait(false);
+        OsAppLaunchResult res = await _service.OpenAppAsync(appName, "agent_tool", policyAlreadyEvaluated: true, cancellationToken).ConfigureAwait(false);
         string json = JsonSerializer.Serialize(new
         {
             ok = res.IsSuccess,
@@ -248,13 +227,44 @@ public sealed class OsOpenAppTool(OsCopilotService service) : IAgentTool, ICondi
     }
 }
 
-public sealed class OsWindowActionTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
+/// <summary>
+/// Task 64: chiude solo l'app Fotocamera di Windows. Task 71: nessuna
+/// conferma locale, come l'apertura; nessun kill generico.
+/// </summary>
+public sealed class OsCloseCameraTool(OsCopilotService service) : IAgentTool
+{
+    private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
+
+    public ToolDefinition Definition { get; } = new(
+        Name: "os_close_camera",
+        Description: "Chiude in modo pulito solo l'app Fotocamera di Windows se è attiva (verifica processo/finestra prima e dopo, dichiara chiusa/già chiusa/fallita). Nessuna foto scattata, salvata o inviata; nessun altro processo viene chiuso.",
+        RiskLevel: ToolRiskLevel.ReversibleWrite,
+        ParametersSchema: ToolArgumentParser.ParseSchema("""{"type":"object","properties":{}}"""));
+
+    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
+    {
+        OsCameraCloseResult res = await _service.CloseWindowsCameraAsync(
+            "agent_tool", cancellationToken).ConfigureAwait(false);
+        string json = JsonSerializer.Serialize(new
+        {
+            ok = res.IsSuccess,
+            outcome = res.Outcome,
+            was_running = res.WasRunning,
+            camera_running = res.IsRunningAfter,
+            official_api = res.OfficialApiUsed,
+            message = res.Message
+        });
+        return new ToolExecutionResult(res.IsSuccess, json, res.IsSuccess ? null : res.Message);
+    }
+}
+
+public sealed class OsWindowActionTool(OsCopilotService service) : IAgentTool
 {
     private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
 
     public ToolDefinition Definition { get; } = new(
         Name: "os_window_action",
-        Description: "Gestisce una finestra Windows con UI Automation e API ufficiali: primo piano (focus), massimizza, minimizza, ripristina, affianca sinistra/destra/due finestre, chiudi (con conferma se rilevati dati non salvati o app fuori allowlist).",
+        Description: "Gestisce una finestra Windows con UI Automation e API ufficiali: primo piano (focus), massimizza, minimizza, ripristina, affianca sinistra/destra/due finestre, chiudi subito, anche con dati non salvati o app fuori allowlist (processi di sistema e finestra Grail restano protetti).",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -274,31 +284,6 @@ public sealed class OsWindowActionTool(OsCopilotService service) : IAgentTool, I
             }
             """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "ReversibleWindowActionAllowed";
-        if (arguments.ValueKind != JsonValueKind.Object ||
-            !arguments.TryGetProperty("action", out JsonElement actEl) ||
-            actEl.ValueKind != JsonValueKind.String)
-        {
-            return true;
-        }
-
-        string act = actEl.GetString()?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (act != "close")
-        {
-            return false;
-        }
-
-        long? handle = TryGetOptionalLong(arguments, "window_handle");
-        string? target = arguments.TryGetProperty("target", out JsonElement tEl) && tEl.ValueKind == JsonValueKind.String
-            ? tEl.GetString()
-            : null;
-
-        bool needsConfirm = _service.CloseRequiresConfirmation(handle, target, out _, out string reason);
-        bypassReasonCode = needsConfirm ? string.Empty : reason;
-        return needsConfirm;
-    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
@@ -337,7 +322,7 @@ public sealed class OsWindowActionTool(OsCopilotService service) : IAgentTool, I
             secHandle,
             secTarget,
             triggerSource: "agent_tool",
-            alreadyPolicyApproved: true,
+            policyAlreadyEvaluated: true,
             cancellationToken).ConfigureAwait(false);
 
         string json = JsonSerializer.Serialize(new
@@ -363,7 +348,7 @@ public sealed class OsWindowActionTool(OsCopilotService service) : IAgentTool, I
             : null;
 }
 
-public sealed class OsOpenFileTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class OsOpenFileTool(OsCopilotService service) : IAgentTool
 {
     private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
 
@@ -381,11 +366,6 @@ public sealed class OsOpenFileTool(OsCopilotService service) : IAgentTool, ICond
             }
             """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "SafeAuthorizedDocumentOpen";
-        return false;
-    }
 
     public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
@@ -409,7 +389,6 @@ public sealed class OsOpenFileTool(OsCopilotService service) : IAgentTool, ICond
             opened_after = res.OpenedAfter,
             undo_available = res.UndoAvailable,
             undo_run_id = res.UndoRunId,
-            pending_confirmation = res.PendingConfirmation,
             candidates = res.CandidateDisplayPaths,
             official_api = res.OfficialApiUsed,
             message = res.Message
@@ -418,7 +397,7 @@ public sealed class OsOpenFileTool(OsCopilotService service) : IAgentTool, ICond
     }
 }
 
-public sealed class OsSearchAndOpenFileTool(OsCopilotService service) : IAgentTool, IConditionalConfirmationTool
+public sealed class OsSearchAndOpenFileTool(OsCopilotService service) : IAgentTool
 {
     private readonly OsCopilotService _service = service ?? throw new ArgumentNullException(nameof(service));
 
@@ -438,11 +417,6 @@ public sealed class OsSearchAndOpenFileTool(OsCopilotService service) : IAgentTo
             }
             """));
 
-    public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
-    {
-        bypassReasonCode = "SafeAuthorizedSearchAndOpen";
-        return false;
-    }
 
     public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
     {
@@ -468,7 +442,7 @@ public sealed class OsFileWriteTextTool(OsCopilotService service, FileOperations
 
     public ToolDefinition Definition { get; } = new(
         Name: "os_file_write_text",
-        Description: "Crea, aggiorna o aggiunge testo a un documento dentro una cartella autorizzata con anteprima, rispetto regole cartella Task 37, backup Undo Task 33 e apertura opzionale.",
+        Description: "Crea, aggiorna o aggiunge testo a un documento dentro una cartella autorizzata subito senza conferma, rispetto regole cartella Task 37 (sola lettura bloccata), backup Undo Task 33 e apertura opzionale.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -478,7 +452,6 @@ public sealed class OsFileWriteTextTool(OsCopilotService service, FileOperations
                 "mode": { "type": "string", "enum": ["append", "write", "create"], "description": "Modalità: append (aggiungi in fondo), write (aggiorna), create (crea nuovo documento)." },
                 "text": { "type": "string", "description": "Testo da scrivere o aggiungere." },
                 "open_after": { "type": "boolean", "description": "Se true apre il file dopo il salvataggio." },
-                "preview_only": { "type": "boolean", "description": "Se true mostra solo l'anteprima senza ancora scrivere." },
                 "folder_hint": { "type": "string", "description": "Cartella autorizzata opzionale per create." }
               },
               "required": ["path", "text"]
@@ -521,7 +494,6 @@ public sealed class OsFileWriteTextTool(OsCopilotService service, FileOperations
         };
 
         bool openAfter = arguments.TryGetProperty("open_after", out JsonElement oa) && oa.ValueKind == JsonValueKind.True;
-        bool previewOnly = arguments.TryGetProperty("preview_only", out JsonElement po) && po.ValueKind == JsonValueKind.True;
 
         bool captureInternalUndo = GetTargetFilePath(arguments) is null;
         OsFileActionResult res = _service.WriteOrAppendNaturalFile(
@@ -529,10 +501,9 @@ public sealed class OsFileWriteTextTool(OsCopilotService service, FileOperations
             mode,
             textEl.GetString() ?? string.Empty,
             openAfter: openAfter,
-            previewOnly: previewOnly,
             folderHint: folderHint,
             triggerSource: "agent_tool",
-            alreadyConfirmed: !previewOnly,
+            policyAlreadyEvaluated: true,
             captureInternalUndo: captureInternalUndo);
 
         return Task.FromResult(OsOpenFileTool.ToToolResult(res));

@@ -442,18 +442,6 @@ public partial class ReleaseChecklistControl : UserControl
             return;
         }
 
-        MessageBoxResult confirm = MessageBox.Show(
-            "Vuoi azzerare tutti gli esiti (Pass/Fail), le note e le misure RAM del collaudo?",
-            "Azzera collaudo",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (confirm != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
         _state = _store.Reset();
         RefreshUi();
         ShowFeedback("Checklist di collaudo azzerata.");

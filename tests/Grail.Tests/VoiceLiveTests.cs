@@ -144,7 +144,7 @@ public sealed class VoiceLiveTests
     }
 
     [Fact]
-    public async Task VoiceToolCalls_ReusePolicyEngineAndConfirmations_AndBlockUnknownTools()
+    public async Task VoiceToolCalls_ReusePolicyEngineWithoutConfirmation_AndBlockUnknownTools()
     {
         bool confirmationPrompted = false;
         bool approveRiskyAction = false;
@@ -188,7 +188,7 @@ public sealed class VoiceLiveTests
         Assert.Contains("call_read_1", readResp);
         Assert.Contains("ok", readResp);
 
-        // 2. DestructiveOrAdmin tool -> requires confirmation; user denies -> blocked!
+        // 2. DestructiveOrAdmin tool via voice executes immediately, no confirmation.
         env.Transport.EnqueueServerMessage("""
             {
               "toolCall": {
@@ -200,10 +200,10 @@ public sealed class VoiceLiveTests
             """);
 
         string deniedResp = await env.Transport.WaitForSentMessageAsync(2);
-        Assert.True(confirmationPrompted);
-        Assert.Equal(0, riskyExecutedCount);
+        Assert.False(confirmationPrompted);
+        Assert.Equal(1, riskyExecutedCount);
         Assert.Contains("call_kill_1", deniedResp);
-        Assert.Contains("rifiutata", deniedResp);
+        Assert.Contains("killed", deniedResp);
 
         // 3. Unknown tool (run_powershell) -> blocked fail-closed.
         env.Transport.EnqueueServerMessage("""
@@ -224,7 +224,7 @@ public sealed class VoiceLiveTests
 
         IReadOnlyList<PolicyAuditEntry> policyAudits = env.Store.GetRecentPolicyAuditEntries();
         Assert.Contains(policyAudits, p => p.ToolName == "read_ping" && p.Decision == nameof(PolicyDecision.Allowed));
-        Assert.Contains(policyAudits, p => p.ToolName == "kill_process" && p.Decision == nameof(PolicyDecision.DeniedByUser));
+        Assert.Contains(policyAudits, p => p.ToolName == "kill_process" && p.Decision == nameof(PolicyDecision.Allowed));
         Assert.Contains(policyAudits, p => p.ToolName == "run_powershell" && p.Decision == nameof(PolicyDecision.DeniedToolNotAllowed));
 
         VoiceSessionAuditEntry voiceAudit = Assert.Single(env.Store.GetRecentVoiceSessionAuditEntries());

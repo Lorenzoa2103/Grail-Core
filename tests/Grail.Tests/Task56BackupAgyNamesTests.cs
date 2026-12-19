@@ -85,7 +85,8 @@ public sealed class Task56BackupAgyNamesTests
 
         // Verify: gray hold-to-confirm 1s, clear no-restore/no-cleartext explanation,
         // saved passphrase not asked again.
-        Assert.Contains("<controls:HoldToConfirmButton x:Name=\"RestoreVerifyButton\"", githubXaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"RestoreVerifyButton\"", githubXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("HoldToConfirmButton", githubXaml, StringComparison.Ordinal);
         Assert.Contains("HoldDuration=\"0:0:1\"", githubXaml, StringComparison.Ordinal);
         Assert.Contains("Background=\"#6B7280\"", githubXaml, StringComparison.Ordinal);
         Assert.Contains("Non ripristina lo stato del PC", githubXaml, StringComparison.Ordinal);

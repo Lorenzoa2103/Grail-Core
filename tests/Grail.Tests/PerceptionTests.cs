@@ -465,7 +465,7 @@ public sealed class PerceptionTests : IDisposable
         var forbiddenJargon = new Regex(@"\b(DPAPI|opt-in|envelope|fail-closed|HKCU|PBKDF2|AES-256-GCM)\b", RegexOptions.IgnoreCase);
         Assert.DoesNotMatch(forbiddenJargon, perceptionXaml);
         Assert.Contains("Aggiorna anteprima", perceptionXaml, StringComparison.Ordinal);
-        Assert.Contains("HoldToConfirmButton", perceptionXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("HoldToConfirmButton", perceptionXaml, StringComparison.Ordinal);
 
         string guidedXaml = File.ReadAllText(Path.Combine(repoRoot, "src", "Grail.App", "Views", "GuidedSettingsSectionView.xaml"));
         Assert.Contains("PerceptionTab", guidedXaml, StringComparison.Ordinal);

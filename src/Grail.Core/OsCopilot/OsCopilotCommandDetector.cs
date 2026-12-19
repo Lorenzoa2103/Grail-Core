@@ -36,15 +36,6 @@ public static partial class OsCopilotCommandDetector
         }
 
         // 1. Explicit confirm / cancel pending file edit preview & undo last action.
-        if (ConfirmFileEditRegex().IsMatch(text))
-        {
-            return new OsNaturalCommandMatch(OsNaturalCommandKind.ConfirmPendingFileEdit);
-        }
-
-        if (CancelFileEditRegex().IsMatch(text))
-        {
-            return new OsNaturalCommandMatch(OsNaturalCommandKind.CancelPendingFileEdit);
-        }
 
         if (UndoLastActionRegex().IsMatch(text))
         {
@@ -438,11 +429,7 @@ public static partial class OsCopilotCommandDetector
     [GeneratedRegex(@"\b(?:compila\s+(?:questa\s+)?pagina|conferma\s+compilazione|annulla\s+compilazione|schede\s+del\s+browser|cosa\s+sto\s+guardando|riassumi\s+questa\s+pagina|dove\s+clicco)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BrowserOrScreenGuardRegex();
 
-    [GeneratedRegex(@"^\s*(?:conferma\s+(?:la\s+)?(?:modifica|scrittura)(?:\s+file)?|applica\s+(?:la\s+)?modifica\s+file)\s*[.!?]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ConfirmFileEditRegex();
 
-    [GeneratedRegex(@"^\s*(?:annulla\s+(?:la\s+)?(?:modifica|scrittura)(?:\s+file)?)\s*[.!?]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CancelFileEditRegex();
 
     [GeneratedRegex(@"^\s*(?:annulla|ripristina)\s+(?:l['’])?ultima\s+(?:azione|modifica\s+file)\s*[.!?]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UndoLastActionRegex();

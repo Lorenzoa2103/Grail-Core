@@ -186,6 +186,7 @@ public static partial class AgentPlanDetector
             "os_media_control" => "Controllo media",
             "os_list_windows" => "Finestre aperte",
             "os_open_app" => "Apri app",
+            "os_close_camera" => "Chiudi Fotocamera",
             "os_window_action" => "Gestisci finestra",
             "os_open_file" => "Apri file",
             "os_search_and_open_file" => "Cerca e apri file",

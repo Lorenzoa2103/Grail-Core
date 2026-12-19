@@ -230,14 +230,14 @@ public partial class SkillsAndMcpControl : UserControl
             : "Anteprima importazione — non valida";
         ImportSkillStatusText.Text = preview.HasSecret || !preview.IsValid
             ? (preview.ErrorMessage ?? "File SKILL.md non valido.")
-            : "Controlla attentamente il contenuto prima di confermare. Verrà copiato solo SKILL.md e la skill resterà disattivata finché non la attivi.";
+            : "Controlla il contenuto: Verrà copiato solo SKILL.md e la skill resterà disattivata finché non la attivi.";
         ImportSkillPreviewBox.Text = preview.RawContent;
-        ConfirmImportSkillButton.IsEnabled = preview.IsValid && !preview.HasSecret;
+        ImportSkillButton.IsEnabled = preview.IsValid && !preview.HasSecret;
         ImportSkillPanel.Visibility = Visibility.Visible;
         NewSkillPanel.Visibility = Visibility.Collapsed;
     }
 
-    private void ConfirmImportSkill_Click(object sender, RoutedEventArgs e)
+    private void ImportSkill_Click(object sender, RoutedEventArgs e)
     {
         if (_skillService is null || string.IsNullOrWhiteSpace(_pendingImportFolder)) return;
         SkillOperationResult res = _skillService.ImportFromFolder(_pendingImportFolder, confirmOverwrite: false);

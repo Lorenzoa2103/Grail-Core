@@ -26,6 +26,7 @@ public static class SettingsNavigationCatalog
     public const string GroupBackupAndAccess = "Backup e accesso";
     public const string GroupVerification = "Accedi agli strumenti sviluppatore";
     public const string GroupAdvanced = "Avanzate";
+    public const string GroupPinned = "Fissate";
 
     public static IReadOnlyList<SettingsNavigationItem> All { get; } =
     [
@@ -88,7 +89,7 @@ public static class SettingsNavigationCatalog
             Key: "browser",
             Group: GroupCopilot,
             Title: "Browser",
-            Description: "Aiuto guidato sul tuo browser reale con conferma prima di inviare o pagare.",
+            Description: "Aiuto guidato sul tuo browser reale: invia/paga subito se richiesto, password e CAPTCHA bloccati.",
             IconName: "Globe20",
             IsAdvanced: false,
             Keywords: ["browser", "chrome", "edge", "playwright", "estensione", "web", "moduli", "pagine"],
@@ -269,6 +270,43 @@ public static class SettingsNavigationCatalog
         string[] tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return All.Where(item => MatchesAllTokens(item, tokens)).ToArray();
     }
+
+    /// <summary>
+    /// Task 69: le voci fissate col pin vanno in alto (nell'ordine in cui sono
+    /// state fissate), le altre restano sotto nel loro ordine di catalogo.
+    /// Sfissando una voce, torna da sola nella sua posizione in ordine.
+    /// </summary>
+    public static IReadOnlyList<SettingsNavigationItem> OrderWithPinned(
+        IReadOnlyList<SettingsNavigationItem> matches,
+        IReadOnlyList<string>? pinnedKeys)
+    {
+        if (pinnedKeys is null || pinnedKeys.Count == 0)
+        {
+            return matches;
+        }
+
+        var pinned = new List<SettingsNavigationItem>();
+        foreach (string key in pinnedKeys)
+        {
+            SettingsNavigationItem? item = matches.FirstOrDefault(
+                m => string.Equals(m.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (item is not null && !pinned.Contains(item))
+            {
+                pinned.Add(item);
+            }
+        }
+
+        if (pinned.Count == 0)
+        {
+            return matches;
+        }
+
+        return pinned.Concat(matches.Where(m => !pinned.Contains(m))).ToArray();
+    }
+
+    public static bool IsPinned(string key, IReadOnlyList<string>? pinnedKeys) =>
+        pinnedKeys is not null &&
+        pinnedKeys.Any(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
 
     private static bool MatchesAllTokens(SettingsNavigationItem item, string[] tokens)
     {

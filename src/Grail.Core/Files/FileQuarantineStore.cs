@@ -224,16 +224,11 @@ public sealed class FileQuarantineStore
         }
     }
 
-    public QuarantineOperationResult PurgeFile(string quarantineId, bool confirmPermanentDelete)
+    public QuarantineOperationResult PurgeFile(string quarantineId)
     {
         if (IsKillSwitchEngaged())
         {
             return new QuarantineOperationResult(false, quarantineId, null, "Operazione bloccata dallo Stop emergenza.");
-        }
-
-        if (!confirmPermanentDelete)
-        {
-            return new QuarantineOperationResult(false, quarantineId, null, "Eliminazione definitiva rifiutata: imposta confirm_permanent=true per procedere.");
         }
 
         if (!IsValidId(quarantineId))

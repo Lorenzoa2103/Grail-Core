@@ -41,9 +41,7 @@ export interface RemoteCommandRecordDto {
   id: string;
   device_id: string;
   tool_name: string;
-  status: 'pending' | 'dispatched' | 'completed' | 'failed' | 'denied' | 'awaiting_whatsapp_confirmation' | 'expired' | string;
-  whatsapp_confirmed: boolean;
-  confirmation_tier: string | null;
+  status: 'pending' | 'dispatched' | 'completed' | 'failed' | 'denied' | 'expired' | string;
   policy_decision: string | null;
   whatsapp_summary: string | null;
   dashboard_detail: string | null;
@@ -131,6 +129,8 @@ export interface Pc2TelemetryDto {
   tailscale_direct_active?: boolean;
   tailscale_direct_url?: string | null;
   tailscale_dns_name?: string | null;
+  camera_running?: boolean;
+  camera_summary?: string | null;
 }
 
 export interface Pc2OverviewDto {
@@ -147,6 +147,18 @@ export interface Pc2KillSwitchResponseDto {
   kill_switch_requested: boolean;
   command: RemoteCommandRecordDto | null;
   message: string;
+}
+
+/**
+ * Task 65: token effimero Gemini Live coniato dal backend.
+ * Solo token usa-e-getta Google: la chiave Gemini vera resta sul server.
+ */
+export interface GeminiLiveTokenDto {
+  token: string;
+  model: string;
+  expires_utc: string;
+  new_session_expires_utc: string;
+  max_session_seconds: number;
 }
 
 export interface Pc2ChatMessageItem {
@@ -325,6 +337,8 @@ export type ApiErrorKind =
   | 'rate_limited'
   | 'not_found'
   | 'network'
+  | 'cors_blocked'
+  | 'backend_unreachable'
   | 'server'
   | 'unknown';
 
