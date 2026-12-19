@@ -1666,6 +1666,14 @@ public partial class GuidedSettingsSectionView : UserControl
             {
                 EmailCalendarStatus status = _emailCalendarService.GetStatus();
                 IntegrationsFeedbackText.Text = status.EmailMessage + " " + status.CalendarMessage;
+                RefreshIntegrationSecretStates(status);
+            }
+            else
+            {
+                ImapSecretStateText.Text = "Password app: servizio non ancora inizializzato.";
+                CalendarSecretStateText.Text = "Indirizzo segreto iCal: servizio non ancora inizializzato.";
+                RemoveImapPasswordButton.IsEnabled = false;
+                RemoveCalendarIcsButton.IsEnabled = false;
             }
         }
         finally { _loadingIntegrations = false; }
@@ -1707,7 +1715,9 @@ public partial class GuidedSettingsSectionView : UserControl
         string password = ImapPasswordBox.Password;
         string icsUrl = CalendarIcsUrlBox.Password;
         var secrets = new EmailCalendarSecrets(
-            ImapPassword: string.IsNullOrWhiteSpace(password) ? current.ImapPassword : password.Trim(),
+            ImapPassword: string.IsNullOrWhiteSpace(password)
+                ? current.ImapPassword
+                : EmailCalendarDiagnostics.NormalizeAppPassword(password, settings.ImapHost),
             CalendarIcsUrl: string.IsNullOrWhiteSpace(icsUrl) ? current.CalendarIcsUrl : icsUrl.Trim());
         if (settings.EmailEnabled && secrets.HasImapPassword &&
             !EmailCalendarGuards.TryValidateImap(settings.ImapHost, settings.ImapPort, settings.ImapUsername, out string? emailError))
@@ -1728,6 +1738,7 @@ public partial class GuidedSettingsSectionView : UserControl
         EmailCalendarStatus status = _emailCalendarService.GetStatus();
         IntegrationsFeedbackText.Text = (quiet ? "Impostazione applicata subito. " : "Collegamento salvato. ") +
             status.EmailMessage + " " + status.CalendarMessage;
+        RefreshIntegrationSecretStates(status);
         SettingsChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -1737,30 +1748,69 @@ public partial class GuidedSettingsSectionView : UserControl
     private async void TestEmail_Click(object sender, RoutedEventArgs e)
     {
         if (_emailCalendarService is null || !SaveIntegrations(quiet: true)) return;
-        IntegrationsFeedbackText.Text = "Provo a leggere le ultime email…";
-        var result = await _emailCalendarService.ListRecentEmailAsync(5);
-        IntegrationsFeedbackText.Text = result.IsAvailable && result.Data is not null
-            ? $"{result.Message} Prima: {(result.Data.Count > 0 ? result.Data[0].Subject : "nessuna")}."
-            : result.Message;
+        EmailFeedbackText.Text = "Prova email in corso: leggo le ultime email in sola lettura…";
+        EmailFeedbackText.Text = await _emailCalendarService.TestEmailAsync();
     }
 
     private async void TestCalendar_Click(object sender, RoutedEventArgs e)
     {
         if (_emailCalendarService is null || !SaveIntegrations(quiet: true)) return;
-        IntegrationsFeedbackText.Text = "Provo a leggere i prossimi eventi…";
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        var result = await _emailCalendarService.ListUpcomingCalendarAsync(now, now.AddDays(14));
-        IntegrationsFeedbackText.Text = result.IsAvailable && result.Data is not null
-            ? $"{result.Message} Eventi nei prossimi 14 giorni: {result.Data.Count}."
-            : result.Message;
+        CalendarFeedbackText.Text = "Prova calendario in corso: leggo i prossimi eventi…";
+        CalendarFeedbackText.Text = await _emailCalendarService.TestCalendarAsync();
     }
+
+    private void RefreshIntegrationSecretStates(EmailCalendarStatus status)
+    {
+        ImapSecretStateText.Text = status.HasSavedImapPassword
+            ? "Password app già salvata in Grail (cifrata, non mostrata). Campo vuoto = la mantieni; scrivine una nuova per sostituirla."
+            : "Nessuna password app salvata: creala in Google e incollala qui sopra, mai in chat.";
+        RemoveImapPasswordButton.IsEnabled = status.HasSavedImapPassword;
+        CalendarSecretStateText.Text = status.HasSavedCalendarIcsUrl
+            ? "Indirizzo segreto iCal già salvato in Grail (cifrato, non mostrato). Campo vuoto = lo mantieni; incollane uno nuovo per sostituirlo."
+            : "Nessun indirizzo segreto iCal salvato: copialo da Google Calendar e incollalo qui sopra, senza condividerlo.";
+        RemoveCalendarIcsButton.IsEnabled = status.HasSavedCalendarIcsUrl;
+    }
+
+    private void RemoveImapPassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (_emailCalendarService is null) return;
+        _emailCalendarService.RemoveImapPassword();
+        ImapPasswordBox.Clear();
+        EmailFeedbackText.Text = "Password app rimossa da questo PC. Il calendario salvato non è stato toccato.";
+        RefreshIntegrationSecretStates(_emailCalendarService.GetStatus());
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RemoveCalendarIcs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_emailCalendarService is null) return;
+        _emailCalendarService.RemoveCalendarIcsUrl();
+        CalendarIcsUrlBox.Clear();
+        CalendarFeedbackText.Text = "Indirizzo segreto iCal rimosso da questo PC. La password app salvata non è stata toccata.";
+        RefreshIntegrationSecretStates(_emailCalendarService.GetStatus());
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenGoogleAppPasswords_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(EmailCalendarDiagnostics.GoogleAppPasswordsUrl,
+            msg => EmailFeedbackText.Text = msg + " Apri manualmente myaccount.google.com/apppasswords.");
+
+    private void OpenGoogleSecurity_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl("https://myaccount.google.com/security",
+            msg => EmailFeedbackText.Text = msg + " Apri manualmente myaccount.google.com/security e attiva la verifica in due passaggi.");
+
+    private void OpenGoogleCalendarSettings_Click(object sender, RoutedEventArgs e) =>
+        OpenExternalUrl(EmailCalendarDiagnostics.GoogleCalendarSettingsUrl,
+            msg => CalendarFeedbackText.Text = msg + " Apri Google Calendar, impostazioni, calendario scelto, Integra calendario.");
 
     private void ClearIntegrationSecrets_Click(object sender, RoutedEventArgs e)
     {
         _emailCalendarService?.ClearSecrets();
         ImapPasswordBox.Clear();
         CalendarIcsUrlBox.Clear();
-        IntegrationsFeedbackText.Text = "Password app e indirizzo ICS rimossi da questo PC.";
+        IntegrationsFeedbackText.Text = "Password app e indirizzo segreto iCal rimossi da questo PC.";
+        if (_emailCalendarService is not null)
+            RefreshIntegrationSecretStates(_emailCalendarService.GetStatus());
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 

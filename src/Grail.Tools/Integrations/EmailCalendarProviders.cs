@@ -35,18 +35,24 @@ public sealed class MailKitEmailProvider(
         EmailCalendarSettings s = configStore.Load();
         EmailCalendarSecrets secrets = secretStore.Load();
         string? error = null;
-        if (!s.EmailEnabled || !secrets.HasImapPassword ||
-            !EmailCalendarGuards.TryValidateImap(s.ImapHost, s.ImapPort, s.ImapUsername, out error))
-        {
-            return new(false, null, error ?? "Email IMAP non configurata in Grail.");
-        }
+        if (!s.EmailEnabled)
+            return new(false, null, "Email spenta: accendi l'interruttore email in Impostazioni → Email e calendario.");
+        if (!secrets.HasImapPassword)
+            return new(false, null, EmailCalendarDiagnostics.IsGmailHost(s.ImapHost)
+                ? "Password app mancante: per Gmail non va la password normale dell'account. Crea una password per le app Google e incollala solo in Grail."
+                : "Password app mancante: creala dal provider email e incollala solo in Grail.");
+        if (!EmailCalendarGuards.TryValidateImap(s.ImapHost, s.ImapPort, s.ImapUsername, out error))
+            return new(false, null, error ?? "Server, porta o indirizzo email da correggere.");
+        if (EmailCalendarDiagnostics.IsGmailHost(s.ImapHost) && s.ImapPort != 993)
+            return new(false, null, $"Porta IMAP sbagliata per Gmail: hai {s.ImapPort}, serve 993 con server imap.gmail.com.");
 
         try
         {
             using var client = new ImapClient { Timeout = 20_000 };
             await client.ConnectAsync(s.ImapHost, s.ImapPort, SecureSocketOptions.SslOnConnect, cancellationToken)
                 .ConfigureAwait(false);
-            await client.AuthenticateAsync(s.ImapUsername, secrets.ImapPassword!, cancellationToken)
+            await client.AuthenticateAsync(s.ImapUsername,
+                    EmailCalendarDiagnostics.NormalizeAppPassword(secrets.ImapPassword, s.ImapHost), cancellationToken)
                 .ConfigureAwait(false);
             IMailFolder inbox = client.Inbox;
             await inbox.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
@@ -76,7 +82,8 @@ public sealed class MailKitEmailProvider(
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return new(false, null, $"Email IMAP non raggiungibile o accesso rifiutato ({ex.GetType().Name}). Controlla server, utente e password app.");
+            // Task 66: separate plain-language cause, never the generic exception name.
+            return new(false, null, EmailCalendarDiagnostics.ClassifyEmailError(ex, s.ImapHost, s.ImapPort));
         }
     }
 
@@ -111,12 +118,14 @@ public sealed class IcalCalendarProvider(
         EmailCalendarSettings s = configStore.Load();
         EmailCalendarSecrets secrets = secretStore.Load();
         string? error = null;
-        if (!s.CalendarEnabled ||
-            !EmailCalendarGuards.TryValidateCalendarIcsUrl(secrets.CalendarIcsUrl, out Uri? uri, out error) ||
-            uri is null)
-        {
-            return new(false, null, error ?? "Calendario ICS non configurato in Grail.");
-        }
+        if (!s.CalendarEnabled)
+            return new(false, null, "Calendario spento: accendi l'interruttore calendario in Impostazioni → Email e calendario.");
+        if (!secrets.HasCalendarIcsUrl)
+            return new(false, null, "Indirizzo segreto iCal mancante: in Google Calendar apri Impostazioni del calendario scelto → " +
+                                     "Integra calendario → Indirizzo segreto in formato iCal, copialo e incollalo solo in Grail.");
+        if (!EmailCalendarGuards.TryValidateCalendarIcsUrl(secrets.CalendarIcsUrl, out Uri? uri, out error) || uri is null)
+            return new(false, null, (error ?? "Indirizzo segreto iCal non valido.") +
+                                     " Ricopialo per intero: non è l'indirizzo pubblico e non va condiviso.");
 
         try
         {
@@ -125,16 +134,19 @@ public sealed class IcalCalendarProvider(
             using HttpResponseMessage response = await httpClient.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                return new(false, null, $"Calendario ICS non scaricato: il server ha risposto {(int)response.StatusCode}.");
+                return new(false, null, EmailCalendarDiagnostics.ClassifyCalendarHttpStatus((int)response.StatusCode));
             string ics = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             if (ics.Length > 5_000_000)
                 return new(false, null, "Calendario ICS troppo grande (oltre 5 MB): lettura annullata.");
+            if (!ics.Contains("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase))
+                return new(false, null, EmailCalendarDiagnostics.ClassifyCalendarError(
+                    new InvalidOperationException("not an ical calendar")));
             return new(true, ParseUpcoming(ics, fromUtc, toUtc), "Calendario ICS letto in sola lettura.");
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return new(false, null, $"Calendario ICS non leggibile ({ex.GetType().Name}). Controlla l'indirizzo privato.");
+            return new(false, null, EmailCalendarDiagnostics.ClassifyCalendarError(ex));
         }
     }
 

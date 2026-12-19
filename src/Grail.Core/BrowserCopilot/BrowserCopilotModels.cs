@@ -10,6 +10,9 @@ public static class BrowserCopilotDefaults
     public const string OfficialPackageName = "@playwright/mcp";
     public const string OfficialPackageSpec = "@playwright/mcp@latest";
     public const string OfficialExtensionFlag = "--extension";
+    // Official pairing channel (microsoft/playwright-mcp extension README):
+    // token shown by the extension UI, passed only via child-process environment.
+    public const string OfficialExtensionTokenEnvVar = "PLAYWRIGHT_MCP_EXTENSION_TOKEN";
     public const string OfficialExtensionId = "mmlmfjhmonkocbjadbfplnigmagldckm";
     public const string OfficialExtensionName = "Playwright MCP Bridge";
     public const string OfficialExtensionStoreUrl = "https://chromewebstore.google.com/detail/playwright-mcp-bridge/mmlmfjhmonkocbjadbfplnigmagldckm";
@@ -82,7 +85,8 @@ public enum BrowserCopilotOutcome
     BlockedInvalidArguments,
     BlockedUnauthorizedFolder,
     StoppedByUser,
-    Failed
+    Failed,
+    MissingExtensionToken
 }
 
 public sealed record BrowserCopilotSettings(
@@ -215,7 +219,10 @@ public sealed record BrowserCopilotStatusSnapshot(
     string? ActiveActionLabel,
     string StatusMessage,
     string BadgeText,
-    bool ShowTopBarBadge);
+    bool ShowTopBarBadge,
+    // Task 67: presence only, never the token value. Task 68 simplified
+    // Strumenti card can bind Collega/stato/token to this same snapshot.
+    bool HasSavedExtensionToken = false);
 
 public sealed record BrowserCopilotAuditEntry(
     long Id,

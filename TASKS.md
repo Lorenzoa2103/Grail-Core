@@ -86,7 +86,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione (solo dopo conferma esplicita di Lorenzo):** da dashboard su telefono con cuffiette, microfono verde avvia Gemini Live senza configurazioni ripetute, conversazione audio fluida, comandi Grail eseguiti con stessa policy, microfono rosso chiude subito la sessione, chiave Gemini mai esposta nel browser.
 
 ### Task 66 — Email non funzionano e configurazione calendario poco chiara
-- [ ] 66. `todo`
+- [ ] 66. `review` — branch `task/66-67-email-playwright`: guide Gmail/password app e Google Calendar ICS in app, errori separati, stato/rimozione segreti senza mostrarli, Prova email/calendario esiti separati. Resta prova live Gmail/Calendar reali.
 
 **Segnalazione:** le email non funzionano: in Grail, con server IMAP Gmail `imap.gmail.com`, porta 993 e indirizzo email inserito, **Prova email** restituisce «Email IMAP non raggiungibile o accesso rifiutato (AuthenticationException). Controlla server, utente e password app». Anche il calendario non è chiaro da configurare: il campo **Indirizzo privato ICS** è presente, ma l'utente non sa dove prendere l'indirizzo né se è già salvato.
 
@@ -100,7 +100,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** utente normale configura Gmail con password app e Google Calendar con indirizzo segreto iCal seguendo solo le indicazioni in Grail; **Prova email** e **Prova calendario** riescono oppure dichiarano il motivo vero e il passo da correggere, senza errori generici e senza esporre segreti.
 
 ### Task 67 — Playwright: connessione estensione Chrome con token salvato una volta
-- [ ] 67. `todo`
+- [ ] 67. `review` — branch `task/66-67-email-playwright`: token ufficiale `PLAYWRIGHT_MCP_EXTENSION_TOKEN` chiesto una volta in Collega al browser, salvato DPAPI, riusato via ambiente processo figlio, sostituisci/rimuovi, errori separati. Aggancio Task 68: scheda semplificata Strumenti riusa `HasSavedExtensionToken`/`SaveExtensionToken`/`RemoveExtensionToken`/`ConnectAsync` e snapshot. Resta prova live Chrome reale primo+secondo collegamento.
 
 **Segnalazione:** molto spesso Grail restituisce «Playwright extension not found» e Playwright funziona molto male. L'estensione Chrome di Playwright fornisce un token da inserire, probabilmente come variabile d'ambiente. Richiesta maintainer: spostare la connessione verso il collegamento diretto con l'estensione tramite token; cliccando in Grail **Collega al browser**, Grail chiede il token una volta sola, poi lo salva in locale per sempre e lo riusa senza richiederlo a ogni avvio.
 
