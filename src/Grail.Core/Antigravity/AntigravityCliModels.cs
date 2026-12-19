@@ -24,7 +24,9 @@ public enum AntigravityCliOutcome
 }
 
 /// <summary>
-/// Explicit opt-in configuration for invoking the Antigravity CLI (agy) with strict executable and workspace allowlists.
+/// Explicit opt-in configuration for the Antigravity bridge (Task 70): agy executable and
+/// workspace allowlists. ChatDefaultWorkspace is the bridge default workspace (name kept
+/// for config-file compatibility; the Grail chat no longer invokes AGY).
 /// Stored outside the repository in %LOCALAPPDATA%\Grail\antigravity_cli_config.json.
 /// </summary>
 public sealed record AntigravityCliSettings(
@@ -61,17 +63,6 @@ public sealed record AntigravityCliRequest(
     int? TimeoutSeconds = null,
     string TriggerSource = "ui");
 
-public sealed record AntigravityCliResult(
-    bool IsSuccess,
-    AntigravityCliOutcome Outcome,
-    int? ExitCode,
-    string Output,
-    bool WasTruncated,
-    int OriginalOutputLength,
-    long DurationMs,
-    string WorkspaceName,
-    string? ErrorMessage = null);
-
 public sealed record AntigravityCliAuditEntry(
     long Id,
     DateTimeOffset TimestampUtc,
@@ -85,14 +76,3 @@ public sealed record AntigravityCliAuditEntry(
     bool WasTruncated,
     int OutputLength,
     string Summary);
-
-public sealed record AntigravityProgressUpdate(
-    string Phase,
-    string Message,
-    string? OutputChunk = null,
-    bool IsErrorChunk = false,
-    string WorkspaceName = "",
-    string Mode = "",
-    int? ElapsedSeconds = null,
-    int? TimeoutSeconds = null,
-    bool IsRunning = false);

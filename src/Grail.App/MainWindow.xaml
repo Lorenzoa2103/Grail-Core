@@ -124,7 +124,7 @@
                                                Tag="github"
                                                Click="NavItem_Click" />
                         <ui:NavigationViewItem x:Name="NavAgyItem"
-                                               Content="AGY (Codice)"
+                                               Content="Ponte Antigravity"
                                                Icon="{ui:SymbolIcon Code24}"
                                                Tag="agy"
                                                Click="NavItem_Click" />
@@ -279,7 +279,7 @@
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agy" Click="OriginMenuStep_Click">
                                 <DockPanel>
                                     <Ellipse x:Name="MenuAgyDot" DockPanel.Dock="Right" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center" />
-                                    <TextBlock Text="AGY (Codice)" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="Ponte Antigravity" FontSize="12" VerticalAlignment="Center" />
                                 </DockPanel>
                             </Button>
                             <Button Style="{StaticResource OriginMenuItemButtonStyle}" Tag="agentlink" Click="OriginMenuStep_Click">

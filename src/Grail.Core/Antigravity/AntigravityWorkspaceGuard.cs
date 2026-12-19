@@ -112,6 +112,104 @@ public sealed class AntigravityWorkspaceGuard
             Arguments: args);
     }
 
+    /// <summary>
+    /// Task 70 — argomenti ponte: `agy -p &lt;prompt&gt; --output-format stream-json`
+    /// (headless ufficiale, eventi NDJSON, niente app grafica), continuazione con
+    /// `--conversation &lt;id&gt;` oppure `--continue`, `--mode plan|accept-edits`,
+    /// `--print-timeout`. Stesse allowlist eseguibile/workspace di <see cref="Validate"/>.
+    /// </summary>
+    public AntigravityValidationResult ValidateBridge(
+        AntigravityCliSettings settings,
+        AntigravityCliRequest request,
+        string? conversationId,
+        bool continueLatest,
+        int timeoutSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TryValidateExecutable(settings.ExecutablePath, out string canonicalExe, out string? exeError))
+        {
+            return Fail(AntigravityCliOutcome.BlockedExecutableNotAllowed, exeError!);
+        }
+
+        if (!TryValidateWorkspace(
+                settings.EffectiveAllowedWorkspaces,
+                request.WorkspacePath,
+                request.WorkingSubdirectory,
+                out string canonicalWorkspaceRoot,
+                out string canonicalWorkingDir,
+                out string? workspaceError))
+        {
+            return Fail(AntigravityCliOutcome.BlockedWorkspaceNotAllowed, workspaceError!);
+        }
+
+        if (!TryValidatePrompt(request.Prompt, out string cleanPrompt, out string? promptError))
+        {
+            return Fail(AntigravityCliOutcome.BlockedInvalidArguments, promptError!);
+        }
+
+        if (!Enum.IsDefined(request.Mode))
+        {
+            return Fail(AntigravityCliOutcome.BlockedInvalidArguments, "Modalità Antigravity CLI non valida.");
+        }
+
+        string cleanConversationId = (conversationId ?? string.Empty).Trim();
+        if (cleanConversationId.Length > 0 && !IsValidConversationId(cleanConversationId))
+        {
+            return Fail(
+                AntigravityCliOutcome.BlockedInvalidArguments,
+                "conversation_id non valido: attesi solo lettere, cifre, '-' e '_' (max 128 caratteri).");
+        }
+
+        int cleanTimeout = Math.Clamp(
+            timeoutSeconds,
+            AntigravityCliDefaults.MinTimeoutSeconds,
+            AntigravityCliDefaults.MaxTimeoutSeconds);
+        string modeFlag = request.Mode == AntigravityTaskMode.Ask ? "plan" : "accept-edits";
+
+        var args = new List<string>
+        {
+            "-p",
+            cleanPrompt,
+            "--output-format",
+            "stream-json",
+            "--add-dir",
+            canonicalWorkingDir,
+            "--mode",
+            modeFlag,
+            "--print-timeout",
+            $"{cleanTimeout}s"
+        };
+
+        if (cleanConversationId.Length > 0)
+        {
+            args.Add("--conversation");
+            args.Add(cleanConversationId);
+        }
+        else if (continueLatest)
+        {
+            args.Add("--continue");
+        }
+
+        return new AntigravityValidationResult(
+            IsValid: true,
+            FailureOutcome: AntigravityCliOutcome.Succeeded,
+            ErrorMessage: null,
+            CanonicalExecutablePath: canonicalExe,
+            CanonicalWorkspaceRoot: canonicalWorkspaceRoot,
+            CanonicalWorkingDirectory: canonicalWorkingDir,
+            SanitizedPrompt: cleanPrompt,
+            Arguments: args);
+    }
+
+    public static bool IsValidConversationId(string? conversationId)
+    {
+        string trimmed = (conversationId ?? string.Empty).Trim();
+        return trimmed.Length is > 0 and <= 128 &&
+               trimmed.All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_' or '.');
+    }
+
     public bool TryValidateExecutable(string? configuredPath, out string canonicalPath, out string? error)
     {
         canonicalPath = string.Empty;

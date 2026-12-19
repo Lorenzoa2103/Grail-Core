@@ -97,7 +97,7 @@ public partial class MainWindow : FluentWindow
     private readonly BackgroundObserverService _observerService;
     private readonly PerceptionService _perceptionService;
     private readonly SafeAutonomyService _safeAutonomyService;
-    private readonly AntigravityCliService _antigravityCliService;
+    private readonly AntigravityBridgeService _antigravityBridgeService;
     private readonly ReversibleSettingsService _settingsService;
     private readonly ElevatedHelperClientService _elevatedHelperService;
     private readonly UiAutomationService _uiAutomationService;
@@ -188,7 +188,7 @@ public partial class MainWindow : FluentWindow
 
         var policyEngine = new PolicyEngine(killSwitch, new WpfConfirmationHandler(this), _safeAutonomyService);
 
-        _antigravityCliService = new AntigravityCliService(
+        _antigravityBridgeService = new AntigravityBridgeService(
             new AntigravityCliConfigStore(),
             new ProcessTreeAntigravityRunner(_sharedKillSwitch),
             policyEngine,
@@ -347,7 +347,6 @@ public partial class MainWindow : FluentWindow
 
         ToolRegistry toolRegistry = ToolsCatalog.CreateDefaultRegistry(
             _snapshotService,
-            _antigravityCliService,
             _settingsService,
             _elevatedHelperService,
             _uiAutomationService,
@@ -370,7 +369,8 @@ public partial class MainWindow : FluentWindow
             chatStore,
             autonomyHook: _safeAutonomyService,
             activeSecretsProvider: CollectActiveLocalSecrets,
-            remoteChatHandler: HandlePc2RemoteChatAsync);
+            remoteChatHandler: HandlePc2RemoteChatAsync,
+            antigravityBridge: _antigravityBridgeService);
 
         _agentLinkService = new AgentLinkBridgeService(
             new AgentLinkConfigStore(dpapiProtector),
@@ -595,7 +595,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.CopilotEyesSettingsRequested += (_, _) => OpenGuidedSettingsStep("eyes");
         TopStatusBar.BrowserCopilotSettingsRequested += (_, _) => OpenGuidedSettingsStep("browser");
 
-        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _antigravityCliService, _brainConfigStore);
+        ChatView.Initialize(_keyStore, _groqKeyStore, _chatService, _voiceService, _brainConfigStore);
         ChatView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         ChatView.ConversationChanged += (_, _) => _floatingWidget?.RefreshIfExpanded();
         ChatView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
@@ -622,10 +622,9 @@ public partial class MainWindow : FluentWindow
         };
         GitHubSyncView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
-        AgyView.Initialize(_antigravityCliService, killSwitch);
+        AgyView.Initialize(_antigravityBridgeService, killSwitch);
         AgyView.StatusChanged += (_, _) => RefreshAllStatusesAndViews();
         AgyView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
-        AgyView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
 
         AgentLinkView.Initialize(
             _agentLinkService,
@@ -712,7 +711,7 @@ public partial class MainWindow : FluentWindow
             _chatService,
             _syncService,
             _backupScheduler,
-            _antigravityCliService,
+            _antigravityBridgeService,
             _agentLinkService,
             _onlineEndpointsStore,
             _fileNavigationService,
@@ -1605,7 +1604,7 @@ public partial class MainWindow : FluentWindow
     {
         FeatureStatusReport chat = GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore, _brainConfigStore);
         FeatureStatusReport github = GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService);
-        FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
+        FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityBridgeService);
         FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
         FeatureStatusReport frontend = GuidedSetupHelper.EvaluateOnlineDashboardStatus(_onlineEndpointsStore);
         FeatureStatusReport files = GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService);
@@ -1615,7 +1614,7 @@ public partial class MainWindow : FluentWindow
             ? "Report — Backup automatico su GitHub attivo."
             : "Report — Acquisisci il report del PC e controlla le modifiche.";
         ApplyNavItemTooltip(NavGitHubItem, "Backup GitHub", github);
-        ApplyNavItemTooltip(NavAgyItem, "AGY (Codice)", agy);
+        ApplyNavItemTooltip(NavAgyItem, "Ponte Antigravity", agy);
         ApplyNavItemTooltip(NavAgentLinkItem, "Muse", agentLink);
         RustDeskSettings rdSettings = _rustDeskService.GetSettings();
         RustDeskStatusSnapshot? rdSnap = _rustDeskService.LastKnownStatus;
@@ -1702,7 +1701,7 @@ public partial class MainWindow : FluentWindow
 
     private void UpdateAgyTopBarStatus()
     {
-        AntigravityCliSettings settings = _antigravityCliService.LoadSettings();
+        AntigravityCliSettings settings = _antigravityBridgeService.LoadSettings();
         bool ready = settings.Enabled &&
                      !string.IsNullOrWhiteSpace(settings.ExecutablePath) &&
                      settings.EffectiveAllowedWorkspaces.Count > 0;
@@ -1711,19 +1710,19 @@ public partial class MainWindow : FluentWindow
         {
             TopStatusBar.SetAgyStatus(
                 StatusDotTone.Green,
-                $"AGY CLI: pronto ({settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate).\nChiede sempre conferma prima di avviarsi.");
+                $"Ponte Antigravity: pronto ({settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate).\nMuse coordina agy da remoto; la chat Grail non la richiama.");
         }
         else if (!settings.Enabled)
         {
             TopStatusBar.SetAgyStatus(
                 StatusDotTone.Red,
-                "AGY CLI: disattivato.\nAbilitalo nella scheda AGY per chiedere codice o domande.");
+                "Ponte Antigravity: disattivato.\nAbilitalo nella scheda Ponte Antigravity per farlo coordinare da Muse.");
         }
         else
         {
             TopStatusBar.SetAgyStatus(
                 StatusDotTone.Red,
-                "AGY CLI: configurazione incompleta.\nIndica il percorso di agy.exe e almeno una cartella autorizzata.");
+                "Ponte Antigravity: configurazione incompleta.\nIndica il percorso di agy.exe e almeno una cartella autorizzata.");
         }
     }
 

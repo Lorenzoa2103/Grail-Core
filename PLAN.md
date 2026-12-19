@@ -23,6 +23,8 @@ dashboard web come finestra remota, RustDesk da telefono.
   Niente proiezione schermo via backend.
 - **Grail.Dashboard** (Angular, Cloudflare): stato, chat/comandi, report, proiezione
   solo Tailscale diretto, guida RustDesk mobile. Chiave ricordata dal browser, mai in URL.
+- **Ponte Antigravity** (Task 70): Muse coordina `agy -p --output-format stream-json`
+  da remoto (prompt/continuazione/eventi/stop tipizzati), chat Grail senza AGY.
 - **Servizio locale Tailscale**: proiezione e comandi diretti via MagicDNS/HTTPS
   (`tailscale serve`), blocco configurazione unico in scheda Dashboard.
 - **Exe finale**: single-file self-contained via Docker (`docs/BUILD_DOCKER.md`),
@@ -30,5 +32,6 @@ dashboard web come finestra remota, RustDesk da telefono.
 
 ## Lavoro rimanente
 
-Fase fix post-refactoring Task 62–71 in `TASKS.md` (65 e 70 con vincoli di
-conferma/fattibilità), poi collaudo Windows completo e release v1.0.1.
+Fase fix post-refactoring Task 62–71 in `TASKS.md` (65 con conferma obbligatoria;
+70 ponte Antigravity implementato in review, fattibilità in `DECISIONS.md`), poi
+collaudo Windows completo e release v1.0.1.

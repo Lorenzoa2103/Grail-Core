@@ -76,7 +76,6 @@ public sealed class ChatLightCascadeTests : IDisposable
     [InlineData("aprimmi la cartella Documenti e dimmi cosa contiene", ChatToolCategory.Files)]
     [InlineData("metti il PC in standby", ChatToolCategory.Power)]
     [InlineData("blocca lo schermo", ChatToolCategory.Power)]
-    [InlineData("chiedi ad agy di fixare il bug nel repo", ChatToolCategory.CodeAndAgy)]
     [InlineData("Cambia tema in scuro", ChatToolCategory.Settings)]
     [InlineData("Apri calcolatrice", ChatToolCategory.AppsAndStartup)]
     [InlineData("Fai uno snapshot del PC", ChatToolCategory.Snapshot)]
@@ -462,8 +461,7 @@ public sealed class ChatLightCascadeTests : IDisposable
             new FakeTool("list_processes", "Lista processi. " + verboseDesc, ToolRiskLevel.ReadOnly, () => new ToolExecutionResult(true, "{}")),
             new FakeTool("kill_process", "Termina processo. " + verboseDesc, ToolRiskLevel.DestructiveOrAdmin, () => new ToolExecutionResult(true, "{}")),
             new FakeTool("list_directory", "Elenca cartella. " + verboseDesc, ToolRiskLevel.ReadOnly, () => new ToolExecutionResult(true, "{}")),
-            new FakeTool("suspend_pc", "Sospende o blocca il PC. " + verboseDesc, ToolRiskLevel.ReversibleWrite, () => new ToolExecutionResult(true, "{}")),
-            new FakeTool("run_antigravity_cli", "Esegue AGY CLI. " + verboseDesc, ToolRiskLevel.DestructiveOrAdmin, () => new ToolExecutionResult(true, "{}"))
+            new FakeTool("suspend_pc", "Sospende o blocca il PC. " + verboseDesc, ToolRiskLevel.ReversibleWrite, () => new ToolExecutionResult(true, "{}"))
         ]);
     }
 

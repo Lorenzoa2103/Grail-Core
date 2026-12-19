@@ -40,7 +40,7 @@ public static class SlashCommandCatalog
         new("/diagnosi", "Autonomia", "Esegui autodiagnosi delle capacità di Grail", "/diagnosi", SlashCommandKind.PromptTemplate, "esegui autodiagnosi"),
         new("/away", "Autonomia", "Attiva la modalità assenza sicura (o /away off)", "/away [off]", SlashCommandKind.PromptTemplate, "attiva modalità assenza", AcceptsArguments: true),
         new("/windows", "Funzioni", "Apri Impostazioni Windows e manutenzione", "/windows", SlashCommandKind.Navigation, "windows"),
-        new("/agy", "Funzioni", "Apri AGY CLI oppure delega una richiesta di codice", "/agy [richiesta]", SlashCommandKind.Navigation, "agy", AcceptsArguments: true),
+        new("/agy", "Funzioni", "Apri lo stato del ponte Antigravity (coordinato da Muse da remoto)", "/agy", SlashCommandKind.Navigation, "agy"),
         new("/muse", "Funzioni", "Apri il collegamento Muse e controllo remoto", "/muse", SlashCommandKind.Navigation, "agentlink"),
         new("/github", "Funzioni", "Apri Backup GitHub cifrato e ripristino report", "/github", SlashCommandKind.Navigation, "github"),
         new("/dashboard", "Funzioni", "Apri la scheda Dashboard Web / PC remoto", "/dashboard", SlashCommandKind.Navigation, "frontend"),

@@ -554,17 +554,17 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 3) AGY (Codice) -->
-            <TabItem x:Name="AgyTab" Header="AGY (Codice)"
-                     ToolTip="Configura AGY con rilevamento automatico del percorso e creazione cartella progetto.">
+            <!-- 3) Ponte Antigravity -->
+            <TabItem x:Name="AgyTab" Header="Ponte Antigravity"
+                     ToolTip="Configura il ponte Antigravity: rilevamento agy.exe e cartelle progetto per Muse da remoto.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
                     <StackPanel>
-                        <TextBlock Text="AGY per scrivere codice e fare domande" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                        <TextBlock Text="Ponte Antigravity per Muse coordinatore" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente in Grail Chat (con la stessa conferma prima dell'avvio)."
+                        <TextBlock Text="La chat Grail non richiama più AGY: con il ponte attivo, Muse da remoto coordina Antigravity nelle cartelle autorizzate (PC acceso e Grail aperto). Fai login ad agy una volta: le credenziali restano in cache."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
-                        <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva AGY (chiede sempre conferma prima di avviarsi)"
+                        <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva ponte Antigravity per Muse da remoto"
                                                      FontWeight="SemiBold" Margin="0,0,0,12"
                                                      Checked="ImmediateAgyToggle_Changed" Unchecked="ImmediateAgyToggle_Changed" />
 
@@ -605,13 +605,13 @@
                                                  ToolTip="Scrivi il nome della nuova cartella progetto (es. MioProgetto)." />
                                     </StackPanel>
                                     <ui:Button Grid.Column="4" Content="Crea e aggiungi" Appearance="Primary" VerticalAlignment="Bottom" MinHeight="36" Padding="12,6"
-                                               ToolTip="Crea la cartella su disco e la aggiunge subito alle cartelle autorizzate per AGY."
+                                               ToolTip="Crea la cartella su disco e la aggiunge subito alle cartelle autorizzate per il ponte."
                                                Click="CreateWorkspaceFolder_Click" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="Cartella dedicata per le richieste da Grail Chat (piccola e veloce, consigliata):" FontSize="11.5"
+                        <TextBlock Text="Cartella di progetto predefinita del ponte (usata se Muse non indica un workspace):" FontSize="11.5"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
@@ -620,9 +620,9 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="AgyChatWorkspaceBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
-                                     ToolTip="Cartella leggera usata di default quando invochi AGY da Grail Chat senza specificare un progetto." />
-                            <ui:Button Grid.Column="2" Content="Crea cartella chat dedicata" Appearance="Secondary" Padding="12,6"
-                                       ToolTip="Crea e seleziona una cartella dedicata alle richieste AGY da chat."
+                                     ToolTip="Cartella predefinita per i prompt del ponte senza workspace esplicito." />
+                            <ui:Button Grid.Column="2" Content="Crea cartella predefinita" Appearance="Secondary" Padding="12,6"
+                                       ToolTip="Crea e seleziona la cartella predefinita del ponte Antigravity."
                                        Click="CreateDefaultChatWorkspace_Click" />
                         </Grid>
 
@@ -645,7 +645,7 @@
                         </Grid>
 
                         <WrapPanel Margin="0,0,0,8">
-                            <ui:Button Content="Salva configurazione AGY" Appearance="Primary" Padding="14,6"
+                            <ui:Button Content="Salva configurazione ponte" Appearance="Primary" Padding="14,6"
                                        Click="SaveAgyConfig_Click" />
                         </WrapPanel>
 

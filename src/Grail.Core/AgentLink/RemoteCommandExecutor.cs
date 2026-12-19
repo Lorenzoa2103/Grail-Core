@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Grail.Core.Antigravity;
 using Grail.Core.Autonomy;
 using Grail.Core.Policy;
 using Grail.Core.Remote;
@@ -29,6 +30,17 @@ public sealed class RemoteCommandExecutor
     public const int MaxDashboardDetailChars = 3500;
     public const string Pc2ChatCommandName = "pc2_chat";
     public const string Pc2KillSwitchCommandName = "pc2_kill_switch";
+
+    /// <summary>Task 70: comandi ponte Antigravity, solo remoti tipizzati (mai in chat).</summary>
+    public static readonly IReadOnlySet<string> AntigravityBridgeCommands =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            AntigravityBridgeService.PromptCommandName,
+            AntigravityBridgeService.ContinueCommandName,
+            AntigravityBridgeService.StatusCommandName,
+            AntigravityBridgeService.EventsCommandName,
+            AntigravityBridgeService.StopCommandName
+        };
     private static readonly TimeSpan MaxFutureClockSkew = TimeSpan.FromMinutes(2);
 
     private readonly ToolRegistry _toolRegistry;
@@ -38,6 +50,7 @@ public sealed class RemoteCommandExecutor
     private readonly Func<IEnumerable<string?>>? _activeSecretsProvider;
     private readonly TimeProvider _timeProvider;
     private readonly Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? _remoteChatHandler;
+    private readonly AntigravityBridgeService? _antigravityBridge;
     private readonly Lock _nonceLock = new();
     private readonly Dictionary<string, DateTimeOffset> _memoryNonces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _memoryCommandIds = new(StringComparer.Ordinal);
@@ -49,7 +62,8 @@ public sealed class RemoteCommandExecutor
         ISafeAutonomyPolicyHook? autonomyHook = null,
         Func<IEnumerable<string?>>? activeSecretsProvider = null,
         TimeProvider? timeProvider = null,
-        Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? remoteChatHandler = null)
+        Func<string, CancellationToken, Task<Pc2RemoteChatReply>>? remoteChatHandler = null,
+        AntigravityBridgeService? antigravityBridge = null)
     {
         _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _policyEngine = policyEngine ?? throw new ArgumentNullException(nameof(policyEngine));
@@ -58,6 +72,7 @@ public sealed class RemoteCommandExecutor
         _activeSecretsProvider = activeSecretsProvider;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _remoteChatHandler = remoteChatHandler;
+        _antigravityBridge = antigravityBridge;
     }
 
     public static RemoteConfirmationTier ClassifyConfirmationTier(IAgentTool? resolvedTool, JsonElement arguments)
@@ -251,6 +266,16 @@ public sealed class RemoteCommandExecutor
             if (string.Equals(safeToolName, Pc2ChatCommandName, StringComparison.OrdinalIgnoreCase))
             {
                 return await ExecutePc2ChatAsync(command.Id, argsDoc.RootElement, stopwatch, nowUtc, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            // 6c. Task 70 — Ponte Antigravity per Muse coordinatore (AgentLink e Tailscale
+            // diretto passano entrambi da qui). Comandi tipizzati fuori dal ToolRegistry:
+            // la chat/voce Grail non può richiamare AGY, solo Muse da remoto coordina.
+            if (AntigravityBridgeCommands.Contains(safeToolName))
+            {
+                return await ExecuteAntigravityBridgeAsync(
+                        command.Id, safeToolName, argsDoc.RootElement, stopwatch, nowUtc, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -741,6 +766,342 @@ public sealed class RemoteCommandExecutor
                 stopwatch.ElapsedMilliseconds,
                 nowUtc);
         }
+    }
+
+    /// <summary>
+    /// Task 70 — comandi ponte Antigravity con stessa policy/audit esistenti:
+    /// prompt/continuazione DestructiveOrAdmin (PolicyEngine decide, conferme incluse
+    /// finché vigenti), stato/eventi ReadOnly, stop immediato senza conferma.
+    /// Output a blocchi dichiarati (seq/has_more) entro i limiti del canale remoto.
+    /// </summary>
+    private async Task<(RemoteCommandResultPayload Result, RemoteCommandExecutionEvent Event)> ExecuteAntigravityBridgeAsync(
+        string commandId,
+        string toolName,
+        JsonElement arguments,
+        Stopwatch stopwatch,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        bool isPrompt = string.Equals(toolName, AntigravityBridgeService.PromptCommandName, StringComparison.OrdinalIgnoreCase);
+        bool isContinue = string.Equals(toolName, AntigravityBridgeService.ContinueCommandName, StringComparison.OrdinalIgnoreCase);
+        bool isStop = string.Equals(toolName, AntigravityBridgeService.StopCommandName, StringComparison.OrdinalIgnoreCase);
+        ToolRiskLevel risk = isPrompt || isContinue
+            ? ToolRiskLevel.DestructiveOrAdmin
+            : isStop
+                ? ToolRiskLevel.ReversibleWrite
+                : ToolRiskLevel.ReadOnly;
+        RemoteConfirmationTier tier = risk switch
+        {
+            ToolRiskLevel.DestructiveOrAdmin => RemoteConfirmationTier.IrreversibleLocalOnlyConfirmation,
+            ToolRiskLevel.ReversibleWrite => RemoteConfirmationTier.RiskyWhatsAppConfirmation,
+            _ => RemoteConfirmationTier.SafeNoConfirmation
+        };
+
+        if (_antigravityBridge is null)
+        {
+            return BuildOutcome(
+                commandId, toolName, status: "failed", tier, PolicyDecision.DeniedToolNotAllowed,
+                "AntigravityBridgeUnavailable",
+                "Ponte Antigravity non collegato in questa sessione Grail.",
+                "Il ponte Antigravity non è attivo sul PC: apri Grail aggiornato e riprova.",
+                errorCode: "AntigravityBridgeUnavailable",
+                stopwatch.ElapsedMilliseconds, nowUtc);
+        }
+
+        var descriptor = new AntigravityBridgeDescriptorTool(toolName, risk, bypassConfirmation: isStop);
+        PolicyEvaluation eval = await _policyEngine
+            .EvaluateAsync(toolName, descriptor, arguments, activeApiKey: null, cancellationToken)
+            .ConfigureAwait(false);
+        if (!eval.IsPermitted)
+        {
+            return BuildDenied(
+                commandId, toolName, tier, eval.Decision, eval.ReasonCode,
+                eval.UserFacingMessage,
+                $"Policy locale ha negato '{toolName}' ({eval.Decision}: {eval.ReasonCode}).",
+                stopwatch.ElapsedMilliseconds, nowUtc);
+        }
+
+        try
+        {
+            if (isPrompt || isContinue)
+            {
+                if (!TryParseBridgePrompt(arguments, out AntigravityBridgePromptRequest? bridgeRequest, out int waitSeconds, out string? parseError))
+                {
+                    return BuildDenied(
+                        commandId, toolName, tier, PolicyDecision.DeniedByPolicy,
+                        "InvalidBridgeArguments",
+                        parseError ?? "Argomenti ponte Antigravity non validi.",
+                        parseError ?? "Argomenti ponte Antigravity non validi.",
+                        stopwatch.ElapsedMilliseconds, nowUtc);
+                }
+
+                long sinceSeq = _antigravityBridge.GetStatus().LastEventSeq;
+                AntigravityBridgeStartResult start = isContinue
+                    ? _antigravityBridge.ContinuePrompt(bridgeRequest!)
+                    : _antigravityBridge.StartPrompt(bridgeRequest!);
+                if (!start.IsSuccess)
+                {
+                    return BuildOutcome(
+                        commandId, toolName, status: "failed", tier, eval.Decision,
+                        start.ErrorKind.ToString(),
+                        start.Message,
+                        SerializeBridgePayload(start.Status, events: null, message: start.Message),
+                        errorCode: start.ErrorKind.ToString(),
+                        stopwatch.ElapsedMilliseconds, nowUtc);
+                }
+
+                if (waitSeconds > 0)
+                {
+                    await _antigravityBridge
+                        .WaitForIdleAsync(TimeSpan.FromSeconds(waitSeconds), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                AntigravityBridgeEventsPage page = _antigravityBridge.GetEvents(sinceSeq, maxEvents: 50);
+                bool sessionFailed = page.Status.State is AntigravityBridgeState.Failed or AntigravityBridgeState.TimedOut;
+                string summary = page.Status.IsRunning
+                    ? $"Antigravity sta lavorando ({page.Status.WorkspaceName}): leggi {AntigravityBridgeService.EventsCommandName} da seq {page.NextSeq}."
+                    : sessionFailed
+                        ? page.Status.LastError ?? "Sessione Antigravity non riuscita."
+                        : $"Antigravity completata ({page.Status.WorkspaceName}), conversation_id {page.Status.ConversationId ?? "n/d"}.";
+                return BuildOutcome(
+                    commandId, toolName,
+                    status: sessionFailed ? "failed" : "completed",
+                    tier, eval.Decision,
+                    sessionFailed ? page.Status.LastErrorKind.ToString() : "AntigravityBridgeStarted",
+                    summary,
+                    SerializeBridgePayload(page.Status, page, message: start.Message),
+                    errorCode: sessionFailed ? page.Status.LastErrorKind.ToString() : null,
+                    stopwatch.ElapsedMilliseconds, nowUtc);
+            }
+
+            if (isStop)
+            {
+                bool stopped = _antigravityBridge.Stop();
+                AntigravityBridgeStatus status = _antigravityBridge.GetStatus();
+                return BuildOutcome(
+                    commandId, toolName, status: "completed", tier, eval.Decision,
+                    stopped ? "AntigravityBridgeStopped" : "AntigravityBridgeNotRunning",
+                    stopped
+                        ? "Generazione Antigravity fermata: processo terminato."
+                        : "Nessuna sessione Antigravity in corso da fermare.",
+                    SerializeBridgePayload(status, events: null, message: stopped ? "Stop inviato." : "Nessuna sessione attiva."),
+                    errorCode: null,
+                    stopwatch.ElapsedMilliseconds, nowUtc);
+            }
+
+            if (string.Equals(toolName, AntigravityBridgeService.EventsCommandName, StringComparison.OrdinalIgnoreCase))
+            {
+                long sinceSeq = GetOptionalLong(arguments, "since_seq", 0);
+                int maxEvents = (int)Math.Clamp(GetOptionalLong(arguments, "max_events", 20), 1, 50);
+                AntigravityBridgeEventsPage page = _antigravityBridge.GetEvents(sinceSeq, maxEvents);
+                return BuildOutcome(
+                    commandId, toolName, status: "completed", tier, eval.Decision,
+                    "AntigravityBridgeEvents",
+                    $"Eventi Antigravity: {page.Events.Count} (seq fino a {page.NextSeq}{(page.HasMore ? ", altri disponibili" : string.Empty)}), stato {page.Status.State}.",
+                    SerializeBridgePayload(page.Status, page, message: null),
+                    errorCode: null,
+                    stopwatch.ElapsedMilliseconds, nowUtc);
+            }
+
+            AntigravityBridgeStatus bridgeStatus = _antigravityBridge.GetStatus();
+            return BuildOutcome(
+                commandId, toolName, status: "completed", tier, eval.Decision,
+                "AntigravityBridgeStatus",
+                $"Ponte Antigravity: {(bridgeStatus.Installed ? "agy installata" : "agy non trovata")}, {bridgeStatus.AuthMessage} Stato {bridgeStatus.State}.",
+                SerializeBridgePayload(bridgeStatus, events: null, message: null),
+                errorCode: null,
+                stopwatch.ElapsedMilliseconds, nowUtc);
+        }
+        catch (OperationCanceledException) when (_policyEngine.KillSwitch.IsEngaged)
+        {
+            return BuildDenied(
+                commandId, toolName, tier, PolicyDecision.DeniedKillSwitch,
+                "KillSwitchActive",
+                "Ponte Antigravity interrotto dallo Stop emergenza.",
+                "Esecuzione ponte Antigravity interrotta dal Kill Switch globale.",
+                stopwatch.ElapsedMilliseconds, nowUtc);
+        }
+    }
+
+    private static bool TryParseBridgePrompt(
+        JsonElement arguments,
+        out AntigravityBridgePromptRequest? request,
+        out int waitSeconds,
+        out string? error)
+    {
+        request = null;
+        waitSeconds = 0;
+        error = null;
+
+        if (!arguments.TryGetProperty("prompt", out JsonElement promptEl) ||
+            promptEl.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(promptEl.GetString()))
+        {
+            error = "Prompt Antigravity mancante o vuoto.";
+            return false;
+        }
+
+        string prompt = promptEl.GetString()!.Trim();
+        if (prompt.Length > AntigravityCliDefaults.MaxPromptLength)
+        {
+            error = $"Prompt troppo lungo (massimo {AntigravityCliDefaults.MaxPromptLength} caratteri).";
+            return false;
+        }
+
+        string? workspace = GetOptionalString(arguments, "workspace", 512);
+        string? subdirectory = GetOptionalString(arguments, "subdirectory", AntigravityCliDefaults.MaxSubdirectoryLength);
+        string? conversationId = GetOptionalString(arguments, "conversation_id", 128);
+        string modeRaw = GetOptionalString(arguments, "mode", 16) ?? "code";
+        if (!string.Equals(modeRaw, "ask", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(modeRaw, "code", StringComparison.OrdinalIgnoreCase))
+        {
+            error = "mode non valida: usa 'ask' (plan, sola lettura) o 'code' (accept-edits).";
+            return false;
+        }
+
+        int? timeoutSeconds = null;
+        if (arguments.TryGetProperty("timeout_seconds", out JsonElement timeoutEl) &&
+            timeoutEl.ValueKind == JsonValueKind.Number &&
+            timeoutEl.TryGetInt32(out int parsedTimeout))
+        {
+            timeoutSeconds = Math.Clamp(
+                parsedTimeout,
+                AntigravityCliDefaults.MinTimeoutSeconds,
+                AntigravityCliDefaults.MaxTimeoutSeconds);
+        }
+
+        if (arguments.TryGetProperty("wait_seconds", out JsonElement waitEl) &&
+            waitEl.ValueKind == JsonValueKind.Number &&
+            waitEl.TryGetInt32(out int parsedWait))
+        {
+            waitSeconds = Math.Clamp(parsedWait, 0, 55);
+        }
+
+        request = new AntigravityBridgePromptRequest(
+            Prompt: prompt,
+            WorkspacePath: workspace,
+            WorkingSubdirectory: subdirectory,
+            Mode: string.Equals(modeRaw, "ask", StringComparison.OrdinalIgnoreCase)
+                ? AntigravityTaskMode.Ask
+                : AntigravityTaskMode.Code,
+            TimeoutSeconds: timeoutSeconds,
+            ConversationId: conversationId,
+            ContinueLatest: false,
+            TriggerSource: "muse");
+        return true;
+    }
+
+    private static string? GetOptionalString(JsonElement arguments, string name, int maxChars)
+    {
+        if (arguments.TryGetProperty(name, out JsonElement el) &&
+            el.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(el.GetString()))
+        {
+            string value = el.GetString()!.Trim();
+            return value.Length <= maxChars ? value : value[..maxChars];
+        }
+
+        return null;
+    }
+
+    private static long GetOptionalLong(JsonElement arguments, string name, long fallback)
+    {
+        if (arguments.TryGetProperty(name, out JsonElement el) &&
+            el.ValueKind == JsonValueKind.Number &&
+            el.TryGetInt64(out long value))
+        {
+            return Math.Max(0, value);
+        }
+
+        return fallback;
+    }
+
+    /// <summary>Payload JSON compatto: eventi a blocchi entro il limite dettaglio del canale.</summary>
+    private static string SerializeBridgePayload(
+        AntigravityBridgeStatus status,
+        AntigravityBridgeEventsPage? events,
+        string? message)
+    {
+        var included = new List<object>();
+        long nextSeq = events?.NextSeq ?? status.LastEventSeq;
+        bool hasMore = events?.HasMore ?? false;
+        if (events is not null)
+        {
+            int budget = 2400;
+            foreach (AntigravityBridgeEvent evt in events.Events)
+            {
+                string text = evt.Text.Length <= 600 ? evt.Text : evt.Text[..600] + "…";
+                var item = new
+                {
+                    seq = evt.Seq,
+                    type = evt.Type,
+                    conversation_id = evt.ConversationId,
+                    is_error = evt.IsError,
+                    text
+                };
+                int cost = JsonSerializer.Serialize(item).Length;
+                if (included.Count > 0 && cost > budget)
+                {
+                    hasMore = true;
+                    nextSeq = included.Count > 0
+                        ? events.Events[included.Count - 1].Seq
+                        : nextSeq;
+                    break;
+                }
+
+                budget -= cost;
+                included.Add(item);
+                nextSeq = evt.Seq;
+            }
+
+            if (included.Count < events.Events.Count)
+            {
+                hasMore = true;
+            }
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            bridge = "antigravity",
+            message,
+            enabled = status.Enabled,
+            installed = status.Installed,
+            executable = status.ExecutableName,
+            auth_state = status.AuthState.ToString(),
+            auth_message = status.AuthMessage,
+            state = status.State.ToString(),
+            is_running = status.IsRunning,
+            conversation_id = status.ConversationId,
+            workspace = status.WorkspaceName,
+            allowed_workspaces = status.AllowedWorkspaceNames,
+            exit_code = status.ExitCode,
+            last_error_kind = status.LastErrorKind.ToString(),
+            last_error = status.LastError,
+            last_event_seq = status.LastEventSeq,
+            next_seq = nextSeq,
+            has_more = hasMore,
+            events = included
+        });
+    }
+
+    private sealed class AntigravityBridgeDescriptorTool(string name, ToolRiskLevel risk, bool bypassConfirmation)
+        : IAgentTool, IConditionalConfirmationTool
+    {
+        public ToolDefinition Definition { get; } = new(
+            Name: name,
+            Description: "Ponte Antigravity coordinato da Muse da remoto (prompt, continuazione, stato, eventi, stop).",
+            RiskLevel: risk,
+            ParametersSchema: JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone());
+
+        public bool RequiresConfirmation(JsonElement arguments, out string bypassReasonCode)
+        {
+            bypassReasonCode = bypassConfirmation ? "AntigravityBridgeStopImmediate" : string.Empty;
+            return !bypassConfirmation;
+        }
+
+        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("Descriptor only: esecuzione nel RemoteCommandExecutor.");
     }
 
     private string RedactAllSecrets(string? text)

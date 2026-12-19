@@ -480,7 +480,7 @@ public static partial class GuidedSetupHelper
     }
 
     public static FeatureStatusReport EvaluateAgyStatus(
-        AntigravityCliService agyService,
+        AntigravityBridgeService agyService,
         Func<string, bool>? fileExists = null,
         Func<string, bool>? dirExists = null)
     {
@@ -496,7 +496,7 @@ public static partial class GuidedSetupHelper
                 "agy",
                 FeatureHealthState.Disabled,
                 "Disattivata",
-                "AGY CLI spento: attivalo nelle Impostazioni guidate per scrivere codice e fare domande.");
+                "Ponte Antigravity spento: attivalo nelle Impostazioni guidate per farlo coordinare da Muse da remoto.");
         }
 
         bool hasExe = !string.IsNullOrWhiteSpace(settings.ExecutablePath);

@@ -292,7 +292,7 @@
                 </ListBox>
             </Border>
 
-            <!-- Timeline agente multi-passo + progresso live AGY + skeleton animato di attesa risposta -->
+            <!-- Timeline agente multi-passo + skeleton animato di attesa risposta (Task 70: niente progresso AGY in chat) -->
             <StackPanel Grid.Row="3" Margin="0,8,0,0">
                 <controls:AgentTimelineControl x:Name="AgentTimeline"
                                                IsCompact="False"
@@ -304,55 +304,10 @@
                                                CancelPlanRequested="AgentTimeline_CancelPlanRequested"
                                                UndoLastRequested="AgentTimeline_UndoLastRequested"
                                                RunDismissed="AgentTimeline_RunDismissed" />
-                <Border x:Name="AgyProgressBanner"
-                        Visibility="Collapsed"
-                        CornerRadius="9"
-                        Padding="12,9"
-                        Margin="0,0,0,8"
-                        Background="{DynamicResource GrailAccentSoftBrush}"
-                        BorderBrush="{DynamicResource GrailCardHighlightBorderBrush}"
-                        BorderThickness="1">
-                    <StackPanel>
-                        <DockPanel>
-                            <ui:Button x:Name="CancelAgyButton"
-                                       DockPanel.Dock="Right"
-                                       Content="Annulla AGY"
-                                       Appearance="Danger"
-                                       Padding="10,4"
-                                       FontSize="12"
-                                       Margin="10,0,0,0"
-                                       ToolTip="Interrompe subito l'esecuzione di AGY in corso e chiude il processo."
-                                       Click="CancelAgy_Click" />
-                            <TextBlock x:Name="AgyProgressStatusText"
-                                       Text="AGY sta lavorando..."
-                                       FontSize="12.5"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                       TextWrapping="Wrap"
-                                       VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBox x:Name="AgyProgressOutputBox"
-                                 Visibility="Collapsed"
-                                 IsReadOnly="True"
-                                 BorderThickness="0"
-                                 Background="Transparent"
-                                 FontFamily="Consolas, Cascadia Mono, Courier New"
-                                 FontSize="11.5"
-                                 MaxHeight="110"
-                                 Margin="0,6,0,0"
-                                 Padding="2"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
-
                 <controls:SkeletonPlaceholder x:Name="ChatResponseSkeleton"
                                               Caption="Grail sta preparando la risposta..."
                                               Visibility="Collapsed" />
 
-            </StackPanel>
-                </Border>
             </StackPanel>
 
             <!-- Barra invio messaggio -->

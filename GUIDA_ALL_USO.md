@@ -267,14 +267,15 @@ l'app è ancora viva in tray: chiudila da lì o con
   frase segreta salvata o inserita e controlla integrità e hash chain. Senza snapshot locale la sync
   resta vuota: genera prima lo snapshot.
 - **Ponte AgentLink (opt-in)**: vedi sezione 4.
-- **agente di coding CLI `agy` (opt-in)**: scheda dedicata e invocabile da Grail Chat,
-  allowlist vuote di default: indichi eseguibile, cartelle progetto consentite e
-  (consigliato) una **cartella dedicata per la chat** piccola e veloce
-  (`%LOCALAPPDATA%\Grail\agy-chat-workspace`). Di default le domande usano la modalità
-  `plan` (solo lettura), mentre `accept-edits` è usato solo per modifiche codice. Ogni
-  avvio richiede conferma locale, mostra output/stato in tempo reale con pulsante
-  **Annulla** (chiusura pulita dell'albero processi), timeout configurabile (5-600s) e
-  output redatto.
+- **Ponte Antigravity (opt-in, Task 70)**: la chat Grail non richiama più AGY.
+  Con PC acceso e Grail aperto, Muse da remoto coordina Antigravity CLI tramite il
+  ponte veloce (CLI headless `agy -p --output-format stream-json`, niente app grafica
+  a ogni prompt): prompt, continuazione sessione (`conversation_id`), eventi a
+  blocchi, stop. Allowlist vuote di default: indichi eseguibile `agy.exe`, cartelle
+  progetto consentite e cartella predefinita del ponte. Fai login ad agy una volta
+  (credenziali in cache). La scheda **Ponte Antigravity** mostra installato /
+  autenticato / ultima sessione e permette di fermare la sessione; decisioni e
+  merge restano al maintainer.
 - **Impostazioni Windows reversibili**: lista chiusa di
   impostazioni HKCU (tema app/sistema, trasparenza, estensioni file, file nascosti,
   allineamento taskbar, notifiche toast), valore precedente salvato prima della
@@ -1016,7 +1017,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
 - **Comandi rapidi `/` con completamento automatico**: digitando `/` nella casella di invio (in chat o nel widget) si apre un menu filtrabile da tastiera (`↑`/`↓`, `Tab`, `Invio`, `Esc`) o con il mouse, che include:
   - **Obbligatori e chat**: `/report` (apre la scheda Report e avvia l'acquisizione), `/plan`, `/new`, `/rename <titolo>`, `/help`.
   - **Manutenzione e autonomia**: `/health`, `/disk [percorso]`, `/clean`, `/diagnosi`, `/away [off]`.
-  - **Navigazione rapida**: `/windows`, `/agy [richiesta]`, `/muse`, `/github`, `/dashboard`, `/settings`.
+  - **Navigazione rapida**: `/windows`, `/agy` (stato ponte Antigravity, nessuna delega codice da chat), `/muse`, `/github`, `/dashboard`, `/settings`.
   - **Skill attive**: tutte le skill locali abilitate e revisionate compaiono automaticamente come `/<slug>`.
 - **Sessioni intelligenti, rinominabili ed eliminabili**:
   - Il titolo automatico rimuove i saluti iniziali e mappa i comandi rapidi (es. `/health` → *Stato salute PC*).

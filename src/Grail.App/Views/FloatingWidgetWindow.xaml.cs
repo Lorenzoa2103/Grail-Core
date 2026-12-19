@@ -870,13 +870,7 @@ public partial class FloatingWidgetWindow : Window
                 break;
 
             case SlashCommandKind.Navigation:
-                if (command.Target == "agy" && !string.IsNullOrWhiteSpace(args))
-                {
-                    MiniInputBox.Clear();
-                    await SendMessageAsync($"Usa AGY CLI per: {args}");
-                    return true;
-                }
-
+                // Task 70: /agy apre solo lo stato del ponte; niente delega codice da chat.
                 MiniInputBox.Clear();
                 if (!string.IsNullOrWhiteSpace(command.Target))
                 {

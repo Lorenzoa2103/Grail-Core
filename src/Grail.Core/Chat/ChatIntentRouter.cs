@@ -22,6 +22,7 @@ public enum ChatToolCategory
     AppsAndStartup = 1 << 2,
     Files = 1 << 3,
     Power = 1 << 4,
+    // Task 70: categoria storica, nessun tool chat la usa piu (AGY solo via ponte Muse). Valore tenuto per stabilita.
     CodeAndAgy = 1 << 5,
     Snapshot = 1 << 6,
     Settings = 1 << 7,
@@ -154,8 +155,6 @@ public static partial class ChatIntentRouter
         ["purge_quarantined_file"] = ChatToolCategory.Files,
 
         ["suspend_pc"] = ChatToolCategory.Power,
-
-        ["run_antigravity_cli"] = ChatToolCategory.CodeAndAgy,
 
         ["capture_system_snapshot"] = ChatToolCategory.Snapshot,
         ["compare_system_snapshots"] = ChatToolCategory.Snapshot,
@@ -532,11 +531,6 @@ public static partial class ChatIntentRouter
             categories |= ChatToolCategory.AppsAndStartup;
         }
 
-        if (CodeAgyRegex().IsMatch(text))
-        {
-            categories |= ChatToolCategory.CodeAndAgy;
-        }
-
         if (SnapshotRegex().IsMatch(text))
         {
             categories |= ChatToolCategory.Snapshot;
@@ -698,10 +692,6 @@ public static partial class ChatIntentRouter
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AppsStartupRegex();
 
-    [GeneratedRegex(
-        @"\b(agy|antigravity|run_antigravity_cli|repo|repository|codice|refactor|refactoring|debug|debugga|compila|build|commit|pull\s+request|fixa|fixare|bug\s+nel|scrivi\s+(uno\s+script|una\s+funzione|una\s+classe|il\s+codice)|modifica\s+(il\s+file|il\s+codice))\b",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CodeAgyRegex();
 
     [GeneratedRegex(
         @"\b(snapshot|report\s+(del\s+)?pc|hash\s*chain|integrit[aà]\s+(dei\s+)?(report|snapshot)|confronta\s+(gli\s+)?(report|snapshot)|cosa\s+[eè]\s+cambiato\s+(dall['’]ultimo|nel\s+pc)|capture_system_snapshot|compare_system_snapshots|verify_snapshot_chain)\b",

@@ -1,4 +1,3 @@
-using Grail.Core.Antigravity;
 using Grail.Core.BrowserCopilot;
 using Grail.Core.DelegatedWorker;
 using Grail.Core.Elevated;
@@ -46,7 +45,6 @@ public static class ToolsCatalog
 
     public static ToolRegistry CreateDefaultRegistry(
         SystemSnapshotService? snapshotService = null,
-        AntigravityCliService? antigravityCliService = null,
         ReversibleSettingsService? settingsService = null,
         ElevatedHelperClientService? elevatedHelperService = null,
         UiAutomationService? uiAutomationService = null,
@@ -82,10 +80,8 @@ public static class ToolsCatalog
             tools.Add(new VerifySnapshotChainTool(snapshotService));
         }
 
-        if (antigravityCliService is not null)
-        {
-            tools.Add(new RunAntigravityCliTool(antigravityCliService));
-        }
+        // Task 70: nessun tool Antigravity nel registry condiviso (chat/voce/MCP).
+        // Il ponte agy e raggiungibile solo dai comandi remoti tipizzati di Muse.
 
         if (settingsService is not null)
         {
