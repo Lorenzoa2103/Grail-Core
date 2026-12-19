@@ -7,6 +7,7 @@ import {
   DevicePowerStatusDto,
   EncryptedReportMetadataDto,
   EncryptedReportRecordDto,
+  GeminiLiveTokenDto,
   HealthResponseDto,
   NormalizedApiError,
   Pc2KillSwitchResponseDto,
@@ -279,6 +280,31 @@ export class BackendApiService {
         ),
       ), false,
     );
+  }
+
+  /**
+   * Task 65: chiede al backend Render un token effimero Gemini Live.
+   * Solo strada cloud (il servizio Tailscale sul PC non conia token e non
+   * ha la chiave Gemini): nessuna duplicazione Render/Tailscale. La chiave
+   * dashboard viaggia in header come sempre, mai in URL.
+   */
+  async createGeminiLiveToken(): Promise<GeminiLiveTokenDto> {
+    const baseUrl = this.requireBackendUrl();
+    const headers = this.requireAuthHeaders();
+    try {
+      return await firstValueFrom(
+        this.http.post<GeminiLiveTokenDto>(`${baseUrl}/api/pc2/gemini-live/token`, {}, { headers }),
+      );
+    } catch (err) {
+      const normalized = this.normalizeError(err);
+      // Motivi voce dichiarati dal backend (chiave mancante, quota, rete):
+      // il messaggio del server contiene già il passo da fare, non generico.
+      const body = err instanceof HttpErrorResponse ? this.extractApiErrorBody(err.error) : null;
+      if (body?.message && body.error.startsWith('gemini_')) {
+        throw { ...normalized, errorCode: body.error, message: body.message } as NormalizedApiError;
+      }
+      throw normalized;
+    }
   }
 
   async engagePc2KillSwitch(reason = 'Stop emergenza dalla Dashboard PC2'): Promise<Pc2KillSwitchResponseDto> {

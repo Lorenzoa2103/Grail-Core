@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
+using Grail.Backend.GeminiLive;
 using Grail.Backend.Models;
 using Grail.Backend.Security;
 using Grail.Backend.Storage;
@@ -61,6 +62,11 @@ builder.Services.AddSingleton(sp =>
     return new BackendSqliteStore(configuredDbPath);
 });
 builder.Services.AddSingleton<ApiKeyAuthenticator>();
+// Task 65: conia token effimeri Gemini Live con la chiave server (GEMINI_API_KEY).
+builder.Services.AddHttpClient<GeminiLiveTokenService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddSingleton<RemoteCommandSignalHub>();
 builder.Services.AddSingleton<Pc2RemoteHub>();
 
@@ -1818,6 +1824,55 @@ app.MapPost("/api/pc2/chat", async (
     }
 
     return Results.Created($"/agentlink/commands/{created.Id}", created);
+}).RequireRateLimiting(ApiRateLimitPolicy);
+
+// Task 65 — Gemini Live in dashboard: il backend (chiave dashboard, ruolo
+// client) conia un token effimero Google usa-e-getta con la chiave Gemini
+// vera che vive solo nell'ambiente server (GEMINI_API_KEY). La dashboard
+// parla poi direttamente con Gemini Live usando quel token; i comandi
+// vocali tornano sullo stesso canale /api/pc2/commands e stessa policy PC.
+// Niente duplicazione Render/Tailscale: il token si conia solo qui.
+app.MapPost("/api/pc2/gemini-live/token", async (
+    HttpContext context,
+    BackendSqliteStore store,
+    GeminiLiveTokenService tokenService,
+    CancellationToken cancellationToken) =>
+{
+    var caller = GetCaller(context);
+    if (!IsRole(caller, ApiKeyRoles.Client))
+    {
+        return await ForbiddenAsync(context, store, caller, "Client role required for Gemini Live dashboard voice.", cancellationToken);
+    }
+
+    GeminiLiveTokenResult result = await tokenService.CreateTokenAsync(cancellationToken);
+
+    // Audit senza segreti: mai token, mai chiave, solo esito/modello/tetto.
+    await store.RecordAuditAsync(
+        context.Request.Method,
+        context.Request.Path.Value ?? "/api/pc2/gemini-live/token",
+        caller.KeyId,
+        caller.Role,
+        result.HttpStatusCode,
+        result.IsSuccess ? "gemini_live_token_minted" : result.ErrorCode ?? "gemini_live_token_failed",
+        result.IsSuccess
+            ? $"Minted ephemeral Gemini Live token model={result.Model} max_session_seconds={result.MaxSessionSeconds}."
+            : "Gemini Live token not minted; reason declared to dashboard, chat remains available.",
+        cancellationToken);
+
+    context.Response.Headers.CacheControl = "no-store";
+    if (!result.IsSuccess)
+    {
+        return Results.Json(
+            new ApiErrorResponse(result.ErrorCode ?? "gemini_token_failed", result.ErrorMessage ?? "Voce non disponibile."),
+            statusCode: result.HttpStatusCode);
+    }
+
+    return Results.Ok(new GeminiLiveTokenDto(
+        result.Token!,
+        result.Model!,
+        result.ExpiresUtc!.Value,
+        result.NewSessionExpiresUtc!.Value,
+        result.MaxSessionSeconds));
 }).RequireRateLimiting(ApiRateLimitPolicy);
 
 app.MapPost("/api/pc2/killswitch", async (

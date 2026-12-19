@@ -71,7 +71,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 **Criteri di accettazione:** da dashboard, con Fotocamera attiva sul PC, **Chiudi Fotocamera** la chiude davvero e lo stato si aggiorna; se non è attiva o la chiusura fallisce, il motivo viene dichiarato senza chiudere altri processi.
 
 ### Task 65 — Gemini Live voce in dashboard (ovunque, cuffiette/telefono)
-- [ ] 65. `todo` — **DA RIDISCUTERE CON LORENZO E CHIEDERE CONFERMA ESPLICITA PRIMA DI IMPLEMENTARE. Conferma obbligatoria: Lorenzo ha esplicitamente detto che serve la sua conferma prima di fare. Non partire con codice, branch di implementazione o modifiche a dashboard/backend finché Lorenzo non conferma dopo ridiscussione.**
+- [ ] 65. `review` — confermato dal maintainer il 2026-12-19 e implementato su branch `task/65-gemini-live-dashboard` (PR verso `master`, non mergiata): token effimero Google coniato dal backend con `GEMINI_API_KEY` server, microfono dashboard verde/rosso, strumenti sulla stessa policy PC, contatore minuti e tetto sessione. Resta prova live da telefono con cuffiette + impostare `GEMINI_API_KEY` sul backend una volta sola. Muse revisiona e segna `done`.
 
 **Segnalazione:** in dashboard manca Gemini Live con funzionalità di parlare con l'audio. Obiettivo maintainer: ovunque sia, con cuffiette/telefono, poter scrivere a Muse per azioni oppure usare la dashboard per parlare in audio a Gemini Live, che comanda Grail.
 
