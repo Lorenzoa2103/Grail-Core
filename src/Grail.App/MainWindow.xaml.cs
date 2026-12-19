@@ -8,7 +8,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Grail.App.Native;
 using Grail.App.Views;
@@ -178,6 +177,10 @@ public partial class MainWindow : FluentWindow
             });
 
         var fileNavConfigStore = new FileNavigationConfigStore();
+        // Task 68: al primissimo avvio le cartelle autorizzate nascono su
+        // "Tutte" (scelta salvata subito, toglibile dal toggle in Impostazioni).
+        fileNavConfigStore.EnsureFirstRunAllFoldersDefault(
+            isFirstRun: !_firstRunStore.Load().Completed);
         _safeAutonomyService = new SafeAutonomyService(
             new AutonomyStore(),
             fileNavConfigStore,
@@ -298,7 +301,8 @@ public partial class MainWindow : FluentWindow
             memoryService: _memoryService,
             copilotEyesCoordinator: _copilotEyesCoordinator,
             auditSink: chatStore,
-            extraSecretsProvider: CollectActiveLocalSecrets);
+            extraSecretsProvider: CollectActiveLocalSecrets,
+            extensionTokenStore: new Grail.Core.BrowserCopilot.PlaywrightExtensionTokenStore(dpapiProtector));
         _browserCopilotService.StatusChanged += (_, snapshot) =>
             Dispatcher.BeginInvoke(() => ApplyBrowserCopilotSnapshot(snapshot));
 
@@ -589,7 +593,8 @@ public partial class MainWindow : FluentWindow
         // Collega gli eventi della Topbar e dei controlli di sezione
         TopStatusBar.KillSwitchToggleRequested += (_, _) => ToggleKillSwitch();
         TopStatusBar.HelpGuideRequested += (_, _) => OpenGuideWindow();
-        TopStatusBar.SettingsMenuRequested += (_, anchor) => ToggleOriginAwareSettingsMenu(anchor);
+        // Task 69: Impostazioni apre direttamente tutte le voci in ordine.
+        TopStatusBar.SettingsMenuRequested += (_, _) => SelectSection("settings");
         TopStatusBar.VoiceSettingsRequested += (_, _) => OpenGuidedSettingsStep("voice");
         TopStatusBar.CopilotEyesSettingsRequested += (_, _) => OpenGuidedSettingsStep("eyes");
         TopStatusBar.BrowserCopilotSettingsRequested += (_, _) => OpenGuidedSettingsStep("browser");
@@ -648,6 +653,10 @@ public partial class MainWindow : FluentWindow
             killSwitch,
             _osCopilotService);
 
+        BrowserView.Initialize(_browserCopilotService);
+        BrowserView.StatusChanged += (_, _) => RefreshAllStatusesAndViews(syncSectionViews: false);
+        BrowserView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
+
         RustDeskView.Initialize(_rustDeskService);
         RustDeskView.StatusChanged += (_, _) => RefreshAllStatusesAndViews(syncSectionViews: false);
         RustDeskView.OpenGuidedSettingsRequested += (_, step) => OpenGuidedSettingsStep(step);
@@ -658,7 +667,8 @@ public partial class MainWindow : FluentWindow
             CheckOnlineBackendHealthAsync,
             _pc2ScreenService,
             _tailscaleService,
-            _tailscaleRouteCoordinator);
+            _tailscaleRouteCoordinator,
+            _firstRunStore);
         FrontendView.OnlineEndpointsChanged += (_, _) =>
         {
             RefreshAllStatusesAndViews(syncSectionViews: true);
@@ -750,6 +760,16 @@ public partial class MainWindow : FluentWindow
             _ = CheckOnlineBackendHealthAsync();
         };
         GuidedSettingsView.SendErrorToChatRequested += (_, err) => _ = SendErrorToChatAsync(err.SectionName, err.ErrorMessage);
+        GuidedSettingsView.ThemeRequested += (_, preference) =>
+        {
+            App.ApplyThemePreference(preference switch
+            {
+                "light" => App.ThemePreference.Light,
+                "dark" => App.ThemePreference.Dark,
+                _ => App.ThemePreference.System
+            });
+            GuidedSettingsView.RefreshThemeSelector(App.CurrentThemePreference.ToString());
+        };
 
         // Precompila URL backend online se AgentLink è ancora vuoto
         string resolvedOnlineBackend = _onlineEndpointsStore.ResolveBackendUrl(_agentLinkService.GetSettings().BackendBaseUrl);
@@ -763,15 +783,29 @@ public partial class MainWindow : FluentWindow
         // anche con Tailscale diretto attivo. Prima il reconcile spegneva il
         // polling Render e lo stato restava arancione finché l'utente non
         // disattivava e riattivava il collegamento a mano.
+        // Task 68 — apri Grail e non ci pensi più: tutto ciò che è già
+        // configurato riparte attivo da solo secondo la configurazione
+        // salvata. Spegnimento solo manuale esplicito (scelta salvata e
+        // rispettata); mai configurato resta spento e guidato; un errore
+        // viene dichiarato nello stato della scheda senza bloccare l'app.
+        // Muse: collegamento e ascolto comandi già configurati in ascolto.
         _agentLinkService.StartAutoPolling();
         if (_tailscaleRouteCoordinator.GetSettings().Enabled)
         {
             _ = _tailscaleRouteCoordinator.ReconcileAsync();
         }
-        if (_rustDeskService.GetSettings().Enabled)
+        // Browser: ricollegamento automatico se già collegato una volta.
+        _ = _browserCopilotService.AutoConnectIfConfiguredAsync();
+        // RustDesk: attivo di default se installato e non spento a mano.
+        _ = _rustDeskService.AutoStartIfInstalledAsync();
+        // Proiezione schermo dashboard: sempre attiva, salvo spegnimento
+        // manuale esplicito salvato. Cattura solo con spettatore Tailscale.
+        if (!_firstRunStore.Load().ScreenProjectionManuallyDisabled)
         {
-            _ = _rustDeskService.CheckStatusAsync();
+            _pc2ScreenService.SetEnabled(true);
         }
+        // Backup: sempre attivo di default se già configurato.
+        _syncService.EnsureAutoBackupActiveByDefault();
         _backupScheduler.RefreshSchedule();
         _observerService.Start(runInitialCheck: true, initialDelay: TimeSpan.FromSeconds(5));
         _perceptionService.Start();
@@ -1162,13 +1196,6 @@ public partial class MainWindow : FluentWindow
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && SettingsOriginOverlay.Visibility == Visibility.Visible)
-        {
-            e.Handled = true;
-            CloseOriginAwareSettingsMenu();
-            return;
-        }
-
         if (e.Key == Key.Escape &&
             (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
         {
@@ -1215,140 +1242,15 @@ public partial class MainWindow : FluentWindow
     {
         if (sender is FrameworkElement { Tag: string sectionKey })
         {
-            CloseOriginAwareSettingsMenu(immediate: true);
             SelectSection(sectionKey);
         }
     }
 
     private void NavSettingsItem_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement anchor)
-        {
-            ToggleOriginAwareSettingsMenu(anchor);
-        }
-    }
-
-    private void ToggleOriginAwareSettingsMenu(FrameworkElement anchor)
-    {
-        if (SettingsOriginOverlay.Visibility == Visibility.Visible)
-        {
-            CloseOriginAwareSettingsMenu();
-            return;
-        }
-
-        OpenOriginAwareSettingsMenu(anchor);
-    }
-
-    private void OpenOriginAwareSettingsMenu(FrameworkElement anchor)
-    {
-        UpdateThemeSelectorButtons();
-        SettingsOriginOverlay.Visibility = Visibility.Visible;
-        SettingsMenuCard.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-
-        double hostWidth = Math.Max(RootHostGrid.ActualWidth, Width);
-        double hostHeight = Math.Max(RootHostGrid.ActualHeight, Height);
-        double cardWidth = Math.Min(292, Math.Max(220, hostWidth - 24));
-        SettingsMenuCard.Width = cardWidth;
-        SettingsMenuCard.MaxHeight = Math.Max(280, hostHeight - 64);
-        double cardHeight = Math.Min(SettingsMenuCard.MaxHeight, Math.Max(SettingsMenuCard.DesiredSize.Height, 290));
-
-        Point origin = anchor.TransformToAncestor(RootHostGrid).Transform(new Point(0, 0));
-        bool fromRight = origin.X > hostWidth * 0.5;
-        bool fromBottom = origin.Y > hostHeight * 0.5;
-
-        double left = fromRight
-            ? origin.X + anchor.ActualWidth - cardWidth
-            : origin.X;
-        double top = fromBottom
-            ? origin.Y - cardHeight - 8
-            : origin.Y + anchor.ActualHeight + 8;
-
-        left = Math.Clamp(left, 12, Math.Max(12, hostWidth - cardWidth - 12));
-        top = Math.Clamp(top, 40, Math.Max(40, hostHeight - cardHeight - 12));
-
-        Canvas.SetLeft(SettingsMenuCard, left);
-        Canvas.SetTop(SettingsMenuCard, top);
-
-        // Origin-aware pivot: animation scales out from the exact corner near the invoking button.
-        SettingsMenuCard.RenderTransformOrigin = new Point(fromRight ? 1.0 : 0.0, fromBottom ? 1.0 : 0.0);
-
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var scaleDuration = TimeSpan.FromMilliseconds(210);
-        var fadeDuration = TimeSpan.FromMilliseconds(170);
-
-        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.84, 1.0, scaleDuration) { EasingFunction = ease });
-        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.84, 1.0, scaleDuration) { EasingFunction = ease });
-        SettingsMenuTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromBottom ? 10 : -10, 0, scaleDuration) { EasingFunction = ease });
-        SettingsMenuCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, fadeDuration) { EasingFunction = ease });
-    }
-
-    private void CloseOriginAwareSettingsMenu(bool immediate = false)
-    {
-        if (SettingsOriginOverlay.Visibility != Visibility.Visible)
-        {
-            return;
-        }
-
-        if (immediate)
-        {
-            SettingsOriginOverlay.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-        var duration = TimeSpan.FromMilliseconds(130);
-        var fade = new DoubleAnimation(1.0, 0.0, duration) { EasingFunction = ease };
-        fade.Completed += (_, _) => SettingsOriginOverlay.Visibility = Visibility.Collapsed;
-
-        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.0, 0.90, duration) { EasingFunction = ease });
-        SettingsMenuScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.0, 0.90, duration) { EasingFunction = ease });
-        SettingsMenuCard.BeginAnimation(OpacityProperty, fade);
-    }
-
-    private void SettingsOriginOverlay_MouseDown(object sender, MouseButtonEventArgs e) =>
-        CloseOriginAwareSettingsMenu();
-
-    private void SettingsMenuCard_MouseDown(object sender, MouseButtonEventArgs e) =>
-        e.Handled = true;
-
-    private void OriginMenuStep_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.Button { Tag: string stepKey })
-        {
-            CloseOriginAwareSettingsMenu(immediate: true);
-            OpenGuidedSettingsStep(stepKey);
-        }
-    }
-
-    private void OriginMenuOpenAll_Click(object sender, RoutedEventArgs e)
-    {
-        CloseOriginAwareSettingsMenu(immediate: true);
+        // Task 69: niente accesso rapido/altre impostazioni: Impostazioni
+        // mostra subito tutte le voci in ordine, come "apri tutte".
         SelectSection("settings");
-    }
-
-    private void ThemeSystem_Click(object sender, RoutedEventArgs e)
-    {
-        App.ApplyThemePreference(App.ThemePreference.System);
-        UpdateThemeSelectorButtons();
-    }
-
-    private void ThemeLight_Click(object sender, RoutedEventArgs e)
-    {
-        App.ApplyThemePreference(App.ThemePreference.Light);
-        UpdateThemeSelectorButtons();
-    }
-
-    private void ThemeDark_Click(object sender, RoutedEventArgs e)
-    {
-        App.ApplyThemePreference(App.ThemePreference.Dark);
-        UpdateThemeSelectorButtons();
-    }
-
-    private void UpdateThemeSelectorButtons()
-    {
-        ThemeSystemButton.Appearance = App.CurrentThemePreference == App.ThemePreference.System ? ControlAppearance.Primary : ControlAppearance.Secondary;
-        ThemeLightButton.Appearance = App.CurrentThemePreference == App.ThemePreference.Light ? ControlAppearance.Primary : ControlAppearance.Secondary;
-        ThemeDarkButton.Appearance = App.CurrentThemePreference == App.ThemePreference.Dark ? ControlAppearance.Primary : ControlAppearance.Secondary;
     }
 
     private void SelectSection(string sectionKey)
@@ -1359,6 +1261,7 @@ public partial class MainWindow : FluentWindow
         ChatView.Visibility = sectionKey == "chat" ? Visibility.Visible : Visibility.Collapsed;
         ReportView.Visibility = sectionKey == "report" ? Visibility.Visible : Visibility.Collapsed;
         BriefingView.Visibility = sectionKey == "briefing" ? Visibility.Visible : Visibility.Collapsed;
+        BrowserView.Visibility = sectionKey == "browser" ? Visibility.Visible : Visibility.Collapsed;
         GitHubSyncView.Visibility = sectionKey == "github" ? Visibility.Visible : Visibility.Collapsed;
         AgyView.Visibility = sectionKey == "agy" ? Visibility.Visible : Visibility.Collapsed;
         AgentLinkView.Visibility = sectionKey == "agentlink" ? Visibility.Visible : Visibility.Collapsed;
@@ -1370,6 +1273,7 @@ public partial class MainWindow : FluentWindow
         NavChatItem.IsActive = sectionKey == "chat";
         NavReportItem.IsActive = sectionKey == "report";
         NavBriefingItem.IsActive = sectionKey == "briefing";
+        NavBrowserItem.IsActive = sectionKey == "browser";
         NavGitHubItem.IsActive = sectionKey == "github";
         NavAgyItem.IsActive = sectionKey == "agy";
         NavAgentLinkItem.IsActive = sectionKey == "agentlink";
@@ -1378,7 +1282,7 @@ public partial class MainWindow : FluentWindow
         NavFrontendItem.IsActive = sectionKey == "frontend";
         NavSettingsItem.IsActive = sectionKey == "settings";
 
-        if (sectionKey is "briefing" or "github" or "agy" or "agentlink" or "rustdesk")
+        if (sectionKey is "briefing" or "browser" or "github" or "agy" or "agentlink" or "rustdesk")
         {
             NavToolsGroup.IsExpanded = true;
         }
@@ -1388,6 +1292,7 @@ public partial class MainWindow : FluentWindow
         if (sectionKey == "settings")
         {
             GuidedSettingsView.RefreshAllFields(prefillDetectedValues: true);
+            GuidedSettingsView.RefreshThemeSelector(App.CurrentThemePreference.ToString());
         }
         else if (sectionKey == "briefing")
         {
@@ -1401,6 +1306,10 @@ public partial class MainWindow : FluentWindow
         {
             RustDeskView.RefreshUiState();
             _ = _rustDeskService.CheckStatusAsync();
+        }
+        else if (sectionKey == "browser")
+        {
+            BrowserView.RefreshUiState();
         }
     }
 
@@ -1607,7 +1516,6 @@ public partial class MainWindow : FluentWindow
         FeatureStatusReport agy = GuidedSetupHelper.EvaluateAgyStatus(_antigravityCliService);
         FeatureStatusReport agentLink = GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService);
         FeatureStatusReport frontend = GuidedSetupHelper.EvaluateOnlineDashboardStatus(_onlineEndpointsStore);
-        FeatureStatusReport files = GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService);
 
         ApplyNavItemTooltip(NavChatItem, "Grail Chat", chat);
         NavReportItem.ToolTip = github.State == FeatureHealthState.Active
@@ -1621,39 +1529,22 @@ public partial class MainWindow : FluentWindow
         NavRustDeskItem.ToolTip = rdSnap is { IsRunning: true }
             ? $"RustDesk: Attivo{(string.IsNullOrWhiteSpace(rdSnap.DeviceId) ? string.Empty : $" (ID {rdSnap.DeviceId})")}."
             : rdSettings.Enabled
-                ? "RustDesk: Abilitato — clicca per gestire controllo desktop e impostazioni."
-                : "RustDesk: Fermo (0 RAM/CPU) — clicca per attivare il controllo desktop remoto.";
+                ? "RustDesk: attivo di default all'avvio — clicca per gestire controllo desktop e impostazioni."
+                : "RustDesk: spento a mano o non installato — clicca per attivarlo o installarlo.";
         ApplyNavItemTooltip(NavFrontendItem, "Dashboard Web", frontend);
 
-        MenuGeminiDot.Fill = MapHealthDot(chat.State);
-        MenuGitHubDot.Fill = MapHealthDot(github.State);
-        MenuAgyDot.Fill = MapHealthDot(agy.State);
-        MenuAgentLinkDot.Fill = MapHealthDot(agentLink.State);
-        MenuFilesDot.Fill = MapHealthDot(files.State);
         ObserverSettings obs = _observerService.GetSettings();
-        MenuObserverDot.Fill = MapHealthDot(obs.Enabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
         _trayIcon.UpdateObserverState(obs.Enabled);
 
         PresenceSettings presence = _presenceStore.LoadSettings();
-        MenuPresenceDot.Fill = MapHealthDot(presence.WidgetEnabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
         _trayIcon.UpdateWidgetState(presence.WidgetEnabled);
 
-        MemorySettings memory = _memoryService.GetSettings();
-        MenuMemoryDot.Fill = MapHealthDot(memory.Enabled ? FeatureHealthState.Active : FeatureHealthState.Disabled);
     }
 
     private static void ApplyNavItemTooltip(NavigationViewItem item, string title, FeatureStatusReport report)
     {
         item.ToolTip = $"{title}: {report.ShortStatusLabel} — {report.DetailedReason}";
     }
-
-    private static SolidColorBrush MapHealthDot(FeatureHealthState state) => state switch
-    {
-        FeatureHealthState.Active => UiStatusPalette.GreenDot,
-        FeatureHealthState.Misconfigured => UiStatusPalette.AmberDot,
-        FeatureHealthState.NotConfigured => UiStatusPalette.RedDot,
-        _ => UiStatusPalette.GrayDot
-    };
 
     private void UpdateGeminiTopBarStatus()
     {
@@ -1933,6 +1824,19 @@ public partial class MainWindow : FluentWindow
             // Ignore read errors.
         }
 
+        try
+        {
+            // Task 67: Playwright extension token is a secret for redaction too.
+            if (_browserCopilotService is not null)
+            {
+                secrets.AddRange(_browserCopilotService.CollectSecrets());
+            }
+        }
+        catch
+        {
+            // Ignore read errors.
+        }
+
         return secrets;
     }
 
@@ -2077,6 +1981,8 @@ public partial class MainWindow : FluentWindow
                 ? "Attiva, nessun promemoria in sospeso."
                 : $"Attiva con {pendingReminders} promemoria in sospeso.");
 
+        bool cameraRunning = _osCopilotService.IsWindowsCameraRunning();
+
         return new Pc2TelemetryPayload(
             DeviceId: linkSettings.DeviceId,
             ObserverEnabled: obsSettings.Enabled,
@@ -2105,7 +2011,11 @@ public partial class MainWindow : FluentWindow
             RemoteRouteActive: route?.RouteCode,
             TailscaleDirectActive: route?.DirectServerRunning ?? false,
             TailscaleDirectUrl: route?.DirectDnsUrl,
-            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName);
+            TailscaleDnsName: route?.TailscaleDnsName ?? ts?.DeviceDnsName,
+            CameraRunning: cameraRunning,
+            CameraSummary: cameraRunning
+                ? "Fotocamera di Windows attiva sul PC."
+                : "Fotocamera di Windows non attiva.");
     }
 
     private async Task PushPc2TelemetryAsync()

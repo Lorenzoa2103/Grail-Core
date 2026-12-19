@@ -473,9 +473,12 @@ public sealed class BackendApiTests
     }
 
     [Fact]
-    public async Task ProductionCors_IsFailClosedWithoutConfig_AndRestrictsToExactHttpsPagesOrigin()
+    public async Task ProductionCors_AllowsCloudflareDashboardOrigins_AndBlocksOthersWithoutConfig()
     {
-        // 1. Production with no GRAIL_BACKEND_CORS_ALLOWED_ORIGINS -> fail-closed (even localhost blocked).
+        // 1. Task 62: Production senza GRAIL_BACKEND_CORS_ALLOWED_ORIGINS ->
+        // dashboard Cloudflare (workers.dev/pages.dev, anche da telefono e
+        // anteprime) autorizzata di default; localhost e origini arbitrarie
+        // restano bloccate, niente wildcard generico.
         using (var failClosedHarness = CreateHarness(
             extraConfig: new Dictionary<string, string?>
             {
@@ -484,14 +487,41 @@ public sealed class BackendApiTests
             environmentName: "Production"))
         using (var client = failClosedHarness.CreateClient())
         {
-            using var req = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
-            req.Headers.Add("Origin", "http://localhost:4200");
-            req.Headers.Add("Access-Control-Request-Method", "GET");
-            var res = await client.SendAsync(req);
-            Assert.False(res.Headers.Contains("Access-Control-Allow-Origin"));
+            foreach (var allowedOrigin in new[]
+            {
+                "https://grail-dashboard.example.workers.dev",
+                "https://grail-dashboard.pages.dev",
+                "https://abc123.grail-dashboard.pages.dev"
+            })
+            {
+                using var okReq = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+                okReq.Headers.Add("Origin", allowedOrigin);
+                okReq.Headers.Add("Access-Control-Request-Method", "GET");
+                okReq.Headers.Add("Access-Control-Request-Headers", ApiKeyAuthenticator.ApiKeyHeaderName);
+                var okRes = await client.SendAsync(okReq);
+                Assert.Equal(HttpStatusCode.NoContent, okRes.StatusCode);
+                Assert.True(okRes.Headers.TryGetValues("Access-Control-Allow-Origin", out var okValues));
+                Assert.Contains(allowedOrigin, okValues);
+                Assert.False(okRes.Headers.Contains("Access-Control-Allow-Credentials"));
+            }
+
+            foreach (var blockedOrigin in new[]
+            {
+                "http://localhost:4200",
+                "http://grail-dashboard.pages.dev",
+                "https://evil.example.test",
+                "https://workers.dev.evil.example.test"
+            })
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Options, "/api/reports");
+                req.Headers.Add("Origin", blockedOrigin);
+                req.Headers.Add("Access-Control-Request-Method", "GET");
+                var res = await client.SendAsync(req);
+                Assert.False(res.Headers.Contains("Access-Control-Allow-Origin"));
+            }
         }
 
-        // 2. Production with Cloudflare Pages origin + invalid/wildcard/non-HTTPS candidates -> only exact HTTPS origin allowed.
+        // 2. Production con candidati invalidi/wildcard/non-HTTPS in config: ignorati; resta la regola Cloudflare HTTPS.
         const string pagesOrigin = "https://grail-dashboard.pages.dev";
         using (var pagesHarness = CreateHarness(
             extraConfig: new Dictionary<string, string?>
@@ -514,7 +544,6 @@ public sealed class BackendApiTests
             foreach (var blockedOrigin in new[]
             {
                 "http://grail-dashboard.pages.dev",
-                "https://preview.pages.dev",
                 "https://evil.example.test"
             })
             {

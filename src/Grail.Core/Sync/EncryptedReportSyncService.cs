@@ -51,6 +51,26 @@ public sealed class EncryptedReportSyncService
     public Task<IReadOnlyList<PendingSyncItem>> GetPendingItemsAsync(CancellationToken cancellationToken = default) =>
         _queueStore.GetPendingItemsAsync(cancellationToken);
 
+    /// <summary>
+    /// Task 68: backup sempre attivo di default. Se è già configurato
+    /// (attivo + repository) e l'utente non l'ha spento a mano in modo
+    /// esplicito, all'avvio il backup automatico risulta attivo da solo.
+    /// Mai configurato resta spento e guidato, niente attivazioni sorprese.
+    /// </summary>
+    public ReportSyncSettings EnsureAutoBackupActiveByDefault()
+    {
+        ReportSyncSettings settings = GetSettings();
+        if (settings.AutoBackupEnabled || settings.AutoBackupManuallyDisabled ||
+            !settings.Enabled || !settings.HasRepositoryTarget)
+        {
+            return settings;
+        }
+
+        ReportSyncSettings updated = settings with { AutoBackupEnabled = true };
+        UpdateSettings(updated, triggerSource: "auto_start");
+        return updated;
+    }
+
     public void UpdateSettings(ReportSyncSettings settings, string triggerSource = "ui")
     {
         ArgumentNullException.ThrowIfNull(settings);

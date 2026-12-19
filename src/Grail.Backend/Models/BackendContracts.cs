@@ -227,7 +227,9 @@ public sealed record Pc2TelemetryDto(
     [property: JsonPropertyName("remote_route_active")] string? RemoteRouteActive = null,
     [property: JsonPropertyName("tailscale_direct_active")] bool TailscaleDirectActive = false,
     [property: JsonPropertyName("tailscale_direct_url")] string? TailscaleDirectUrl = null,
-    [property: JsonPropertyName("tailscale_dns_name")] string? TailscaleDnsName = null);
+    [property: JsonPropertyName("tailscale_dns_name")] string? TailscaleDnsName = null,
+    [property: JsonPropertyName("camera_running")] bool CameraRunning = false,
+    [property: JsonPropertyName("camera_summary")] string? CameraSummary = null);
 
 public sealed record Pc2ChatRequest(
     [property: JsonPropertyName("device_id")] string? DeviceId,
@@ -240,6 +242,18 @@ public sealed record Pc2CommandRequest(
     [property: JsonPropertyName("arguments")] System.Text.Json.JsonElement? Arguments,
     [property: JsonPropertyName("wait_seconds")] int? WaitSeconds,
     [property: JsonPropertyName("reason")] string? Reason);
+
+/// <summary>
+/// Task 65: token effimero Gemini Live per la dashboard. Contiene solo il
+/// token usa-e-getta di Google (1 uso, scadenza breve): la chiave Gemini
+/// vera resta nell'ambiente del backend e non compare mai in questa risposta.
+/// </summary>
+public sealed record GeminiLiveTokenDto(
+    [property: JsonPropertyName("token")] string Token,
+    [property: JsonPropertyName("model")] string Model,
+    [property: JsonPropertyName("expires_utc")] DateTimeOffset ExpiresUtc,
+    [property: JsonPropertyName("new_session_expires_utc")] DateTimeOffset NewSessionExpiresUtc,
+    [property: JsonPropertyName("max_session_seconds")] int MaxSessionSeconds);
 
 public sealed record Pc2KillSwitchRequest(
     [property: JsonPropertyName("device_id")] string? DeviceId,

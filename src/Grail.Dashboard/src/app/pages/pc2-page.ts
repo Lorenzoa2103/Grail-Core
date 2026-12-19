@@ -16,6 +16,7 @@ import {
   lucideListChecks,
   lucideLock,
   lucideMessageSquare,
+  lucideMic,
   lucideMonitor,
   lucideMoonStar,
   lucideNetwork,
@@ -36,6 +37,7 @@ import {
   RemoteCommandRecordDto,
 } from '../models/backend.models';
 import { BackendApiService } from '../services/backend-api.service';
+import { GeminiLiveService, formatElapsed } from '../services/gemini-live.service';
 import { ScreenCryptoService } from '../services/screen-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
 import { GrailOrbComponent, GrailOrbState } from '../ui/grail-orb.component';
@@ -59,6 +61,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
       lucideListChecks,
       lucideLock,
       lucideMessageSquare,
+      lucideMic,
       lucideMonitor,
       lucideMoonStar,
       lucideNetwork,
@@ -320,6 +323,71 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               </div>
             </div>
 
+            <!-- Voce Gemini Live in dashboard (Task 65): microfono unico
+                 verde acceso / rosso spento, come nell'app. Audio in
+                 streaming a Google solo a microfono verde; nessuna
+                 registrazione salvata; comandi sulla stessa policy del PC. -->
+            <div class="flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  class="grail-btn min-h-11 px-4"
+                  type="button"
+                  [disabled]="!session.isConfigured() || voice.status() === 'connecting'"
+                  [style.background]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok)' : 'var(--danger-solid)'"
+                  [style.border-color]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-border)' : 'var(--danger-border)'"
+                  style="color: #fff"
+                  [attr.aria-pressed]="voice.status() === 'live'"
+                  [attr.aria-label]="voice.status() === 'live' ? 'Spegni microfono Gemini Live' : 'Accendi microfono Gemini Live'"
+                  (click)="toggleVoice()"
+                >
+                  <ng-icon name="lucideMic" size="18" aria-hidden="true" />
+                  <span>
+                    {{
+                      voice.status() === 'live'
+                        ? 'Microfono acceso — parla pure'
+                        : voice.status() === 'connecting'
+                          ? 'Connessione voce...'
+                          : 'Parla con Grail (Gemini Live)'
+                    }}
+                  </span>
+                </button>
+                @if (voice.status() === 'live') {
+                  <span class="badge badge-ok" role="status">
+                    <span class="grail-dot" aria-hidden="true"></span>
+                    In ascolto {{ formatVoiceElapsed(voice.elapsedSeconds()) }} / tetto
+                    {{ formatVoiceElapsed(voice.maxSessionSeconds()) }}
+                  </span>
+                }
+                @if (voice.totalVoiceSeconds() > 0) {
+                  <span class="text-xs text-[var(--fg-secondary)]">
+                    Voce usata in questa apertura: {{ formatVoiceElapsed(voice.totalVoiceSeconds()) }} minuti
+                    (a carico della tua chiave Gemini)
+                  </span>
+                }
+              </div>
+              <p class="m-0 text-xs text-[var(--fg-secondary)]">
+                Con cuffiette puoi parlare ovunque: l'audio va a Google solo a microfono verde,
+                nessuna registrazione viene salvata e il rosso chiude subito. I comandi vocali
+                passano dalla stessa policy del PC. Senza chiave Gemini sul backend, quota o rete
+                la voce non parte e il motivo viene dichiarato qui; la chat testuale resta.
+              </p>
+              @if (voice.errorMessage(); as voiceError) {
+                <div class="alert alert-danger" role="alert">{{ voiceError }}</div>
+              }
+              @if (voice.transcript().length > 0) {
+                <div class="flex max-h-40 flex-col gap-1.5 overflow-y-auto" aria-live="polite" aria-label="Trascrizione voce">
+                  @for (line of voice.transcript(); track line.id) {
+                    <p class="m-0 text-xs leading-relaxed text-[var(--fg-secondary)]">
+                      <strong class="text-[var(--fg-primary)]">
+                        {{ line.role === 'user' ? 'Tu:' : line.role === 'assistant' ? 'Grail:' : 'Avviso:' }}
+                      </strong>
+                      {{ line.text }}
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+
             <!-- Comandi rapidi sicuri (Task 43) -->
             <div class="flex flex-wrap gap-1.5" role="group" aria-label="Comandi rapidi">
               <button
@@ -385,6 +453,19 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                 <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
                 <span>Apri Fotocamera</span>
               </button>
+              <button
+                class="grail-chip"
+                type="button"
+                [disabled]="commandBusy() || !session.isConfigured() || !cameraRunning()"
+                [title]="cameraRunning() ? 'Chiudi Fotocamera' : 'Fotocamera non attiva sul PC'"
+                (click)="runQuickTool('os_close_camera', {}, 'Chiudi Fotocamera')"
+              >
+                <ng-icon name="lucideCamera" size="13" aria-hidden="true" />
+                <span>Chiudi Fotocamera</span>
+              </button>
+              <span class="badge" [class.badge-ok]="cameraRunning()" [class.badge-neutral]="!cameraRunning()">
+                {{ cameraRunning() ? 'Fotocamera attiva' : 'Fotocamera non attiva' }}
+              </span>
             </div>
 
             <!-- Area messaggi chat -->
@@ -828,6 +909,8 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 export class Pc2Page implements OnDestroy {
   readonly session = inject(SessionConfigService);
   private readonly api = inject(BackendApiService);
+  readonly voice = inject(GeminiLiveService);
+  readonly formatVoiceElapsed = formatElapsed;
   private readonly screenCrypto = inject(ScreenCryptoService);
 
   readonly rustDeskAndroidApkUrl = 'https://github.com/rustdesk/rustdesk/releases/latest';
@@ -864,6 +947,7 @@ export class Pc2Page implements OnDestroy {
   readonly killSwitchTriggered = signal(false);
 
   readonly recentCommands = computed(() => this.overview()?.remote_status.recent_commands ?? []);
+  readonly cameraRunning = computed(() => this.overview()?.telemetry?.camera_running === true);
 
   readonly heroOrbState = computed<GrailOrbState>(() => {
     if (this.killSwitchTriggered() || this.screenKillSwitchActive() || this.overview()?.telemetry?.kill_switch_engaged) {
@@ -916,6 +1000,10 @@ export class Pc2Page implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // Lasciando la pagina il microfono si spegne subito (rosso).
+    if (this.voice.isActive) {
+      this.voice.stop();
+    }
     this.stopLocalScreenTimers(true);
     if (this.screenWatching() && this.session.isConfigured()) {
       void this.api.setPc2ScreenLease(false, 10).catch(() => {});
@@ -1096,6 +1184,14 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
+  async toggleVoice(): Promise<void> {
+    if (!this.session.isConfigured() && !this.voice.isActive) return;
+    await this.voice.toggle();
+    if (this.voice.status() === 'live' || this.voice.status() === 'off') {
+      void this.refreshOverview();
+    }
+  }
+
   async runQuickTool(
     toolName: string,
     args: Record<string, unknown>,
@@ -1110,6 +1206,11 @@ export class Pc2Page implements OnDestroy {
       const cmd = await this.api.sendPc2Command(toolName, args, 15);
       this.handleCommandResult(cmd, label);
       void this.refreshOverview();
+      if (toolName === 'os_close_camera' || toolName === 'os_open_app') {
+        // Stato Fotocamera aggiornato senza refresh manuale (il processo
+        // UWP può metterci qualche secondo a uscire/avviarsi).
+        setTimeout(() => void this.refreshOverview(), 2500);
+      }
     } catch (err) {
       this.error.set(this.api.normalizeError(err));
     } finally {
@@ -1121,6 +1222,9 @@ export class Pc2Page implements OnDestroy {
     if (!this.session.isConfigured()) return;
     this.killSwitchBusy.set(true);
     this.error.set(null);
+    if (this.voice.isActive) {
+      this.voice.stop('Stop emergenza: microfono spento subito.');
+    }
     this.screenWatching.set(false);
     this.stopLocalScreenTimers(true);
 
@@ -1252,6 +1356,10 @@ export class Pc2Page implements OnDestroy {
         return 'Servizi Windows';
       case 'os_media_control':
         return 'Controllo musica';
+      case 'os_open_app':
+        return 'Apri app';
+      case 'os_close_camera':
+        return 'Chiudi Fotocamera';
       case 'suspend_pc':
         return 'Alimentazione PC';
       default:

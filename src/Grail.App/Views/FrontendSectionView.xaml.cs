@@ -17,6 +17,7 @@ public partial class FrontendSectionView : UserControl
     private Pc2ScreenProjectionService? _pc2ScreenService;
     private TailscaleService? _tailscaleService;
     private TailscaleRouteCoordinator? _routeCoordinator;
+    private FirstRunConfigStore? _firstRunStore;
     private bool _suppressScreenToggle;
     private string? _lastError;
 
@@ -35,7 +36,8 @@ public partial class FrontendSectionView : UserControl
         Func<Task<OnlineBackendHealthResult>> checkBackendHealthAsync,
         Pc2ScreenProjectionService? pc2ScreenService = null,
         TailscaleService? tailscaleService = null,
-        TailscaleRouteCoordinator? routeCoordinator = null)
+        TailscaleRouteCoordinator? routeCoordinator = null,
+        FirstRunConfigStore? firstRunStore = null)
     {
         _endpointsStore = endpointsStore;
         _agentLinkService = agentLinkService;
@@ -43,6 +45,7 @@ public partial class FrontendSectionView : UserControl
         _pc2ScreenService = pc2ScreenService;
         _tailscaleService = tailscaleService;
         _routeCoordinator = routeCoordinator;
+        _firstRunStore = firstRunStore;
 
         RefreshUiState();
         if (_pc2ScreenService is not null)
@@ -125,6 +128,14 @@ public partial class FrontendSectionView : UserControl
         }
 
         bool enabled = EnableScreenProjectionToggle.IsChecked == true;
+        // Task 68: spegnimento manuale esplicito salvato e rispettato ai
+        // riavvii; altrimenti la proiezione riparte attiva da sola.
+        if (_firstRunStore is not null)
+        {
+            FirstRunState cur = _firstRunStore.Load();
+            _firstRunStore.Save(cur with { ScreenProjectionManuallyDisabled = !enabled });
+        }
+
         Pc2ScreenProjectionStatus status = _pc2ScreenService.SetEnabled(enabled);
         UpdateScreenProjectionStatus(status);
         Pc2StateChanged?.Invoke(this, EventArgs.Empty);
@@ -324,14 +335,30 @@ public partial class FrontendSectionView : UserControl
             return;
         }
 
+        // Task 63: passa alla dashboard solo dati non segreti (backend,
+        // indirizzo Tailscale diretto o nome MagicDNS, nome PC) nel
+        // frammento dell'URL, così i campi arrivano già compilati.
+        // Nessuna chiave viaggia mai nell'URL.
+        RemoteRouteStatusSnapshot? route = _routeCoordinator?.Status;
+        string? directUrl = route?.DirectDnsUrl;
+        string? dnsName = route?.TailscaleDnsName ?? _tailscaleService?.LastKnownStatus?.DeviceDnsName;
+        string backendUrl = _endpointsStore.ResolveBackendUrl(_agentLinkService?.GetSettings().BackendBaseUrl);
+        string deviceId = _agentLinkService?.GetSettings().DeviceId ?? string.Empty;
+        string launchUrl = DashboardLaunchUrlBuilder.Build(
+            normalized, backendUrl, directUrl, dnsName, deviceId) ?? normalized;
+
         try
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = normalized,
+                FileName = launchUrl,
                 UseShellExecute = true
             });
-            ClearError($"Dashboard online aperta nel browser: {normalized}");
+            ClearError(!string.IsNullOrWhiteSpace(directUrl)
+                ? $"Dashboard aperta con indirizzo Tailscale già compilato: {normalized}"
+                : !string.IsNullOrWhiteSpace(dnsName)
+                    ? $"Dashboard aperta con nome Tailscale precompilato, ma il ponte HTTPS non è ancora pronto: premi 'Verifica Tailscale e dashboard' nel blocco in fondo (MagicDNS e certificati HTTPS), poi riapri la dashboard. {normalized}"
+                    : $"Dashboard aperta: {normalized}. Indirizzo Tailscale non ancora pronto: completa la verifica Tailscale nel blocco in fondo, poi riapri la dashboard per trovarlo compilato.");
         }
         catch (Exception ex)
         {

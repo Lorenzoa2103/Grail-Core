@@ -162,7 +162,7 @@ Scelta consigliata a costo **0 €** (nessuna carta richiesta, HTTPS automatico,
    - `GRAIL_BACKEND_RATE_LIMIT_PERMITS` = `60` (opzionale)
    - `GRAIL_BACKEND_RATE_LIMIT_WINDOW_SECONDS` = `60` (opzionale)
    - `GRAIL_BACKEND_REVOKED_KEY_IDS` = *(vuoto; aggiungi uno o più `key_id` separati da virgola per revocare una chiave via redeploy)*
-   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = `https://<tua-dashboard>.onrender.com` *(origini autorizzate per la dashboard Angular; in Development `http://localhost:4200` è abilitato di default)*
+   - `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` = *(facoltativa: dashboard Cloudflare HTTPS `*.workers.dev`/`*.pages.dev` autorizzata di default, anche da telefono; imposta origini HTTPS esatte solo per domini personalizzati. In Development `http://localhost:4200` è abilitato di default)*
 5. Avvia il deploy e verifica `GET https://<tuo-servizio>.onrender.com/health` (`200 OK`, `"status": "healthy"`).
 
 > **Nota sul free tier Render**: il filesystem `/tmp` del piano Free è effimero (si azzera a ogni redeploy/sleep). La persistenza a lungo termine dei report cifrati resta garantita dal repo GitHub privato del Task 11, mentre il backend funge da gateway API, coda AgentLink e vista di stato; in seguito potrà essere collegato a uno storage persistente esterno senza cambiare gli endpoint.
@@ -192,7 +192,7 @@ Apri `http://localhost:4200` (con il backend locale avviato in `Development`, CO
 
 1. **Render Static Site** (o **Cloudflare Pages**): collega `Grail-Core` (`master`), imposta Root Directory `src/Grail.Dashboard`, Build Command `npm ci && npm run build -- --configuration production`, Publish Directory `dist/grail-dashboard/browser`.
 2. Su Render Static Site aggiungi la rewrite rule SPA `/*` -> `/index.html` (`Rewrite`) così i refresh su `/reports`, `/diff`, `/audit` funzionano.
-3. Aggiungi l'URL HTTPS della dashboard pubblicata nella variabile `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
+3. Se la dashboard è su Cloudflare (`*.workers.dev`/`*.pages.dev`) non serve altro per il CORS; per un dominio personalizzato aggiungi la sua origine HTTPS esatta in `GRAIL_BACKEND_CORS_ALLOWED_ORIGINS` del backend su Render.
 
 ## Ponte AgentLink con Muse (Task 15 — Opt-in)
 

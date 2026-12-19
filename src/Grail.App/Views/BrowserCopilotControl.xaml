@@ -81,6 +81,38 @@
                                    Click="RefreshStatus_Click" />
                     </WrapPanel>
 
+                    <!-- Task 67: token estensione chiesto una volta, salvato cifrato, riusato.
+                         Task 68: la scheda semplificata in Strumenti riusa gli stessi
+                         metodi del servizio (HasSavedExtensionToken/Save/Remove/Connect). -->
+                    <Border x:Name="ExtensionTokenPanel" CornerRadius="8" Padding="10" Margin="0,2,0,10"
+                            Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="Token estensione Chrome (una volta sola)" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
+                            <TextBlock x:Name="ExtensionTokenStateText" FontSize="11.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6"
+                                       Text="Controllo token salvato…" />
+                            <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="17" Margin="0,0,0,8"
+                                       Text="1. Apri Chrome col profilo che usi di solito e clicca l'icona dell'estensione Playwright MCP Bridge.&#x0a;2. Copia il token mostrato (puoi copiare anche tutta la riga PLAYWRIGHT_MCP_EXTENSION_TOKEN=...).&#x0a;3. Incollalo solo qui in Grail, mai in chat: resta cifrato su questo PC, non viene mostrato e ai prossimi collegamenti Grail lo riusa da solo. Se reinstalli l'estensione o cambi profilo Chrome, sostituiscilo col nuovo token." />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="ExtensionTokenBox" Grid.Column="0" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center"
+                                             ToolTip="Incolla il token dell'estensione Playwright MCP Bridge. Lascia vuoto se è già salvato." />
+                                <ui:Button x:Name="SaveExtensionTokenButton" Grid.Column="2" Content="Salva token e collega" Appearance="Primary" Padding="12,6"
+                                           VerticalAlignment="Center" Click="SaveExtensionToken_Click" />
+                                <ui:Button x:Name="RemoveExtensionTokenButton" Grid.Column="4" Content="Rimuovi token" Appearance="Secondary" Padding="11,6"
+                                           VerticalAlignment="Center" Click="RemoveExtensionToken_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Preferenze opzionali: cartella download autorizzata e profilo browser -->
                     <Grid Margin="0,4,0,6">
                         <Grid.ColumnDefinitions>

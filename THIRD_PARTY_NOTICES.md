@@ -41,6 +41,7 @@ da Grail:
 | n8n | fair-code, Sustainable Use License: non è open source OSI |
 | Zapier | servizio proprietario opzionale |
 | Sentry | servizio opzionale con DSN dell'utente |
+| Google Gemini Live API | servizio voce opzionale con chiave dell'utente; protocollo WebSocket e token effimeri secondo documentazione ufficiale Google, nessuna libreria Google inclusa in app/dashboard |
 
 ## Idee e architettura
 

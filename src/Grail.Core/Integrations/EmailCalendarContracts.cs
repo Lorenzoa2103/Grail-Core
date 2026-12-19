@@ -43,7 +43,10 @@ public sealed record EmailCalendarStatus(
     string EmailMessage,
     bool CalendarEnabled,
     bool CalendarConfigured,
-    string CalendarMessage);
+    string CalendarMessage,
+    // Task 66: presence only, never the secret value itself.
+    bool HasSavedImapPassword = false,
+    bool HasSavedCalendarIcsUrl = false);
 
 public static class EmailCalendarGuards
 {
