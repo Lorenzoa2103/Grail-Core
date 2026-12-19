@@ -45,14 +45,14 @@ public sealed class ElevatedHelperClientService
 
     /// <summary>UI / direct callers: mutating operations ask local confirmation through PolicyEngine.</summary>
     public Task<ElevatedOperationResult> ExecuteAsync(string operation, string? serviceId, string triggerSource = "ui", CancellationToken cancellationToken = default) =>
-        ExecuteCoreAsync(operation, serviceId, triggerSource, requireConfirmation: true, cancellationToken);
+        ExecuteCoreAsync(operation, serviceId, triggerSource, evaluatePolicy: true, cancellationToken);
 
     /// <summary>Tool path: the registry/policy pipeline already obtained confirmation (DestructiveOrAdmin).</summary>
-    public Task<ElevatedOperationResult> ExecuteAfterPolicyApprovalAsync(string operation, string? serviceId, string triggerSource = "agent_tool", CancellationToken cancellationToken = default) =>
-        ExecuteCoreAsync(operation, serviceId, triggerSource, requireConfirmation: false, cancellationToken);
+    public Task<ElevatedOperationResult> ExecuteAfterPolicyEvaluationAsync(string operation, string? serviceId, string triggerSource = "agent_tool", CancellationToken cancellationToken = default) =>
+        ExecuteCoreAsync(operation, serviceId, triggerSource, evaluatePolicy: false, cancellationToken);
 
     private async Task<ElevatedOperationResult> ExecuteCoreAsync(
-        string operation, string? serviceId, string trigger, bool requireConfirmation, CancellationToken cancellationToken)
+        string operation, string? serviceId, string trigger, bool evaluatePolicy, CancellationToken cancellationToken)
     {
         if (!ElevatedHelperCatalog.TryParseOperation(operation, out ElevatedOperation parsed))
         {
@@ -78,7 +78,7 @@ public sealed class ElevatedHelperClientService
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (requireConfirmation && ElevatedHelperCatalog.IsMutating(parsed))
+            if (evaluatePolicy && ElevatedHelperCatalog.IsMutating(parsed))
             {
                 ElevatedOperationResult? denied = await ConfirmAsync(parsed, service, trigger, cancellationToken).ConfigureAwait(false);
                 if (denied is not null)
@@ -136,7 +136,7 @@ public sealed class ElevatedHelperClientService
         using JsonDocument preview = JsonDocument.Parse(
             JsonSerializer.Serialize(new { operation = operation.ToString(), service = service?.Id }));
         PolicyEvaluation evaluation = await _policyEngine
-            .EvaluateAsync(ToolName, new ConfirmationDescriptor(description), preview.RootElement, null, cancellationToken)
+            .EvaluateAsync(ToolName, new PolicyDescriptor(description), preview.RootElement, null, cancellationToken)
             .ConfigureAwait(false);
         _store.AppendPolicyAuditEntry(null, ToolName, ToolRiskLevel.DestructiveOrAdmin,
             evaluation.Decision.ToString(), evaluation.ReasonCode);
@@ -148,8 +148,7 @@ public sealed class ElevatedHelperClientService
         ElevatedOperationOutcome outcome = evaluation.Decision switch
         {
             PolicyDecision.DeniedKillSwitch => ElevatedOperationOutcome.BlockedKillSwitch,
-            PolicyDecision.DeniedNoConfirmationHandler => ElevatedOperationOutcome.BlockedNoConfirmationHandler,
-            _ => ElevatedOperationOutcome.BlockedConfirmationDenied
+            _ => ElevatedOperationOutcome.BlockedByPolicy
         };
         return Record(operation.ToString(), trigger, service?.Id, outcome, evaluation.UserFacingMessage);
     }
@@ -165,7 +164,7 @@ public sealed class ElevatedHelperClientService
     private bool IsKillSwitchEngaged() =>
         _policyEngine.KillSwitch.IsEngaged || (_sharedKillSwitch?.IsEngaged() ?? false);
 
-    private sealed class ConfirmationDescriptor(string description) : IAgentTool
+    private sealed class PolicyDescriptor(string description) : IAgentTool
     {
         public ToolDefinition Definition { get; } = new(
             Name: ToolName,

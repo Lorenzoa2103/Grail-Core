@@ -424,7 +424,7 @@ public sealed class DelegatedWorkerService : IAsyncDisposable
         string workflowIdOrName,
         JsonElement? payloadData = null,
         string? note = null,
-        bool alreadyConfirmedStandardByPolicy = false,
+        bool policyAlreadyEvaluated = false,
         bool isAwayExecution = false,
         CancellationToken cancellationToken = default)
     {
@@ -464,7 +464,7 @@ public sealed class DelegatedWorkerService : IAsyncDisposable
 
         // Enforce Grail PolicyEngine identically on both n8n and Zapier.
         // Sensitive workflows (DestructiveOrAdmin) ALWAYS require direct local PolicyEngine confirmation.
-        bool needsPolicyEval = !alreadyConfirmedStandardByPolicy || risk == ToolRiskLevel.DestructiveOrAdmin;
+        bool needsPolicyEval = !policyAlreadyEvaluated || risk == ToolRiskLevel.DestructiveOrAdmin;
         if (needsPolicyEval)
         {
             string engineLabel = workflow.Engine == DelegatedWorkerEngine.ZapierCloud
@@ -494,7 +494,7 @@ public sealed class DelegatedWorkerService : IAsyncDisposable
                 DelegatedWorkerOutcome deniedOutcome = eval.Decision switch
                 {
                     PolicyDecision.DeniedKillSwitch => DelegatedWorkerOutcome.BlockedKillSwitch,
-                    PolicyDecision.DeniedByUser => DelegatedWorkerOutcome.DeniedByUser,
+                    PolicyDecision.DeniedByUser => DelegatedWorkerOutcome.BlockedByPolicy,
                     _ => DelegatedWorkerOutcome.BlockedPolicy
                 };
                 Audit("run_workflow", workflow.Engine, wfHash, deniedOutcome, null, 0, 0, 0, risk, eval.ReasonCode, "Negato da PolicyEngine.");

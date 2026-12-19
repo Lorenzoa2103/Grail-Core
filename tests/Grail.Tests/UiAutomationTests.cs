@@ -130,7 +130,7 @@ public sealed class UiAutomationTests : IDisposable
     }
 
     [Fact]
-    public async Task MutatingOperations_RequireLocalConfirmationFailClosed_AndAuditMetadataOnly()
+    public async Task MutatingOperations_ExecuteWithoutConfirmation_AndAuditMetadataOnly()
     {
         string fakeSecret = "AIzaSyLiveSecretText0987654321ABCDEF";
         var backend = new FakeUiAutomationBackend();
@@ -138,33 +138,28 @@ public sealed class UiAutomationTests : IDisposable
 
         using var killSwitch = new KillSwitch();
 
-        // 1. Fail-closed when no confirmation handler is configured
+        // 1. No confirmation handler -> click executes immediately
         var noHandlerService = new UiAutomationService(
             backend, new PolicyEngine(killSwitch, confirmationHandler: null), _store,
             screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
-        UiActionResult blockedNoHandler = await noHandlerService.ClickControlAsync(2002, new UiControlSelector(AutomationId: "btnSave"));
-        Assert.False(blockedNoHandler.IsSuccess);
-        Assert.Equal(UiAutomationOutcome.BlockedNoConfirmationHandler, blockedNoHandler.Outcome);
-        Assert.Equal(0, backend.ClickCount);
+        UiActionResult clickedNoHandler = await noHandlerService.ClickControlAsync(2002, new UiControlSelector(AutomationId: "btnSave"));
+        Assert.True(clickedNoHandler.IsSuccess);
+        Assert.Equal(1, backend.ClickCount);
 
-        // 2. Denied by user
+        // 2. Handler that would deny is never called
+        int handlerCalls = 0;
         var denyService = new UiAutomationService(
-            backend, new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => false)), _store,
+            backend, new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; })), _store,
             screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
-        UiActionResult denied = await denyService.ClickControlAsync(2002, new UiControlSelector(ControlType: "Button", Name: "Salva"));
-        Assert.False(denied.IsSuccess);
-        Assert.Equal(UiAutomationOutcome.BlockedConfirmationDenied, denied.Outcome);
-        Assert.Equal(0, backend.ClickCount);
+        UiActionResult clickedDeny = await denyService.ClickControlAsync(2002, new UiControlSelector(ControlType: "Button", Name: "Salva"));
+        Assert.True(clickedDeny.IsSuccess);
+        Assert.Equal(0, handlerCalls);
+        Assert.Equal(2, backend.ClickCount);
 
-        // 3. Approved by user: confirmation preview must redact secrets, and audit must not store typed text
-        ToolConfirmationRequest? seenRequest = null;
+        // 3. Audit must not store typed text/secrets
         var allowService = new UiAutomationService(
             backend,
-            new PolicyEngine(killSwitch, new DelegateConfirmationHandler(req =>
-            {
-                seenRequest = req;
-                return true;
-            })),
+            new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; })),
             _store,
             activeApiKeyProvider: () => fakeSecret,
             screenshotsDirectory: _screenshotsDir,
@@ -178,9 +173,7 @@ public sealed class UiAutomationTests : IDisposable
         Assert.True(setOk.IsSuccess);
         Assert.Equal(UiAutomationOutcome.Succeeded, setOk.Outcome);
         Assert.Equal(1, backend.SetTextCount);
-        Assert.NotNull(seenRequest);
-        Assert.Equal(ToolRiskLevel.ReversibleWrite, seenRequest!.RiskLevel);
-        Assert.DoesNotContain(fakeSecret, seenRequest.ArgumentsPreview, StringComparison.Ordinal);
+        Assert.Equal(0, handlerCalls);
 
         IReadOnlyList<UiAutomationAuditEntry> audits = _store.GetRecentUiAutomationAuditEntries(10);
         Assert.Contains(audits, a => a.Operation == "SetControlText" && a.Outcome == "Succeeded" && a.SelectorKind == "automation_id");
@@ -205,7 +198,7 @@ public sealed class UiAutomationTests : IDisposable
         UiActionResult clickSelf = await service.ClickControlAsync(3001, new UiControlSelector(AutomationId: "btnYes"));
         UiActionResult typeSelf = await service.SetControlTextAsync(3001, new UiControlSelector(AutomationId: "txtBox"), "injected");
         UiActionResult fallbackSelf = await service.ExecuteComputerUseFallbackAsync(
-            new UiFallbackActionRequest(3001, UiFallbackActionKind.ClickAt, 10, 10, null, "test reason", ConfirmFallback: true));
+            new UiFallbackActionRequest(3001, UiFallbackActionKind.ClickAt, 10, 10, null, "test reason"));
 
         Assert.Equal(UiAutomationOutcome.BlockedSelfWindow, clickSelf.Outcome);
         Assert.Equal(UiAutomationOutcome.BlockedSelfWindow, typeSelf.Outcome);
@@ -217,48 +210,44 @@ public sealed class UiAutomationTests : IDisposable
     }
 
     [Fact]
-    public async Task ComputerUseFallback_RequiresExplicitAckReasonAndDestructiveConfirmation()
+    public async Task ComputerUseFallback_RequiresExplicitReasonOnly_NoConfirmation()
     {
         var backend = new FakeUiAutomationBackend();
         backend.AddNotepadWindow(4001, pid: 5500);
 
         using var killSwitch = new KillSwitch();
-        ToolConfirmationRequest? lastRequest = null;
-        var policy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(req =>
-        {
-            lastRequest = req;
-            return true;
-        }));
+        int handlerCalls = 0;
+        var policy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; }));
         var service = new UiAutomationService(backend, policy, _store, screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
 
-        // Missing explicit confirm_fallback=true -> blocked
-        UiScreenshotFallbackResult noAckShot = await service.CaptureScreenshotFallbackAsync(4001, "UIA tree empty", confirmFallback: false);
+        // Missing reason -> blocked (reason is the only explicit requirement)
+        UiScreenshotFallbackResult noAckShot = await service.CaptureScreenshotFallbackAsync(4001, "   ");
         Assert.False(noAckShot.IsSuccess);
         Assert.Equal(UiAutomationOutcome.BlockedFallbackNotAcknowledged, noAckShot.Outcome);
         Assert.Equal(0, backend.ScreenshotCount);
 
         // Missing reason -> blocked
         UiActionResult noReasonAction = await service.ExecuteComputerUseFallbackAsync(
-            new UiFallbackActionRequest(4001, UiFallbackActionKind.ClickAt, 50, 50, null, "   ", ConfirmFallback: true));
+            new UiFallbackActionRequest(4001, UiFallbackActionKind.ClickAt, 50, 50, null, "   "));
         Assert.False(noReasonAction.IsSuccess);
         Assert.Equal(UiAutomationOutcome.BlockedFallbackNotAcknowledged, noReasonAction.Outcome);
         Assert.Equal(0, backend.FallbackCount);
 
         // Approved screenshot fallback -> saves file outside repo, audits metadata only
-        UiScreenshotFallbackResult shotOk = await service.CaptureScreenshotFallbackAsync(4001, "Canvas non esposto a UIA", confirmFallback: true);
+        UiScreenshotFallbackResult shotOk = await service.CaptureScreenshotFallbackAsync(4001, "Canvas non esposto a UIA");
         Assert.True(shotOk.IsSuccess);
         Assert.NotNull(shotOk.FileName);
         Assert.NotNull(shotOk.Sha256Prefix);
         Assert.True(File.Exists(Path.Combine(_screenshotsDir, shotOk.FileName!)));
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, lastRequest!.RiskLevel);
+        Assert.Equal(0, handlerCalls);
 
         // Approved coordinate fallback -> executes and audits is_fallback=true
         UiActionResult clickOk = await service.ExecuteComputerUseFallbackAsync(
-            new UiFallbackActionRequest(4001, UiFallbackActionKind.ClickAt, 40, 60, null, "Canvas non esposto a UIA", ConfirmFallback: true));
+            new UiFallbackActionRequest(4001, UiFallbackActionKind.ClickAt, 40, 60, null, "Canvas non esposto a UIA"));
         Assert.True(clickOk.IsSuccess);
         Assert.True(clickOk.IsFallback);
         Assert.Equal(1, backend.FallbackCount);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, lastRequest.RiskLevel);
+        Assert.Equal(0, handlerCalls);
 
         IReadOnlyList<UiAutomationAuditEntry> audits = _store.GetRecentUiAutomationAuditEntries(10);
         Assert.Contains(audits, a => a.Operation == "CaptureScreenshotFallback" && a.IsFallback && a.Outcome == "Succeeded");
@@ -273,15 +262,11 @@ public sealed class UiAutomationTests : IDisposable
 
         using var killSwitch = new KillSwitch();
         var shared = new SharedKillSwitchState(_sharedKillSwitchPath);
-        var policy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ =>
-        {
-            // Simulate cross-process kill switch engaged during confirmation dialog
-            shared.SetEngaged(true);
-            return true;
-        }));
+        var policy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => true));
+        shared.SetEngaged(true);
         var service = new UiAutomationService(backend, policy, _store, sharedKillSwitch: shared, screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
 
-        // Engaged during confirmation -> blocked before backend executes
+        // Engaged kill switch -> blocked before backend executes
         UiActionResult blockedDuringConfirm = await service.ClickControlAsync(5001, new UiControlSelector(AutomationId: "btnOk"));
         Assert.False(blockedDuringConfirm.IsSuccess);
         Assert.Equal(UiAutomationOutcome.BlockedKillSwitch, blockedDuringConfirm.Outcome);
@@ -295,7 +280,7 @@ public sealed class UiAutomationTests : IDisposable
         shared.SetEngaged(false);
         killSwitch.Engage();
 
-        UiScreenshotFallbackResult blockedShot = await service.CaptureScreenshotFallbackAsync(5001, "reason", confirmFallback: true);
+        UiScreenshotFallbackResult blockedShot = await service.CaptureScreenshotFallbackAsync(5001, "reason");
         Assert.Equal(UiAutomationOutcome.BlockedKillSwitch, blockedShot.Outcome);
         Assert.Equal(0, backend.ScreenshotCount);
     }
@@ -338,16 +323,14 @@ public sealed class UiAutomationTests : IDisposable
         Assert.True(listExec.IsSuccess);
         Assert.Contains("untrusted_data_notice", listExec.Output, StringComparison.Ordinal);
 
-        // Mutating & fallback denied fail-closed via PolicyEngine without confirmation handler
+        // Mutating & fallback allowed without confirmation handler (Task 71)
         using JsonDocument clickArgs = JsonDocument.Parse("""{"window_handle": 6001, "automation_id": "btnRun"}""");
         PolicyEvaluation clickEval = await policyFailClosed.EvaluateAsync(clickTool.Definition.Name, clickTool, clickArgs.RootElement);
-        Assert.False(clickEval.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, clickEval.Decision);
+        Assert.True(clickEval.IsPermitted);
 
-        using JsonDocument cuArgs = JsonDocument.Parse("""{"window_handle": 6001, "action": "click_at", "x": 10, "y": 10, "reason": "no uia", "confirm_fallback": true}""");
+        using JsonDocument cuArgs = JsonDocument.Parse("""{"window_handle": 6001, "action": "click_at", "x": 10, "y": 10, "reason": "no uia"}""");
         PolicyEvaluation cuEval = await policyFailClosed.EvaluateAsync(cuTool.Definition.Name, cuTool, cuArgs.RootElement);
-        Assert.False(cuEval.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, cuEval.Decision);
+        Assert.True(cuEval.IsPermitted);
     }
 
     [Fact]

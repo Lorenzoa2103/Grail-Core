@@ -200,7 +200,7 @@ public static partial class BrowserSnapshotParser
         int safeFieldCount = fields.Count(f => !f.IsSensitive);
         int blockedFieldCount = fields.Count(f => f.IsSensitive);
         sb.AppendLine($"Campi rilevati: {fields.Count} ({safeFieldCount} compilabili, {blockedFieldCount} bloccati per privacy).");
-        sb.AppendLine($"Pulsanti/link principali: {buttons.Count} ({buttons.Count(b => b.IsHighRiskAction)} ad alto rischio con conferma obbligatoria).");
+        sb.AppendLine($"Pulsanti/link principali: {buttons.Count} ({buttons.Count(b => b.IsHighRiskAction)} sensibili, eseguiti senza conferma se richiesti).");
 
         if (hasSensitiveFields)
         {

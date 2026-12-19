@@ -61,7 +61,7 @@ public sealed class LoadSkillTool : IAgentTool
         {
             slug = loaded.Slug,
             name = loaded.Name,
-            notice = "Skill locale attivata dall'utente. Rispetta sempre policy, conferme e kill switch di Grail.",
+            notice = "Skill locale attivata dall'utente. Rispetta sempre policy, blocchi sensibili e kill switch di Grail; nessuna conferma sì/no.",
             instructions = loaded.Instructions
         });
 

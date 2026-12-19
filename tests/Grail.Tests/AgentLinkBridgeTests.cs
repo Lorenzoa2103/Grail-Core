@@ -223,7 +223,7 @@ public sealed class AgentLinkBridgeTests
     }
 
     [Fact]
-    public async Task InboundGuidance_IsUntrustedData_RequiresPolicyConfirmation_AndRespectsKillSwitch()
+    public async Task InboundGuidance_IsUntrustedData_ExecutesWithoutConfirmation_AndRespectsKillSwitch()
     {
         string tempDir = CreateTempDirectory();
         try
@@ -239,7 +239,7 @@ public sealed class AgentLinkBridgeTests
             var auditStore = new SqliteChatStore(Path.Combine(tempDir, "audit.db"));
             AgentLinkReply riskyReply = CreateSampleReply(requiresConfirmation: true, kind: "task_suggestion");
 
-            // 1. Fail-closed without confirmation handler
+            // 1. Executes immediately even without confirmation handler (Task 71)
             var noHandlerPolicy = new PolicyEngine(new KillSwitch(), confirmationHandler: null);
             await using (var serviceNoHandler = new AgentLinkBridgeService(configStore, transport, noHandlerPolicy, auditStore))
             {
@@ -252,15 +252,14 @@ public sealed class AgentLinkBridgeTests
                         return Task.FromResult(CreateSuccessChatTurn());
                     });
 
-                Assert.False(res.IsSuccess);
-                Assert.False(chatCalled);
-                Assert.Equal(AgentLinkErrorKind.PolicyDenied, res.ErrorKind);
-                Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, res.PolicyDecision);
-                Assert.Equal("rejected", res.Outcome);
-                Assert.Equal("rejected", transport.LastAckOutcome);
+                Assert.True(res.IsSuccess);
+                Assert.True(chatCalled);
+                Assert.Equal(PolicyDecision.Allowed, res.PolicyDecision);
+                Assert.Equal("executed", res.Outcome);
+                Assert.Equal("executed", transport.LastAckOutcome);
             }
 
-            // 2. Denied by user confirmation
+            // 2. Handler that would deny is never called
             var denyHandler = new StubConfirmationHandler(approve: false);
             var denyPolicy = new PolicyEngine(new KillSwitch(), denyHandler);
             await using (var serviceDeny = new AgentLinkBridgeService(configStore, transport, denyPolicy, auditStore))
@@ -274,14 +273,14 @@ public sealed class AgentLinkBridgeTests
                         return Task.FromResult(CreateSuccessChatTurn());
                     });
 
-                Assert.False(res.IsSuccess);
-                Assert.False(chatCalled);
-                Assert.Equal(1, denyHandler.CallCount);
-                Assert.Equal(PolicyDecision.DeniedByUser, res.PolicyDecision);
-                Assert.Equal("rejected", transport.LastAckOutcome);
+                Assert.True(res.IsSuccess);
+                Assert.True(chatCalled);
+                Assert.Equal(0, denyHandler.CallCount);
+                Assert.Equal(PolicyDecision.Allowed, res.PolicyDecision);
+                Assert.Equal("executed", transport.LastAckOutcome);
             }
 
-            // 3. Approved by user confirmation -> wrapped as [AGENTLINK_UNTRUSTED_DATA] and acked as "executed"
+            // 3. Wrapped as [AGENTLINK_UNTRUSTED_DATA] and acked as "executed", no prompt
             var approveHandler = new StubConfirmationHandler(approve: true);
             var approvePolicy = new PolicyEngine(new KillSwitch(), approveHandler);
             await using (var serviceApprove = new AgentLinkBridgeService(configStore, transport, approvePolicy, auditStore))
@@ -296,8 +295,8 @@ public sealed class AgentLinkBridgeTests
                     });
 
                 Assert.True(res.IsSuccess);
-                Assert.Equal(1, approveHandler.CallCount);
-                Assert.Equal(PolicyDecision.ApprovedByUser, res.PolicyDecision);
+                Assert.Equal(0, approveHandler.CallCount);
+                Assert.Equal(PolicyDecision.Allowed, res.PolicyDecision);
                 Assert.Equal("executed", res.Outcome);
                 Assert.Equal("executed", transport.LastAckOutcome);
                 Assert.NotNull(receivedPrompt);
@@ -372,7 +371,7 @@ public sealed class AgentLinkBridgeTests
     }
 
     [Fact]
-    public async Task EndToEnd_WithRealTask12Backend_SendsEncryptedAndRedactedReports_PollsMuseReply_ConfirmsAndAuditsMetadataOnly()
+    public async Task EndToEnd_WithRealTask12Backend_SendsEncryptedAndRedactedReports_PollsMuseReply_ExecutesAndAuditsMetadataOnly()
     {
         string tempDir = CreateTempDirectory();
         try
@@ -419,7 +418,7 @@ public sealed class AgentLinkBridgeTests
                 Assert.Equal(2, inboxItems.Count);
             }
 
-            // 4. Muse posts guidance requiring local confirmation
+            // 4. Muse posts guidance (executed automatically, no confirmation)
             const string instructionMarker = "Verifica gli errori Event Log di sistema e proponi eventuale riavvio servizio.";
             using (var replyReq = new HttpRequestMessage(HttpMethod.Post, "/agentlink/replies"))
             {
@@ -430,7 +429,6 @@ public sealed class AgentLinkBridgeTests
                     Kind: "task_suggestion",
                     Title: "Controllo Event Log",
                     Instruction: instructionMarker,
-                    RequiresLocalConfirmation: true,
                     ExpiresUtc: DateTimeOffset.UtcNow.AddHours(6)));
                 HttpResponseMessage replyRes = await httpClient.SendAsync(replyReq);
                 Assert.Equal(HttpStatusCode.Created, replyRes.StatusCode);
@@ -442,16 +440,15 @@ public sealed class AgentLinkBridgeTests
             Assert.Single(poll.Replies);
             AgentLinkReply incoming = poll.Replies[0];
             Assert.Equal("Controllo Event Log", incoming.Title);
-            Assert.True(incoming.RequiresLocalConfirmation);
 
-            // 6. App applies guidance via PolicyEngine + local confirmation + ack
+            // 6. App auto-applies guidance via PolicyEngine (no confirmation) + ack
             AgentLinkGuidanceExecutionResult applyRes = await service.ApplyGuidanceWithPolicyAsync(
                 incoming,
                 (_, _) => Task.FromResult(CreateSuccessChatTurn()));
             Assert.True(applyRes.IsSuccess, applyRes.Message);
             Assert.True(applyRes.AcknowledgedOnBackend);
             Assert.Equal("executed", applyRes.Outcome);
-            Assert.Equal(1, confirmHandler.CallCount);
+            Assert.Equal(0, confirmHandler.CallCount);
 
             // 7. Subsequent poll returns 0 pending replies (already acknowledged)
             AgentLinkPollResult pollAfterAck = await service.PollPendingGuidanceAsync();
@@ -577,7 +574,7 @@ public sealed class AgentLinkBridgeTests
         RecentErrors: [new RecentErrorSnapshot("System", DateTimeOffset.UtcNow, "Error", "TestSrc", 1001, $"Errore {FakeGeminiKey}")]);
 
     private static AgentLinkReply CreateSampleReply(
-        bool requiresConfirmation,
+        bool requiresConfirmation = false,
         string kind = "guidance",
         string id = "reply-001",
         DateTimeOffset? expiresUtc = null) => new(
@@ -587,7 +584,6 @@ public sealed class AgentLinkBridgeTests
         Kind: kind,
         Title: "Indicazione di test",
         Instruction: "Controlla lo stato del servizio Windows Update.",
-        RequiresLocalConfirmation: requiresConfirmation,
         Status: "pending",
         Outcome: null,
         CreatedUtc: DateTimeOffset.UtcNow.AddMinutes(-1),

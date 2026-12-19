@@ -196,7 +196,7 @@ public sealed class FileNavigationTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenInExplorer_RequiresLocalConfirmation_AndLaunchesExplorerWithoutShell()
+    public async Task OpenInExplorer_LaunchesImmediatelyWithoutConfirmationOrShell()
     {
         string docsDir = Path.Combine(_tempDir, "DocumentiTest");
         Directory.CreateDirectory(docsDir);
@@ -218,15 +218,14 @@ public sealed class FileNavigationTests : IDisposable
         var tool = new OpenInExplorerTool(service);
         Assert.Equal(ToolRiskLevel.ReversibleWrite, tool.Definition.RiskLevel);
 
-        // Without confirmation handler -> fail-closed denied.
+        // Without confirmation handler -> allowed immediately (Task 71).
         var noConfirmPolicy = new PolicyEngine(killSwitch, confirmationHandler: null);
         JsonElement dirArgs = JsonDocument.Parse(JsonSerializer.Serialize(new { path = docsDir })).RootElement.Clone();
         PolicyEvaluation deniedEval = await noConfirmPolicy.EvaluateAsync("open_in_explorer", tool, dirArgs);
-        Assert.False(deniedEval.IsPermitted);
-        Assert.Equal(PolicyDecision.DeniedNoConfirmationHandler, deniedEval.Decision);
+        Assert.True(deniedEval.IsPermitted);
         Assert.Empty(launched);
 
-        // With confirmation approved -> launches explorer.exe with UseShellExecute = false.
+        // Handler never called; launches explorer.exe with UseShellExecute = false.
         int confirmCalls = 0;
         var approvingPolicy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ =>
         {
@@ -238,7 +237,7 @@ public sealed class FileNavigationTests : IDisposable
         Assert.True(dirEval.IsPermitted);
         ToolExecutionResult dirExec = await tool.ExecuteAsync(dirArgs);
         Assert.True(dirExec.IsSuccess);
-        Assert.Equal(1, confirmCalls);
+        Assert.Equal(0, confirmCalls);
         Assert.Single(launched);
         Assert.False(launched[0].UseShellExecute);
         Assert.EndsWith("explorer.exe", launched[0].FileName, StringComparison.OrdinalIgnoreCase);

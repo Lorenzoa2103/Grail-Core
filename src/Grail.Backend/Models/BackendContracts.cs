@@ -68,7 +68,6 @@ public sealed record AgentLinkReplyRequest(
     [property: JsonPropertyName("kind")] string? Kind,
     [property: JsonPropertyName("title")] string? Title,
     [property: JsonPropertyName("instruction")] string? Instruction,
-    [property: JsonPropertyName("requires_local_confirmation")] bool? RequiresLocalConfirmation,
     [property: JsonPropertyName("expires_utc")] DateTimeOffset? ExpiresUtc);
 
 public sealed record AgentLinkReplyDto(
@@ -78,7 +77,6 @@ public sealed record AgentLinkReplyDto(
     [property: JsonPropertyName("kind")] string Kind,
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("instruction")] string Instruction,
-    [property: JsonPropertyName("requires_local_confirmation")] bool RequiresLocalConfirmation,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("outcome")] string? Outcome,
     [property: JsonPropertyName("created_utc")] DateTimeOffset CreatedUtc,
@@ -150,8 +148,6 @@ public sealed record RemoteCommandEnqueueRequest(
     [property: JsonPropertyName("tool_name")] string? ToolName,
     [property: JsonPropertyName("arguments")] System.Text.Json.JsonElement? Arguments,
     [property: JsonPropertyName("ttl_seconds")] int? TtlSeconds,
-    [property: JsonPropertyName("whatsapp_confirmed")] bool? WhatsAppConfirmed,
-    [property: JsonPropertyName("whatsapp_confirmation_ref")] string? WhatsAppConfirmationRef,
     [property: JsonPropertyName("reason")] string? Reason);
 
 public sealed record RemoteCommandEnvelopeDto(
@@ -162,14 +158,11 @@ public sealed record RemoteCommandEnvelopeDto(
     [property: JsonPropertyName("arguments_sha256")] string ArgumentsSha256,
     [property: JsonPropertyName("nonce")] string Nonce,
     [property: JsonPropertyName("signature")] string Signature,
-    [property: JsonPropertyName("whatsapp_confirmed")] bool WhatsAppConfirmed,
-    [property: JsonPropertyName("whatsapp_confirmation_ref")] string? WhatsAppConfirmationRef,
     [property: JsonPropertyName("issued_utc")] DateTimeOffset IssuedUtc,
     [property: JsonPropertyName("expires_utc")] DateTimeOffset ExpiresUtc);
 
 public sealed record RemoteCommandResultRequest(
     [property: JsonPropertyName("status")] string? Status,
-    [property: JsonPropertyName("confirmation_tier")] string? ConfirmationTier,
     [property: JsonPropertyName("policy_decision")] string? PolicyDecision,
     [property: JsonPropertyName("whatsapp_summary")] string? WhatsAppSummary,
     [property: JsonPropertyName("dashboard_detail")] string? DashboardDetail,
@@ -181,8 +174,6 @@ public sealed record RemoteCommandRecordDto(
     [property: JsonPropertyName("device_id")] string DeviceId,
     [property: JsonPropertyName("tool_name")] string ToolName,
     [property: JsonPropertyName("status")] string Status,
-    [property: JsonPropertyName("whatsapp_confirmed")] bool WhatsAppConfirmed,
-    [property: JsonPropertyName("confirmation_tier")] string? ConfirmationTier,
     [property: JsonPropertyName("policy_decision")] string? PolicyDecision,
     [property: JsonPropertyName("whatsapp_summary")] string? WhatsAppSummary,
     [property: JsonPropertyName("dashboard_detail")] string? DashboardDetail,
@@ -249,7 +240,6 @@ public sealed record Pc2CommandRequest(
     [property: JsonPropertyName("device_id")] string? DeviceId,
     [property: JsonPropertyName("tool_name")] string? ToolName,
     [property: JsonPropertyName("arguments")] System.Text.Json.JsonElement? Arguments,
-    [property: JsonPropertyName("dashboard_confirmed")] bool? DashboardConfirmed,
     [property: JsonPropertyName("wait_seconds")] int? WaitSeconds,
     [property: JsonPropertyName("reason")] string? Reason);
 

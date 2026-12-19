@@ -7,7 +7,7 @@
         <StackPanel Margin="0,0,4,14">
             <TextBlock Text="AGY — Codice e domande" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Chiedi ad AGY di scrivere o modificare codice oppure di rispondere a domande sui tuoi progetti autorizzati. Ogni avvio chiede prima la tua conferma."
+            <TextBlock Text="Chiedi ad AGY di scrivere o modificare codice oppure di rispondere a domande sui tuoi progetti autorizzati. Ogni avvio parte subito, senza conferma."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
             <!-- Banner stato AGY con accesso rapido configurazione guidata -->
@@ -49,12 +49,12 @@
                             <ComboBoxItem Content="Codice (scrivi o modifica, accept-edits)" Tag="code" MinHeight="32" Padding="10,6" VerticalContentAlignment="Center" />
                         </ComboBox>
                         <ui:Button x:Name="RunAgyTaskButton"
-                                   Content="Avvia AGY (chiede conferma)"
+                                   Content="Avvia AGY"
                                    Appearance="Primary"
                                    Icon="{ui:SymbolIcon Play20}"
                                    Padding="14,6"
                                    Margin="0,0,8,6"
-                                   ToolTip="Chiede la tua conferma esplicita e poi avvia AGY nella cartella autorizzata."
+                                   ToolTip="Avvia subito AGY nella cartella autorizzata, senza conferma."
                                    Click="RunAgyTask_Click" />
                         <ui:Button x:Name="CancelAgyTaskButton"
                                    Content="Annulla"
@@ -91,7 +91,7 @@
 
                     <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox"
                                                  Margin="0,0,0,12"
-                                                 Content="Attiva AGY (chiede sempre conferma prima di ogni avvio)"
+                                                 Content="Attiva AGY (avvio immediato, senza conferma)"
                                                  ToolTip="Attiva o disattiva l'uso di AGY da Grail." />
 
                     <Grid Margin="0,0,0,10">

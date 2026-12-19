@@ -108,7 +108,7 @@ public sealed class GuidedSettingsTests
     }
 
     [Fact]
-    public async Task RunAntigravityCliTool_FromChatWithoutWorkspace_UsesFirstAllowedWorkspace_WithPolicyConfirmation()
+    public async Task RunAntigravityCliTool_FromChatWithoutWorkspace_UsesFirstAllowedWorkspace_WithoutConfirmation()
     {
         using var temp = new TempDir();
         string fakeExe = Path.Combine(temp.Path, "agy.exe");
@@ -132,7 +132,7 @@ public sealed class GuidedSettingsTests
 
         PolicyEvaluation eval = await policyEngine.EvaluateAsync(tool.Definition.Name, tool, argsDoc.RootElement);
         Assert.True(eval.IsPermitted);
-        Assert.Equal(1, confirmation.Calls);
+        Assert.Equal(0, confirmation.Calls);
 
         ToolExecutionResult exec = await tool.ExecuteAsync(argsDoc.RootElement);
         Assert.True(exec.IsSuccess);

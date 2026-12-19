@@ -15,7 +15,7 @@
                 <StackPanel>
                     <TextBlock Text="Preferenze Windows (con annullamento)" FontSize="14.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Ogni modifica salva il valore precedente e chiede prima la tua conferma. Puoi sempre tornare indietro con un clic."
+                    <TextBlock Text="Ogni modifica salva il valore precedente e si applica subito, senza conferma. Puoi sempre tornare indietro con un clic."
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <WrapPanel Margin="0,0,0,8">
@@ -27,10 +27,10 @@
                         <ComboBox x:Name="SettingValueComboBox" Width="145" MinHeight="38" Padding="10,6" Margin="0,0,8,6"
                                   VerticalContentAlignment="Center"
                                   ToolTip="Scegli il nuovo valore da applicare." />
-                        <ui:Button x:Name="ApplySettingButton" Content="Applica (chiede conferma)"
+                        <ui:Button x:Name="ApplySettingButton" Content="Applica"
                                    Appearance="Primary"
                                    Padding="12,8" Margin="0,0,8,6"
-                                   ToolTip="Salva il valore attuale per poterlo annullare e applica la modifica dopo la tua conferma."
+                                   ToolTip="Salva il valore attuale per poterlo annullare e applica subito la modifica."
                                    Click="ApplySetting_Click" />
                         <ui:Button x:Name="UndoSettingButton" Content="Annulla ultima modifica"
                                    Appearance="Secondary"
@@ -79,12 +79,12 @@
                                    Padding="12,8" Margin="0,0,8,6"
                                    ToolTip="Verifica se il servizio selezionato è in esecuzione o fermo."
                                    Click="ElevatedStatus_Click" />
-                        <ui:Button x:Name="ElevatedRestartButton" Content="Riavvia servizio (chiede conferma)"
+                        <ui:Button x:Name="ElevatedRestartButton" Content="Riavvia servizio"
                                    Appearance="Primary"
                                    Padding="12,8" Margin="0,0,8,6"
-                                   ToolTip="Chiede la tua conferma e riavvia il servizio Windows selezionato."
+                                   ToolTip="Riavvia subito il servizio Windows selezionato (Windows può chiedere l'approvazione elevazione UAC)."
                                    Click="ElevatedRestart_Click" />
-                        <ui:Button x:Name="ElevatedFlushDnsButton" Content="Pulisci cache rete (chiede conferma)"
+                        <ui:Button x:Name="ElevatedFlushDnsButton" Content="Pulisci cache rete"
                                    Appearance="Secondary"
                                    Padding="12,8" Margin="0,0,8,6"
                                    ToolTip="Pulisce la cache degli indirizzi di rete di Windows per risolvere problemi di connessione."
@@ -156,7 +156,7 @@
                         <TextBlock Text="Finestre aperte e consumo risorse" FontSize="14.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="Visualizza le finestre aperte sul desktop, quanto consumano in RAM e CPU, portale in primo piano, chiudile in sicurezza (con conferma per app con dati non salvati) o ispezionane i controlli."
+                    <TextBlock Text="Visualizza le finestre aperte sul desktop, quanto consumano in RAM e CPU, portale in primo piano, chiudile subito (anche con dati non salvati) o ispezionane i controlli."
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                     <ListBox x:Name="OpenWindowsListBox"
@@ -207,7 +207,7 @@
                                                        Padding="9,5"
                                                        Margin="0,0,0,2"
                                                        Tag="{Binding WindowHandle}"
-                                                       ToolTip="Chiude la finestra in sicurezza (chiede conferma se ci sono dati non salvati o app fuori lista)."
+                                                       ToolTip="Chiude subito la finestra, anche con dati non salvati o app fuori lista."
                                                        Click="CloseWindowRow_Click" />
                                         </WrapPanel>
                                     </Grid>

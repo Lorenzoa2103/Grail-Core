@@ -7,7 +7,7 @@
         <StackPanel Margin="0,0,4,14">
             <TextBlock Text="Muse / AgentLink" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse e ricevi comandi o indicazioni in tempo reale via canale istantaneo in uscita (nessuna porta aperta sul PC). Azioni sicure senza conferma, rischiose con conferma su WhatsApp, irreversibili solo con conferma locale sul PC."
+            <TextBlock Text="Invia un riepilogo sicuro dello stato del PC a Muse e ricevi comandi o indicazioni in tempo reale via canale istantaneo in uscita (nessuna porta aperta sul PC). Comandi e indicazioni vengono eseguiti da soli, senza conferma locale; restano Stop emergenza, allowlist, cartelle in sola lettura e blocchi sensibili."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
             <!-- Stato canale remoto istantaneo -->
@@ -100,7 +100,7 @@
                 <StackPanel>
                     <TextBlock Text="Indicazioni ricevute" FontSize="14.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Le indicazioni in arrivo non vengono mai eseguite da sole: puoi esaminarle, applicarle con conferma o segnarle come lette."
+                    <TextBlock Text="Le indicazioni in arrivo vengono eseguite da sole appena ricevute. Qui restano solo quelle non riuscite, da riprovare o segnare come lette."
                                FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
 
                     <ListBox x:Name="AgentLinkRepliesList"
@@ -122,11 +122,11 @@
                                         <TextBlock Text="{Binding PreviewText}" FontSize="11.5"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,8" />
                                         <WrapPanel>
-                                            <ui:Button Content="Applica (chiede conferma)" Appearance="Primary" Padding="9,4" Margin="0,0,6,4"
-                                                       ToolTip="Passa l'indicazione a Grail Chat chiedendo conferma prima di qualsiasi azione."
+                                            <ui:Button Content="Riprova" Appearance="Primary" Padding="9,4" Margin="0,0,6,4"
+                                                       ToolTip="Riprova a eseguire subito l'indicazione tramite Grail Chat, senza conferma."
                                                        Tag="{Binding Reply}" Click="ApplyAgentLinkReply_Click" />
                                             <ui:Button Content="Segna come letta" Appearance="Secondary" Padding="9,4" Margin="0,0,0,4"
-                                                       ToolTip="Conferma la lettura e rimuovi l'indicazione dall'elenco."
+                                                       ToolTip="Segna come letta e rimuovi l'indicazione dall'elenco."
                                                        Tag="{Binding Reply}" Click="AckAgentLinkReply_Click" />
                                         </WrapPanel>
                                     </StackPanel>
@@ -150,7 +150,7 @@
                                                      Click="AgentLinkEnabledCheckBox_Click" />
                         <controls:SquashToggleSwitch x:Name="AgentLinkAutoPollCheckBox" Margin="0,0,0,6"
                                                      Content="Controlla automaticamente le nuove indicazioni"
-                                                     ToolTip="Verifica periodicamente se ci sono nuove indicazioni, senza eseguirle mai da sola."
+                                                     ToolTip="Verifica periodicamente se ci sono nuove indicazioni ed eseguile da sole."
                                                      Click="AgentLinkAutoPollCheckBox_Click" />
                     </WrapPanel>
 
@@ -190,11 +190,11 @@
                                    Padding="14,6" Margin="0,0,8,4"
                                    ToolTip="Salva indirizzo server, nome PC, intervallo e chiave di accesso."
                                    Click="SaveAgentLinkConfig_Click" />
-                        <controls:HoldToConfirmButton x:Name="RevokeAgentLinkKeyButton"
+                        <ui:Button Appearance="Danger" x:Name="RevokeAgentLinkKeyButton"
                                                       Content="Revoca chiave"
                                                       Margin="0,0,0,4"
-                                                      ToolTip="Tieni premuto per 1 secondo per disattivare questa chiave sul server e rimuoverla dal PC."
-                                                      HoldConfirmed="RevokeAgentLinkKey_Click" />
+                                                      ToolTip="Disattiva questa chiave sul server e rimuoverla dal PC."
+                                                      Click="RevokeAgentLinkKey_Click" />
                     </WrapPanel>
                 </StackPanel>
             </Border>

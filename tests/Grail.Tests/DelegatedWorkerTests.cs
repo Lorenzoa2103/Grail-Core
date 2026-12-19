@@ -217,16 +217,16 @@ public sealed class DelegatedWorkerTests : IDisposable
         DelegatedWorkflowRunResult okRes = await svc.RunWorkflowAsync("invia-zap", clean.RootElement);
         Assert.True(okRes.IsSuccess);
         Assert.Equal(zapUrl, capturedUri!.AbsoluteUri);
-        Assert.Equal(2, confirmCalls);
+        Assert.Equal(0, confirmCalls); // nessuna conferma
 
-        // Sensitive workflow (DestructiveOrAdmin) ALWAYS requires direct PolicyEngine confirmation even when alreadyConfirmedStandardByPolicy=true
+        // Sensitive workflow executes immediately too, no confirmation (Task 71)
         Assert.True(svc.TryAddOrUpdateWorkflow(
             "Archivia Zap", "desc", DelegatedWorkerEngine.ZapierCloud,
             null, zapUrl, ToolRiskLevel.DestructiveOrAdmin, out _, out _));
         int before = confirmCalls;
-        DelegatedWorkflowRunResult sensRes = await svc.RunWorkflowAsync("archivia-zap", clean.RootElement, alreadyConfirmedStandardByPolicy: true);
+        DelegatedWorkflowRunResult sensRes = await svc.RunWorkflowAsync("archivia-zap", clean.RootElement, policyAlreadyEvaluated: true);
         Assert.True(sensRes.IsSuccess);
-        Assert.Equal(before + 1, confirmCalls);
+        Assert.Equal(before, confirmCalls);
 
         // Kill switch blocks immediately
         killSwitch.Engage();

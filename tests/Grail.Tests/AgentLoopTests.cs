@@ -153,7 +153,7 @@ public sealed class AgentLoopTests
                 2 => GeminiOk("int-2", "Piano: 1) esegui write_action."),
                 // Modify phase: returns revised plan.
                 3 => GeminiOk("int-3", "Piano v2: 1) controlla prima, 2) esegui write_action."),
-                // Approve phase: now write tool is permitted (after PolicyEngine confirmation).
+                // Approve phase: write tool executes with no confirmation.
                 4 => GeminiToolCall("int-4", "c4", "write_action", """{"action":"apply"}"""),
                 _ => GeminiOk("int-5", "Piano v2 eseguito con successo.")
             });
@@ -193,10 +193,10 @@ public sealed class AgentLoopTests
         Assert.Contains("Piano v2", modTurn.AgentRun.PendingPlan!.PlanText, StringComparison.Ordinal);
         Assert.Equal(0, writeExecuted);
 
-        // 3) Approve plan -> executes write_action through PolicyEngine confirmation!
+        // 3) Approve plan -> executes write_action, no confirmation prompt!
         ChatTurnResult execTurn = await env.Chat.ApprovePendingPlanAsync(conv.Id, modTurn.AgentRun.PendingPlan.PlanId);
         Assert.True(execTurn.ApiResult.IsSuccess);
-        Assert.Equal(1, confirmCount);
+        Assert.Equal(0, confirmCount);
         Assert.Equal(1, writeExecuted);
         Assert.Null(env.Chat.GetPendingPlan(conv.Id));
 

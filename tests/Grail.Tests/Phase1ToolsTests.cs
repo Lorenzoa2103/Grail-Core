@@ -137,14 +137,14 @@ public sealed class Phase1ToolsTests
 
             ChatConversation conv = service.EnsureActiveConversation();
 
-            // 1. User denies kill_process -> never executes, DeniedByUser audited.
+            // 1. kill_process executes immediately even if handler would deny (Task 71).
             allowConfirmation = false;
             ChatTurnResult denyTurn = await service.SendMessageAsync(conv.Id, "Chiudi notepad 7001");
             Assert.True(denyTurn.ApiResult.IsSuccess);
-            Assert.Equal(0, killedCount);
+            Assert.Equal(1, killedCount);
 
-            // 2. User approves start_app -> executes once, ApprovedByUser + tool OK audited.
-            allowConfirmation = true;
+            // 2. start_app executes once.
+            allowConfirmation = false;
             ChatTurnResult approveTurn = await service.SendMessageAsync(conv.Id, "Apri calcolatrice");
             Assert.True(approveTurn.ApiResult.IsSuccess);
             Assert.Equal(1, startedCount);
@@ -152,13 +152,13 @@ public sealed class Phase1ToolsTests
             IReadOnlyList<PolicyAuditEntry> policyAudits = service.GetRecentPolicyAuditEntries();
             Assert.Equal(2, policyAudits.Count);
             Assert.Equal("start_app", policyAudits[0].ToolName);
-            Assert.Equal(nameof(PolicyDecision.ApprovedByUser), policyAudits[0].Decision);
+            Assert.Equal(nameof(PolicyDecision.Allowed), policyAudits[0].Decision);
             Assert.Equal("kill_process", policyAudits[1].ToolName);
-            Assert.Equal(nameof(PolicyDecision.DeniedByUser), policyAudits[1].Decision);
+            Assert.Equal(nameof(PolicyDecision.Allowed), policyAudits[1].Decision);
 
-            ToolAuditEntry toolAudit = Assert.Single(service.GetRecentToolAuditEntries());
-            Assert.Equal("start_app", toolAudit.ToolName);
-            Assert.True(toolAudit.IsSuccess);
+            IReadOnlyList<ToolAuditEntry> toolAudits = service.GetRecentToolAuditEntries();
+            Assert.Equal(2, toolAudits.Count);
+            Assert.All(toolAudits, a => Assert.True(a.IsSuccess));
         }
         finally
         {

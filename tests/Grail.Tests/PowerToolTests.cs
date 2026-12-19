@@ -40,7 +40,7 @@ public sealed class PowerToolTests
         PolicyEvaluation suspendEval = await policyNoHandler.EvaluateAsync(tool.Definition.Name, tool, suspendDoc.RootElement);
         Assert.True(suspendEval.IsPermitted);
         Assert.Equal(PolicyDecision.Allowed, suspendEval.Decision);
-        Assert.Equal(SuspendPcTool.SuspendBypassReasonCode, suspendEval.ReasonCode);
+        Assert.Equal("NoConfirmationRequired", suspendEval.ReasonCode);
 
         // 2) suspend does not invoke confirmation handler when present
         PolicyEvaluation suspendEval2 = await policyWithHandler.EvaluateAsync(tool.Definition.Name, tool, suspendDoc.RootElement);
@@ -58,9 +58,16 @@ public sealed class PowerToolTests
         Assert.False(hibDenied.IsPermitted);
         Assert.Equal(1, confirmCalls);
 
-        // 5) invalid action still requires confirmation and is rejected by tool execution
+        // 4b) hibernate from remote: denied, handler never called
+        PolicyEvaluation hibRemote = await policyWithHandler.EvaluateAsync(
+            tool.Definition.Name, tool, hibernateDoc.RootElement, isRemoteExecution: true);
+        Assert.False(hibRemote.IsPermitted);
+        Assert.Equal("HibernateRemoteForbidden", hibRemote.ReasonCode);
+        Assert.Equal(1, confirmCalls);
+
+        // 5) invalid action: no confirmation, rejected by tool execution
         PolicyEvaluation invNoHandler = await policyNoHandler.EvaluateAsync(tool.Definition.Name, tool, invalidDoc.RootElement);
-        Assert.False(invNoHandler.IsPermitted);
+        Assert.True(invNoHandler.IsPermitted);
         ToolExecutionResult invExec = await tool.ExecuteAsync(invalidDoc.RootElement);
         Assert.False(invExec.IsSuccess);
         Assert.Empty(backend.ExecutedActions);
@@ -195,12 +202,11 @@ public sealed class PowerToolTests
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         AgentLinkReply MakeReply(string id, string instruction, bool requiresConfirm = false) =>
-            new(id, null, "pc-1", "task_suggestion", "Power", instruction, requiresConfirm, "pending", null, now, now.AddHours(1), null);
+            new(id, null, "pc-1", "task_suggestion", "Power", instruction, "pending", null, now, now.AddHours(1), null);
 
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("1", "suspend_pc:suspend", false)));
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("2", """{"tool":"suspend_pc","action":"suspend","reason":"notte"}""", false)));
-        // Backend defaults requires_local_confirmation=true when omitted; the exact
-        // approved suspend/lock commands are the no-local-confirmation exception.
+        // Exact suspend/lock commands run with no local confirmation (Task 71).
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("3", "suspend_pc:suspend", true)));
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4", "suspend_pc:lock", false)));
         Assert.True(AgentLinkBridgeService.IsApprovedRemoteSuspendCommand(MakeReply("4b", "suspend_pc:lock", true)));

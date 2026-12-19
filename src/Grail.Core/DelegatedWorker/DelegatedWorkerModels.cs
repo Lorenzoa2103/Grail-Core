@@ -34,7 +34,7 @@ public enum DelegatedWorkerOutcome
     Disabled,
     BlockedKillSwitch,
     BlockedPolicy,
-    DeniedByUser,
+    BlockedByPolicy,
     BlockedSecretLeak,
     WorkflowNotFound,
     InvalidConfiguration,

@@ -111,54 +111,33 @@ public sealed class ReversibleSettingsTests
     }
 
     [Fact]
-    public async Task PolicyConfirmation_IsMandatoryFailClosed_ForApplyAndUndo()
+    public async Task ApplyAndUndo_ExecuteImmediatelyWithoutConfirmation()
     {
         using var sandbox = new SettingsTestSandbox();
         var store = new SqliteChatStore(sandbox.DbPath);
         using var killSwitch = new KillSwitch();
         var backend = new InMemoryHkcuBackend();
 
-        // 1. No confirmation handler -> fail-closed
+        // 1. No confirmation handler -> applies immediately (Task 71)
         var serviceNoHandler = new ReversibleSettingsService(backend, new PolicyEngine(killSwitch, confirmationHandler: null), store);
-        SettingsOperationResult blockedNoHandler = await serviceNoHandler.ApplyAsync("apps_theme", "dark", "ui");
-        Assert.False(blockedNoHandler.IsSuccess);
-        Assert.Equal(SettingsOperationOutcome.BlockedNoConfirmationHandler, blockedNoHandler.Outcome);
-        Assert.Equal(0, backend.WriteCount);
+        SettingsOperationResult appliedNoHandler = await serviceNoHandler.ApplyAsync("apps_theme", "dark", "ui");
+        Assert.True(appliedNoHandler.IsSuccess);
+        Assert.True(backend.WriteCount > 0);
 
-        // 2. User rejects confirmation -> blocked
-        ToolConfirmationRequest? seenRequest = null;
+        // 2. Handler that would deny is never called
+        int handlerCalls = 0;
         var serviceDenied = new ReversibleSettingsService(
             backend,
-            new PolicyEngine(killSwitch, new DelegateConfirmationHandler(req =>
-            {
-                seenRequest = req;
-                return false;
-            })),
+            new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; })),
             store);
+        SettingsOperationResult applied2 = await serviceDenied.ApplyAsync("apps_theme", "light", "ui");
+        Assert.True(applied2.IsSuccess);
+        Assert.Equal(0, handlerCalls);
 
-        SettingsOperationResult deniedApply = await serviceDenied.ApplyAsync("apps_theme", "dark", "ui");
-        Assert.False(deniedApply.IsSuccess);
-        Assert.Equal(SettingsOperationOutcome.BlockedConfirmationDenied, deniedApply.Outcome);
-        Assert.Equal(0, backend.WriteCount);
-        Assert.NotNull(seenRequest);
-        Assert.Equal(ToolRiskLevel.ReversibleWrite, seenRequest!.RiskLevel);
-        Assert.Equal(ReversibleSettingsService.SetToolName, seenRequest.ToolName);
-
-        // 3. Approve apply, then deny undo -> value stays changed and still undoable
-        bool allow = true;
-        var serviceToggle = new ReversibleSettingsService(
-            backend,
-            new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => allow)),
-            store);
-
-        SettingsOperationResult applied = await serviceToggle.ApplyAsync("apps_theme", "dark", "ui");
-        Assert.True(applied.IsSuccess);
-
-        allow = false;
-        SettingsOperationResult deniedUndo = await serviceToggle.UndoAsync(applied.ChangeId, "ui");
-        Assert.False(deniedUndo.IsSuccess);
-        Assert.Equal(SettingsOperationOutcome.BlockedConfirmationDenied, deniedUndo.Outcome);
-        Assert.Equal(SettingsChangeStatus.Applied, store.GetSettingsChange(applied.ChangeId!)!.Status);
+        // 3. Undo also immediate
+        SettingsOperationResult undone = await serviceDenied.UndoAsync(applied2.ChangeId, "ui");
+        Assert.True(undone.IsSuccess);
+        Assert.Equal(0, handlerCalls);
     }
 
     [Fact]

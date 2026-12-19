@@ -12,6 +12,7 @@ namespace Grail.App.Views;
 public partial class SafeAutonomyControl : UserControl
 {
     private SafeAutonomyService? _service;
+    private Func<AwayTaskItem, CancellationToken, Task<AwayTaskExecutionOutcome>>? _awayExecutor;
     private bool _isLoading;
 
     public event EventHandler<string>? OpenSettingsStepRequested;
@@ -23,8 +24,11 @@ public partial class SafeAutonomyControl : UserControl
         SetPlaceholderHints();
     }
 
-    public void Initialize(SafeAutonomyService? service)
+    public void Initialize(
+        SafeAutonomyService? service,
+        Func<AwayTaskItem, CancellationToken, Task<AwayTaskExecutionOutcome>>? awayExecutor = null)
     {
+        _awayExecutor = awayExecutor;
         if (_service is not null)
         {
             _service.StateChanged -= OnServiceStateChanged;
@@ -111,9 +115,8 @@ public partial class SafeAutonomyControl : UserControl
             var combo = new ComboBox { Width = 215, Tag = rule.FolderPath };
             DockPanel.SetDock(combo, Dock.Right);
             combo.Items.Add(new ComboBoxItem { Content = "Sola lettura", Tag = FolderAccessLevel.ReadOnly });
-            combo.Items.Add(new ComboBoxItem { Content = "Scrittura con conferma", Tag = FolderAccessLevel.WriteWithConfirmation });
-            combo.Items.Add(new ComboBoxItem { Content = "Scrittura libera reversibile", Tag = FolderAccessLevel.ReversibleWriteFree });
-            combo.SelectedIndex = (int)rule.Level;
+            combo.Items.Add(new ComboBoxItem { Content = "Scrittura", Tag = FolderAccessLevel.WriteWithConfirmation });
+            combo.SelectedIndex = rule.Level == FolderAccessLevel.ReadOnly ? 0 : 1;
             combo.SelectionChanged += FolderRuleCombo_SelectionChanged;
 
             var labelPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
@@ -243,7 +246,7 @@ public partial class SafeAutonomyControl : UserControl
             };
 
             var dock = new DockPanel();
-            if (task.Status is AwayTaskStatus.Pending or AwayTaskStatus.PendingConfirmation)
+            if (task.Status is AwayTaskStatus.Pending)
             {
                 var cancelBtn = new Wpf.Ui.Controls.Button
                 {
@@ -262,7 +265,7 @@ public partial class SafeAutonomyControl : UserControl
             string badge = task.Status switch
             {
                 AwayTaskStatus.Completed => "Completata",
-                AwayTaskStatus.PendingConfirmation => "In attesa conferma",
+                AwayTaskStatus.PendingConfirmation => "In coda",
                 AwayTaskStatus.Blocked => "Bloccata",
                 AwayTaskStatus.Failed => "Errore",
                 AwayTaskStatus.Cancelled => "Annullata",
@@ -456,7 +459,7 @@ public partial class SafeAutonomyControl : UserControl
         }
     }
 
-    private void RevokeAllLeases_Confirmed(object sender, RoutedEventArgs e)
+    private void RevokeAllLeases_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
 
@@ -516,10 +519,10 @@ public partial class SafeAutonomyControl : UserControl
     private async void ProcessAwayQueue_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
-        AwayReturnSummary summary = await _service.ProcessAwayQueueAsync();
+        AwayReturnSummary summary = await _service.ProcessAwayQueueAsync(_awayExecutor);
         AwaySummaryBox.Text = summary.PlainTextSummary;
         AwaySummaryBox.Visibility = Visibility.Visible;
-        AwayStatusText.Text = $"Coda elaborata: {summary.CompletedCount} completate, {summary.PendingConfirmationCount} in attesa conferma, {summary.BlockedCount} bloccate.";
+        AwayStatusText.Text = $"Coda elaborata: {summary.CompletedCount} completate, {summary.PendingCount} in coda, {summary.BlockedCount} bloccate.";
     }
 
     private void ShowAwaySummary_Click(object sender, RoutedEventArgs e)

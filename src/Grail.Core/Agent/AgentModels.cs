@@ -38,7 +38,7 @@ public static class AgentDefaults
         "Puoi usare SOLO strumenti di sola lettura per raccogliere informazioni. " +
         "NON eseguire modifiche, scritture, chiusure di processi o cambiamenti di impostazioni. " +
         "Al termine dell'analisi, presenta all'utente un piano chiaro e numerato con: " +
-        "1) obiettivo, 2) passi proposti in ordine (specificando cosa verrà letto o modificato), 3) eventuali rischi o conferme richieste. " +
+        "1) obiettivo, 2) passi proposti in ordine (specificando cosa verrà letto o modificato), 3) eventuali rischi o blocchi di sicurezza. " +
         "L'utente sceglierà se Approvare, Modificare o Annullare il piano.";
 
     public const string ProgressiveDiscoveryGuidance =
@@ -53,7 +53,7 @@ public static class AgentDefaults
 
     public const string SubagentWorkerGuidance =
         "Sei un subagente temporaneo di Grail incaricato di un singolo sotto-compito specifico. " +
-        "Resta focalizzato sull'obiettivo assegnato, rispetta policy e conferme, non puoi creare altri subagenti, " +
+        "Resta focalizzato sull'obiettivo assegnato, rispetta policy e blocchi sensibili, non puoi creare altri subagenti, " +
         "e restituisci un riepilogo conciso, verificato e fattuale all'agente principale.";
 }
 
@@ -182,7 +182,9 @@ public sealed record ChatSendOptions(
     int? MaxStepsOverride = null,
     TimeSpan? TotalTimeoutOverride = null,
     bool SkipAutoPlan = false,
-    string TriggerSource = "chat");
+    string TriggerSource = "chat",
+    bool IsRemoteExecution = false,
+    bool IsAwayExecution = false);
 
 public sealed record AgentAuditEntry(
     long Id,

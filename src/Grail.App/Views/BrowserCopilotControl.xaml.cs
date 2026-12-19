@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,15 +9,12 @@ namespace Grail.App.Views;
 public partial class BrowserCopilotControl : UserControl
 {
     private BrowserCopilotService? _service;
-    private string? _activePlanId;
-    private readonly ObservableCollection<EditableProposalItem> _proposalItems = [];
 
     public event EventHandler? SettingsChanged;
 
     public BrowserCopilotControl()
     {
         InitializeComponent();
-        FormProposalsList.ItemsSource = _proposalItems;
     }
 
     public void Initialize(BrowserCopilotService? service)
@@ -53,10 +49,6 @@ public partial class BrowserCopilotControl : UserControl
 
         ApplyStatus(_service.GetStatusSnapshot());
         ApplyTimeline(_service.GetTimeline());
-        if (_service.PendingFormFillPlan is { } plan)
-        {
-            ShowPlan(plan);
-        }
     }
 
     private void OnServiceStatusChanged(object? sender, BrowserCopilotStatusSnapshot snapshot) =>
@@ -146,19 +138,6 @@ public partial class BrowserCopilotControl : UserControl
             StatusBrush: ResolveStatusBrush(e.Status))).ToList();
     }
 
-    private void ShowPlan(BrowserFormFillPlan plan)
-    {
-        _activePlanId = plan.PlanId;
-        FormPlanHeaderText.Text = $"Anteprima compilazione — {plan.PageTitle}";
-        _proposalItems.Clear();
-        foreach (BrowserFormFieldProposal p in plan.Proposals)
-        {
-            _proposalItems.Add(new EditableProposalItem(p));
-        }
-
-        FormPreviewPanel.Visibility = Visibility.Visible;
-    }
-
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
@@ -184,18 +163,8 @@ public partial class BrowserCopilotControl : UserControl
 
         if (!res.IsSuccess && res.Outcome == BrowserCopilotOutcome.NotReady && _service.InspectEnvironment().ReadinessState == BrowserCopilotReadinessState.MissingExtension)
         {
-            MessageBoxResult answer = MessageBox.Show(
-                "L'estensione Playwright MCP Bridge non è stata rilevata automaticamente nei profili standard di Chrome o Edge.\n\n" +
-                "Vuoi provare comunque a collegarti (ad esempio se l'hai installata su un altro profilo o browser Chromium)?",
-                "Grail — Estensione browser",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question,
-                MessageBoxResult.No);
-
-            if (answer == MessageBoxResult.Yes)
-            {
-                res = await _service.ConnectAsync(allowUnverifiedExtension: true);
-            }
+            // Task 71: niente sì/no, riprova da solo (profilo/browser diverso da quelli standard).
+            res = await _service.ConnectAsync(allowUnverifiedExtension: true);
         }
 
         if (!res.IsSuccess && res.Outcome == BrowserCopilotOutcome.MissingExtensionToken)
@@ -305,41 +274,19 @@ public partial class BrowserCopilotControl : UserControl
     private async void PreparePlan_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
-        FeedbackText.Text = "Preparazione anteprima campo per campo…";
+        // Task 71: prepara ed esegue subito, nessuna anteprima bloccante.
+        FeedbackText.Text = "Compilazione campi sicuri in corso…";
         BrowserActionResult res = await _service.PrepareFormFillPlanAsync();
         ActivePageSummaryText.Text = res.Snapshot?.SafeSummaryText ?? res.Message;
         if (res.IsSuccess && res.Plan is not null)
         {
-            ShowPlan(res.Plan);
-            FeedbackText.Text = "Anteprima pronta: controlla ogni campo prima di confermare la compilazione.";
+            BrowserActionResult exec = await _service.ExecuteFormFillPlanAsync(res.Plan.PlanId);
+            FeedbackText.Text = exec.Message;
         }
         else
         {
             FeedbackText.Text = res.Message;
         }
-    }
-
-    private async void ExecuteApprovedFill_Click(object sender, RoutedEventArgs e)
-    {
-        if (_service is null) return;
-        List<BrowserFormFieldProposal> edited = _proposalItems.Select(i => i.ToProposal()).ToList();
-        BrowserActionResult res = await _service.ExecuteFormFillPlanAsync(_activePlanId, edited);
-        FeedbackText.Text = res.Message;
-        if (res.IsSuccess)
-        {
-            FormPreviewPanel.Visibility = Visibility.Collapsed;
-            _proposalItems.Clear();
-            _activePlanId = null;
-        }
-    }
-
-    private void CancelPlan_Click(object sender, RoutedEventArgs e)
-    {
-        _service?.CancelPendingFormPlan();
-        FormPreviewPanel.Visibility = Visibility.Collapsed;
-        _proposalItems.Clear();
-        _activePlanId = null;
-        FeedbackText.Text = "Anteprima annullata: nessun dato scritto nella pagina.";
     }
 
     private async void NavigateBack_Click(object sender, RoutedEventArgs e)
@@ -367,11 +314,10 @@ public partial class BrowserCopilotControl : UserControl
         status switch
         {
             BrowserActionStatus.Running => "In corso",
-            BrowserActionStatus.WaitingConfirmation => "Attesa conferma",
             BrowserActionStatus.Completed => "Completata",
             BrowserActionStatus.BlockedPrivacy => "Pausa privacy",
             BrowserActionStatus.BlockedCaptcha => "Bloccata (CAPTCHA)",
-            BrowserActionStatus.DeniedByUser => "Rifiutata",
+            BrowserActionStatus.BlockedByPolicy => "Bloccata",
             BrowserActionStatus.StoppedByUser => "Fermata",
             BrowserActionStatus.BlockedKillSwitch => "Stop emergenza",
             BrowserActionStatus.Failed => "Errore",
@@ -382,38 +328,8 @@ public partial class BrowserCopilotControl : UserControl
         status switch
         {
             BrowserActionStatus.Completed => UiStatusPalette.GreenText,
-            BrowserActionStatus.BlockedPrivacy or BrowserActionStatus.Running or BrowserActionStatus.WaitingConfirmation => UiStatusPalette.AmberText,
+            BrowserActionStatus.BlockedPrivacy or BrowserActionStatus.Running => UiStatusPalette.AmberText,
             BrowserActionStatus.Failed or BrowserActionStatus.BlockedKillSwitch or BrowserActionStatus.BlockedCaptcha => UiStatusPalette.RedText,
             _ => UiStatusPalette.GrayText
         };
-
-    private sealed class EditableProposalItem(BrowserFormFieldProposal source)
-    {
-        public string FieldRef { get; } = source.FieldRef;
-        public string FieldLabel { get; } = source.FieldLabel;
-        public string FieldType { get; } = source.FieldType;
-        public string SourceLabel { get; } = source.SourceLabel;
-        public bool IsBlockedSensitive { get; } = source.IsBlockedSensitive;
-        public string? BlockedReason { get; } = source.BlockedReason;
-        public bool CanEdit => !IsBlockedSensitive;
-        public bool IsApproved { get; set; } = source.IsApproved && !source.IsBlockedSensitive;
-        public string ProposedValue { get; set; } = source.IsBlockedSensitive ? "[BLOCCATO PER PRIVACY]" : (source.ProposedValue ?? string.Empty);
-
-        public string StatusBadge => IsBlockedSensitive ? "Protetto" : (string.IsNullOrWhiteSpace(ProposedValue) ? "Vuoto" : "Pronto");
-        public Brush BadgeBg => IsBlockedSensitive ? UiStatusPalette.AmberBg : (string.IsNullOrWhiteSpace(ProposedValue) ? UiStatusPalette.GrayBg : UiStatusPalette.GreenBg);
-        public Brush BadgeFg => IsBlockedSensitive ? UiStatusPalette.AmberText : (string.IsNullOrWhiteSpace(ProposedValue) ? UiStatusPalette.GrayText : UiStatusPalette.GreenText);
-
-        public BrowserFormFieldProposal ToProposal() => new(
-            FieldRef: FieldRef,
-            FieldLabel: FieldLabel,
-            FieldType: FieldType,
-            ProposedValue: IsBlockedSensitive ? null : ProposedValue,
-            SourceLabel: SourceLabel,
-            IsBlockedSensitive: IsBlockedSensitive,
-            BlockedReason: BlockedReason,
-            IsApproved: !IsBlockedSensitive && IsApproved);
-    }
-
-    private sealed record TimelineDisplayItem(string TitleLine, string Summary, string StatusLabel, Brush StatusBrush);
 }
-

@@ -304,15 +304,13 @@ public sealed class BackendApiTests
                 "primary-pc",
                 "guidance",
                 "Run disk cleanup check",
-                "Ask Lorenzo before deleting temporary build caches.",
-                true,
+                "Clean temporary build caches.",
                 DateTimeOffset.UtcNow.AddHours(6)));
             var replyRes = await client.SendAsync(replyReq);
             Assert.Equal(HttpStatusCode.Created, replyRes.StatusCode);
             var createdReply = await replyRes.Content.ReadFromJsonAsync<AgentLinkReplyDto>();
             Assert.NotNull(createdReply);
             replyId = createdReply.Id;
-            Assert.True(createdReply.RequiresLocalConfirmation);
         }
 
         // 5. Client polls replies and acknowledges execution

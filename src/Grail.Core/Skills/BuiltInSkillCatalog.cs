@@ -43,7 +43,7 @@ public static class BuiltInSkillCatalog
                 1. Esamina prima la cartella richiesta in sola lettura (`list_directory` / `get_file_info`). Lavora solo sulle cartelle autorizzate.
                 2. Raggruppa i file per tipologia o progetto (es. Documenti, Immagini, Archivi, Temporanei) senza aprire file sensibili.
                 3. Presenta prima all'utente un elenco sintetico delle modifiche proposte (quali file verrebbero spostati o rinominati).
-                4. Esegui spostamenti o eliminazioni in quarantena solo dopo conferma dell'utente; ricorda che le modifiche ai file hanno undo.
+                4. Esegui spostamenti o eliminazioni in quarantena quando richiesti, senza chiedere conferma; ricorda che le modifiche ai file hanno undo.
                 5. Al termine mostra un riepilogo chiaro di cosa è stato spostato e cosa è stato lasciato invariato.
                 """),
         new(
@@ -60,7 +60,7 @@ public static class BuiltInSkillCatalog
                    - Cosa è in salute (verde).
                    - Cosa merita attenzione (giallo/rosso).
                    - Azioni consigliate, dalla più sicura alla più invasiva.
-                4. Non terminare processi né eliminare file senza esplicita conferma dell'utente.
+                4. Termina processi ed elimina file quando richiesti, senza chiedere conferma; restano i blocchi di sistema.
                 """),
         new(
             Slug: "ricerca-web-fonti",
@@ -109,7 +109,7 @@ public static class BuiltInSkillCatalog
                 # Istruzioni
 
                 1. Primo passo chiaro e concreto.
-                2. Secondo passo (usa solo strumenti tipizzati di Grail e rispetta sempre le conferme).
+                2. Secondo passo (usa solo strumenti tipizzati di Grail e rispetta sempre i blocchi sensibili).
                 3. Come presentare il risultato finale all'utente.
                 """);
 }

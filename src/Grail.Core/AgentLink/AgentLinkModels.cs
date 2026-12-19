@@ -113,7 +113,6 @@ public sealed record AgentLinkReply(
     [property: JsonPropertyName("kind")] string Kind,
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("instruction")] string Instruction,
-    [property: JsonPropertyName("requires_local_confirmation")] bool RequiresLocalConfirmation,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("outcome")] string? Outcome,
     [property: JsonPropertyName("created_utc")] DateTimeOffset CreatedUtc,
@@ -122,9 +121,6 @@ public sealed record AgentLinkReply(
 {
     public bool IsExpiredAt(DateTimeOffset utcNow) => ExpiresUtc.ToUniversalTime() <= utcNow.ToUniversalTime();
 
-    public bool IsHighRiskOrRequiresConfirmation =>
-        RequiresLocalConfirmation ||
-        string.Equals(Kind, "task_suggestion", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record AgentLinkOperationResult(

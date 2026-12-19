@@ -240,9 +240,9 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Salva Groq" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                                Click="SaveGroqConfig_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
-                                                                  ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Groq salvata su questo PC."
-                                                                  HoldConfirmed="ClearGroqKey_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4"
+                                                                  ToolTip="Rimuove la chiave Groq salvata su questo PC."
+                                                                  Click="ClearGroqKey_Click" />
                                     <ui:Button x:Name="TestGroqButton" Content="Verifica Groq" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
                                                Click="TestGroqConnection_Click" />
                                 </WrapPanel>
@@ -283,9 +283,9 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <ui:Button Content="Salva Gemini" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                                Click="SaveGeminiKey_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4"
-                                                                  ToolTip="Tieni premuto per 1 secondo per rimuovere la chiave Gemini salvata su questo PC."
-                                                                  HoldConfirmed="ClearGeminiKey_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4"
+                                                                  ToolTip="Rimuove la chiave Gemini salvata su questo PC."
+                                                                  Click="ClearGeminiKey_Click" />
                                     <ui:Button x:Name="TestGeminiButton" Content="Verifica Gemini" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4"
                                                Click="TestGeminiConnection_Click" />
                                 </WrapPanel>
@@ -334,7 +334,7 @@
                                 </Grid>
                                 <WrapPanel Margin="0,0,0,6">
                                     <ui:Button Content="Salva OpenRouter" Appearance="Primary" Padding="14,6" Margin="0,0,8,4" Click="SaveOpenRouter_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearOpenRouter_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4" Click="ClearOpenRouter_Click" />
                                     <ui:Button x:Name="TestOpenRouterButton" Content="Verifica OpenRouter" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestOpenRouter_Click" />
                                 </WrapPanel>
                                 <TextBlock x:Name="OpenRouterFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -400,7 +400,7 @@
                                     <ui:Button x:Name="OllamaDownloadAddButton" Content="Scarica e aggiungi Ollama" Appearance="Secondary" Padding="12,6" Margin="0,0,8,4"
                                                ToolTip="Installa Ollama ufficiale (se assente), scarica il modello consigliato per la tua RAM e lo configura senza API key."
                                                Click="OllamaDownloadAdd_Click" />
-                                    <controls:HoldToConfirmButton Content="Rimuovi chiave" Margin="0,0,8,4" HoldConfirmed="ClearCustomProviderKey_Click" />
+                                    <ui:Button Appearance="Danger" Content="Rimuovi chiave" Margin="0,0,8,4" Click="ClearCustomProviderKey_Click" />
                                     <ui:Button x:Name="TestCustomProviderButton" Content="Test connessione" Appearance="Secondary" Padding="14,6" Margin="0,0,0,4" Click="TestCustomProvider_Click" />
                                 </WrapPanel>
                                 <TextBlock x:Name="CustomProviderFeedbackText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -546,9 +546,9 @@
                         <WrapPanel Margin="0,0,0,8">
                             <ui:Button Content="Salva configurazione GitHub" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                        Click="SaveGitHubConfig_Click" />
-                            <controls:HoldToConfirmButton Content="Rimuovi token" Margin="0,0,0,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per rimuovere il token GitHub salvato."
-                                                          HoldConfirmed="ClearGitHubToken_Click" />
+                            <ui:Button Appearance="Danger" Content="Rimuovi token" Margin="0,0,0,4"
+                                                          ToolTip="Rimuove il token GitHub salvato."
+                                                          Click="ClearGitHubToken_Click" />
                         </WrapPanel>
 
                         <DockPanel>
@@ -569,10 +569,10 @@
                     <StackPanel>
                         <TextBlock Text="AGY per scrivere codice e fare domande" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente in Grail Chat (con la stessa conferma prima dell'avvio)."
+                        <TextBlock Text="Quando AGY è attivo puoi usarlo sia dalla scheda AGY sia chiedendo codice direttamente in Grail Chat (con avvio immediato, senza conferma)."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
-                        <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva AGY (chiede sempre conferma prima di avviarsi)"
+                        <controls:SquashToggleSwitch x:Name="AgyEnabledCheckBox" Content="Attiva AGY (avvio immediato, senza conferma)"
                                                      FontWeight="SemiBold" Margin="0,0,0,12"
                                                      Checked="ImmediateAgyToggle_Changed" Unchecked="ImmediateAgyToggle_Changed" />
 
@@ -762,9 +762,9 @@
                         <WrapPanel Margin="0,0,0,8">
                             <ui:Button Content="Salva configurazione Muse" Appearance="Primary" Padding="14,6" Margin="0,0,8,4"
                                        Click="SaveAgentLinkConfig_Click" />
-                            <controls:HoldToConfirmButton x:Name="RevokeAgentLinkButton" Content="Revoca chiave" Margin="0,0,0,4"
-                                                          ToolTip="Tieni premuto per 1 secondo per revocare questa chiave sul server e rimuoverla dal PC."
-                                                          HoldConfirmed="RevokeAgentLinkKey_Click" />
+                            <ui:Button Appearance="Danger" x:Name="RevokeAgentLinkButton" Content="Revoca chiave" Margin="0,0,0,4"
+                                                          ToolTip="Revoca questa chiave sul server e rimuoverla dal PC."
+                                                          Click="RevokeAgentLinkKey_Click" />
                         </WrapPanel>
 
                         <DockPanel>
@@ -785,7 +785,7 @@
                     <StackPanel>
                         <TextBlock Text="Cartelle autorizzate (sola lettura)" FontSize="15.5" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <TextBlock Text="Grail Chat può elencare i file, cercarli per nome, vedere dimensione e data, o aprire una cartella in Esplora file (con tua conferma) solo dentro le cartelle che autorizzi qui. Non legge mai il contenuto dei file e non può modificare, spostare o eliminare nulla."
+                        <TextBlock Text="Grail Chat può elencare i file, cercarli per nome, vedere dimensione e data, o aprire una cartella in Esplora file subito, solo dentro le cartelle che autorizzi qui. Non legge mai il contenuto dei file e non può modificare, spostare o eliminare nulla."
                                    FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
                         <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
@@ -1205,7 +1205,7 @@
                                     <ui:Button Content="Aggiungi" Appearance="Primary" Padding="12,5" Margin="0,0,6,4" Click="AddMemoryFact_Click" />
                                     <ui:Button Content="Aggiorna selezionato" Appearance="Secondary" Padding="12,5" Margin="0,0,6,4" Click="UpdateMemoryFact_Click" />
                                     <ui:Button Content="Elimina selezionato" Appearance="Secondary" Padding="12,5" Margin="0,0,6,4" Click="DeleteMemoryFact_Click" />
-                                    <controls:HoldToConfirmButton Content="Svuota memoria" Margin="0,0,0,4" HoldConfirmed="ClearAllMemoryFacts_Click" />
+                                    <ui:Button Appearance="Danger" Content="Svuota memoria" Margin="0,0,0,4" Click="ClearAllMemoryFacts_Click" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -1215,7 +1215,7 @@
                             <StackPanel>
                                 <TextBlock Text="Profilo abitudini (apprendimento prudente)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
                                 <TextBlock x:Name="HabitsSummaryText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                                <controls:HoldToConfirmButton Content="Azzera profilo abitudini" HorizontalAlignment="Left" HoldConfirmed="ResetHabits_Click" />
+                                <ui:Button Appearance="Danger" Content="Azzera profilo abitudini" HorizontalAlignment="Left" Click="ResetHabits_Click" />
                             </StackPanel>
                         </Border>
 
@@ -1360,7 +1360,7 @@
             </TabItem>
 
             <TabItem x:Name="BrowserCopilotTab" Header="Browser"
-                     ToolTip="Collega Grail al tuo browser reale tramite Playwright MCP ufficiale con estensione, anteprima campi e conferme.">
+                     ToolTip="Collega Grail al tuo browser reale tramite Playwright MCP ufficiale con estensione, compilazione immediata e blocchi sensibili.">
                 <views:BrowserCopilotControl x:Name="BrowserCopilotPanel" />
             </TabItem>
 

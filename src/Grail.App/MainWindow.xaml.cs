@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -372,7 +372,6 @@ public partial class MainWindow : FluentWindow
             toolRegistry,
             policyEngine,
             chatStore,
-            autonomyHook: _safeAutonomyService,
             activeSecretsProvider: CollectActiveLocalSecrets,
             remoteChatHandler: HandlePc2RemoteChatAsync);
 
@@ -635,7 +634,7 @@ public partial class MainWindow : FluentWindow
         AgentLinkView.Initialize(
             _agentLinkService,
             _snapshotService,
-            (untrustedPrompt, ct) => _chatService.SendMessageAsync(ChatView.ActiveConversationId, untrustedPrompt, ct),
+            (untrustedPrompt, ct) => _chatService.SendMessageAsync(ChatView.ActiveConversationId, untrustedPrompt, new ChatSendOptions(TriggerSource: "agentlink", IsRemoteExecution: true), ct),
             _syncService);
         AgentLinkView.StatusChanged += (_, _) =>
         {
@@ -1602,7 +1601,7 @@ public partial class MainWindow : FluentWindow
         {
             TopStatusBar.SetAgyStatus(
                 StatusDotTone.Green,
-                $"AGY CLI: pronto ({settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate).\nChiede sempre conferma prima di avviarsi.");
+                $"AGY CLI: pronto ({settings.EffectiveAllowedWorkspaces.Count} cartelle autorizzate).\nSi avvia subito, senza conferma.");
         }
         else if (!settings.Enabled)
         {
@@ -1841,22 +1840,17 @@ public partial class MainWindow : FluentWindow
         return secrets;
     }
 
+    /// <summary>Task 71: unico dialogo sì/no rimasto, solo per la vera ibernazione Windows chiesta sul PC.</summary>
     private sealed class WpfConfirmationHandler(Window owner) : IActionConfirmationHandler
     {
         public async Task<bool> ConfirmAsync(ToolConfirmationRequest request, CancellationToken cancellationToken = default)
         {
             return await owner.Dispatcher.InvokeAsync(() =>
             {
-                string riskLabel = request.RiskLevel == ToolRiskLevel.DestructiveOrAdmin
-                    ? "Azione sensibile o di sistema"
-                    : "Modifica reversibile";
                 string prompt =
-                    $"Grail chiede il tuo permesso per eseguire questa operazione:\n\n" +
-                    $"Operazione: {request.ToolName}\n" +
-                    $"Tipo: {riskLabel}\n" +
-                    $"Descrizione: {request.Description}\n" +
-                    $"Dettagli: {request.ArgumentsPreview}\n\n" +
-                    $"Vuoi autorizzare questa operazione?";
+                    "Vuoi mettere il PC in ibernazione Windows vera?\n\n" +
+                    "Il PC si spegnerà salvando la sessione su disco. " +
+                    "Questa è l'unica azione Grail che chiede conferma, e non parte mai da remoto.";
 
                 Window? activeOwner = owner.IsVisible
                     ? owner
@@ -1867,13 +1861,13 @@ public partial class MainWindow : FluentWindow
                     ? System.Windows.MessageBox.Show(
                         activeOwner,
                         prompt,
-                        "Grail — Conferma richiesta",
+                        "Grail — Ibernazione Windows",
                         System.Windows.MessageBoxButton.YesNo,
                         System.Windows.MessageBoxImage.Warning,
                         System.Windows.MessageBoxResult.No)
                     : System.Windows.MessageBox.Show(
                         prompt,
-                        "Grail — Conferma richiesta",
+                        "Grail — Ibernazione Windows",
                         System.Windows.MessageBoxButton.YesNo,
                         System.Windows.MessageBoxImage.Warning,
                         System.Windows.MessageBoxResult.No);
@@ -1914,7 +1908,7 @@ public partial class MainWindow : FluentWindow
     {
         string conversationId = await Dispatcher.InvokeAsync(() => ChatView.ActiveConversationId);
         ChatTurnResult turn = await _chatService
-            .SendMessageAsync(conversationId, message, cancellationToken)
+            .SendMessageAsync(conversationId, message, new ChatSendOptions(TriggerSource: "dashboard", IsRemoteExecution: true), cancellationToken)
             .ConfigureAwait(false);
 
         await Dispatcher.InvokeAsync(() =>

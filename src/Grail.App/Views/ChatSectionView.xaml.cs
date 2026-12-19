@@ -573,7 +573,7 @@ public partial class ChatSectionView : UserControl
         }
     }
 
-    private void DeleteSession_HoldConfirmed(object sender, RoutedEventArgs e)
+    private void DeleteSession_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
         if (_chatService is null || sender is not FrameworkElement { Tag: string id } || string.IsNullOrWhiteSpace(id))
@@ -1077,7 +1077,7 @@ public partial class ChatSectionView : UserControl
             return;
         }
 
-        if (string.Equals(update.Phase, "awaiting_confirmation", StringComparison.Ordinal))
+        if (string.Equals(update.Phase, "starting", StringComparison.Ordinal))
         {
             ChatResponseSkeleton.Caption = update.Message;
             ChatStatusText.Text = update.Message;

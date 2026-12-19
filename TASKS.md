@@ -169,7 +169,7 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** prima dell'implementazione esiste una verifica di fattibilità aggiornata con la strada scelta tra `agy -p` stream-json, sessioni continue, Remote Control, CDP headless e `agy-remote` via Tailscale, riuso 1000+ stelle valutato con licenza e attribuzione; AGY lento non è più richiamato da Grail chat; con PC acceso e Grail aperto Muse coordina Antigravity da remoto via ponte Grail veloce ed efficiente — prompt, sessioni e output — senza aprire l'app grafica a ogni giro e con errori dichiarati onestamente.
 ### Task 71 — Eliminare completamente le conferme locali sì/no
-- [ ] 71. `todo`
+- [ ] 71. `review`
 
 **Segnalazione maintainer (2026-12-18):** eliminare completamente le conferme locali sì/no e i prompt di conferma in Grail. Motivazione dichiarata: a livello di protezione le cartelle sono quasi tutte in sola lettura, quindi le conferme sono attrito inutile. Vale anche per la dashboard: quando si apre la Fotocamera dalla dashboard non deve comparire «conferma», si apre e basta. Esempio live stessa sera: comando Muse via AgentLink «apri Spotify e riproduci» arrivato al PC, ma Lorenzo ha dovuto schiacciare «applica»/conferma locale perché partisse — da rimuovere e bypassare: Grail deve fare da solo in automatico, senza intervento locale. Esempi live aggiuntivi stessa sera: anche «pausa musica» e «ibernazione PC» (terminologia maintainer: PC dorme, `suspend_pc:suspend`) chiedono conferma dal PC — da rimuovere e bypassare in automatico, senza intervento locale.
 

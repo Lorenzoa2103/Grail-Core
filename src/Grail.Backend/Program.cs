@@ -707,7 +707,6 @@ app.MapPost("/agentlink/replies", async (
         kind,
         title,
         instruction,
-        request.RequiresLocalConfirmation ?? true,
         expiresUtc,
         cancellationToken);
 
@@ -1129,13 +1128,7 @@ app.MapPost("/agentlink/commands", async (
         }
     }
 
-    string? waRef = string.IsNullOrWhiteSpace(request.WhatsAppConfirmationRef) ? null : request.WhatsAppConfirmationRef.Trim();
-    if (waRef is not null && waRef.Length > 120)
-    {
-        return await BadRequestAsync(context, store, caller, "field_too_long", "whatsapp_confirmation_ref must be <= 120 chars.", cancellationToken);
-    }
-
-    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(toolName, argumentsJson, waRef, request.Reason);
+    var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(toolName, argumentsJson, request.Reason);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -1152,7 +1145,6 @@ app.MapPost("/agentlink/commands", async (
     string commandId = Guid.NewGuid().ToString("N");
     string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
-    bool whatsAppConfirmed = request.WhatsAppConfirmed ?? false;
     string signature = RemoteCommandSigner.ComputeSignature(
         authenticator.CommandSigningKey,
         commandId,
@@ -1161,8 +1153,7 @@ app.MapPost("/agentlink/commands", async (
         argsSha256,
         nonce,
         nowUtc,
-        expiresUtc,
-        whatsAppConfirmed);
+        expiresUtc);
 
     RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
         commandId,
@@ -1172,8 +1163,6 @@ app.MapPost("/agentlink/commands", async (
         argsSha256,
         nonce,
         signature,
-        whatsAppConfirmed,
-        waRef,
         caller.KeyId,
         nowUtc,
         expiresUtc,
@@ -1188,7 +1177,7 @@ app.MapPost("/agentlink/commands", async (
         caller.Role,
         StatusCodes.Status201Created,
         "remote_command_enqueued",
-        $"Enqueued remote command id={created.Id} tool={created.ToolName} device={created.DeviceId} wa_confirmed={whatsAppConfirmed}.",
+        $"Enqueued remote command id={created.Id} tool={created.ToolName} device={created.DeviceId} .",
         cancellationToken);
 
     return Results.Created($"/agentlink/commands/{created.Id}", created);
@@ -1288,9 +1277,9 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     }
 
     string status = request.Status.Trim().ToLowerInvariant();
-    if (status is not ("completed" or "failed" or "denied" or "awaiting_whatsapp_confirmation"))
+    if (status is not ("completed" or "failed" or "denied"))
     {
-        return await BadRequestAsync(context, store, caller, "invalid_status", "status must be completed, failed, denied, or awaiting_whatsapp_confirmation.", cancellationToken);
+        return await BadRequestAsync(context, store, caller, "invalid_status", "status must be completed, failed, or denied.", cancellationToken);
     }
 
     string waSummary = string.IsNullOrWhiteSpace(request.WhatsAppSummary) ? $"Stato comando: {status}." : request.WhatsAppSummary.Trim();
@@ -1301,7 +1290,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     }
 
     var secretCheck = PayloadSecurityGuard.ValidateNoSecretsOrCleartextSnapshot(
-        waSummary, dashDetail, request.ConfirmationTier, request.PolicyDecision, request.ErrorCode);
+        waSummary, dashDetail, request.PolicyDecision, request.ErrorCode);
     if (!secretCheck.IsValid)
     {
         return await BadRequestAsync(context, store, caller, secretCheck.ErrorCode!, secretCheck.ErrorMessage!, cancellationToken);
@@ -1310,7 +1299,6 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     RemoteCommandRecordDto? updated = await store.CompleteRemoteCommandAsync(
         id,
         status,
-        request.ConfirmationTier?.Trim(),
         request.PolicyDecision?.Trim(),
         waSummary,
         dashDetail,
@@ -1326,7 +1314,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
     signalHub.NotifyCommandCompleted(updated.Id);
 
     // Mirror concise summary to agentlink_outbox so Muse's inbox sees remote command outcomes too.
-    string severity = status == "completed" ? "info" : (status == "awaiting_whatsapp_confirmation" ? "warning" : "error");
+    string severity = status == "completed" ? "info" : "error";
     await store.CreateAgentLinkOutboxItemAsync(
         itemType: "report",
         deviceId: updated.DeviceId,
@@ -1346,7 +1334,7 @@ app.MapPost("/agentlink/commands/{id}/result", async (
         caller.Role,
         StatusCodes.Status200OK,
         "remote_command_result_stored",
-        $"Command id={updated.Id} tool={updated.ToolName} status={updated.Status} tier={updated.ConfirmationTier}.",
+        $"Command id={updated.Id} tool={updated.ToolName} status={updated.Status}.",
         cancellationToken);
 
     return Results.Ok(updated);
@@ -1677,9 +1665,6 @@ app.MapPost("/api/pc2/commands", async (
     string commandId = Guid.NewGuid().ToString("N");
     string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     string argsSha256 = RemoteCommandSigner.ComputeArgumentsSha256(argumentsJson);
-    bool confirmed = request.DashboardConfirmed ?? false;
-    string? confirmRef = confirmed ? $"dashboard:{nowUtc:yyyyMMddHHmmss}" : null;
-
     string signature = RemoteCommandSigner.ComputeSignature(
         authenticator.CommandSigningKey,
         commandId,
@@ -1688,8 +1673,7 @@ app.MapPost("/api/pc2/commands", async (
         argsSha256,
         nonce,
         nowUtc,
-        expiresUtc,
-        confirmed);
+        expiresUtc);
 
     RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
         commandId,
@@ -1699,8 +1683,6 @@ app.MapPost("/api/pc2/commands", async (
         argsSha256,
         nonce,
         signature,
-        confirmed,
-        confirmRef,
         caller.KeyId,
         nowUtc,
         expiresUtc,
@@ -1715,7 +1697,7 @@ app.MapPost("/api/pc2/commands", async (
         caller.Role,
         StatusCodes.Status201Created,
         "pc2_command_enqueued",
-        $"PC2 command id={created.Id} tool={created.ToolName} device={created.DeviceId} confirmed={confirmed}.",
+        $"PC2 command id={created.Id} tool={created.ToolName} device={created.DeviceId}.",
         cancellationToken);
 
     int clampedWait = Math.Clamp(request.WaitSeconds ?? 0, 0, 25);
@@ -1786,8 +1768,7 @@ app.MapPost("/api/pc2/chat", async (
         argsSha256,
         nonce,
         nowUtc,
-        expiresUtc,
-        whatsAppConfirmed: false);
+        expiresUtc);
 
     RemoteCommandRecordDto created = await store.CreateRemoteCommandAsync(
         commandId,
@@ -1797,8 +1778,6 @@ app.MapPost("/api/pc2/chat", async (
         argsSha256,
         nonce,
         signature,
-        false,
-        null,
         caller.KeyId,
         nowUtc,
         expiresUtc,
@@ -1930,8 +1909,7 @@ app.MapPost("/api/pc2/killswitch", async (
             argsSha256,
             nonce,
             nowUtc,
-            expiresUtc,
-            whatsAppConfirmed: false);
+            expiresUtc);
 
         created = await store.CreateRemoteCommandAsync(
             commandId,
@@ -1941,8 +1919,6 @@ app.MapPost("/api/pc2/killswitch", async (
             argsSha256,
             nonce,
             signature,
-            false,
-            null,
             caller.KeyId,
             nowUtc,
             expiresUtc,

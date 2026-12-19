@@ -45,7 +45,7 @@ public sealed class RustDeskControlTool(RustDeskService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
         Name: "rustdesk_control",
-        Description: "Avvia, ferma o verifica RustDesk (controllo desktop remoto ufficiale). Azioni ammesse: start, stop, check. Richiede conferma per avviare o fermare.",
+        Description: "Avvia, ferma o verifica RustDesk (controllo desktop remoto ufficiale). Azioni ammesse: start, stop, check. Avvia/ferma subito, senza conferma.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: RustDeskToolSchemaHelper.ParseSchema("""
         {

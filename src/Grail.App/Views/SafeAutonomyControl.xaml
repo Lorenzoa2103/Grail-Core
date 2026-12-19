@@ -53,7 +53,7 @@
                     <TextBlock Text="Permessi a tempo"
                                FontSize="16" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />
-                    <TextBlock Text="Concedi a Grail un'autorizzazione temporanea per modificare file in una cartella già autorizzata senza chiedere conferma ogni volta. Scade da sola (massimo 24 ore), puoi revocarla subito e non vale mai per eliminazioni o azioni irreversibili."
+                    <TextBlock Text="Concedi a Grail un'autorizzazione temporanea per modificare file in una cartella già autorizzata. Scade da sola (massimo 24 ore), puoi revocarla subito e non vale mai per eliminazioni o azioni irreversibili."
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
 
@@ -79,9 +79,9 @@
                     <StackPanel x:Name="ActiveLeasesPanel" />
 
                     <WrapPanel Margin="0,8,0,0">
-                        <controls:HoldToConfirmButton Content="Revoca tutti i permessi"
-                                                      ToolTip="Tieni premuto per 1 secondo per revocare subito tutti i permessi temporanei attivi."
-                                                      HoldConfirmed="RevokeAllLeases_Confirmed" />
+                        <ui:Button Appearance="Danger" Content="Revoca tutti i permessi"
+                                                      ToolTip="Revoca subito tutti i permessi temporanei attivi."
+                                                      Click="RevokeAllLeases_Click" />
                     </WrapPanel>
                 </StackPanel>
             </Border>
@@ -96,7 +96,7 @@
                                    FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="Ogni nuova cartella autorizzata parte in Sola lettura (il livello più sicuro). Scegli se consentire solo lettura, scrittura con conferma oppure scrittura libera reversibile."
+                    <TextBlock Text="Ogni nuova cartella autorizzata parte in Sola lettura (il livello più sicuro). Scegli solo lettura oppure scrittura (senza conferma)."
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
                     <StackPanel x:Name="FolderRulesPanel" />

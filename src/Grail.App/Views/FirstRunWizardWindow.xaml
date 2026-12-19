@@ -32,7 +32,7 @@
                                Text="Grail è il tuo assistente personale su Windows. In meno di 2 minuti puoi scegliere il tuo modello AI gratuito e iniziare a chattare o parlare." Margin="0,0,0,14" />
                     <Border Style="{StaticResource GrailCardStyle}" Padding="14">
                         <TextBlock TextWrapping="Wrap" FontSize="12.5" LineHeight="20"
-                                   Text="• Sicurezza prima di tutto: il modello propone, il codice C# decide ed esegue.&#x0a;• Niente shell libera: ogni azione usa strumenti controllati, con conferma per le azioni rischiose.&#x0a;• Privacy: chiavi protette solo per il tuo account Windows, occhi/microfono spenti di default.&#x0a;• Stop emergenza sempre pronto: Ctrl+Alt+K oppure il pulsante rosso in alto.&#x0a;• Ogni passo qui sotto è saltabile e modificabile in qualsiasi momento dalle Impostazioni." />
+                                   Text="• Sicurezza prima di tutto: il modello propone, il codice C# decide ed esegue.&#x0a;• Niente shell libera: ogni azione usa strumenti controllati, senza conferme, con allowlist, cartelle in sola lettura e blocchi sensibili.&#x0a;• Privacy: chiavi protette solo per il tuo account Windows, occhi/microfono spenti di default.&#x0a;• Stop emergenza sempre pronto: Ctrl+Alt+K oppure il pulsante rosso in alto.&#x0a;• Ogni passo qui sotto è saltabile e modificabile in qualsiasi momento dalle Impostazioni." />
                     </Border>
                 </StackPanel>
 

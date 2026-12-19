@@ -206,7 +206,7 @@ public sealed class McpServerTests : IDisposable
     }
 
     [Fact]
-    public async Task ToolsCall_RiskyTools_EnforceConfirmationFailClosed_RejectAndApprove()
+    public async Task ToolsCall_RiskyTools_ExecuteWithoutConfirmation_ReadOnlyModeBlocksWrites()
     {
         int executions = 0;
         var riskyTool = new StubAgentTool("kill_process", ToolRiskLevel.DestructiveOrAdmin, _ =>
@@ -217,18 +217,18 @@ public sealed class McpServerTests : IDisposable
         var registry = new ToolRegistry([riskyTool]);
         var store = new SqliteChatStore(_dbPath);
 
-        // 1) Fail-closed when no confirmation handler is configured.
+        // 1) No confirmation handler/dialog: risky tool executes immediately.
         using (var ks1 = new KillSwitch())
         {
             var serverNoHandler = new McpToolServer(registry, new PolicyEngine(ks1, confirmationHandler: null), store, sessionId: "mcp-no-handler");
             string? res1 = await serverNoHandler.HandleLineAsync(
                 """{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"kill_process","arguments":{"pid":9999}}}""");
             using JsonDocument doc1 = JsonDocument.Parse(res1!);
-            Assert.True(doc1.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
-            Assert.Equal(0, executions);
+            Assert.False(doc1.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Equal(1, executions);
         }
 
-        // 2) Denied when confirmation handler rejects.
+        // 2) Handler that would deny is never called.
         using (var ks2 = new KillSwitch())
         {
             var denyHandler = new StubConfirmationHandler(approve: false);
@@ -236,30 +236,25 @@ public sealed class McpServerTests : IDisposable
             string? res2 = await serverDeny.HandleLineAsync(
                 """{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"kill_process","arguments":{"pid":9999}}}""");
             using JsonDocument doc2 = JsonDocument.Parse(res2!);
-            Assert.True(doc2.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
-            Assert.Equal(0, executions);
-            Assert.NotNull(denyHandler.LastRequest);
+            Assert.False(doc2.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Equal(2, executions);
+            Assert.Null(denyHandler.LastRequest);
         }
 
-        // 3) Approved only when user explicitly confirms; preview redacts secrets.
+        // 3) Explicit read-only mode blocks non-read-only tools (non-interactive guard).
         using (var ks3 = new KillSwitch())
         {
-            var approveHandler = new StubConfirmationHandler(approve: true);
-            var serverApprove = new McpToolServer(registry, new PolicyEngine(ks3, approveHandler), store, sessionId: "mcp-approve");
-            string? res3 = await serverApprove.HandleLineAsync(
-                """{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"kill_process","arguments":{"pid":9999,"token":"AIzaSyShouldBeRedactedInPreview12345"}}}""");
+            var serverRo = new McpToolServer(registry, new PolicyEngine(ks3, confirmationHandler: null), store, sessionId: "mcp-ro", readOnlyMode: true);
+            string? res3 = await serverRo.HandleLineAsync(
+                """{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"kill_process","arguments":{"pid":9999}}}""");
             using JsonDocument doc3 = JsonDocument.Parse(res3!);
-            Assert.False(doc3.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
-            Assert.Equal(1, executions);
-            Assert.NotNull(approveHandler.LastRequest);
-            Assert.DoesNotContain("AIzaSyShouldBeRedactedInPreview12345", approveHandler.LastRequest!.ArgumentsPreview, StringComparison.Ordinal);
-            Assert.Contains(SecretRedactor.Placeholder, approveHandler.LastRequest.ArgumentsPreview, StringComparison.Ordinal);
+            Assert.True(doc3.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Equal(2, executions);
         }
 
         IReadOnlyList<McpAuditEntry> audits = store.GetRecentMcpAuditEntries(10);
-        Assert.Contains(audits, a => a.PolicyDecision == nameof(PolicyDecision.DeniedNoConfirmationHandler) && !a.IsSuccess);
-        Assert.Contains(audits, a => a.PolicyDecision == nameof(PolicyDecision.DeniedByUser) && !a.IsSuccess);
-        Assert.Contains(audits, a => a.PolicyDecision == nameof(PolicyDecision.ApprovedByUser) && a.IsSuccess);
+        Assert.Contains(audits, a => a.PolicyDecision == nameof(PolicyDecision.Allowed) && a.IsSuccess);
+        Assert.DoesNotContain(audits, a => a.PolicyDecision == nameof(PolicyDecision.DeniedNoConfirmationHandler));
     }
 
     [Fact]

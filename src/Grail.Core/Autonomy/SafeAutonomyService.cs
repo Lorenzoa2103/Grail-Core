@@ -40,8 +40,6 @@ public sealed partial class SafeAutonomyService(
     private readonly Func<IEnumerable<string?>>? _extraSecretsProvider = extraSecretsProvider;
     private readonly Func<string, string?> _specialFolderResolver = specialFolderResolver ?? ResolveDefaultAlias;
 
-    private readonly object _proposalSync = new();
-    private readonly Dictionary<string, PendingConfigProposal> _pendingProposals = new(StringComparer.Ordinal);
     private readonly StringComparison _pathComparison = OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
@@ -190,7 +188,7 @@ public sealed partial class SafeAutonomyService(
             : string.Empty;
         string readOnlyNote = scopeKind == LeaseScopeKind.FolderReversibleWrite &&
                               GetFolderAccessLevel(normalizedTarget) == FolderAccessLevel.ReadOnly
-            ? " Nota: la cartella è ancora in Sola lettura; per scrivere imposta almeno 'Scrittura con conferma' in Impostazioni → 13. Autonomia sicura."
+            ? " Nota: la cartella è ancora in Sola lettura; per scrivere imposta 'Scrittura' in Impostazioni → 13. Autonomia sicura."
             : string.Empty;
         return new LeaseOperationResult(
             true,
@@ -533,7 +531,7 @@ public sealed partial class SafeAutonomyService(
         List<AwayTaskItem> tasks = _store.LoadAwayQueue().Tasks;
         if (!includeCompleted)
         {
-            tasks = tasks.Where(t => t.Status is AwayTaskStatus.Pending or AwayTaskStatus.Running or AwayTaskStatus.PendingConfirmation).ToList();
+            tasks = tasks.Where(t => t.Status is AwayTaskStatus.Pending or AwayTaskStatus.Running).ToList();
         }
 
         return tasks.OrderByDescending(t => t.CreatedUtc).ToList();
@@ -730,34 +728,17 @@ public sealed partial class SafeAutonomyService(
                     continue;
                 }
 
-                bool hasLease = level == FolderAccessLevel.ReversibleWriteFree ||
-                    _store.LoadLeases().Any(l =>
-                        l.IsActiveAt(now) &&
-                        ((l.ScopeKind == LeaseScopeKind.FolderReversibleWrite && IsSameOrChildPath(check.CanonicalPath, NormalizePath(l.ScopeTarget))) ||
-                         (l.ScopeKind == LeaseScopeKind.ToolReversibleWrite && string.Equals(l.ScopeTarget, item.RequestedToolName, StringComparison.Ordinal))));
-
-                if (!hasLease)
-                {
-                    tasks[i] = item with
-                    {
-                        Status = AwayTaskStatus.PendingConfirmation,
-                        UpdatedUtc = now,
-                        BlockReason = "Richiede la tua conferma al ritorno (nessun permesso temporaneo attivo).",
-                        ResultSummary = "In attesa di conferma."
-                    };
-                    changed = true;
-                    continue;
-                }
+                // Task 71: cartella scrivibile esegue subito, nessun permesso/conferma extra.
             }
 
             if (executor is null)
             {
                 tasks[i] = item with
                 {
-                    Status = AwayTaskStatus.PendingConfirmation,
+                    Status = AwayTaskStatus.Pending,
                     UpdatedUtc = now,
-                    BlockReason = "In attesa della tua conferma al ritorno.",
-                    ResultSummary = "Messa in attesa per revisione manuale."
+                    BlockReason = "Esecutore non disponibile in questo momento.",
+                    ResultSummary = "In coda: verrà eseguita appena possibile, senza conferma."
                 };
                 changed = true;
                 continue;
@@ -814,7 +795,6 @@ public sealed partial class SafeAutonomyService(
 
         List<AwayTaskItem> tasks = _store.LoadAwayQueue().Tasks;
         int completed = tasks.Count(t => t.Status == AwayTaskStatus.Completed);
-        int pendingConf = tasks.Count(t => t.Status == AwayTaskStatus.PendingConfirmation);
         int blocked = tasks.Count(t => t.Status == AwayTaskStatus.Blocked);
         int failed = tasks.Count(t => t.Status == AwayTaskStatus.Failed);
         int pending = tasks.Count(t => t.Status == AwayTaskStatus.Pending);
@@ -827,13 +807,12 @@ public sealed partial class SafeAutonomyService(
         }
         else
         {
-            sb.AppendLine($"Completate: {completed} · In attesa di conferma: {pendingConf} · Bloccate: {blocked} · Errori: {failed} · Da eseguire: {pending}");
+            sb.AppendLine($"Completate: {completed} · Bloccate: {blocked} · Errori: {failed} · Da eseguire: {pending}");
             foreach (AwayTaskItem t in tasks.OrderByDescending(x => x.UpdatedUtc).Take(10))
             {
                 string tag = t.Status switch
                 {
                     AwayTaskStatus.Completed => "OK",
-                    AwayTaskStatus.PendingConfirmation => "CONFERMA",
                     AwayTaskStatus.Blocked => "BLOCCATA",
                     AwayTaskStatus.Failed => "ERRORE",
                     AwayTaskStatus.Cancelled => "ANNULLATA",
@@ -844,31 +823,12 @@ public sealed partial class SafeAutonomyService(
             }
         }
 
-        return new AwayReturnSummary(completed, pendingConf, blocked, failed, pending, sb.ToString().TrimEnd(), tasks);
+        return new AwayReturnSummary(completed, blocked, failed, pending, sb.ToString().TrimEnd(), tasks);
     }
 
     // -------------------------------------------------------------------------
-    // 4. Conversational Configuration (Preview + Confirm, Never Secrets)
+    // 4. Conversational Configuration (applica subito, Task 71; mai segreti)
     // -------------------------------------------------------------------------
-
-    public PendingConfigProposal? GetPendingProposal(string conversationId)
-    {
-        lock (_proposalSync)
-        {
-            if (!_pendingProposals.TryGetValue(conversationId, out PendingConfigProposal? proposal))
-            {
-                return null;
-            }
-
-            if (UtcNow >= proposal.ExpiresUtc)
-            {
-                _pendingProposals.Remove(conversationId);
-                return null;
-            }
-
-            return proposal;
-        }
-    }
 
     public async Task<ConversationalConfigResult> TryHandleChatMessageAsync(
         string conversationId,
@@ -883,25 +843,7 @@ public sealed partial class SafeAutonomyService(
 
         string lower = raw.ToLowerInvariant();
 
-        // 1) Check pending proposal confirmation/cancellation first.
-        PendingConfigProposal? pending = GetPendingProposal(conversationId);
-        if (pending is not null)
-        {
-            if (IsConfirmPhrase(lower))
-            {
-                RemovePendingProposal(conversationId);
-                return await ApplyProposalAsync(pending, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (IsCancelPhrase(lower))
-            {
-                RemovePendingProposal(conversationId);
-                Audit("chat_config", pending.ActionKind.ToString(), "Cancelled", null, "user");
-                return new ConversationalConfigResult(true, Applied: false, UserReply: "Modifica annullata. Nessuna impostazione è stata cambiata.");
-            }
-        }
-
-        // 2) Explicitly block attempts to pass API keys, passwords, or tokens in chat config.
+        // 1) Explicitly block attempts to pass API keys, passwords, or tokens in chat config.
         if (SecretConfigAttemptRegex().IsMatch(raw))
         {
             Audit("chat_config", "secret_attempt", "BlockedSecret", null, "chat");
@@ -911,7 +853,7 @@ public sealed partial class SafeAutonomyService(
                 UserReply: "Per sicurezza non inserire mai chiavi API, password o token in chat. Configurali nella scheda Impostazioni dedicata.");
         }
 
-        // 3) Read-only diagnostics runs immediately (no state mutation).
+        // Read-only diagnostics runs immediately (no state mutation).
         if (DiagnosticsCommandRegex().IsMatch(raw))
         {
             DiagnosticsReport report = await RunDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
@@ -922,7 +864,7 @@ public sealed partial class SafeAutonomyService(
                 BadgeLabel: "Grail · Diagnosi");
         }
 
-        // 3b) Implicit scheduled / away-queue requests from chat or voice
+        // Implicit scheduled / away-queue requests from chat or voice
         //     (e.g. "Hey Grail, tra un'ora controlla lo stato del PC", "quando non ci sono fai...").
         ConversationalConfigResult? implicitAway = TryHandleImplicitAwaySchedule(raw);
         if (implicitAway is not null)
@@ -930,8 +872,8 @@ public sealed partial class SafeAutonomyService(
             return implicitAway;
         }
 
-        // 4) Match state-changing conversational config intents (always preview + confirm!).
-        PendingConfigProposal? proposal = TryParseConfigProposal(conversationId, raw);
+        // Match state-changing conversational config intents: applicati subito (Task 71).
+        ConversationalConfigProposal? proposal = TryParseConfigProposal(conversationId, raw);
         if (proposal is null)
         {
             return ConversationalConfigResult.NotMatched;
@@ -946,24 +888,17 @@ public sealed partial class SafeAutonomyService(
                 UserReply: "Per sicurezza il messaggio contiene un valore che sembra un segreto o una chiave. Non applico la modifica.");
         }
 
-        lock (_proposalSync)
-        {
-            _pendingProposals[conversationId] = proposal;
-        }
-
-        Audit("chat_config", proposal.ActionKind.ToString(), "PreviewProposed", null, "chat");
-        string reply = $"**Anteprima modifica — {proposal.PreviewTitle}**\n{proposal.PreviewDetails}\n\nScrivi **conferma** per applicare oppure **annulla** per lasciare tutto com'è.";
-        return new ConversationalConfigResult(true, RequiresConfirmation: true, UserReply: reply);
+        return await ApplyProposalAsync(proposal, cancellationToken).ConfigureAwait(false);
     }
 
-    private PendingConfigProposal? TryParseConfigProposal(string conversationId, string raw)
+    private ConversationalConfigProposal? TryParseConfigProposal(string conversationId, string raw)
     {
         DateTimeOffset now = UtcNow;
-        DateTimeOffset expires = now.AddMinutes(AutonomyDefaults.ProposalTtlMinutes);
+        DateTimeOffset expires = now; // applicata subito, nessuna scadenza/attesa
 
         if (EnableObserverRegex().IsMatch(raw))
         {
-            return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.EnableObserver,
+            return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.EnableObserver,
                 "Attiva Osservatore PC",
                 "L'Osservatore PC verrà attivato e controllerà periodicamente salute e sicurezza del PC (solo avvisi, nessuna azione autonoma).",
                 null, null, now, expires);
@@ -971,7 +906,7 @@ public sealed partial class SafeAutonomyService(
 
         if (DisableObserverRegex().IsMatch(raw))
         {
-            return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.DisableObserver,
+            return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.DisableObserver,
                 "Disattiva Osservatore PC",
                 "L'Osservatore PC verrà messo in pausa fino a nuova attivazione.",
                 null, null, now, expires);
@@ -981,7 +916,7 @@ public sealed partial class SafeAutonomyService(
         {
             DateTimeOffset tomorrowMorning = GetTomorrowMorningUtc(now);
             string localStr = tomorrowMorning.ToLocalTime().ToString("dddd HH:mm", CultureInfo.GetCultureInfo("it-IT"));
-            return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.EnableSilenceUntilTomorrow,
+            return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.EnableSilenceUntilTomorrow,
                 "Silenzio fino a domani",
                 $"Le ore silenziose degli avvisi verranno attivate da subito fino a {localStr} (gli avvisi non urgenti verranno messi in attesa).",
                 tomorrowMorning.ToString("O", CultureInfo.InvariantCulture), null, now, expires);
@@ -989,7 +924,7 @@ public sealed partial class SafeAutonomyService(
 
         if (DisableSilenceRegex().IsMatch(raw))
         {
-            return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.DisableSilence,
+            return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.DisableSilence,
                 "Disattiva silenzio",
                 "Le ore silenziose degli avvisi verranno disattivate.",
                 null, null, now, expires);
@@ -997,15 +932,15 @@ public sealed partial class SafeAutonomyService(
 
         if (EnableAwayRegex().IsMatch(raw))
         {
-            return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.EnableAwayMode,
+            return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.EnableAwayMode,
                 "Attiva modalità assenza",
-                "Grail lavorerà solo entro i permessi concessi e metterà in attesa le conferme. Invii, pagamenti ed eliminazioni restano sempre bloccati.",
+                "Grail eseguirà le attività in coda senza chiedere conferma. Invii, pagamenti ed eliminazioni restano sempre bloccati in assenza.",
                 null, null, now, expires);
         }
 
         if (DisableAwayRegex().IsMatch(raw))
         {
-            return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.DisableAwayMode,
+            return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.DisableAwayMode,
                 "Disattiva modalità assenza",
                 "La modalità assenza verrà spenta e vedrai il riepilogo delle attività.",
                 null, null, now, expires);
@@ -1019,7 +954,7 @@ public sealed partial class SafeAutonomyService(
             {
                 string? resolved = ResolveFolderCandidate(target);
                 string previewTarget = resolved is not null ? Path.GetFileName(NormalizePath(resolved)) : target;
-                return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.AddAllowedFolder,
+                return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.AddAllowedFolder,
                     "Aggiungi cartella autorizzata",
                     $"La cartella **{previewTarget}** verrà aggiunta alle cartelle autorizzate con livello iniziale **Sola lettura** (il più sicuro).",
                     target, null, now, expires);
@@ -1041,9 +976,9 @@ public sealed partial class SafeAutonomyService(
             if (!string.IsNullOrWhiteSpace(target))
             {
                 string expiryLocal = now.AddMinutes(clamped).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
-                return new PendingConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.GrantFolderLease,
+                return new ConversationalConfigProposal(NewProposalId(), conversationId, ConversationalConfigActionKind.GrantFolderLease,
                     "Concedi permesso temporaneo",
-                    $"Permesso di **scrittura reversibile** sulla cartella **{target}** per **{FormatDuration(clamped)}** (scade alle {expiryLocal}, revocabile in qualsiasi momento). Eliminazioni e azioni irreversibili chiederanno sempre conferma.",
+                    $"Permesso di **scrittura reversibile** sulla cartella **{target}** per **{FormatDuration(clamped)}** (scade alle {expiryLocal}, revocabile in qualsiasi momento). Eliminazioni e azioni irreversibili restano bloccate per questo permesso.",
                     target, clamped, now, expires);
             }
         }
@@ -1051,7 +986,7 @@ public sealed partial class SafeAutonomyService(
         return null;
     }
 
-    private Task<ConversationalConfigResult> ApplyProposalAsync(PendingConfigProposal proposal, CancellationToken cancellationToken)
+    private Task<ConversationalConfigResult> ApplyProposalAsync(ConversationalConfigProposal proposal, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -1145,7 +1080,7 @@ public sealed partial class SafeAutonomyService(
                     LeaseScopeKind.FolderReversibleWrite,
                     proposal.TargetValue ?? string.Empty,
                     proposal.DurationMinutes ?? AutonomyDefaults.DefaultLeaseMinutes,
-                    reason: "Richiesto in chat con conferma",
+                    reason: "Richiesto in chat",
                     grantedBy: "chat");
                 return Task.FromResult(new ConversationalConfigResult(true, Applied: res.IsSuccess, UserReply: res.Message));
             }
@@ -1163,14 +1098,6 @@ public sealed partial class SafeAutonomyService(
             }
             default:
                 return Task.FromResult(ConversationalConfigResult.NotMatched);
-        }
-    }
-
-    private void RemovePendingProposal(string conversationId)
-    {
-        lock (_proposalSync)
-        {
-            _pendingProposals.Remove(conversationId);
         }
     }
 
@@ -1662,17 +1589,11 @@ public sealed partial class SafeAutonomyService(
 
     private static string NewProposalId() => "prop_" + Guid.NewGuid().ToString("N")[..8];
 
-    private static bool IsConfirmPhrase(string lower) =>
-        lower is "conferma" or "confermo" or "sì" or "si" or "ok" or "procedi" or "applica" or "vai" or "yes" or "confirm";
-
-    private static bool IsCancelPhrase(string lower) =>
-        lower is "annulla" or "no" or "ferma" or "cancella" or "stop" or "cancel";
-
     public static string FormatFolderLevel(FolderAccessLevel level) => level switch
     {
         FolderAccessLevel.ReadOnly => "Sola lettura",
-        FolderAccessLevel.WriteWithConfirmation => "Scrittura con conferma",
-        FolderAccessLevel.ReversibleWriteFree => "Scrittura libera reversibile",
+        FolderAccessLevel.WriteWithConfirmation => "Scrittura",
+        FolderAccessLevel.ReversibleWriteFree => "Scrittura",
         _ => "Sola lettura"
     };
 
@@ -1810,7 +1731,7 @@ public sealed partial class SafeAutonomyService(
             return new ConversationalConfigResult(
                 true,
                 Applied: false,
-                UserReply: $"Per sicurezza non posso eseguire «{actionText}» in automatico ({result.Task.BlockReason}). Invii, pagamenti ed eliminazioni richiedono sempre la tua conferma diretta.",
+                UserReply: $"Per sicurezza non posso eseguire «{actionText}» in automatico ({result.Task.BlockReason}). Invii, pagamenti ed eliminazioni sono bloccati in assenza.",
                 BadgeLabel: "Grail · Coda");
         }
 
@@ -1820,7 +1741,7 @@ public sealed partial class SafeAutonomyService(
         return new ConversationalConfigResult(
             true,
             Applied: true,
-            UserReply: $"Fatto: ho messo in coda **«{actionText}»**{timeHint}. Se richiede azioni rischiose ti chiederò conferma; puoi vederla o annullarla in **Impostazioni → Autonomia sicura**.",
+            UserReply: $"Fatto: ho messo in coda **«{actionText}»**{timeHint}. Verrà eseguita senza chiedere conferma; puoi vederla o annullarla in **Impostazioni → Autonomia sicura**.",
             BadgeLabel: "Grail · Coda");
     }
 

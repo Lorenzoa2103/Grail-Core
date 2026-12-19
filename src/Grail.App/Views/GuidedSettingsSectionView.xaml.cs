@@ -140,7 +140,18 @@ public partial class GuidedSettingsSectionView : UserControl
         NewWorkspaceParentBox.Text = GuidedSetupHelper.GetDefaultWorkspacesParentDirectory();
         SkillsAndMcpPanel.Initialize(skillService, mcpClientService, chatService);
         PerceptionPanel.Initialize(perceptionService);
-        SafeAutonomyPanel.Initialize(safeAutonomyService);
+        SafeAutonomyPanel.Initialize(safeAutonomyService, async (task, ct) =>
+        {
+            // Task 71: coda assenza eseguita via chat senza conferma; blocchi away restano nella policy.
+            ChatTurnResult turn = await chatService.SendMessageAsync(
+                chatService.EnsureActiveConversation().Id,
+                $"Esegui ora questa attività in coda assenza, senza chiedere conferma: {task.Instruction}",
+                new ChatSendOptions(TriggerSource: "away_queue", IsAwayExecution: true),
+                ct);
+            return new AwayTaskExecutionOutcome(
+                turn.ApiResult.IsSuccess ? AwayTaskStatus.Completed : AwayTaskStatus.Failed,
+                turn.ApiResult.ReplyText ?? turn.ApiResult.Message);
+        });
         GeminiLivePanel.Initialize(liveVoiceService);
         CopilotEyesPanel.Initialize(copilotEyesCoordinator);
         BrowserCopilotPanel.Initialize(browserCopilotService);

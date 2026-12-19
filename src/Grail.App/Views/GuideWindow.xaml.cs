@@ -65,7 +65,7 @@ public partial class GuideWindow : FluentWindow
         COME FUNZIONA LA BARRA LATERALE:
         1. Grail Chat: parla o scrivi all'assistente (scala automatica Groq → Gemini 3.8 Flash → Gemini 3.5 Flash-Lite), sfoglia le sessioni precedenti, usa la voce (Gemini Live) o crea report dello stato del PC.
         2. Report GitHub: salva copie cifrate dei report del PC sul tuo repository privato GitHub, esegui sincronizzazioni manuali o backup automatici periodici e verifica il ripristino.
-        3. AGY (Codice): chiedi ad Antigravity CLI di scrivere codice o rispondere a domande tecniche solo nelle cartelle autorizzate, sempre con conferma prima dell'avvio.
+        3. AGY (Codice): chiedi ad Antigravity CLI di scrivere codice o rispondere a domande tecniche solo nelle cartelle autorizzate, con avvio immediato senza conferma.
         4. Muse / AgentLink: invia riepiloghi sicuri del PC a Muse e controlla eventuali indicazioni in arrivo (mai eseguite senza il tuo consenso).
         5. Impostazioni Windows: modifica impostazioni sicure del tuo account con possibilità di annullare l'ultima modifica, gestisci l'avvio con Windows, i servizi e l'ispezione delle finestre.
         6. Dashboard Web: apri la dashboard online su Cloudflare Pages e verifica il collegamento con il backend online su Render.
@@ -77,7 +77,7 @@ public partial class GuideWindow : FluentWindow
         Passa il mouse sopra ogni pallino per leggere i dettagli.
 
         SICUREZZA:
-        - Ogni azione rischiosa chiede sempre la tua conferma esplicita.
+        - Nessuna conferma sì/no: le azioni partono subito; restano allowlist, cartelle in sola lettura, blocchi sensibili e Stop emergenza. Solo l'ibernazione Windows vera chiede conferma sul PC e non parte da remoto.
         - Puoi fermare tutto all'istante con "Stop emergenza" o con la scorciatoia Ctrl+Alt+K.
         - Con Ctrl+Alt+G puoi mostrare o nascondere rapidamente la finestra di Grail.
         """;

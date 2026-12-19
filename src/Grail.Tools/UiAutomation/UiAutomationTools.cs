@@ -132,7 +132,7 @@ public sealed class UiClickControlTool(UiAutomationService service) : IAgentTool
 
     public ToolDefinition Definition { get; } = new(
         Name: UiAutomationService.ToolClickControl,
-        Description: "Attiva/clicca un controllo UI identificato in modo stabile (automation_id oppure control_type + name) via UI Automation (niente coordinate cieche; richiede conferma locale).",
+        Description: "Attiva/clicca un controllo UI identificato in modo stabile (automation_id oppure control_type + name) via UI Automation (niente coordinate cieche; senza conferma).",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -158,7 +158,7 @@ public sealed class UiClickControlTool(UiAutomationService service) : IAgentTool
         }
 
         UiActionResult result = await _service
-            .ClickControlAfterPolicyApprovalAsync(windowHandle, selector, "agent_tool", cancellationToken)
+            .ClickControlAfterPolicyEvaluationAsync(windowHandle, selector, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
         return UiToolArgHelpers.ToToolResult(result);
     }
@@ -173,7 +173,7 @@ public sealed class UiSetControlTextTool(UiAutomationService service) : IAgentTo
 
     public ToolDefinition Definition { get; } = new(
         Name: UiAutomationService.ToolSetControlText,
-        Description: "Inserisce testo in un controllo UI modificabile identificato in modo stabile via UI Automation ValuePattern (blocca campi password; richiede conferma locale).",
+        Description: "Inserisce testo in un controllo UI modificabile identificato in modo stabile via UI Automation ValuePattern (blocca campi password; senza conferma).",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -201,14 +201,14 @@ public sealed class UiSetControlTextTool(UiAutomationService service) : IAgentTo
         }
 
         UiActionResult result = await _service
-            .SetControlTextAfterPolicyApprovalAsync(windowHandle, selector, text, "agent_tool", cancellationToken)
+            .SetControlTextAfterPolicyEvaluationAsync(windowHandle, selector, text, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
         return UiToolArgHelpers.ToToolResult(result);
     }
 }
 
 /// <summary>
-/// DestructiveOrAdmin: explicit on-demand screenshot fallback (never default, always requires confirmation + reason).
+/// DestructiveOrAdmin: explicit on-demand screenshot fallback (never default, always requires reason).
 /// </summary>
 public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service) : IAgentTool
 {
@@ -216,7 +216,7 @@ public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service)
 
     public ToolDefinition Definition { get; } = new(
         Name: UiAutomationService.ToolCaptureScreenshotFallback,
-        Description: "FALLBACK ESPLICITO Computer Use: cattura un singolo screenshot on-demand solo quando UI Automation non basta (mai di default, richiede confirm_fallback=true, motivazione e conferma locale).",
+        Description: "FALLBACK ESPLICITO Computer Use: cattura un singolo screenshot on-demand solo quando UI Automation non basta (mai di default, richiede motivazione; nessuna conferma).",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -224,11 +224,10 @@ public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service)
               "properties": {
                 "window_handle": { "type": "integer", "description": "Handle finestra opzionale; se omesso cattura lo schermo principale." },
                 "reason": { "type": "string", "description": "Motivazione obbligatoria del perché UI Automation non è sufficiente." },
-                "confirm_fallback": { "type": "boolean", "description": "Deve essere true per confermare l'uso del fallback esplicito." },
                 "max_width": { "type": "integer", "description": "Larghezza massima PNG (320-1920, default 1280)." },
                 "max_height": { "type": "integer", "description": "Altezza massima PNG (240-1080, default 720)." }
               },
-              "required": ["reason", "confirm_fallback"]
+              "required": ["reason"]
             }
             """));
 
@@ -236,7 +235,6 @@ public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service)
     {
         if (!UiToolArgHelpers.TryGetOptionalInt64(arguments, "window_handle", out long? windowHandle, out string? err) ||
             !ToolArgumentParser.TryGetRequiredString(arguments, "reason", UiAutomationService.MaxReasonChars, out string reason, out err) ||
-            !UiToolArgHelpers.TryGetRequiredBool(arguments, "confirm_fallback", out bool confirmFallback, out err) ||
             !ToolArgumentParser.TryGetClampedInt(arguments, "max_width", UiAutomationService.DefaultScreenshotMaxWidth, 320, UiAutomationService.MaxScreenshotWidth, out int maxWidth, out err) ||
             !ToolArgumentParser.TryGetClampedInt(arguments, "max_height", UiAutomationService.DefaultScreenshotMaxHeight, 240, UiAutomationService.MaxScreenshotHeight, out int maxHeight, out err))
         {
@@ -244,7 +242,7 @@ public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service)
         }
 
         UiScreenshotFallbackResult result = await _service
-            .CaptureScreenshotFallbackAfterPolicyApprovalAsync(windowHandle, reason, confirmFallback, maxWidth, maxHeight, "agent_tool", cancellationToken)
+            .CaptureScreenshotFallbackAfterPolicyEvaluationAsync(windowHandle, reason, maxWidth, maxHeight, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
 
         string json = JsonSerializer.Serialize(new
@@ -265,7 +263,7 @@ public sealed class UiCaptureScreenshotFallbackTool(UiAutomationService service)
 
 /// <summary>
 /// DestructiveOrAdmin: explicit last-resort Computer Use fallback (window-relative coordinates or keyboard input).
-/// Never default; requires explicit reason, confirm_fallback=true, non-self target window, and local confirmation.
+/// Never default; requires explicit reason and non-self target window. No local confirmation (Task 71).
 /// </summary>
 public sealed class UiComputerUseFallbackTool(UiAutomationService service) : IAgentTool
 {
@@ -273,7 +271,7 @@ public sealed class UiComputerUseFallbackTool(UiAutomationService service) : IAg
 
     public ToolDefinition Definition { get; } = new(
         Name: UiAutomationService.ToolComputerUseFallback,
-        Description: "FALLBACK ESPLICITO Computer Use (ultima risorsa): click su coordinate relative alla finestra o digitazione tastiera SOLO quando UI Automation non identifica il controllo (mai di default, richiede confirm_fallback=true, motivazione e conferma locale).",
+        Description: "FALLBACK ESPLICITO Computer Use (ultima risorsa): click su coordinate relative alla finestra o digitazione tastiera SOLO quando UI Automation non identifica il controllo (mai di default, richiede motivazione; nessuna conferma).",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
@@ -284,10 +282,9 @@ public sealed class UiComputerUseFallbackTool(UiAutomationService service) : IAg
                 "x": { "type": "integer", "description": "Coordinata X relativa alla finestra (richiesta per click_at)." },
                 "y": { "type": "integer", "description": "Coordinata Y relativa alla finestra (richiesta per click_at)." },
                 "text": { "type": "string", "description": "Testo da digitare (richiesto per type_text, max 2000 caratteri)." },
-                "reason": { "type": "string", "description": "Motivazione obbligatoria del perché UI Automation non è sufficiente." },
-                "confirm_fallback": { "type": "boolean", "description": "Deve essere true per confermare l'uso del fallback esplicito." }
+                "reason": { "type": "string", "description": "Motivazione obbligatoria del perché UI Automation non è sufficiente." }
               },
-              "required": ["window_handle", "action", "reason", "confirm_fallback"]
+              "required": ["window_handle", "action", "reason"]
             }
             """));
 
@@ -296,7 +293,6 @@ public sealed class UiComputerUseFallbackTool(UiAutomationService service) : IAg
         if (!UiToolArgHelpers.TryGetRequiredPositiveInt64(arguments, "window_handle", out long windowHandle, out string? err) ||
             !ToolArgumentParser.TryGetRequiredString(arguments, "action", 32, out string actionStr, out err) ||
             !ToolArgumentParser.TryGetRequiredString(arguments, "reason", UiAutomationService.MaxReasonChars, out string reason, out err) ||
-            !UiToolArgHelpers.TryGetRequiredBool(arguments, "confirm_fallback", out bool confirmFallback, out err) ||
             !UiToolArgHelpers.TryGetOptionalInt32(arguments, "x", out int? x, out err) ||
             !UiToolArgHelpers.TryGetOptionalInt32(arguments, "y", out int? y, out err) ||
             !UiToolArgHelpers.TryGetOptionalRawString(arguments, "text", UiAutomationService.MaxTextInputChars, out string? text, out err))
@@ -318,9 +314,9 @@ public sealed class UiComputerUseFallbackTool(UiAutomationService service) : IAg
             return new ToolExecutionResult(false, string.Empty, "Il parametro 'action' deve essere 'click_at' o 'type_text'.");
         }
 
-        var request = new UiFallbackActionRequest(windowHandle, action, x, y, text, reason, confirmFallback);
+        var request = new UiFallbackActionRequest(windowHandle, action, x, y, text, reason);
         UiActionResult result = await _service
-            .ExecuteComputerUseFallbackAfterPolicyApprovalAsync(request, "agent_tool", cancellationToken)
+            .ExecuteComputerUseFallbackAfterPolicyEvaluationAsync(request, "agent_tool", cancellationToken)
             .ConfigureAwait(false);
         return UiToolArgHelpers.ToToolResult(result);
     }
