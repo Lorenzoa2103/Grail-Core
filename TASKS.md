@@ -269,6 +269,20 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 
 **Criteri di accettazione:** sul branch separato, Grail legge e riassume correttamente il file aperto in Visual Studio Code tramite Agent Desktop integrato silenzioso (nessun account/software/setup utente), screenshot e codice collegato completamente rimossi senza fallback, errori dichiarati onestamente; merge su `master` solo dopo test live e approvazione esplicita del maintainer.
 
+### Task 77 — Menu slash skill in chat: leggibilità e contrasto
+
+**Stato:** da fare, solo segnato su richiesta del maintainer il 2026-12-19. **Nessuna implementazione ancora.**
+
+**Segnalazione (prova live maintainer):** invocando una skill con la barra `/` in chat Grail, le voci del menu slash sono un po' nascoste e alcuni colori sono illeggibili: testo/descrizioni a basso contrasto sullo sfondo, difficile da leggere.
+
+**Interventi (quando il maintainer darà il via):**
+1. Rendere il menu slash chiaramente visibile sopra la chat: sfondo opaco/contrasto sufficiente, niente trasparenze che nascondono le voci, dimensioni e spaziature leggibili.
+2. Correggere i colori di nome comando, descrizione e categoria/etichetta (es. Report/Chat) con contrasto adeguato in tema chiaro e scuro, inclusi stati hover/selezionato da tastiera e mouse.
+3. Verificare che la voce selezionata si distingua nettamente e che testo lungo non venga tagliato o sovrapposto.
+4. Test/aggiornamento guida solo se serve; riuso componenti/stili esistenti e codice GitHub 1000+ stelle con licenza compatibile se si introduce qualcosa di nuovo, niente reinvenzioni.
+
+**Criteri di accettazione:** aprendo il menu con `/` in chat, tutte le skill/comandi sono ben visibili e leggibili (nome, descrizione, categoria) in tema chiaro e scuro, con selezione evidente e nessun testo nascosto o illeggibile.
+
 ## Dopo la fase fix
 
 - [ ] Collaudo Windows completo post-fix: build/test .NET, Gemini Live vero, Tailscale da
