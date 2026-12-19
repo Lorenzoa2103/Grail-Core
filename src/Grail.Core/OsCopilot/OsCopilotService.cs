@@ -20,7 +20,7 @@ namespace Grail.Core.OsCopilot;
 /// 3) Natural file operations (open safe documents, write/append with preview + Task 33 undo, create, rename, search & open)
 ///    strictly confined to authorized folders and Task 37 folder rules.
 /// 4) Natural Italian/English command execution connected to the Agent Timeline, immediate Stop, Kill Switch,
-///    PolicyEngine confirmations (only for send/pay/delete, unsaved-close, irreversible, and WriteWithConfirmation folders),
+///    non-interactive policy (Task 71: no local confirmations; read-only folders, allowlist, kill switch remain),
 ///    and metadata-only SQLite audit.
 /// </summary>
 public sealed class OsCopilotService
@@ -43,7 +43,6 @@ public sealed class OsCopilotService
     private readonly TimeProvider _time;
 
     private readonly ConcurrentDictionary<string, string> _lastReferencedFileByConversation = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, OsFileEditPreview> _pendingPreviewsByConversation = new(StringComparer.Ordinal);
 
     public OsCopilotService(
         IOsMediaBackend mediaBackend,
@@ -87,26 +86,6 @@ public sealed class OsCopilotService
         {
             _lastReferencedFileByConversation[conversationId] = canonicalFilePath;
         }
-    }
-
-    public OsFileEditPreview? GetPendingPreview(string? conversationId)
-    {
-        if (string.IsNullOrWhiteSpace(conversationId))
-        {
-            return null;
-        }
-
-        if (_pendingPreviewsByConversation.TryGetValue(conversationId, out OsFileEditPreview? preview))
-        {
-            if (_time.GetUtcNow() <= preview.ExpiresUtc)
-            {
-                return preview;
-            }
-
-            _pendingPreviewsByConversation.TryRemove(conversationId, out _);
-        }
-
-        return null;
     }
 
     // -------------------------------------------------------------------------
@@ -236,7 +215,7 @@ public sealed class OsCopilotService
     public async Task<OsAppLaunchResult> OpenAppAsync(
         string appName,
         string triggerSource = "chat",
-        bool alreadyPolicyApproved = false,
+        bool policyAlreadyEvaluated = false,
         CancellationToken cancellationToken = default)
     {
         if (IsKillSwitchEngaged())
@@ -254,25 +233,9 @@ public sealed class OsCopilotService
                 $"Applicazione '{RedactText(clean, 40)}' non presente nella lista sicura consentita. App consentite: {OsAppCatalog.FormatAllowedKeys()}.");
         }
 
-        if (entry.RequireConfirmationToOpen && !alreadyPolicyApproved)
-        {
-            PolicyEvaluation eval = await ConfirmWithPolicyAsync(
-                "os_open_app",
-                $"Avvio applicazione '{entry.DisplayName}' ({entry.Key}).",
-                ToolRiskLevel.DestructiveOrAdmin,
-                new { app_key = entry.Key, display_name = entry.DisplayName },
-                cancellationToken).ConfigureAwait(false);
-
-            if (!eval.IsPermitted)
-            {
-                Audit("app", "open_app", triggerSource, ToolRiskLevel.DestructiveOrAdmin, eval.Decision.ToString(), HashTarget(entry.Key), false, false, "none", eval.ReasonCode);
-                return new OsAppLaunchResult(false, eval.Decision.ToString(), entry.Key, entry.DisplayName, null, "none", eval.UserFacingMessage);
-            }
-        }
-
         if (IsKillSwitchEngaged())
         {
-            Audit("app", "open_app", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget(entry.Key), false, false, "none", "KillSwitchAfterConfirm");
+            Audit("app", "open_app", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget(entry.Key), false, false, "none", "KillSwitchBeforeLaunch");
             return new OsAppLaunchResult(false, "BlockedKillSwitch", entry.Key, entry.DisplayName, null, "none", "Apertura app bloccata dallo Stop emergenza.");
         }
 
@@ -310,12 +273,11 @@ public sealed class OsCopilotService
     /// (WM_CLOSE/UIA sulla sua finestra, mai kill generico di altri
     /// processi), verifica l'esito reale e lo dichiara: chiusa, già
     /// chiusa/non attiva, oppure chiusura fallita col motivo. Nessuna foto
-    /// viene scattata, salvata o inviata. Stessa policy/conferma
-    /// dell'apertura Fotocamera (webcam): nessuna conferma nuova.
+    /// viene scattata, salvata o inviata. Task 71: nessuna conferma locale,
+    /// come l'apertura Fotocamera; resta solo lo Stop emergenza.
     /// </summary>
     public async Task<OsCameraCloseResult> CloseWindowsCameraAsync(
         string triggerSource = "chat",
-        bool alreadyPolicyApproved = false,
         CancellationToken cancellationToken = default)
     {
         if (IsKillSwitchEngaged())
@@ -348,25 +310,9 @@ public sealed class OsCopilotService
                 "Fotocamera già chiusa: nessuna finestra o processo Fotocamera attivo sul PC.");
         }
 
-        if (!alreadyPolicyApproved)
-        {
-            PolicyEvaluation eval = await ConfirmWithPolicyAsync(
-                "os_close_camera",
-                "Chiusura applicazione 'Fotocamera' (fotocamera): interrompe l'uso della webcam.",
-                ToolRiskLevel.DestructiveOrAdmin,
-                new { app_key = "fotocamera", display_name = "Fotocamera" },
-                cancellationToken).ConfigureAwait(false);
-
-            if (!eval.IsPermitted)
-            {
-                Audit("app", "close_camera", triggerSource, ToolRiskLevel.DestructiveOrAdmin, eval.Decision.ToString(), HashTarget("fotocamera"), false, false, "none", eval.ReasonCode);
-                return new OsCameraCloseResult(false, eval.Decision.ToString(), true, IsWindowsCameraRunning(), "none", eval.UserFacingMessage);
-            }
-        }
-
         if (IsKillSwitchEngaged())
         {
-            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget("fotocamera"), false, false, "none", "KillSwitchAfterConfirm");
+            Audit("app", "close_camera", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget("fotocamera"), false, false, "none", "KillSwitch");
             return new OsCameraCloseResult(false, "BlockedKillSwitch", true, IsWindowsCameraRunning(), "none",
                 "Chiusura Fotocamera bloccata dallo Stop emergenza.");
         }
@@ -444,7 +390,7 @@ public sealed class OsCopilotService
             "Chiusura Fotocamera fallita: la finestra risulta ancora aperta dopo la richiesta. Nessun altro processo è stato chiuso; chiudila dal PC se resta bloccata.");
     }
 
-    public bool CloseRequiresConfirmation(long? windowHandle, string? targetQuery, out bool hadUnsavedChanges, out string reason)
+    public bool CloseIsSensitive(long? windowHandle, string? targetQuery, out bool hadUnsavedChanges, out string reason)
     {
         hadUnsavedChanges = false;
         reason = "CleanAllowlistedClose";
@@ -477,7 +423,7 @@ public sealed class OsCopilotService
         long? secondaryWindowHandle = null,
         string? secondaryQuery = null,
         string triggerSource = "chat",
-        bool alreadyPolicyApproved = false,
+        bool policyAlreadyEvaluated = false,
         CancellationToken cancellationToken = default)
     {
         if (IsKillSwitchEngaged())
@@ -528,7 +474,7 @@ public sealed class OsCopilotService
             safeSecondary = SanitizeWindowSnapshot(secondary);
         }
 
-        bool requiredConfirmation = false;
+        bool sensitiveClose = false;
         bool hadUnsavedWarning = false;
 
         if (action == OsWindowAction.Close)
@@ -544,40 +490,14 @@ public sealed class OsCopilotService
 
             bool allowlisted = OsAppCatalog.IsProcessAllowlisted(target.ProcessName);
             hadUnsavedWarning = target.HasUnsavedChanges;
-            requiredConfirmation = hadUnsavedWarning || !allowlisted;
+            sensitiveClose = hadUnsavedWarning || !allowlisted; // Task 71: chiude subito, warning solo nel messaggio/audit
 
-            if (requiredConfirmation && !alreadyPolicyApproved)
-            {
-                string confirmDesc = hadUnsavedWarning
-                    ? $"ATTENZIONE: la finestra '{safeTarget.Title}' ({safeTarget.ProcessName}) sembra avere dati non salvati ({safeTarget.UnsavedReason ?? "modifiche pendenti"}). Confermi la chiusura?"
-                    : $"Chiusura finestra '{safeTarget.Title}' ({safeTarget.ProcessName}) non presente nella lista rapida di chiusura.";
-
-                PolicyEvaluation eval = await ConfirmWithPolicyAsync(
-                    "os_window_action",
-                    confirmDesc,
-                    ToolRiskLevel.DestructiveOrAdmin,
-                    new
-                    {
-                        action = "close",
-                        process = safeTarget.ProcessName,
-                        title = safeTarget.Title,
-                        has_unsaved_changes = hadUnsavedWarning,
-                        unsaved_reason = safeTarget.UnsavedReason
-                    },
-                    cancellationToken).ConfigureAwait(false);
-
-                if (!eval.IsPermitted)
-                {
-                    Audit("window", "Close", triggerSource, ToolRiskLevel.DestructiveOrAdmin, eval.Decision.ToString(), HashTarget(safeTarget.ProcessName), hadUnsavedWarning, false, "win32_uia_window", eval.ReasonCode);
-                    return new OsWindowActionResult(false, eval.Decision.ToString(), action, safeTarget, null, true, hadUnsavedWarning, "win32_uia_window", eval.UserFacingMessage);
-                }
-            }
         }
 
         if (IsKillSwitchEngaged())
         {
-            Audit("window", action.ToString(), triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget(safeTarget.ProcessName), hadUnsavedWarning, false, "none", "KillSwitchAfterConfirm");
-            return new OsWindowActionResult(false, "BlockedKillSwitch", action, safeTarget, safeSecondary, requiredConfirmation, hadUnsavedWarning, "none", "Operazione finestra bloccata dallo Stop emergenza.");
+            Audit("window", action.ToString(), triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget(safeTarget.ProcessName), hadUnsavedWarning, false, "none", "KillSwitchBeforeAction");
+            return new OsWindowActionResult(false, "BlockedKillSwitch", action, safeTarget, safeSecondary, sensitiveClose, hadUnsavedWarning, "none", "Operazione finestra bloccata dallo Stop emergenza.");
         }
 
         try
@@ -588,7 +508,7 @@ public sealed class OsCopilotService
                 "window",
                 action.ToString(),
                 triggerSource,
-                requiredConfirmation ? ToolRiskLevel.DestructiveOrAdmin : ToolRiskLevel.ReversibleWrite,
+                sensitiveClose ? ToolRiskLevel.DestructiveOrAdmin : ToolRiskLevel.ReversibleWrite,
                 outcome,
                 HashTarget(safeTarget.ProcessName),
                 hadUnsavedWarning,
@@ -602,7 +522,7 @@ public sealed class OsCopilotService
                 action,
                 safeTarget,
                 safeSecondary,
-                requiredConfirmation,
+                sensitiveClose,
                 hadUnsavedWarning,
                 res.OfficialApiUsed,
                 RedactText(res.Message, 240));
@@ -634,7 +554,7 @@ public sealed class OsCopilotService
         if (!TryResolveExistingFile(pathOrQuery, conversationId, useLastReferencedIfEmpty, out string? canonical, out string? display, out List<string>? candidates, out string? failOutcome, out string? failMsg))
         {
             Audit("file", "open_file", triggerSource, ToolRiskLevel.ReversibleWrite, failOutcome!, HashTarget(pathOrQuery), false, false, "none", failOutcome!);
-            return new OsFileActionResult(false, failOutcome!, "open_file", null, null, false, false, false, null, candidates, "none", failMsg!);
+            return new OsFileActionResult(false, failOutcome!, "open_file", null, null, false, false, candidates, "none", failMsg!);
         }
 
         if (!IsSafeOpenableExtension(canonical!, out string extError))
@@ -661,8 +581,6 @@ public sealed class OsCopilotService
                 null,
                 false,
                 opened.IsSuccess,
-                false,
-                null,
                 null,
                 opened.OfficialApiUsed,
                 opened.IsSuccess ? $"File aperto: `{display}`." : RedactText(opened.Message, 220));
@@ -721,8 +639,6 @@ public sealed class OsCopilotService
                 null,
                 false,
                 false,
-                false,
-                null,
                 cands,
                 "file_navigation",
                 $"Ho trovato {fileMatches.Count} file corrispondenti a '{RedactText(query, 60)}'. Dimmi quale vuoi aprire:\n" +
@@ -752,13 +668,12 @@ public sealed class OsCopilotService
         OsFileWriteMode mode,
         string text,
         bool openAfter = false,
-        bool previewOnly = false,
         string? folderHint = null,
         string triggerSource = "chat",
         string? conversationId = null,
         string? undoRunId = null,
         bool useLastReferencedIfEmpty = false,
-        bool alreadyConfirmed = false,
+        bool policyAlreadyEvaluated = false,
         bool captureInternalUndo = true)
     {
         if (IsKillSwitchEngaged())
@@ -798,7 +713,7 @@ public sealed class OsCopilotService
             if (!TryResolveExistingFile(pathOrQuery, conversationId, useLastReferencedIfEmpty, out canonical, out display, out List<string>? cands, out string? errOutcome, out string? errMsg))
             {
                 Audit("file", $"file_{mode}", triggerSource, ToolRiskLevel.ReversibleWrite, errOutcome!, HashTarget(pathOrQuery), false, false, "none", errOutcome!);
-                return new OsFileActionResult(false, errOutcome!, $"file_{mode}", null, null, false, false, false, null, cands, "none", errMsg!);
+                return new OsFileActionResult(false, errOutcome!, $"file_{mode}", null, null, false, false, cands, "none", errMsg!);
             }
 
             existedBefore = File.Exists(canonical!);
@@ -819,7 +734,7 @@ public sealed class OsCopilotService
                 "La cartella è impostata in **sola lettura** (regole cartella Task 37). Abilita la scrittura in **Impostazioni → 13. Autonomia sicura** oppure concedi un permesso temporaneo.");
         }
 
-        // Read current content if existing so we can build a clean preview & compute final content for append.
+        // Read current content if existing to compute final content for append.
         string existingText = string.Empty;
         if (existedBefore)
         {
@@ -839,9 +754,9 @@ public sealed class OsCopilotService
             _ => text
         };
 
-        bool requiresConfirmation = folderLevel == FolderAccessLevel.WriteWithConfirmation && !alreadyConfirmed && !HasActiveFolderLease(canonical!);
+        // Task 71: cartella scrivibile (anche ex WriteWithConfirmation) scrive subito.
         DateTimeOffset now = _time.GetUtcNow();
-        var preview = new OsFileEditPreview(
+        var plan = new OsFileWritePlan(
             ProposalId: "fedit_" + Guid.NewGuid().ToString("N")[..10],
             ConversationId: conversationId ?? string.Empty,
             Mode: mode,
@@ -853,93 +768,9 @@ public sealed class OsCopilotService
             BeforeSnippetRedacted: existedBefore ? RedactSnippet(TakeTail(existingText, OsCopilotDefaults.MaxSnippetChars)) : "(nuovo file)",
             AfterSnippetRedacted: RedactSnippet(TakeTail(finalContent, OsCopilotDefaults.MaxSnippetChars)),
             OpenAfterWrite: openAfter,
-            RequiresConfirmation: requiresConfirmation,
-            CreatedUtc: now,
-            ExpiresUtc: now.AddMinutes(OsCopilotDefaults.PendingPreviewTtlMinutes));
+            CreatedUtc: now);
 
-        if (previewOnly || requiresConfirmation)
-        {
-            if (!string.IsNullOrWhiteSpace(conversationId))
-            {
-                _pendingPreviewsByConversation[conversationId] = preview;
-            }
-
-            Audit("file", $"file_{mode}_preview", triggerSource, ToolRiskLevel.ReversibleWrite, "PreviewAwaitingConfirmation", HashTarget(canonical), false, false, "file_ops", requiresConfirmation ? "WriteWithConfirmation" : "PreviewOnly");
-            string previewMsg = FormatPreviewReply(preview);
-            return new OsFileActionResult(
-                true,
-                "PreviewAwaitingConfirmation",
-                $"file_{mode}",
-                display,
-                null,
-                false,
-                false,
-                PendingConfirmation: true,
-                Preview: preview,
-                CandidateDisplayPaths: null,
-                OfficialApiUsed: "file_ops_preview",
-                Message: previewMsg);
-        }
-
-        return ExecuteVerifiedFileWrite(preview, finalContent, triggerSource, undoRunId, captureInternalUndo);
-    }
-
-    public OsFileActionResult ConfirmPendingFileEdit(
-        string conversationId,
-        string triggerSource = "chat",
-        string? undoRunId = null)
-    {
-        if (IsKillSwitchEngaged())
-        {
-            Audit("file", "confirm_file_edit", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", null, false, false, "none", "KillSwitchActive");
-            return FailFile("confirm_file_edit", "BlockedKillSwitch", "Conferma bloccata dallo Stop emergenza.");
-        }
-
-        OsFileEditPreview? pending = GetPendingPreview(conversationId);
-        if (pending is null)
-        {
-            return FailFile("confirm_file_edit", "NotFound", "Non c'è nessuna modifica file in attesa di conferma (o l'anteprima è scaduta).");
-        }
-
-        _pendingPreviewsByConversation.TryRemove(conversationId, out _);
-
-        // Re-validate path and Task 37 rule at execution time (fail-closed).
-        FolderAccessLevel level = EvaluateFolderWriteLevel(pending.CanonicalPath);
-        if (level == FolderAccessLevel.ReadOnly)
-        {
-            Audit("file", "confirm_file_edit", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedReadOnlyFolder", HashTarget(pending.CanonicalPath), false, false, "safe_autonomy", "FolderRuleReadOnly");
-            return FailFile("confirm_file_edit", "BlockedReadOnlyFolder", "La cartella è tornata in sola lettura: modifica annullata.");
-        }
-
-        string existingText = string.Empty;
-        if (pending.Mode == OsFileWriteMode.Append && File.Exists(pending.CanonicalPath))
-        {
-            ReadFileResult read = _fileOperations.ReadTextFile(pending.CanonicalPath, FileOperationsDefaults.HardReadMaxChars, 0);
-            if (!read.IsSuccess)
-            {
-                return FailFile("confirm_file_edit", read.Outcome.ToString(), read.ErrorMessage ?? "Impossibile rileggere il file.");
-            }
-
-            existingText = read.Content ?? string.Empty;
-        }
-
-        string finalContent = pending.Mode == OsFileWriteMode.Append
-            ? ComputeAppendedContent(existingText, pending.RawTextToApply)
-            : pending.RawTextToApply;
-
-        return ExecuteVerifiedFileWrite(pending, finalContent, triggerSource, undoRunId);
-    }
-
-    public OsFileActionResult CancelPendingFileEdit(string conversationId, string triggerSource = "chat")
-    {
-        if (_pendingPreviewsByConversation.TryRemove(conversationId, out OsFileEditPreview? removed))
-        {
-            Audit("file", "cancel_file_edit", triggerSource, ToolRiskLevel.ReadOnly, "CancelledByUser", HashTarget(removed.CanonicalPath), false, false, "file_ops", "UserCancelled");
-            return new OsFileActionResult(true, "CancelledByUser", "cancel_file_edit", removed.DisplayPath, null, false, false, false, null, null, "file_ops",
-                $"Modifica annullata. Il file `{removed.DisplayPath}` non è stato toccato.");
-        }
-
-        return FailFile("cancel_file_edit", "NotFound", "Non c'è nessuna modifica file in attesa da annullare.");
+        return ExecuteVerifiedFileWrite(plan, finalContent, triggerSource, undoRunId, captureInternalUndo);
     }
 
     public async Task<OsFileActionResult> RenameNaturalFileAsync(
@@ -948,7 +779,7 @@ public sealed class OsCopilotService
         string triggerSource = "chat",
         string? conversationId = null,
         string? undoRunId = null,
-        bool alreadyConfirmed = false,
+        bool policyAlreadyEvaluated = false,
         CancellationToken cancellationToken = default)
     {
         if (IsKillSwitchEngaged())
@@ -961,7 +792,7 @@ public sealed class OsCopilotService
         if (!TryResolveExistingFile(pathOrQuery, conversationId, false, out string? canonical, out string? display, out List<string>? cands, out string? errOutcome, out string? errMsg))
         {
             Audit("file", "rename_file", triggerSource, ToolRiskLevel.ReversibleWrite, errOutcome!, HashTarget(pathOrQuery), false, false, "none", errOutcome!);
-            return new OsFileActionResult(false, errOutcome!, "rename_file", null, null, false, false, false, null, cands, "none", errMsg!);
+            return new OsFileActionResult(false, errOutcome!, "rename_file", null, null, false, false, cands, "none", errMsg!);
         }
 
         string cleanNewName = (newName ?? string.Empty).Trim();
@@ -976,21 +807,6 @@ public sealed class OsCopilotService
         {
             Audit("file", "rename_file", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedReadOnlyFolder", HashTarget(canonical), false, false, "safe_autonomy", "FolderRuleReadOnly");
             return FailFile("rename_file", "BlockedReadOnlyFolder", "La cartella è impostata in sola lettura (regole cartella Task 37).");
-        }
-
-        if (level == FolderAccessLevel.WriteWithConfirmation && !alreadyConfirmed && !HasActiveFolderLease(canonical!))
-        {
-            PolicyEvaluation eval = await ConfirmWithPolicyAsync(
-                "rename_file",
-                $"Rinomina file '{Path.GetFileName(canonical)}' in '{cleanNewName}' (annullabile con Undo).",
-                ToolRiskLevel.ReversibleWrite,
-                new { path = display, new_name = cleanNewName },
-                cancellationToken).ConfigureAwait(false);
-            if (!eval.IsPermitted)
-            {
-                Audit("file", "rename_file", triggerSource, ToolRiskLevel.ReversibleWrite, eval.Decision.ToString(), HashTarget(canonical), false, false, "file_ops", eval.ReasonCode);
-                return FailFile("rename_file", eval.Decision.ToString(), eval.UserFacingMessage);
-            }
         }
 
         string effectiveRunId = string.IsNullOrWhiteSpace(undoRunId) ? "os_" + Guid.NewGuid().ToString("N")[..10] : undoRunId;
@@ -1023,8 +839,6 @@ public sealed class OsCopilotService
             undoCaptured ? effectiveRunId : null,
             undoCaptured,
             false,
-            false,
-            null,
             null,
             "file_ops_undo",
             $"File rinominato in `{renamed.DestinationDisplayPath}`.{undoNote}");
@@ -1048,22 +862,7 @@ public sealed class OsCopilotService
             return OsCopilotNaturalCommandResult.NotMatched;
         }
 
-        // Handle short "conferma" / "annulla" ONLY when a pending file preview exists for this conversation.
-        string trimmed = userMessage.Trim();
-        bool hasPending = GetPendingPreview(conversationId) is not null;
-        OsNaturalCommandMatch match;
-        if (hasPending && (trimmed.Equals("conferma", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("sì", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("si", StringComparison.OrdinalIgnoreCase)))
-        {
-            match = new OsNaturalCommandMatch(OsNaturalCommandKind.ConfirmPendingFileEdit);
-        }
-        else if (hasPending && (trimmed.Equals("annulla", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("no", StringComparison.OrdinalIgnoreCase)))
-        {
-            match = new OsNaturalCommandMatch(OsNaturalCommandKind.CancelPendingFileEdit);
-        }
-        else
-        {
-            match = OsCopilotCommandDetector.Detect(userMessage);
-        }
+        OsNaturalCommandMatch match = OsCopilotCommandDetector.Detect(userMessage);
 
         if (match.Kind == OsNaturalCommandKind.None)
         {
@@ -1124,7 +923,7 @@ public sealed class OsCopilotService
 
                 case OsNaturalCommandKind.OpenApp:
                 {
-                    OsAppLaunchResult app = await OpenAppAsync(match.Target!, triggerSource, alreadyPolicyApproved: false, cancellationToken).ConfigureAwait(false);
+                    OsAppLaunchResult app = await OpenAppAsync(match.Target!, triggerSource, policyAlreadyEvaluated: false, cancellationToken).ConfigureAwait(false);
                     ok = app.IsSuccess;
                     reply = app.Message;
                     finalStepStatus = MapStepStatus(app.IsSuccess, app.Outcome);
@@ -1140,7 +939,7 @@ public sealed class OsCopilotService
                         secondaryWindowHandle: null,
                         secondaryQuery: match.SecondaryTarget,
                         triggerSource: triggerSource,
-                        alreadyPolicyApproved: false,
+                        policyAlreadyEvaluated: false,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                     ok = win.IsSuccess;
                     reply = win.Message;
@@ -1173,7 +972,6 @@ public sealed class OsCopilotService
                         match.FileWriteMode,
                         match.TextContent ?? string.Empty,
                         openAfter: match.OpenAfterWrite,
-                        previewOnly: false,
                         folderHint: match.FolderHint,
                         triggerSource: triggerSource,
                         conversationId: conversationId,
@@ -1194,7 +992,6 @@ public sealed class OsCopilotService
                         OsFileWriteMode.Create,
                         match.TextContent ?? string.Empty,
                         openAfter: match.OpenAfterWrite,
-                        previewOnly: false,
                         folderHint: match.FolderHint,
                         triggerSource: triggerSource,
                         conversationId: conversationId,
@@ -1215,33 +1012,13 @@ public sealed class OsCopilotService
                         triggerSource,
                         conversationId,
                         effectiveRunId,
-                        alreadyConfirmed: false,
+                        policyAlreadyEvaluated: false,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                     ok = f.IsSuccess;
                     reply = f.Message;
                     isUndoable = f.UndoAvailable;
                     undoGroupId = f.UndoRunId;
                     finalStepStatus = MapStepStatus(f.IsSuccess, f.Outcome);
-                    break;
-                }
-
-                case OsNaturalCommandKind.ConfirmPendingFileEdit:
-                {
-                    OsFileActionResult f = ConfirmPendingFileEdit(conversationId, triggerSource, effectiveRunId);
-                    ok = f.IsSuccess;
-                    reply = f.Message;
-                    isUndoable = f.UndoAvailable;
-                    undoGroupId = f.UndoRunId;
-                    finalStepStatus = MapStepStatus(f.IsSuccess, f.Outcome);
-                    break;
-                }
-
-                case OsNaturalCommandKind.CancelPendingFileEdit:
-                {
-                    OsFileActionResult f = CancelPendingFileEdit(conversationId, triggerSource);
-                    ok = f.IsSuccess;
-                    reply = f.Message;
-                    finalStepStatus = AgentStepStatus.Cancelled;
                     break;
                 }
 
@@ -1341,7 +1118,7 @@ public sealed class OsCopilotService
         (match.Kind == OsNaturalCommandKind.MediaAction && match.MediaAction == OsMediaAction.GetStatus);
 
     private OsFileActionResult ExecuteVerifiedFileWrite(
-        OsFileEditPreview preview,
+        OsFileWritePlan plan,
         string finalContent,
         string triggerSource,
         string? undoRunId,
@@ -1349,49 +1126,49 @@ public sealed class OsCopilotService
     {
         if (IsKillSwitchEngaged())
         {
-            Audit("file", $"file_{preview.Mode}", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget(preview.CanonicalPath), false, false, "none", "KillSwitchBeforeWrite");
-            return FailFile($"file_{preview.Mode}", "BlockedKillSwitch", "Scrittura bloccata dallo Stop emergenza.");
+            Audit("file", $"file_{plan.Mode}", triggerSource, ToolRiskLevel.ReversibleWrite, "BlockedKillSwitch", HashTarget(plan.CanonicalPath), false, false, "none", "KillSwitchBeforeWrite");
+            return FailFile($"file_{plan.Mode}", "BlockedKillSwitch", "Scrittura bloccata dallo Stop emergenza.");
         }
 
         string effectiveRunId = string.IsNullOrWhiteSpace(undoRunId) ? "os_" + Guid.NewGuid().ToString("N")[..10] : undoRunId;
         string? undoEntryId = captureInternalUndo
-            ? _undoService?.CaptureFileBeforeWrite(effectiveRunId, $"os_file_{preview.Mode}", preview.CanonicalPath)
+            ? _undoService?.CaptureFileBeforeWrite(effectiveRunId, $"os_file_{plan.Mode}", plan.CanonicalPath)
             : null;
 
         FileMutationResult write = _fileOperations.WriteTextFile(
-            preview.CanonicalPath,
+            plan.CanonicalPath,
             finalContent,
-            overwrite: preview.Mode != OsFileWriteMode.Create,
+            overwrite: plan.Mode != OsFileWriteMode.Create,
             createParentDirs: false);
 
         if (!write.IsSuccess)
         {
-            Audit("file", $"file_{preview.Mode}", triggerSource, ToolRiskLevel.ReversibleWrite, write.Outcome.ToString(), HashTarget(preview.CanonicalPath), false, false, "file_ops", write.Outcome.ToString());
-            return FailFile($"file_{preview.Mode}", write.Outcome.ToString(), write.Message);
+            Audit("file", $"file_{plan.Mode}", triggerSource, ToolRiskLevel.ReversibleWrite, write.Outcome.ToString(), HashTarget(plan.CanonicalPath), false, false, "file_ops", write.Outcome.ToString());
+            return FailFile($"file_{plan.Mode}", write.Outcome.ToString(), write.Message);
         }
 
         if (undoEntryId is not null)
         {
-            _undoService?.RecordFileAfterWrite(effectiveRunId, undoEntryId, preview.CanonicalPath);
+            _undoService?.RecordFileAfterWrite(effectiveRunId, undoEntryId, plan.CanonicalPath);
         }
 
-        RememberReferencedFile(preview.ConversationId, preview.CanonicalPath);
+        RememberReferencedFile(plan.ConversationId, plan.CanonicalPath);
 
         bool openedAfter = false;
         string openNote = string.Empty;
         string apiUsed = "file_ops_undo";
-        if (preview.OpenAfterWrite)
+        if (plan.OpenAfterWrite)
         {
-            OsFileOpenBackendResult openRes = _fileOpenerBackend.OpenDocumentFile(preview.CanonicalPath);
+            OsFileOpenBackendResult openRes = _fileOpenerBackend.OpenDocumentFile(plan.CanonicalPath);
             openedAfter = openRes.IsSuccess;
             apiUsed = openedAfter ? $"file_ops_undo+{openRes.OfficialApiUsed}" : apiUsed;
             openNote = openedAfter ? "\n- File aperto con l'app predefinita di Windows." : $"\n- Nota apertura: {RedactText(openRes.Message, 140)}";
         }
 
         bool undoCaptured = undoEntryId is not null;
-        Audit("file", $"file_{preview.Mode}", triggerSource, ToolRiskLevel.ReversibleWrite, "Succeeded", HashTarget(preview.CanonicalPath), false, undoCaptured, apiUsed, preview.Mode.ToString());
+        Audit("file", $"file_{plan.Mode}", triggerSource, ToolRiskLevel.ReversibleWrite, "Succeeded", HashTarget(plan.CanonicalPath), false, undoCaptured, apiUsed, plan.Mode.ToString());
 
-        string actionLabel = preview.Mode switch
+        string actionLabel = plan.Mode switch
         {
             OsFileWriteMode.Create => "Documento creato",
             OsFileWriteMode.Append => "Testo aggiunto",
@@ -1399,21 +1176,19 @@ public sealed class OsCopilotService
         };
         string undoNote = undoCaptured ? "\n- Backup **Undo (Task 33)** salvato: puoi ripristinare lo stato precedente in un clic." : string.Empty;
         string msg =
-            $"**{actionLabel}**: `{preview.DisplayPath}`\n" +
-            $"- **Anteprima testo scritto**: `{preview.TextToApplyRedacted}`" +
+            $"**{actionLabel}**: `{plan.DisplayPath}`\n" +
+            $"- **Testo scritto**: `{plan.TextToApplyRedacted}`" +
             openNote +
             undoNote;
 
         return new OsFileActionResult(
             true,
             "Succeeded",
-            $"file_{preview.Mode}",
-            preview.DisplayPath,
+            $"file_{plan.Mode}",
+            plan.DisplayPath,
             undoCaptured ? effectiveRunId : null,
             undoCaptured,
             openedAfter,
-            PendingConfirmation: false,
-            Preview: preview,
             CandidateDisplayPaths: null,
             OfficialApiUsed: apiUsed,
             Message: msg);
@@ -1608,30 +1383,6 @@ public sealed class OsCopilotService
     private FolderAccessLevel EvaluateFolderWriteLevel(string canonicalPath) =>
         _safeAutonomy?.GetFolderAccessLevel(canonicalPath) ?? FolderAccessLevel.ReversibleWriteFree;
 
-    private bool HasActiveFolderLease(string canonicalPath)
-    {
-        if (_safeAutonomy is null)
-        {
-            return false;
-        }
-
-        string normPath = Path.GetFullPath(canonicalPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        foreach (AuthorizationLease lease in _safeAutonomy.GetLeases(includeInactive: false))
-        {
-            if (lease.ScopeKind == LeaseScopeKind.FolderReversibleWrite)
-            {
-                string leaseNorm = Path.GetFullPath(lease.ScopeTarget).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (normPath.Equals(leaseNorm, StringComparison.OrdinalIgnoreCase) ||
-                    normPath.StartsWith(leaseNorm + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
     private static bool IsSafeOpenableExtension(string pathOrName, out string error)
     {
         error = string.Empty;
@@ -1685,7 +1436,7 @@ public sealed class OsCopilotService
                    w.Title.Contains(clean, StringComparison.OrdinalIgnoreCase));
     }
 
-    private async Task<PolicyEvaluation> ConfirmWithPolicyAsync(
+    private async Task<PolicyEvaluation> EvaluatePolicyAsync(
         string toolName,
         string description,
         ToolRiskLevel riskLevel,
@@ -1805,30 +1556,6 @@ public sealed class OsCopilotService
         return sb.ToString().TrimEnd();
     }
 
-    private static string FormatPreviewReply(OsFileEditPreview preview)
-    {
-        string verb = preview.Mode switch
-        {
-            OsFileWriteMode.Create => "Creazione nuovo documento",
-            OsFileWriteMode.Append => "Aggiunta testo al file",
-            _ => "Aggiornamento file"
-        };
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"**Anteprima modifica file ({verb})**");
-        sb.AppendLine($"- **File**: `{preview.DisplayPath}`");
-        sb.AppendLine($"- **Prima**: `{preview.BeforeSnippetRedacted}`");
-        sb.AppendLine($"- **Dopo**: `{preview.AfterSnippetRedacted}`");
-        if (preview.OpenAfterWrite)
-        {
-            sb.AppendLine("- **Dopo il salvataggio**: aprirò il file con l'app predefinita.");
-        }
-
-        sb.AppendLine("- **Undo (Task 33)**: prima di scrivere salverò uno snapshot per annullare in un clic.");
-        sb.Append("Scrivi **conferma** (o *conferma modifica*) per applicare, oppure **annulla** per fermarti.");
-        return sb.ToString();
-    }
-
     private static string MapStepToolName(OsNaturalCommandMatch match) =>
         match.Kind switch
         {
@@ -1838,9 +1565,8 @@ public sealed class OsCopilotService
             OsNaturalCommandKind.WindowAction => "os_window_action",
             OsNaturalCommandKind.OpenFile => "os_open_file",
             OsNaturalCommandKind.SearchAndOpenFile => "os_search_and_open_file",
-            OsNaturalCommandKind.WriteOrAppendFile or OsNaturalCommandKind.CreateDocument or OsNaturalCommandKind.ConfirmPendingFileEdit => "os_file_write_text",
+            OsNaturalCommandKind.WriteOrAppendFile or OsNaturalCommandKind.CreateDocument => "os_file_write_text",
             OsNaturalCommandKind.RenameFile => "rename_file",
-            OsNaturalCommandKind.CancelPendingFileEdit => "os_file_write_text",
             OsNaturalCommandKind.UndoLastAction => "agent_undo",
             _ => "os_copilot"
         };
@@ -1872,7 +1598,7 @@ public sealed class OsCopilotService
     }
 
     private static OsFileActionResult FailFile(string operation, string outcome, string message) =>
-        new(false, outcome, operation, null, null, false, false, false, null, null, "none", message);
+        new(false, outcome, operation, null, null, false, false, null, "none", message);
 
     private static string NormalizeProcessKey(string processName)
     {
