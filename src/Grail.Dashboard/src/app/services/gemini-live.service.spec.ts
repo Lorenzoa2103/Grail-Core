@@ -1,0 +1,53 @@
+import {
+  GEMINI_LIVE_TOOL_DECLARATIONS,
+  base64ToBytes,
+  bytesToBase64,
+  downsampleTo16k,
+  floatToPcm16,
+  formatElapsed,
+  pcm16ToFloat,
+} from './gemini-live.service';
+
+describe('GeminiLiveService helpers (Task 65)', () => {
+  it('downsamples browser audio to 16 kHz for Gemini Live input', () => {
+    const input = new Float32Array(4800).fill(0.5);
+    const output = downsampleTo16k(input, 48000);
+    expect(output.length).toBe(1600);
+    expect(output[0]).toBeCloseTo(0.5);
+    expect(downsampleTo16k(input, 16000)).toBe(input);
+  });
+
+  it('round-trips PCM16 little-endian audio', () => {
+    const original = new Float32Array([0, 0.5, -0.5, 1, -1]);
+    const decoded = pcm16ToFloat(floatToPcm16(original));
+    expect(decoded.length).toBe(original.length);
+    expect(decoded[1]).toBeCloseTo(0.5, 2);
+    expect(decoded[2]).toBeCloseTo(-0.5, 2);
+    expect(decoded[3]).toBeCloseTo(1, 2);
+  });
+
+  it('round-trips base64 audio chunks', () => {
+    const bytes = new Uint8Array([0, 1, 2, 250, 255]);
+    expect(base64ToBytes(bytesToBase64(bytes))).toEqual(bytes);
+  });
+
+  it('formats the voice minutes counter', () => {
+    expect(formatElapsed(0)).toBe('0:00');
+    expect(formatElapsed(65)).toBe('1:05');
+    expect(formatElapsed(900)).toBe('15:00');
+  });
+
+  it('declares only typed Grail tools, suspend/lock without remote hibernate', () => {
+    const names = GEMINI_LIVE_TOOL_DECLARATIONS.map((tool) => tool.name);
+    expect(names).toContain('suspend_pc');
+    expect(names).toContain('os_media_control');
+    expect(names).toContain('os_open_app');
+    expect(new Set(names).size).toBe(names.length);
+
+    const suspend = GEMINI_LIVE_TOOL_DECLARATIONS.find((tool) => tool.name === 'suspend_pc');
+    const action = (
+      suspend?.parameters as unknown as { properties: { action: { enum: string[] } } }
+    ).properties.action;
+    expect(action.enum).toEqual(['suspend', 'lock']);
+  });
+});

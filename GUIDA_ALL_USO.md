@@ -316,8 +316,11 @@ l'app è ancora viva in tray: chiudila da lì o con
 
 ## 3. Backend ASP.NET Core (Online su Render Free)
 
-Canale online per report cifrati e AgentLink. Non riceve mai report in chiaro, chiave
-Gemini, passphrase o token: una guardia rifiuta payload con dati in chiaro o segreti.
+Canale online per report cifrati e AgentLink. Non riceve mai report in chiaro,
+passphrase o token nei payload: una guardia rifiuta payload con dati in chiaro o
+segreti. Unica eccezione dichiarata (Task 65): per la voce Gemini Live in dashboard
+la chiave Gemini vive nelle variabili d'ambiente del backend (vedi sotto) e serve
+solo a coniare token effimeri usa-e-getta; non viene mai rimandata alla dashboard.
 Nell'architettura solo-online il backend gira direttamente su **Render Free** (sempre
 raggiungibile via HTTPS, nessun avvio locale richiesto sul PC).
 
@@ -334,6 +337,13 @@ servizio su Render, mai nel repo:
   nel database SQLite del backend: una chiave revocata resta rifiutata (401) anche
   se la reinserisci identica. In quel caso cambia valore alla chiave ovunque.
 - Rate limiting per chiave: oltre soglia risponde 429 con `Retry-After`.
+- `GEMINI_API_KEY` (solo per la voce dashboard, Task 65) — la **stessa chiave Gemini**
+  che usi in Grail, impostata **una volta sola** nelle Environment Variables di Render
+  (Render → servizio backend → Environment → aggiungi `GEMINI_API_KEY` → redeploy).
+  Non va inserita in dashboard, mai in URL/chat/repo. Opzionali:
+  `GRAIL_GEMINI_LIVE_MODEL` (modello voce, default uguale all'app) e
+  `GRAIL_GEMINI_LIVE_MAX_SESSION_MINUTES` (tetto sessione voce, default 15, max 30).
+  Senza `GEMINI_API_KEY` la voce dashboard non parte e dichiara questo passo; la chat resta.
 
 Endpoint principali: `GET /health` (pubblico), `POST/GET /api/reports`,
 `GET /api/reports/latest`, `GET /api/reports/{id}` (solo envelope cifrato),
@@ -710,6 +720,30 @@ In Grail Chat puoi cambiare alcune impostazioni scrivendo frasi semplici (senza 
 La voce di Grail è solo **Gemini Live**: entrata e uscita audio native in streaming, pensata per cuffie. Unica icona microfono: **verde acceso** (sessione attiva o in avvio), **rosso spento** (microfono chiuso, nessun audio esce dal PC). Niente wake word, niente trascrizione locale, niente voce sintetica locale e **nessun fallback**: senza chiave Gemini, quota o rete la voce non parte e Grail dichiara il motivo; la chat testuale resta.
 
 Durante la sessione l'audio va a Google e consuma quota/credito a minuti audio. Puoi interrompere Grail parlando sopra (barge-in) e chiedere azioni come "sospendi": passano dagli stessi strumenti tipizzati e dalle stesse conferme della chat. Lo Stop emergenza (`Ctrl+Alt+K`) taglia subito microfono e audio.
+
+### Gemini Live in dashboard (telefono e cuffiette, Task 65)
+
+Nella dashboard, scheda **PC2 Remoto → Grail Chat**, c'è lo stesso microfono unico:
+**rosso spento**, **verde acceso**. Toccalo e parla con le cuffiette ovunque sei;
+il browser chiede il permesso microfono una volta sola e poi lo ricorda, nessuna
+configurazione a ogni apertura. La risposta arriva in cuffia, con trascrizione a
+schermo (solo in memoria: **nessuna registrazione viene salvata** da Grail) e
+contatore dei minuti voce usati. Ogni sessione ha un tetto (default 15 minuti,
+`GRAIL_GEMINI_LIVE_MAX_SESSION_MINUTES` sul backend): raggiunto il tetto il
+microfono si spegne da solo per contenere i costi; i minuti audio in entrata e
+uscita sono a carico della tua chiave Gemini, come la voce nell'app.
+
+Come resta protetta la chiave: la chiave Gemini vera sta solo sul backend
+(`GEMINI_API_KEY`, passo unico nella sezione 3). A ogni accensione del microfono
+la dashboard, con la sua chiave di accesso, chiede al backend un **token effimero**
+Google usa-e-getta (1 solo uso, circa 1 minuto per iniziare, vincolato a modello e
+audio): il browser usa solo quello, la chiave vera non compare mai in dashboard,
+URL, log o cronologia. I comandi detti a voce («pausa musica», «apri Fotocamera»,
+«sospendi») vanno sullo stesso canale comandi dashboard → PC e sulla stessa policy
+del PC, con esito dichiarato a voce. Se manca la chiave sul backend, la quota è
+finita o la rete cade, la voce non parte e il motivo viene dichiarato in dashboard;
+la chat testuale resta sempre disponibile. Il microfono rosso (o lo Stop emergenza)
+chiude la sessione subito.
 
 ---
 

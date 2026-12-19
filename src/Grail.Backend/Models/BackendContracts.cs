@@ -251,6 +251,18 @@ public sealed record Pc2CommandRequest(
     [property: JsonPropertyName("wait_seconds")] int? WaitSeconds,
     [property: JsonPropertyName("reason")] string? Reason);
 
+/// <summary>
+/// Task 65: token effimero Gemini Live per la dashboard. Contiene solo il
+/// token usa-e-getta di Google (1 uso, scadenza breve): la chiave Gemini
+/// vera resta nell'ambiente del backend e non compare mai in questa risposta.
+/// </summary>
+public sealed record GeminiLiveTokenDto(
+    [property: JsonPropertyName("token")] string Token,
+    [property: JsonPropertyName("model")] string Model,
+    [property: JsonPropertyName("expires_utc")] DateTimeOffset ExpiresUtc,
+    [property: JsonPropertyName("new_session_expires_utc")] DateTimeOffset NewSessionExpiresUtc,
+    [property: JsonPropertyName("max_session_seconds")] int MaxSessionSeconds);
+
 public sealed record Pc2KillSwitchRequest(
     [property: JsonPropertyName("device_id")] string? DeviceId,
     [property: JsonPropertyName("reason")] string? Reason);

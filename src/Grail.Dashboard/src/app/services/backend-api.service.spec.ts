@@ -306,5 +306,37 @@ describe('BackendApiService', () => {
     expect(session.directRouteError()).toContain('HTTP 403');
     expect(session.directRouteError()).toContain('rete privata Tailscale');
   });
+
+  it('mints Gemini Live token only via cloud backend, key in header, declared errors kept', async () => {
+    const promise = api.createGeminiLiveToken();
+    const req = httpMock.expectOne('https://api.example.test/api/pc2/gemini-live/token');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get(API_KEY_HEADER)).toBe('test-client-secret-key');
+    expect(req.request.urlWithParams).not.toContain('test-client-secret-key');
+    req.flush({
+      token: 'auth_tokens/fake-ephemeral-token-not-a-secret',
+      model: 'gemini-2.5-flash-native-audio-latest',
+      expires_utc: '2026-12-19T00:15:00Z',
+      new_session_expires_utc: '2026-12-19T00:01:00Z',
+      max_session_seconds: 900,
+    });
+    const token = await promise;
+    expect(token.max_session_seconds).toBe(900);
+    expect(token.model).toContain('gemini');
+
+    const failing = api.createGeminiLiveToken();
+    const failReq = httpMock.expectOne('https://api.example.test/api/pc2/gemini-live/token');
+    failReq.flush(
+      {
+        error: 'gemini_key_missing',
+        message: 'Imposta GEMINI_API_KEY una volta sola sul backend. La chat resta.',
+      },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await expect(failing).rejects.toMatchObject<Partial<NormalizedApiError>>({
+      errorCode: 'gemini_key_missing',
+      message: expect.stringContaining('GEMINI_API_KEY'),
+    });
+  });
 });
 

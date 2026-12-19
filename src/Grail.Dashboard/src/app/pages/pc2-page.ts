@@ -16,6 +16,7 @@ import {
   lucideListChecks,
   lucideLock,
   lucideMessageSquare,
+  lucideMic,
   lucideMonitor,
   lucideMoonStar,
   lucideNetwork,
@@ -36,6 +37,7 @@ import {
   RemoteCommandRecordDto,
 } from '../models/backend.models';
 import { BackendApiService } from '../services/backend-api.service';
+import { GeminiLiveService, formatElapsed } from '../services/gemini-live.service';
 import { ScreenCryptoService } from '../services/screen-crypto.service';
 import { SessionConfigService } from '../services/session-config.service';
 import { GrailOrbComponent, GrailOrbState } from '../ui/grail-orb.component';
@@ -66,6 +68,7 @@ interface PendingRiskyConfirmation {
       lucideListChecks,
       lucideLock,
       lucideMessageSquare,
+      lucideMic,
       lucideMonitor,
       lucideMoonStar,
       lucideNetwork,
@@ -325,6 +328,71 @@ interface PendingRiskyConfirmation {
                   Scrivi o usa un comando rapido. Le azioni sicure partono subito; quelle rischiose chiedono conferma; quelle irreversibili solo sul PC.
                 </p>
               </div>
+            </div>
+
+            <!-- Voce Gemini Live in dashboard (Task 65): microfono unico
+                 verde acceso / rosso spento, come nell'app. Audio in
+                 streaming a Google solo a microfono verde; nessuna
+                 registrazione salvata; comandi sulla stessa policy del PC. -->
+            <div class="flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  class="grail-btn min-h-11 px-4"
+                  type="button"
+                  [disabled]="!session.isConfigured() || voice.status() === 'connecting'"
+                  [style.background]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok)' : 'var(--danger-solid)'"
+                  [style.border-color]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-border)' : 'var(--danger-border)'"
+                  style="color: #fff"
+                  [attr.aria-pressed]="voice.status() === 'live'"
+                  [attr.aria-label]="voice.status() === 'live' ? 'Spegni microfono Gemini Live' : 'Accendi microfono Gemini Live'"
+                  (click)="toggleVoice()"
+                >
+                  <ng-icon name="lucideMic" size="18" aria-hidden="true" />
+                  <span>
+                    {{
+                      voice.status() === 'live'
+                        ? 'Microfono acceso — parla pure'
+                        : voice.status() === 'connecting'
+                          ? 'Connessione voce...'
+                          : 'Parla con Grail (Gemini Live)'
+                    }}
+                  </span>
+                </button>
+                @if (voice.status() === 'live') {
+                  <span class="badge badge-ok" role="status">
+                    <span class="grail-dot" aria-hidden="true"></span>
+                    In ascolto {{ formatVoiceElapsed(voice.elapsedSeconds()) }} / tetto
+                    {{ formatVoiceElapsed(voice.maxSessionSeconds()) }}
+                  </span>
+                }
+                @if (voice.totalVoiceSeconds() > 0) {
+                  <span class="text-xs text-[var(--fg-secondary)]">
+                    Voce usata in questa apertura: {{ formatVoiceElapsed(voice.totalVoiceSeconds()) }} minuti
+                    (a carico della tua chiave Gemini)
+                  </span>
+                }
+              </div>
+              <p class="m-0 text-xs text-[var(--fg-secondary)]">
+                Con cuffiette puoi parlare ovunque: l'audio va a Google solo a microfono verde,
+                nessuna registrazione viene salvata e il rosso chiude subito. I comandi vocali
+                passano dalla stessa policy del PC. Senza chiave Gemini sul backend, quota o rete
+                la voce non parte e il motivo viene dichiarato qui; la chat testuale resta.
+              </p>
+              @if (voice.errorMessage(); as voiceError) {
+                <div class="alert alert-danger" role="alert">{{ voiceError }}</div>
+              }
+              @if (voice.transcript().length > 0) {
+                <div class="flex max-h-40 flex-col gap-1.5 overflow-y-auto" aria-live="polite" aria-label="Trascrizione voce">
+                  @for (line of voice.transcript(); track line.id) {
+                    <p class="m-0 text-xs leading-relaxed text-[var(--fg-secondary)]">
+                      <strong class="text-[var(--fg-primary)]">
+                        {{ line.role === 'user' ? 'Tu:' : line.role === 'assistant' ? 'Grail:' : 'Avviso:' }}
+                      </strong>
+                      {{ line.text }}
+                    </p>
+                  }
+                </div>
+              }
             </div>
 
             <!-- Comandi rapidi sicuri (Task 43) -->
@@ -863,6 +931,8 @@ interface PendingRiskyConfirmation {
 export class Pc2Page implements OnDestroy {
   readonly session = inject(SessionConfigService);
   private readonly api = inject(BackendApiService);
+  readonly voice = inject(GeminiLiveService);
+  readonly formatVoiceElapsed = formatElapsed;
   private readonly screenCrypto = inject(ScreenCryptoService);
 
   readonly rustDeskAndroidApkUrl = 'https://github.com/rustdesk/rustdesk/releases/latest';
@@ -952,6 +1022,10 @@ export class Pc2Page implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // Lasciando la pagina il microfono si spegne subito (rosso).
+    if (this.voice.isActive) {
+      this.voice.stop();
+    }
     this.stopLocalScreenTimers(true);
     if (this.screenWatching() && this.session.isConfigured()) {
       void this.api.setPc2ScreenLease(false, 10).catch(() => {});
@@ -1132,6 +1206,14 @@ export class Pc2Page implements OnDestroy {
     }
   }
 
+  async toggleVoice(): Promise<void> {
+    if (!this.session.isConfigured() && !this.voice.isActive) return;
+    await this.voice.toggle();
+    if (this.voice.status() === 'live' || this.voice.status() === 'off') {
+      void this.refreshOverview();
+    }
+  }
+
   async runQuickTool(
     toolName: string,
     args: Record<string, unknown>,
@@ -1170,6 +1252,9 @@ export class Pc2Page implements OnDestroy {
     if (!this.session.isConfigured()) return;
     this.killSwitchBusy.set(true);
     this.error.set(null);
+    if (this.voice.isActive) {
+      this.voice.stop('Stop emergenza: microfono spento subito.');
+    }
     this.screenWatching.set(false);
     this.stopLocalScreenTimers(true);
 

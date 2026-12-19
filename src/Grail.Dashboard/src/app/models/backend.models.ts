@@ -149,6 +149,18 @@ export interface Pc2KillSwitchResponseDto {
   message: string;
 }
 
+/**
+ * Task 65: token effimero Gemini Live coniato dal backend.
+ * Solo token usa-e-getta Google: la chiave Gemini vera resta sul server.
+ */
+export interface GeminiLiveTokenDto {
+  token: string;
+  model: string;
+  expires_utc: string;
+  new_session_expires_utc: string;
+  max_session_seconds: number;
+}
+
 export interface Pc2ChatMessageItem {
   id: string;
   role: 'user' | 'assistant' | 'system';
