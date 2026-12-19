@@ -1,0 +1,80 @@
+<UserControl x:Class="Grail.App.Views.BrowserSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,14">
+            <DockPanel Margin="0,0,0,4">
+                <ui:Button x:Name="OpenBrowserSettingsButton"
+                           DockPanel.Dock="Right"
+                           Content="Apri impostazioni Browser"
+                           Icon="{ui:SymbolIcon Settings20}"
+                           Appearance="Secondary"
+                           Padding="12,6"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center"
+                           ToolTip="Apre la scheda completa Browser nelle Impostazioni (installazione, schede concesse, anteprima compilazione)."
+                           Click="OpenBrowserSettings_Click" />
+                <TextBlock Text="Browser"
+                           FontSize="20"
+                           FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Text="Collega Grail al tuo Chrome o Edge già loggato tramite Playwright MCP ufficiale con estensione. Se lo hai già collegato una volta, all'apertura di Grail si ricollega da solo: apri Grail e non ci pensi più."
+                       FontSize="12.5"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,2,0,12" />
+
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Border x:Name="ConnectionBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4"
+                                Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="ConnectionDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ConnectionBadgeText" Text="Browser disconnesso" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Collegamento al browser" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <TextBlock x:Name="StatusText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10"
+                               Text="Verifica stato in corso…" />
+
+                    <TextBlock Text="Token dell'estensione Chrome (solo se l'estensione te lo chiede):" FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                    <PasswordBox x:Name="ExtensionTokenBox" MinHeight="36" Padding="10,6" VerticalContentAlignment="Center" Margin="0,0,0,4"
+                                 ToolTip="Copia il token dalla pagina dell'estensione Playwright MCP Bridge e incollalo qui, solo dentro Grail. Non viene mai mostrato né scritto in log o URL." />
+                    <TextBlock x:Name="ExtensionTokenStatusText" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <WrapPanel Margin="0,0,0,4">
+                        <ui:Button x:Name="ConnectButton" Content="Collega al browser" Appearance="Primary"
+                                   Icon="{ui:SymbolIcon Globe20}" Padding="12,6" Margin="0,0,8,6"
+                                   Click="Connect_Click" />
+                        <ui:Button x:Name="DisconnectButton" Content="Disconnetti" Appearance="Danger"
+                                   Padding="12,6" Margin="0,0,8,6" IsEnabled="False"
+                                   ToolTip="Disconnette subito e ricorda la scelta: ai prossimi avvii Grail non si ricollega da solo finché non premi di nuovo Collega al browser."
+                                   Click="Disconnect_Click" />
+                        <ui:Button Content="Aggiorna stato" Appearance="Secondary"
+                                   Padding="11,6" Margin="0,0,0,6"
+                                   Click="RefreshStatus_Click" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="FeedbackText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource GrailAccentBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="La scheda completa con installazione guidata, schede concesse e anteprima compilazione resta in Impostazioni → Browser."
+                       FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

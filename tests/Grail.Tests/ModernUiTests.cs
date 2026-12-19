@@ -45,7 +45,7 @@ public sealed class ModernUiTests
         bool hasHoldToConfirm = false;
         bool hasChatSkeleton = false;
         bool hasAgySkeleton = false;
-        bool hasOriginAwareMenu = false;
+        bool hasSettingsNavItem = false;
 
         foreach (string file in xamlFiles)
         {
@@ -58,7 +58,9 @@ public sealed class ModernUiTests
             {
                 hasFluentWindow = content.Contains("ui:FluentWindow", StringComparison.Ordinal) &&
                                   content.Contains("WindowBackdropType=\"Mica\"", StringComparison.Ordinal);
-                hasOriginAwareMenu = content.Contains("SettingsOriginOverlay", StringComparison.Ordinal);
+                // Task 69: Impostazioni apre direttamente tutte le voci in ordine.
+                hasSettingsNavItem = content.Contains("x:Name=\"NavSettingsItem\"", StringComparison.Ordinal) &&
+                                     !content.Contains("SettingsOriginOverlay", StringComparison.Ordinal);
             }
 
             if (content.Contains("controls:SquashToggleSwitch", StringComparison.Ordinal))
@@ -83,7 +85,7 @@ public sealed class ModernUiTests
         }
 
         Assert.True(hasFluentWindow, "MainWindow must use WPF-UI FluentWindow with Mica backdrop.");
-        Assert.True(hasOriginAwareMenu, "MainWindow must include the origin-aware Settings menu.");
+        Assert.True(hasSettingsNavItem, "MainWindow must open Settings directly with all items in order (Task 69).");
         Assert.True(hasSquashToggle, "App views must use SquashToggleSwitch.");
         Assert.True(hasHoldToConfirm, "App views must use HoldToConfirmButton for destructive actions.");
         Assert.True(hasChatSkeleton, "ChatSectionView must include SkeletonPlaceholder for waiting state.");

@@ -17,6 +17,7 @@ public partial class FrontendSectionView : UserControl
     private Pc2ScreenProjectionService? _pc2ScreenService;
     private TailscaleService? _tailscaleService;
     private TailscaleRouteCoordinator? _routeCoordinator;
+    private FirstRunConfigStore? _firstRunStore;
     private bool _suppressScreenToggle;
     private string? _lastError;
 
@@ -35,7 +36,8 @@ public partial class FrontendSectionView : UserControl
         Func<Task<OnlineBackendHealthResult>> checkBackendHealthAsync,
         Pc2ScreenProjectionService? pc2ScreenService = null,
         TailscaleService? tailscaleService = null,
-        TailscaleRouteCoordinator? routeCoordinator = null)
+        TailscaleRouteCoordinator? routeCoordinator = null,
+        FirstRunConfigStore? firstRunStore = null)
     {
         _endpointsStore = endpointsStore;
         _agentLinkService = agentLinkService;
@@ -43,6 +45,7 @@ public partial class FrontendSectionView : UserControl
         _pc2ScreenService = pc2ScreenService;
         _tailscaleService = tailscaleService;
         _routeCoordinator = routeCoordinator;
+        _firstRunStore = firstRunStore;
 
         RefreshUiState();
         if (_pc2ScreenService is not null)
@@ -125,6 +128,14 @@ public partial class FrontendSectionView : UserControl
         }
 
         bool enabled = EnableScreenProjectionToggle.IsChecked == true;
+        // Task 68: spegnimento manuale esplicito salvato e rispettato ai
+        // riavvii; altrimenti la proiezione riparte attiva da sola.
+        if (_firstRunStore is not null)
+        {
+            FirstRunState cur = _firstRunStore.Load();
+            _firstRunStore.Save(cur with { ScreenProjectionManuallyDisabled = !enabled });
+        }
+
         Pc2ScreenProjectionStatus status = _pc2ScreenService.SetEnabled(enabled);
         UpdateScreenProjectionStatus(status);
         Pc2StateChanged?.Invoke(this, EventArgs.Empty);

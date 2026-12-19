@@ -71,6 +71,30 @@
   senza dettaglio (estensione/scheda da riverificare, Task 67); ogni comando Muse→Grail
   richiede conferma locale (Spotify/pausa/ibernazione) → Task 71 deve toglierle tutte.
 
+## Task 68/69 in review (2026-12-19)
+
+- Branch `task/68-69-automatico-impostazioni` da `master` `e64a404`, PR verso
+  `master` non mergiata. Task 65/70 non toccati.
+- Task 68: scheda Browser semplificata in Strumenti (Collega al browser,
+  Disconnetti manuale salvato, campo/stato token agganciati al servizio
+  esistente; salvataggio protetto permanente del token resta Task 67, qui
+  token solo di sessione via variabile ufficiale Playwright MCP, mai
+  mostrato/loggato/URL), ricollegamento browser automatico se già
+  configurato, proiezione dashboard attiva di default salvo spegnimento
+  manuale salvato, Muse in ascolto all'avvio, RustDesk attivo di default
+  se installato e non spento a mano, cartelle Tutte di default al
+  primissimo avvio con scelta salvata, backup attivo di default se
+  configurato con spegnimento manuale salvato. Mai configurate spente e
+  guidate, errori dichiarati senza bloccare l'app.
+- Task 69: Impostazioni tutte in ordine come «apri tutte» (via menu accesso
+  rapido/altre impostazioni, tema in testa alla pagina), vista salvata, pin
+  a destra di ogni voce accanto al pallino di stato, fissate in alto,
+  sfissa torna in ordine, salvataggio automatico per sempre, ricerca ok.
+- Test nuovi `Task6869AutoSettingsTests`; verifiche statiche XAML parse,
+  handler e nomi. Nessuna build eseguita in ambiente Linux: resta prova
+  live Windows (build/test .NET, riavvio/persistenza, browser/RustDesk/
+  proiezione/backup veri) nel collaudo.
+
 ## Prossima mossa
 
 Implementare Task 62, 63, 64, 66, 67, 68, 69, 71 (branch dedicati, PR, merge su `master`

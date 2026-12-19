@@ -237,7 +237,7 @@ public partial class BrowserCopilotControl : UserControl
     private async void Disconnect_Click(object sender, RoutedEventArgs e)
     {
         if (_service is null) return;
-        await _service.DisconnectAsync();
+        await _service.DisconnectAsync(manual: true);
         FormPreviewPanel.Visibility = Visibility.Collapsed;
         FeedbackText.Text = "Disconnesso subito dal browser. Le tue schede sono rimaste aperte.";
         SettingsChanged?.Invoke(this, EventArgs.Empty);

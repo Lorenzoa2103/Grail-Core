@@ -42,16 +42,24 @@
                 <StackPanel Margin="0,0,18,4" MinWidth="240">
                     <TextBlock Text="Impostazioni" FontSize="22" FontWeight="Bold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock Text="Ogni interruttore vale subito. Le opzioni avanzate restano nascoste finché non ti servono."
+                    <TextBlock Text="Tutte le impostazioni in ordine. Ogni interruttore vale subito; col pin fissi in alto quelle che usi di più e restano fissate a ogni riavvio."
                                FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                 </StackPanel>
                 <controls:SquashToggleSwitch x:Name="ShowAdvancedSettingsToggle"
-                                             Content="Mostra opzioni avanzate"
+                                             Content="Mostra tutte le impostazioni"
+                                             IsChecked="True"
                                              VerticalAlignment="Center"
-                                             Margin="0,4,0,4"
-                                             ToolTip="Mostra o nasconde le sezioni tecniche (AGY, Muse, Osservatore, Skill, Percezione, Autonomia, Automazioni). Nessuna funzione viene rimossa."
+                                             Margin="0,4,18,4"
+                                             ToolTip="Di default vedi tutte le impostazioni in ordine, come con apri tutte. Se lo spegni restano solo le essenziali; la scelta viene salvata e ritrovata a ogni riavvio."
                                              Checked="ShowAdvancedSettingsToggle_Changed"
                                              Unchecked="ShowAdvancedSettingsToggle_Changed" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,4">
+                    <TextBlock Text="Tema" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:Button x:Name="ThemeSystemButton" Content="Sistema" FontSize="11.5" Padding="10,5" Margin="0,0,4,0" Click="ThemeSystem_Click" />
+                    <ui:Button x:Name="ThemeLightButton" Content="Chiaro" FontSize="11.5" Padding="10,5" Margin="0,0,4,0" Click="ThemeLight_Click" />
+                    <ui:Button x:Name="ThemeDarkButton" Content="Scuro" FontSize="11.5" Padding="10,5" Click="ThemeDark_Click" />
+                </StackPanel>
             </WrapPanel>
 
             <ui:TextBox x:Name="SettingsSearchBox"

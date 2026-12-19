@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using Microsoft.Win32;
 using Grail.Core.Agent;
 using Grail.Core.AgentLink;
@@ -51,6 +53,9 @@ public partial class GuidedSettingsSectionView : UserControl
     private string _activeStepKey = SettingsNavigationCatalog.DefaultKey;
     private readonly Dictionary<string, Wpf.Ui.Controls.NavigationViewItem> _navItemsByKey = new(StringComparer.OrdinalIgnoreCase);
     private OllamaService? _ollamaService;
+    private Grail.Core.BrowserCopilot.BrowserCopilotService? _browserCopilotService;
+    private RustDeskService? _rustDeskService;
+    private Grail.Core.DelegatedWorker.DelegatedWorkerService? _delegatedWorkerService;
     private FirstRunConfigStore? _firstRunStore;
     private readonly ReleaseChecklistStore _checklistStore = new();
 
@@ -65,11 +70,12 @@ public partial class GuidedSettingsSectionView : UserControl
     public event EventHandler<(string SectionName, string ErrorMessage)>? SendErrorToChatRequested;
     public event EventHandler<string>? OpenMainSectionRequested;
     public event EventHandler? OpenOnboardingRequested;
+    public event EventHandler<string>? ThemeRequested;
 
     public GuidedSettingsSectionView()
     {
         InitializeComponent();
-        BuildSettingsNavigationMenu(string.Empty, showAdvanced: false);
+        BuildSettingsNavigationMenu(string.Empty, showAdvanced: true);
         SelectSettingByKey(SettingsNavigationCatalog.DefaultKey);
         LoadIntegrationsUi();
     }
@@ -121,6 +127,9 @@ public partial class GuidedSettingsSectionView : UserControl
         _ollamaService = ollamaService;
         _firstRunStore = firstRunStore ?? new FirstRunConfigStore();
         _emailCalendarService = emailCalendarService;
+        _browserCopilotService = browserCopilotService;
+        _rustDeskService = rustDeskService;
+        _delegatedWorkerService = delegatedWorkerService;
         LoadIntegrationsUi();
         if (_observerService is not null)
         {
@@ -159,7 +168,9 @@ public partial class GuidedSettingsSectionView : UserControl
                 OpenStep(route);
             }
         };
-        bool showAdv = _firstRunStore.Load().AdvancedSettingsVisible;
+        // Task 69: al primo avvio tutte le impostazioni in ordine come
+        // "apri tutte"; la scelta salvata viene ritrovata ai riavvii.
+        bool showAdv = _firstRunStore.Load().ResolveSettingsAllVisible();
         _suppressImmediateSave = true;
         ShowAdvancedSettingsToggle.IsChecked = showAdv;
         _suppressImmediateSave = false;
@@ -193,6 +204,7 @@ public partial class GuidedSettingsSectionView : UserControl
             _suppressImmediateSave = true;
             ShowAdvancedSettingsToggle.IsChecked = true;
             _suppressImmediateSave = false;
+            SaveSettingsAllVisible(true);
             RebuildSettingsNavigation(showAdvanced: true);
         }
         else if (!string.IsNullOrWhiteSpace(SettingsSearchBox.Text) && !_navItemsByKey.ContainsKey(resolvedKey))
@@ -322,6 +334,10 @@ public partial class GuidedSettingsSectionView : UserControl
         RefreshPresenceInfo();
         RefreshBrainAndMemoryInfo();
         RefreshTokenUsageDisplay();
+        // Pallini di stato e pin sempre allineati alla configurazione salvata.
+        BuildSettingsNavigationMenu(
+            SettingsSearchBox.Text ?? string.Empty,
+            ShowAdvancedSettingsToggle.IsChecked == true);
     }
 
     // --- 1A) Groq API ---
@@ -511,7 +527,8 @@ public partial class GuidedSettingsSectionView : UserControl
                 Repository: GitHubRepoBox.Text.Trim(),
                 Branch: string.IsNullOrWhiteSpace(GitHubBranchBox.Text) ? "main" : GitHubBranchBox.Text.Trim(),
                 AutoBackupEnabled: current.AutoBackupEnabled,
-                AutoBackupIntervalHours: current.AutoBackupIntervalHours);
+                AutoBackupIntervalHours: current.AutoBackupIntervalHours,
+                AutoBackupManuallyDisabled: current.AutoBackupManuallyDisabled);
             _syncService.UpdateSettings(updated, triggerSource: "guided_ui_save");
 
             string token = GitHubTokenBox.Password.Trim();
@@ -1818,12 +1835,8 @@ public partial class GuidedSettingsSectionView : UserControl
     {
         if (_suppressImmediateSave) return;
         bool visible = ShowAdvancedSettingsToggle.IsChecked == true;
+        SaveSettingsAllVisible(visible);
         RebuildSettingsNavigation(visible);
-        if (_firstRunStore is not null)
-        {
-            FirstRunState cur = _firstRunStore.Load();
-            _firstRunStore.Save(cur with { AdvancedSettingsVisible = visible });
-        }
     }
 
     private void SettingsSearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -1890,15 +1903,229 @@ public partial class GuidedSettingsSectionView : UserControl
         BuildSettingsNavigationMenu(SettingsSearchBox.Text ?? string.Empty, showAdvanced);
     }
 
+    private void SaveSettingsAllVisible(bool visible)
+    {
+        if (_firstRunStore is null)
+        {
+            return;
+        }
+
+        FirstRunState cur = _firstRunStore.Load();
+        _firstRunStore.Save(cur with
+        {
+            SettingsAllVisible = visible,
+            AdvancedSettingsVisible = visible
+        });
+    }
+
+    private IReadOnlyList<string> PinnedSettingsKeys =>
+        (_firstRunStore ?? new FirstRunConfigStore()).Load().PinnedSettingsKeys ?? [];
+
+    private void TogglePinnedSetting(string key)
+    {
+        _firstRunStore ??= new FirstRunConfigStore();
+        // Salvataggio automatico immediato, senza pulsante Salva: il pin
+        // resta fissato per sempre finché l'utente non lo sfissa.
+        _firstRunStore.Save(_firstRunStore.Load().TogglePinnedSetting(key));
+        BuildSettingsNavigationMenu(
+            SettingsSearchBox.Text ?? string.Empty,
+            ShowAdvancedSettingsToggle.IsChecked == true);
+    }
+
+    public void RefreshThemeSelector(string preference)
+    {
+        ThemeSystemButton.Appearance = string.Equals(preference, "System", StringComparison.OrdinalIgnoreCase)
+            ? Wpf.Ui.Controls.ControlAppearance.Primary
+            : Wpf.Ui.Controls.ControlAppearance.Secondary;
+        ThemeLightButton.Appearance = string.Equals(preference, "Light", StringComparison.OrdinalIgnoreCase)
+            ? Wpf.Ui.Controls.ControlAppearance.Primary
+            : Wpf.Ui.Controls.ControlAppearance.Secondary;
+        ThemeDarkButton.Appearance = string.Equals(preference, "Dark", StringComparison.OrdinalIgnoreCase)
+            ? Wpf.Ui.Controls.ControlAppearance.Primary
+            : Wpf.Ui.Controls.ControlAppearance.Secondary;
+    }
+
+    private void ThemeSystem_Click(object sender, RoutedEventArgs e) =>
+        ThemeRequested?.Invoke(this, "system");
+
+    private void ThemeLight_Click(object sender, RoutedEventArgs e) =>
+        ThemeRequested?.Invoke(this, "light");
+
+    private void ThemeDark_Click(object sender, RoutedEventArgs e) =>
+        ThemeRequested?.Invoke(this, "dark");
+
+    /// <summary>
+    /// Pallino di stato a destra di ogni voce: verde quando la funzione è
+    /// attiva/configurata, ambra se da sistemare, grigio/rosso se spenta o
+    /// mai configurata. Il pin sta accanto, senza togliere il pallino.
+    /// </summary>
+    private SolidColorBrush ResolveSettingDotBrush(string key)
+    {
+        try
+        {
+            FeatureHealthState state = key switch
+            {
+                "gemini" or "voice" => _keyStore is null
+                    ? FeatureHealthState.Disabled
+                    : GuidedSetupHelper.EvaluateGrailChatStatus(_keyStore, _groqKeyStore, _brainConfigStore).State,
+                "github" => _syncService is null
+                    ? FeatureHealthState.Disabled
+                    : GuidedSetupHelper.EvaluateGitHubSyncStatus(_syncService).State,
+                "agy" => _agyService is null
+                    ? FeatureHealthState.Disabled
+                    : GuidedSetupHelper.EvaluateAgyStatus(_agyService).State,
+                "agentlink" => _agentLinkService is null
+                    ? FeatureHealthState.Disabled
+                    : GuidedSetupHelper.EvaluateAgentLinkStatus(_agentLinkService).State,
+                "files" => _fileNavigationService is null
+                    ? FeatureHealthState.Disabled
+                    : GuidedSetupHelper.EvaluateFileNavigationStatus(_fileNavigationService).State,
+                "observer" or "eyes" => FeatureHealthState.Active,
+                "presence" => _presenceStore?.LoadSettings().WidgetEnabled == true
+                    ? FeatureHealthState.Active
+                    : FeatureHealthState.Disabled,
+                "memory" => _memoryService?.GetSettings().Enabled == true
+                    ? FeatureHealthState.Active
+                    : FeatureHealthState.Disabled,
+                "browser" => _browserCopilotService is { IsConnected: true }
+                    ? FeatureHealthState.Active
+                    : _browserCopilotService?.GetSettings().Enabled == true
+                        ? FeatureHealthState.Misconfigured
+                        : FeatureHealthState.Disabled,
+                "remote" => _rustDeskService?.LastKnownStatus?.IsRunning == true ||
+                            _rustDeskService?.GetSettings().Enabled == true
+                    ? FeatureHealthState.Active
+                    : FeatureHealthState.Disabled,
+                "perception" => _perceptionService?.GetSettings().Enabled == true
+                    ? FeatureHealthState.Active
+                    : FeatureHealthState.Disabled,
+                "integrations" => _integrationsStore.Load() is { EmailEnabled: true } or { CalendarEnabled: true }
+                    ? FeatureHealthState.Active
+                    : FeatureHealthState.Disabled,
+                "worker" => _delegatedWorkerService?.Settings.Enabled == true
+                    ? FeatureHealthState.Active
+                    : FeatureHealthState.Disabled,
+                "deps" or "checklist" or "skills" or "autonomy" or "wol" => FeatureHealthState.Active,
+                _ => FeatureHealthState.Disabled
+            };
+            return state switch
+            {
+                FeatureHealthState.Active => UiStatusPalette.GreenDot,
+                FeatureHealthState.Misconfigured => UiStatusPalette.AmberDot,
+                FeatureHealthState.NotConfigured => UiStatusPalette.RedDot,
+                _ => UiStatusPalette.GrayDot
+            };
+        }
+        catch
+        {
+            return UiStatusPalette.GrayDot;
+        }
+    }
+
+    private Wpf.Ui.Controls.NavigationViewItem BuildSettingNavItem(
+        SettingsNavigationItem entry,
+        IReadOnlyList<string> pinnedKeys)
+    {
+        var symbol = Enum.TryParse<Wpf.Ui.Controls.SymbolRegular>(entry.IconName, out var parsed)
+            ? parsed
+            : Wpf.Ui.Controls.SymbolRegular.Settings20;
+        bool pinned = SettingsNavigationCatalog.IsPinned(entry.Key, pinnedKeys);
+
+        var title = new TextBlock
+        {
+            Text = entry.Title,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        var dot = new Ellipse
+        {
+            Width = 8,
+            Height = 8,
+            Fill = ResolveSettingDotBrush(entry.Key),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 2, 0),
+            ToolTip = "Pallino di stato: verde = attivo/configurato"
+        };
+        var pinSymbol = Enum.TryParse<Wpf.Ui.Controls.SymbolRegular>("Pin20", out var pinParsed)
+            ? pinParsed
+            : Wpf.Ui.Controls.SymbolRegular.Settings20;
+        var pinButton = new Wpf.Ui.Controls.Button
+        {
+            Content = new Wpf.Ui.Controls.SymbolIcon(pinSymbol) { FontSize = 13 },
+            Appearance = pinned
+                ? Wpf.Ui.Controls.ControlAppearance.Primary
+                : Wpf.Ui.Controls.ControlAppearance.Transparent,
+            Padding = new Thickness(5, 3, 5, 3),
+            Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = pinned
+                ? $"Sfissa {entry.Title}: torna nella sua posizione in ordine"
+                : $"Fissa {entry.Title} in alto (resta fissata a ogni riavvio)"
+        };
+        string capturedKey = entry.Key;
+        pinButton.Click += (_, e) =>
+        {
+            e.Handled = true;
+            TogglePinnedSetting(capturedKey);
+        };
+
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(title, 0);
+        Grid.SetColumn(dot, 1);
+        Grid.SetColumn(pinButton, 2);
+        row.Children.Add(title);
+        row.Children.Add(dot);
+        row.Children.Add(pinButton);
+
+        var navItem = new Wpf.Ui.Controls.NavigationViewItem
+        {
+            Content = row,
+            Icon = new Wpf.Ui.Controls.SymbolIcon(symbol),
+            Tag = entry.Key,
+            ToolTip = $"{entry.Title} — {entry.Description}",
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        navItem.Click += (_, _) => SelectSettingByKey(capturedKey);
+        return navItem;
+    }
+
     private void BuildSettingsNavigationMenu(string query, bool showAdvanced)
     {
         IReadOnlyList<SettingsNavigationItem> matches = SettingsNavigationCatalog.Filter(query, showAdvanced);
+        IReadOnlyList<string> pinnedKeys = PinnedSettingsKeys;
+        IReadOnlyList<SettingsNavigationItem> ordered =
+            SettingsNavigationCatalog.OrderWithPinned(matches, pinnedKeys);
         SettingsNavigation.MenuItems.Clear();
         _navItemsByKey.Clear();
 
+        // Fissate in alto, in un blocco distinguibile; sotto, tutte le altre
+        // voci in ordine di catalogo. La ricerca filtra entrambe le parti.
+        List<SettingsNavigationItem> pinnedItems = ordered
+            .Where(m => SettingsNavigationCatalog.IsPinned(m.Key, pinnedKeys))
+            .ToList();
+        if (pinnedItems.Count > 0)
+        {
+            SettingsNavigation.MenuItems.Add(new Wpf.Ui.Controls.NavigationViewItemHeader
+            {
+                Text = SettingsNavigationCatalog.GroupPinned
+            });
+            foreach (SettingsNavigationItem entry in pinnedItems)
+            {
+                Wpf.Ui.Controls.NavigationViewItem navItem = BuildSettingNavItem(entry, pinnedKeys);
+                SettingsNavigation.MenuItems.Add(navItem);
+                _navItemsByKey[entry.Key] = navItem;
+            }
+        }
+
         foreach (string group in SettingsNavigationCatalog.GroupOrder)
         {
-            List<SettingsNavigationItem> groupItems = matches.Where(m => m.Group == group).ToList();
+            List<SettingsNavigationItem> groupItems = ordered
+                .Where(m => m.Group == group &&
+                            !SettingsNavigationCatalog.IsPinned(m.Key, pinnedKeys))
+                .ToList();
             if (groupItems.Count == 0)
             {
                 continue;
@@ -1911,18 +2138,7 @@ public partial class GuidedSettingsSectionView : UserControl
 
             foreach (SettingsNavigationItem entry in groupItems)
             {
-                var symbol = Enum.TryParse<Wpf.Ui.Controls.SymbolRegular>(entry.IconName, out var parsed)
-                    ? parsed
-                    : Wpf.Ui.Controls.SymbolRegular.Settings20;
-                var navItem = new Wpf.Ui.Controls.NavigationViewItem
-                {
-                    Content = entry.Title,
-                    Icon = new Wpf.Ui.Controls.SymbolIcon(symbol),
-                    Tag = entry.Key,
-                    ToolTip = $"{entry.Title} — {entry.Description}"
-                };
-                string capturedKey = entry.Key;
-                navItem.Click += (_, _) => SelectSettingByKey(capturedKey);
+                Wpf.Ui.Controls.NavigationViewItem navItem = BuildSettingNavItem(entry, pinnedKeys);
                 SettingsNavigation.MenuItems.Add(navItem);
                 _navItemsByKey[entry.Key] = navItem;
             }
@@ -1937,7 +2153,7 @@ public partial class GuidedSettingsSectionView : UserControl
         {
             string targetKey = _navItemsByKey.ContainsKey(_activeStepKey)
                 ? _activeStepKey
-                : matches[0].Key;
+                : ordered[0].Key;
             SelectSettingByKey(targetKey);
         }
     }

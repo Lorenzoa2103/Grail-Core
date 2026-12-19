@@ -69,6 +69,24 @@ public sealed class FileNavigationConfigStore
         return new FileNavigationSettings(normalized, settings.AllowAllFolders);
     }
 
+    /// <summary>
+    /// Task 68: al primissimo avvio (nessuna configurazione cartelle mai
+    /// salvata e primo avvio non completato) le cartelle autorizzate nascono
+    /// su "Tutte" e la scelta viene salvata subito. Se l'utente toglie poi il
+    /// toggle, la sua scelta salvata viene rispettata ai riavvii: "Tutte" non
+    /// si riattiva mai da sola contro la sua volontà. Restano i blocchi su
+    /// percorsi sensibili, .., UNC e symlink fuori radice del path guard.
+    /// </summary>
+    public FileNavigationSettings EnsureFirstRunAllFoldersDefault(bool isFirstRun)
+    {
+        if (!isFirstRun || File.Exists(ConfigFilePath))
+        {
+            return Load();
+        }
+
+        return Save(new FileNavigationSettings([], AllowAllFolders: true));
+    }
+
     public FileNavigationSettings SetAllowAllFolders(bool allowAllFolders)
     {
         FileNavigationSettings current = Load();
