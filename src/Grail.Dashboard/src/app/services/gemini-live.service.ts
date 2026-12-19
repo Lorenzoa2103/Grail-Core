@@ -680,7 +680,7 @@ export class GeminiLiveService {
       try {
         // Stesso canale comandi dashboard -> PC e stessa policy: il PC
         // decide ed esegue, qui si dichiara solo l'esito reale.
-        const command = await this.api.sendPc2Command(call.name, call.args, false, 20);
+        const command = await this.api.sendPc2Command(call.name, call.args, 20);
         output =
           command.dashboard_detail ||
           command.whatsapp_summary ||
