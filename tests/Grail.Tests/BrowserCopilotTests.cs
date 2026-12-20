@@ -591,6 +591,122 @@ public sealed class BrowserCopilotTests
     }
 
     [Fact]
+    public async Task FormFill_RoboFormStyleUnlabeledTextboxes_MatchesContextAndAttributes()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+
+        // Stile RoboForm: textbox senza nome accessibile, etichetta visiva
+        // nella cella precedente, più attributi name/autocomplete/placeholder
+        // quando Playwright MCP li espone.
+        env.Transport.NextSnapshot = """
+            - Page URL: https://www.roboform.com/filling-test-all-fields
+            - Page Title: Form Filler: Test Form - All Fields
+            - table [ref=e30]:
+              - row [ref=e31]:
+                - cell "Title:" [ref=e32]
+                - cell [ref=e33]:
+                  - textbox [ref=e37]
+              - row [ref=e38]:
+                - cell [ref=e39]:
+                  - text: First Name:
+                - cell [ref=e40]:
+                  - textbox [ref=e41] [name=firstName] [autocomplete=given-name]
+              - row [ref=e42]:
+                - cell "Last Name:" [ref=e43]
+                - cell [ref=e44]:
+                  - textbox [ref=e45] [placeholder="Cognome"]
+              - row [ref=e46]:
+                - cell "Credit Card Number:" [ref=e47]
+                - cell [ref=e48]:
+                  - textbox [ref=e49]
+              - row [ref=e50]:
+                - cell "Country:" [ref=e51]
+                - cell [ref=e52]:
+                  - combobox [ref=e53]
+            """;
+
+        BrowserActionResult filled = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string>
+            {
+                ["First Name"] = "Mario",
+                ["Last Name"] = "Roggero",
+                ["Title"] = "Vaffanculo",
+            });
+
+        Assert.True(filled.IsSuccess, filled.Message);
+        Assert.Equal(3, env.Transport.TypeCalls.Count);
+        Assert.Contains(env.Transport.TypeCalls, c => c.Contains("e41") && c.Contains("Mario"));
+        Assert.Contains(env.Transport.TypeCalls, c => c.Contains("e45") && c.Contains("Roggero"));
+        Assert.Contains(env.Transport.TypeCalls, c => c.Contains("e37") && c.Contains("Vaffanculo"));
+
+        // Il campo carta, riconosciuto dal contesto, resta bloccato.
+        BrowserActionResult card = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Credit Card Number"] = "4111111111111111" });
+        Assert.False(card.IsSuccess);
+        Assert.Equal(3, env.Transport.TypeCalls.Count);
+
+        // Campo non testuale riconosciuto dal contesto vicino.
+        BrowserActionResult country = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Country"] = "Italia" });
+        Assert.True(country.IsSuccess, country.Message);
+        Assert.Single(env.Transport.FillFormCalls);
+        Assert.Contains("e53", env.Transport.FillFormCalls[0]);
+    }
+
+    [Fact]
+    public void SnapshotParser_UnlabeledFields_UsesContextAttributesAndBlocksSensitiveContext()
+    {
+        BrowserPageSnapshot snapshot = BrowserSnapshotParser.ParseSnapshot("""
+            - Page URL: https://example.com/form
+            - Page Title: Modulo
+            - generic [ref=e1]:
+              - text: Nome:
+              - textbox [ref=e2] [id=given_name]
+              - textbox [ref=e3] [placeholder="Inserisci il cognome"]
+              - checkbox [ref=e4]
+              - text: Accetto le condizioni
+              - cell "Password:" [ref=e5]
+              - textbox [ref=e6]
+            """);
+
+        BrowserPageField firstName = snapshot.Fields.Single(f => f.Ref == "e2");
+        Assert.Equal("Nome", firstName.Label);
+        Assert.Contains(firstName.EffectiveMatchHints, h => h.Contains("given", StringComparison.OrdinalIgnoreCase));
+
+        BrowserPageField lastName = snapshot.Fields.Single(f => f.Ref == "e3");
+        Assert.Equal(lastName, BrowserFieldMatcher.FindUniqueMatch(snapshot.Fields, "Last Name", out _, out _));
+
+        BrowserPageField checkbox = snapshot.Fields.Single(f => f.Ref == "e4");
+        Assert.Equal("Accetto le condizioni", checkbox.Label);
+
+        BrowserPageField password = snapshot.Fields.Single(f => f.Ref == "e6");
+        Assert.True(password.IsSensitive);
+    }
+
+    [Fact]
+    public async Task FormFill_AmbiguousDuplicateLabels_DoesNotWrite()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+        env.Transport.NextSnapshot = """
+            - Page URL: https://example.com/form
+            - Page Title: Modulo
+            - cell "First Name:" [ref=e1]
+            - textbox [ref=e2]
+            - cell "First Name:" [ref=e3]
+            - textbox [ref=e4]
+            """;
+
+        BrowserActionResult result = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["First Name"] = "Mario" });
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty(env.Transport.TypeCalls);
+        Assert.Empty(env.Transport.FillFormCalls);
+    }
+
+    [Fact]
     public async Task Click_WhenFirstClickFails_RetriesOnceWithFreshRefFromSnapshot()
     {
         using var tmp = new TempDir();

@@ -74,13 +74,30 @@ public static partial class BrowserSnapshotParser
         var fields = new List<BrowserPageField>();
         var buttons = new List<BrowserPageButton>();
         var seenRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nodes = new List<SnapshotNode>();
 
         string[] lines = raw.Split('\n');
-        foreach (string rawLine in lines)
+        for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
         {
+            string rawLine = lines[lineIndex].TrimEnd('\r');
             string line = rawLine.Trim();
             if (line.Length == 0)
             {
+                continue;
+            }
+
+            int indent = rawLine.Length - rawLine.TrimStart().Length;
+
+            // Nodi di solo testo (etichette visive senza nome accessibile,
+            // tipiche delle tabelle RoboForm): "- text: First Name:".
+            Match textMatch = SnapshotTextRegex().Match(line);
+            if (textMatch.Success)
+            {
+                nodes.Add(new SnapshotNode(
+                    lineIndex, indent, "text",
+                    textMatch.Groups["label"].Value.Trim(),
+                    string.Empty, string.Empty, line,
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)));
                 continue;
             }
 
@@ -95,16 +112,33 @@ public static partial class BrowserSnapshotParser
             string nodeRef = nodeMatch.Groups["ref"].Value.Trim();
             string trailingValue = nodeMatch.Groups["val"].Success ? nodeMatch.Groups["val"].Value.Trim().Trim('"') : string.Empty;
 
-            if (string.IsNullOrWhiteSpace(nodeRef) || !seenRefs.Add(nodeRef))
+            // Il trailing ": valore" di un contenitore è spesso il testo
+            // visibile (es. "- cell [ref=e36]: First Name:"): tienilo come
+            // possibile etichetta di contesto, non come valore del campo.
+            if (rawLabel.Length == 0 && !IsInputRole(role) && trailingValue.Length > 0)
+            {
+                rawLabel = trailingValue;
+                trailingValue = string.Empty;
+            }
+
+            nodes.Add(new SnapshotNode(
+                lineIndex, indent, role, rawLabel, nodeRef, trailingValue, line,
+                ParseBracketAttributes(line)));
+        }
+
+        for (int nodeIndex = 0; nodeIndex < nodes.Count; nodeIndex++)
+        {
+            SnapshotNode node = nodes[nodeIndex];
+            if (string.IsNullOrWhiteSpace(node.Ref) || !seenRefs.Add(node.Ref))
             {
                 continue;
             }
 
-            string safeLabel = BrowserCopilotGuards.RedactPageText(rawLabel, extraSecrets, 120);
-            if (string.IsNullOrWhiteSpace(safeLabel))
-            {
-                safeLabel = $"{role} ({nodeRef})";
-            }
+            string role = node.Role;
+            string rawLabel = node.Label;
+            string nodeRef = node.Ref;
+            string trailingValue = node.TrailingValue;
+            string line = node.Line;
 
             if (IsInputRole(role))
             {
@@ -113,15 +147,26 @@ public static partial class BrowserSnapshotParser
                     continue;
                 }
 
-                bool isSensitive = BrowserCopilotGuards.IsSensitiveField(rawLabel, role, trailingValue, out string sensitiveReason)
-                    || line.Contains("[type=password]", StringComparison.OrdinalIgnoreCase);
+                string? contextLabel = FindContextLabel(nodes, nodeIndex);
+                IReadOnlyList<string> matchHints = BuildMatchHints(node, contextLabel, extraSecrets);
+                string safeLabel = ChooseDisplayLabel(node, contextLabel, matchHints, extraSecrets);
+
+                // La sensibilità si valuta su tutti i segnali (contesto e
+                // attributi inclusi): un campo carta senza nome accessibile
+                // ma con testo vicino "Credit Card Number:" resta bloccato.
+                string sensitivityText = string.Join(' ', matchHints);
+                bool isSensitive = BrowserCopilotGuards.IsSensitiveField(sensitivityText, role, trailingValue, out string sensitiveReason)
+                    || line.Contains("[type=password]", StringComparison.OrdinalIgnoreCase)
+                    || (node.Attributes.TryGetValue("type", out string? typeAttr) &&
+                        string.Equals(typeAttr, "password", StringComparison.OrdinalIgnoreCase));
                 if (isSensitive && string.IsNullOrWhiteSpace(sensitiveReason))
                 {
                     sensitiveReason = "campo password";
                 }
 
                 bool isRequired = line.Contains("[required]", StringComparison.OrdinalIgnoreCase)
-                    || rawLabel.Contains('*', StringComparison.Ordinal);
+                    || rawLabel.Contains('*', StringComparison.Ordinal)
+                    || (contextLabel?.Contains('*', StringComparison.Ordinal) ?? false);
 
                 string? valueRedacted = isSensitive
                     ? "[OSCURATO PER PRIVACY]"
@@ -136,13 +181,26 @@ public static partial class BrowserSnapshotParser
                     CurrentValueRedacted: valueRedacted,
                     IsSensitive: isSensitive,
                     SensitiveReason: isSensitive ? sensitiveReason : null,
-                    IsRequired: isRequired));
+                    IsRequired: isRequired,
+                    AccessibleName: string.IsNullOrWhiteSpace(rawLabel)
+                        ? null
+                        : BrowserCopilotGuards.RedactPageText(rawLabel, extraSecrets, 120),
+                    ContextLabel: contextLabel is null
+                        ? null
+                        : BrowserCopilotGuards.RedactPageText(contextLabel, extraSecrets, 120),
+                    MatchHints: matchHints));
             }
             else if (IsActionRole(role))
             {
                 if (buttons.Count >= BrowserCopilotDefaults.MaxButtonsPerPage)
                 {
                     continue;
+                }
+
+                string safeLabel = BrowserCopilotGuards.RedactPageText(rawLabel, extraSecrets, 120);
+                if (string.IsNullOrWhiteSpace(safeLabel))
+                {
+                    safeLabel = $"{role} ({nodeRef})";
                 }
 
                 bool highRisk = BrowserCopilotGuards.IsHighRiskButtonOrAction(rawLabel, out string riskReason);
@@ -172,6 +230,166 @@ public static partial class BrowserSnapshotParser
             UntrustedDataBoundaryNotice: BrowserCopilotGuards.UntrustedDataNotice,
             SafeSummaryText: summary,
             RawSnapshotLength: raw.Length);
+    }
+
+    private sealed record SnapshotNode(
+        int LineIndex,
+        int Indent,
+        string Role,
+        string Label,
+        string Ref,
+        string TrailingValue,
+        string Line,
+        IReadOnlyDictionary<string, string> Attributes);
+
+    /// <summary>
+    /// Testo visivo vicino al campo: l'etichetta che lo precede nello
+    /// snapshot (cella di tabella, nodo text, paragrafo) senza attraversare
+    /// un altro campo o pulsante. Per caselle di spunta e opzioni, dove
+    /// l'etichetta segue spesso il controllo, guarda anche subito dopo.
+    /// </summary>
+    private static string? FindContextLabel(IReadOnlyList<SnapshotNode> nodes, int fieldIndex)
+    {
+        SnapshotNode field = nodes[fieldIndex];
+
+        for (int i = fieldIndex - 1; i >= 0 && field.LineIndex - nodes[i].LineIndex <= 10; i--)
+        {
+            SnapshotNode candidate = nodes[i];
+            if (IsInputRole(candidate.Role) || IsActionRole(candidate.Role))
+            {
+                break;
+            }
+
+            if (IsContextRole(candidate.Role) && IsPlausibleContextText(candidate.Label))
+            {
+                return candidate.Label.Trim().TrimEnd(':').Trim();
+            }
+        }
+
+        if (field.Role is "checkbox" or "radio" or "combobox" or "listbox")
+        {
+            for (int i = fieldIndex + 1; i < nodes.Count && nodes[i].LineIndex - field.LineIndex <= 4; i++)
+            {
+                SnapshotNode candidate = nodes[i];
+                if (IsInputRole(candidate.Role) || IsActionRole(candidate.Role))
+                {
+                    break;
+                }
+
+                if (IsContextRole(candidate.Role) && IsPlausibleContextText(candidate.Label))
+                {
+                    return candidate.Label.Trim().TrimEnd(':').Trim();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsContextRole(string role) =>
+        role is "text" or "cell" or "rowheader" or "columnheader" or "paragraph"
+            or "generic" or "label" or "strong" or "emphasis" or "listitem" or "row";
+
+    private static bool IsPlausibleContextText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        string trimmed = text.Trim();
+        if (trimmed.Length > 80)
+        {
+            return false;
+        }
+
+        int words = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        return words <= 8;
+    }
+
+    private static IReadOnlyDictionary<string, string> ParseBracketAttributes(string line)
+    {
+        var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match match in BracketAttributeRegex().Matches(line))
+        {
+            string key = match.Groups["key"].Value.Trim();
+            if (string.Equals(key, "ref", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string value = match.Groups["value"].Success
+                ? match.Groups["value"].Value.Trim().Trim('"', '\'')
+                : "true";
+            if (key.Length > 0 && value.Length > 0)
+            {
+                attributes[key] = value;
+            }
+        }
+
+        return attributes;
+    }
+
+    private static IReadOnlyList<string> BuildMatchHints(
+        SnapshotNode node,
+        string? contextLabel,
+        IEnumerable<string?>? extraSecrets)
+    {
+        var hints = new List<string>();
+
+        void Add(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            string safe = BrowserCopilotGuards.RedactPageText(value.Trim(), extraSecrets, 120);
+            if (safe.Length > 0 && !hints.Contains(safe, StringComparer.OrdinalIgnoreCase))
+            {
+                hints.Add(safe);
+            }
+        }
+
+        Add(node.Label);
+        Add(contextLabel);
+
+        foreach (string key in new[] { "aria-label", "placeholder", "title", "name", "id", "autocomplete", "type" })
+        {
+            if (node.Attributes.TryGetValue(key, out string? value))
+            {
+                Add(value);
+                // "given-name" e "firstName" devono abbinarsi a "First Name".
+                Add(BrowserFieldMatcher.NormalizeForMatch(value));
+            }
+        }
+
+        return hints;
+    }
+
+    private static string ChooseDisplayLabel(
+        SnapshotNode node,
+        string? contextLabel,
+        IReadOnlyList<string> matchHints,
+        IEnumerable<string?>? extraSecrets)
+    {
+        string? preferred = !string.IsNullOrWhiteSpace(node.Label)
+            ? node.Label
+            : contextLabel;
+        if (string.IsNullOrWhiteSpace(preferred))
+        {
+            foreach (string key in new[] { "aria-label", "placeholder", "name", "id", "autocomplete" })
+            {
+                if (node.Attributes.TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value))
+                {
+                    preferred = BrowserFieldMatcher.NormalizeForMatch(value);
+                    break;
+                }
+            }
+        }
+
+        string safe = BrowserCopilotGuards.RedactPageText(preferred ?? string.Empty, extraSecrets, 120);
+        return string.IsNullOrWhiteSpace(safe) ? $"{node.Role} ({node.Ref})" : safe;
     }
 
     private static string BuildSafeSummary(
@@ -243,6 +461,12 @@ public static partial class BrowserSnapshotParser
 
     [GeneratedRegex(@"(?im)^\s*-\s*Page\s+Title\s*:\s*(.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex PageTitleRegex();
+
+    [GeneratedRegex(@"^-\s*text\s*:\s*(?<label>.+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex SnapshotTextRegex();
+
+    [GeneratedRegex(@"\[(?<key>[a-zA-Z][a-zA-Z0-9_-]*)(?:=(?<value>""[^""]*""|'[^']*'|[^\]]+))?\]", RegexOptions.CultureInvariant)]
+    private static partial Regex BracketAttributeRegex();
 
     [GeneratedRegex(@"^-\s*(?<role>[a-zA-Z]+)(?:\s+""(?<label>[^""]*)"")?.*?\[ref=(?<ref>[a-zA-Z0-9_-]+)\](?:\s*\[[^\]]+\])*(?:\s*:\s*(?<val>.+))?$", RegexOptions.CultureInvariant)]
     private static partial Regex SnapshotNodeRegex();

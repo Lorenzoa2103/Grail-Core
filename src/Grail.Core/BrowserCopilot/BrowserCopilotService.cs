@@ -1582,19 +1582,22 @@ public sealed class BrowserCopilotService : IDisposable
                     $"({done}/{fields.Count} campi compilati prima di fermarsi).");
             }
 
-            var matches = snapshot.Fields
-                .Where(f => string.Equals(f.Label, field.FieldLabel, StringComparison.OrdinalIgnoreCase) &&
-                            string.Equals(f.Role, field.FieldType, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (matches.Count != 1)
+            // Rimappatura nello snapshot fresco con lo stesso matcher:
+            // nome accessibile, contesto, placeholder e attributi, con
+            // sinonimi. Vale solo una corrispondenza migliore univoca.
+            BrowserPageField? fresh = BrowserFieldMatcher.FindUniqueMatch(
+                snapshot.Fields.Where(f =>
+                    string.Equals(f.Role, field.FieldType, StringComparison.OrdinalIgnoreCase)),
+                field.FieldLabel,
+                out _,
+                out int matchCount);
+            if (fresh is null)
             {
                 return new ToolExecutionResult(false, string.Empty,
-                    $"Campo \"{field.FieldLabel}\" di tipo {field.FieldType}: trovate {matches.Count} corrispondenze esatte " +
+                    $"Campo \"{field.FieldLabel}\" di tipo {field.FieldType}: trovate {matchCount} corrispondenze univoche " +
                     $"nello snapshot fresco, quindi Grail si ferma invece di scrivere a caso " +
                     $"({done}/{fields.Count} campi compilati prima di fermarsi).");
             }
-
-            BrowserPageField fresh = matches[0];
             // Controlli in passi separati: con un unico || a cortocircuito,
             // se fresh.IsSensitive è già vero IsSensitiveField non viene
             // chiamata e sensitiveReason resterebbe non assegnata (CS0165).
@@ -1603,7 +1606,7 @@ public sealed class BrowserCopilotService : IDisposable
             if (!isSensitive)
             {
                 isSensitive = BrowserCopilotGuards.IsSensitiveField(
-                    fresh.Label, fresh.Role, field.ProposedValue, out sensitiveReason);
+                    string.Join(' ', fresh.EffectiveMatchHints), fresh.Role, field.ProposedValue, out sensitiveReason);
             }
             if (!isSensitive && MemorySecretGuard.ContainsSecret(field.ProposedValue, GetExtraSecrets()))
             {
