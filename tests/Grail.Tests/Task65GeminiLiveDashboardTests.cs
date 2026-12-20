@@ -87,6 +87,53 @@ public sealed class Task65GeminiLiveDashboardTests
             setup.GetProperty("generationConfig").GetProperty("responseModalities")[0].GetString());
         Assert.True(setup.TryGetProperty("inputAudioTranscription", out _));
         Assert.True(setup.TryGetProperty("outputAudioTranscription", out _));
+
+        // Regressione permessi dashboard: senza systemInstruction/tools nella
+        // setup vincolata dal token, Google ignora la setup del browser e la
+        // voce parte senza strumenti ("non ho i permessi").
+        string systemInstruction = setup
+            .GetProperty("systemInstruction")
+            .GetProperty("parts")[0]
+            .GetProperty("text")
+            .GetString()!;
+        Assert.Contains("os_open_app/os_close_camera", systemInstruction);
+        Assert.Contains("browser_fill_fields", systemInstruction);
+        Assert.Contains("Non dire di non avere permessi", systemInstruction);
+
+        JsonElement declarations = setup
+            .GetProperty("tools")[0]
+            .GetProperty("functionDeclarations");
+        string[] toolNames = declarations
+            .EnumerateArray()
+            .Select(tool => tool.GetProperty("name").GetString()!)
+            .ToArray();
+        Assert.Contains("os_open_app", toolNames);
+        Assert.Contains("os_close_camera", toolNames);
+        Assert.Contains("get_screen_context", toolNames);
+        Assert.Contains("browser_read_page", toolNames);
+        Assert.Contains("browser_fill_fields", toolNames);
+        Assert.Contains("browser_navigate", toolNames);
+        Assert.Contains("browser_click", toolNames);
+        Assert.Contains("browser_tabs", toolNames);
+        Assert.Contains("browser_navigate_back", toolNames);
+        Assert.Equal(toolNames.Length, toolNames.Distinct().Count());
+        // Nessuno strumento Google aggiuntivo iniettato nella sessione.
+        Assert.DoesNotContain("codeExecution", capturedBody);
+        Assert.DoesNotContain("googleSearch", capturedBody);
+        Assert.DoesNotContain("urlContext", capturedBody);
+
+        JsonElement suspend = declarations
+            .EnumerateArray()
+            .Single(tool => tool.GetProperty("name").GetString() == "suspend_pc");
+        string[] suspendActions = suspend
+            .GetProperty("parameters")
+            .GetProperty("properties")
+            .GetProperty("action")
+            .GetProperty("enum")
+            .EnumerateArray()
+            .Select(action => action.GetString()!)
+            .ToArray();
+        Assert.Equal(new[] { "suspend", "lock" }, suspendActions);
     }
 
     [Fact]

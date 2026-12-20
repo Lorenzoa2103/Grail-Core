@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Grail.Core.Voice;
 
 namespace Grail.Backend.GeminiLive;
 
@@ -13,7 +14,8 @@ namespace Grail.Backend.GeminiLive;
 /// Questo servizio chiede a Google un token effimero ufficiale Live API
 /// (POST /v1beta/auth_tokens, header x-goog-api-key): 1 solo uso, circa
 /// 1 minuto per iniziare la sessione, scadenza messaggi pari al tetto di
-/// sessione, vincolato a modello + risposta AUDIO + trascrizioni.
+/// sessione, vincolato a modello + risposta AUDIO + trascrizioni +
+/// istruzioni e strumenti sicuri Grail.
 /// La dashboard usa solo quel token usa-e-getta; chiave vera mai in
 /// browser, URL, log o audit. Riferimento: documentazione ufficiale Google
 /// "Ephemeral tokens in Live API" (aistudio.google.com/docs/live-api/ephemeral-tokens).
@@ -97,9 +99,13 @@ public sealed class GeminiLiveTokenService
         DateTimeOffset expireUtc = now.AddMinutes(maxSessionMinutes);
         DateTimeOffset newSessionExpireUtc = now.AddMinutes(1);
 
-        // Vincoli del token: modello e configurazione di base bloccati lato
-        // server. Strumenti e istruzioni restano nella setup della dashboard
-        // (non sono segreti; l'esecuzione passa comunque dalla policy del PC).
+        // Vincoli del token: setup completa bloccata lato server.
+        // Radice del bug permessi dashboard: con bidiGenerateContentSetup
+        // presente e senza fieldMask, Google usa interamente la setup del
+        // token e ignora systemInstruction/tools inviati dal browser. La
+        // sessione partiva quindi senza strumenti e Gemini rispondeva di
+        // non avere permessi. Istruzioni e strumenti sicuri devono stare
+        // qui; l'esecuzione resta comunque decisa dalla policy del PC.
         var payload = new
         {
             uses = 1,
@@ -109,6 +115,17 @@ public sealed class GeminiLiveTokenService
             {
                 model = model.StartsWith("models/", StringComparison.Ordinal) ? model : $"models/{model}",
                 generationConfig = new { responseModalities = new[] { "AUDIO" } },
+                systemInstruction = new
+                {
+                    parts = new[]
+                    {
+                        new { text = GeminiLiveDashboardToolCatalog.SystemInstruction }
+                    }
+                },
+                tools = new[]
+                {
+                    new { functionDeclarations = GeminiLiveDashboardToolCatalog.Declarations }
+                },
                 inputAudioTranscription = new { },
                 outputAudioTranscription = new { }
             }
