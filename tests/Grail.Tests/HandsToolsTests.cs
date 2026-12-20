@@ -235,52 +235,6 @@ public sealed class HandsToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task ScreenVision_InMemoryOnly_BadgeToggles_AndProviderGating()
-    {
-        var ks = new KillSwitch();
-        var backend = new StubUiBackend();
-        var badgeEvents = new List<bool>();
-        BrainSettings currentBrain = BrainSettings.Default with { ActiveProviderMode = AiProviderMode.Groq };
-
-        var vision = new ScreenVisionService(
-            backend,
-            ks,
-            brainSettingsProvider: () => currentBrain,
-            visionAnalyzer: (_, _, _) => Task.FromResult<string?>("Vedo una finestra di test."),
-            currentProcessId: 9999);
-        vision.LookingStateChanged += (_, looking) => badgeEvents.Add(looking);
-
-        // Local capture without sending to model works even on Groq
-        ScreenCaptureResult local = await vision.CaptureAsync(sendToModel: false);
-        Assert.True(local.IsSuccess);
-        Assert.False(local.SentToModel);
-        Assert.False(vision.IsLooking);
-        Assert.Equal([true, false], badgeEvents);
-
-        // Sending to text-only Groq is blocked
-        ScreenCaptureResult blocked = await vision.CaptureAsync(sendToModel: true);
-        Assert.False(blocked.IsSuccess);
-        Assert.Equal(ScreenVisionOutcome.BlockedNoVisionProvider, blocked.Outcome);
-
-        // Self-window blocked
-        ScreenCaptureResult self = await vision.CaptureAsync(windowHandle: 42);
-        Assert.False(self.IsSuccess);
-        Assert.Equal(ScreenVisionOutcome.BlockedSelfWindow, self.Outcome);
-
-        // Switching to Gemini allows vision analysis
-        currentBrain = BrainSettings.Default with { ActiveProviderMode = AiProviderMode.Gemini };
-        ScreenCaptureResult analyzed = await vision.CaptureAsync(sendToModel: true, question: "Cosa vedi?");
-        Assert.True(analyzed.IsSuccess);
-        Assert.True(analyzed.SentToModel);
-        Assert.Equal("Vedo una finestra di test.", analyzed.ModelAnalysis);
-        Assert.False(vision.IsLooking);
-
-        // Kill switch blocks
-        ks.Engage();
-        Assert.Equal(ScreenVisionOutcome.BlockedKillSwitch, (await vision.CaptureAsync()).Outcome);
-    }
-
-    [Fact]
     public async Task Maintenance_DiskCleanQuarantineAndSevenAreaHealth()
     {
         string allowed = Path.Combine(_tempRoot, "Work");
@@ -367,13 +321,11 @@ public sealed class HandsToolsTests : IDisposable
         var qStore = new FileQuarantineStore(ks, Path.Combine(_tempRoot, "q"));
         var fileOps = new FileOperationsService(cfgStore, qStore, ks);
         var web = new WebService(new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))), ks);
-        var vision = new ScreenVisionService(new StubUiBackend(), ks);
         var maint = new MaintenanceService(new StubMaintenanceProbe(_tempRoot), cfgStore, qStore, ks);
 
         ToolRegistry reg = ToolsCatalog.CreateDefaultRegistry(
             fileOperationsService: fileOps,
             webService: web,
-            screenVisionService: vision,
             maintenanceService: maint);
 
         string[] expected =
@@ -381,7 +333,6 @@ public sealed class HandsToolsTests : IDisposable
             "read_file", "write_file", "rename_file", "move_file", "copy_file",
             "delete_file", "list_quarantine", "restore_quarantined_file", "purge_quarantined_file",
             "web_search", "web_fetch", "open_url",
-            "capture_screen",
             "analyze_disk_usage", "pc_health_check", "scan_cleanable_files", "clean_files_to_quarantine"
         ];
 
@@ -393,7 +344,7 @@ public sealed class HandsToolsTests : IDisposable
         }
 
         Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, reg.TryGetTool("purge_quarantined_file", out var purge) ? purge!.Definition.RiskLevel : default);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, reg.TryGetTool("capture_screen", out var cap) ? cap!.Definition.RiskLevel : default);
+        Assert.False(reg.TryGetTool("capture_screen", out _)); // Task 76: nessuno screenshot occhi
         Assert.Equal(ToolRiskLevel.ReversibleWrite, reg.TryGetTool("delete_file", out var del) ? del!.Definition.RiskLevel : default);
 
         Assert.True(AgentToolDiscovery.TryParseCategory("web", out ChatToolCategory webCat, out _));
@@ -411,21 +362,6 @@ public sealed class HandsToolsTests : IDisposable
     private sealed class StubBrowserLauncher(Action<string> onOpen) : IBrowserLauncher
     {
         public void OpenUrl(string validatedHttpUrl) => onOpen(validatedHttpUrl);
-    }
-
-    private sealed class StubUiBackend : IUiAutomationBackend
-    {
-        public IReadOnlyList<UiWindowInfo> ListWindows(string? titleFilter, string? processFilter, int maxWindows) => [];
-        public UiWindowInfo? GetWindowInfo(long windowHandle) => windowHandle == 42
-            ? new UiWindowInfo(42, 9999, "Grail.App", "Grail", "Window", true, false, new UiBoundingBox(0, 0, 800, 600))
-            : null;
-        public UiBackendTreeSnapshot InspectWindowTree(long windowHandle, int maxDepth, int maxNodes) => new(null, [], false);
-        public UiBackendActionResult ClickControl(long windowHandle, UiControlSelector selector) => new(true, UiAutomationOutcome.Succeeded, "Button", "OK");
-        public UiBackendActionResult SetControlText(long windowHandle, UiControlSelector selector, string text) => new(true, UiAutomationOutcome.Succeeded, "Edit", "OK");
-        public UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight) =>
-            new(true, UiAutomationOutcome.Succeeded, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A], 640, 360, "test", "OK");
-        public UiBackendActionResult ExecuteFallbackAction(long windowHandle, UiFallbackActionKind action, int? x, int? y, string? text) =>
-            new(true, UiAutomationOutcome.Succeeded, null, "OK");
     }
 
     private sealed class StubMaintenanceProbe(string tempDir) : IMaintenanceProbe

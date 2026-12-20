@@ -180,7 +180,6 @@ public static partial class AgentPlanDetector
             "ui_get_window_controls" => "Controlli finestra",
             "ui_click_control" => "Clic controllo",
             "ui_set_control_text" => "Scrivi testo UI",
-            "ui_capture_screenshot_fallback" => "Cattura schermo",
             "ui_computer_use_fallback" => "Azione schermo",
             "os_media_status" => "Stato media",
             "os_media_control" => "Controllo media",

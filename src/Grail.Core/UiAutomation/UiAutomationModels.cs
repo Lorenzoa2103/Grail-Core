@@ -153,17 +153,6 @@ public sealed record UiActionResult(
     bool IsFallback,
     string Message);
 
-public sealed record UiScreenshotFallbackResult(
-    bool IsSuccess,
-    UiAutomationOutcome Outcome,
-    string? CaptureId,
-    string? FileName,
-    int Width,
-    int Height,
-    long SizeBytes,
-    string? Sha256Prefix,
-    string Message);
-
 public sealed record UiFallbackActionRequest(
     long WindowHandle,
     UiFallbackActionKind Action,
@@ -198,7 +187,7 @@ public sealed record UiBackendActionResult(
     string? ControlType,
     string Message);
 
-public sealed record UiBackendScreenshotData(
+public sealed record UiBackendFrameData(
     bool IsSuccess,
     UiAutomationOutcome Outcome,
     byte[]? PngBytes,
@@ -208,7 +197,7 @@ public sealed record UiBackendScreenshotData(
     string Message);
 
 /// <summary>
-/// Platform abstraction for Windows UI Automation and explicit Computer Use fallback.
+/// Platform abstraction for Windows UI Automation, coordinate fallback e fotogrammi proiezione dashboard.
 /// Implemented in Grail.Tools using native Windows UI Automation / Win32 APIs (zero NuGet).
 /// </summary>
 public interface IUiAutomationBackend
@@ -223,7 +212,8 @@ public interface IUiAutomationBackend
 
     UiBackendActionResult SetControlText(long windowHandle, UiControlSelector selector, string text);
 
-    UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight);
+    /// Fotogramma per la sola proiezione dashboard via Tailscale (non occhi, mai a un modello AI).
+    UiBackendFrameData CaptureProjectionFrame(long? windowHandle, int maxWidth, int maxHeight);
 
     UiBackendActionResult ExecuteFallbackAction(
         long windowHandle,

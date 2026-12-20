@@ -370,7 +370,7 @@ public sealed class DashboardPc2Tests
             => new(false, UiAutomationOutcome.FailedBackendError, null, "NotUsed");
         public UiBackendActionResult SetControlText(long windowHandle, UiControlSelector selector, string text)
             => new(false, UiAutomationOutcome.FailedBackendError, null, "NotUsed");
-        public UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight)
+        public UiBackendFrameData CaptureProjectionFrame(long? windowHandle, int maxWidth, int maxHeight)
             => new(true, UiAutomationOutcome.Succeeded, bytesProvider().ToArray(), 640, 360, "test", "OK");
         public UiBackendActionResult ExecuteFallbackAction(long windowHandle, UiFallbackActionKind action, int? x, int? y, string? text)
             => new(false, UiAutomationOutcome.FailedBackendError, null, "NotUsed");

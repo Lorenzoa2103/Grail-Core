@@ -181,7 +181,7 @@ public sealed class WindowsUiAutomationBackend : IUiAutomationBackend
             $"Il controllo '{controlType}' non supporta ValuePattern (nessun invio tastiera cieco eseguito).");
     }
 
-    public UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight)
+    public UiBackendFrameData CaptureProjectionFrame(long? windowHandle, int maxWidth, int maxHeight)
     {
         int srcX;
         int srcY;
@@ -195,13 +195,13 @@ public sealed class WindowsUiAutomationBackend : IUiAutomationBackend
             UiWindowInfo? info = GetWindowInfo(windowHandle.Value);
             if (info is null)
             {
-                return new UiBackendScreenshotData(false, UiAutomationOutcome.BlockedWindowNotFound, null, 0, 0, null,
+                return new UiBackendFrameData(false, UiAutomationOutcome.BlockedWindowNotFound, null, 0, 0, null,
                     "Finestra richiesta non trovata.");
             }
 
             if (info.Bounds.Width <= 0 || info.Bounds.Height <= 0)
             {
-                return new UiBackendScreenshotData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, info.ProcessName,
+                return new UiBackendFrameData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, info.ProcessName,
                     "La finestra è ridotta a icona o ha dimensioni nulle.");
             }
 
@@ -223,14 +223,14 @@ public sealed class WindowsUiAutomationBackend : IUiAutomationBackend
 
         if (srcW <= 0 || srcH <= 0)
         {
-            return new UiBackendScreenshotData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, processName,
+            return new UiBackendFrameData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, processName,
                 "Area di cattura non valida.");
         }
 
         IntPtr screenDc = NativeUiWin32.GetDC(IntPtr.Zero);
         if (screenDc == IntPtr.Zero)
         {
-            return new UiBackendScreenshotData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, processName,
+            return new UiBackendFrameData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, processName,
                 "Impossibile accedere al contesto grafico.");
         }
 
@@ -257,7 +257,7 @@ public sealed class WindowsUiAutomationBackend : IUiAutomationBackend
 
             if (!captured)
             {
-                return new UiBackendScreenshotData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, processName,
+                return new UiBackendFrameData(false, UiAutomationOutcome.FailedBackendError, null, 0, 0, processName,
                     "Cattura bitmap fallita.");
             }
 
@@ -280,7 +280,7 @@ public sealed class WindowsUiAutomationBackend : IUiAutomationBackend
 
             using var ms = new MemoryStream();
             encoder.Save(ms);
-            return new UiBackendScreenshotData(
+            return new UiBackendFrameData(
                 IsSuccess: true,
                 Outcome: UiAutomationOutcome.Succeeded,
                 PngBytes: ms.ToArray(),

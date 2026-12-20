@@ -244,28 +244,10 @@ public partial class MainWindow : FluentWindow
             chatStore,
             _sharedKillSwitch);
 
-        var screenVisionService = new ScreenVisionService(
-            uiBackend,
-            killSwitch,
-            brainSettingsProvider: () => _brainConfigStore.LoadSettings(),
-            visionAnalyzer: async (pngBytes, prompt, ct) =>
-            {
-                string? apiKey = _keyStore.ResolveApiKey().ApiKey;
-                GeminiChatResult res = await geminiClient.AnalyzeImageAsync(apiKey, pngBytes, "image/png", prompt, cancellationToken: ct).ConfigureAwait(false);
-                return res.IsSuccess ? res.ReplyText : null;
-            },
-            auditSink: chatStore,
-            sharedKillSwitch: _sharedKillSwitch,
-            sensitiveScreenChecker: () => _copilotEyesCoordinator?.CheckCurrentSensitivity() ?? SensitiveScreenDetection.None);
-        screenVisionService.LookingStateChanged += (_, isLooking) =>
-            Dispatcher.BeginInvoke(() => TopStatusBar.SetVisionLookingState(isLooking));
-
         _copilotEyesCoordinator = new CopilotEyesCoordinator(
             new CopilotEyesConfigStore(),
-            new WindowsCopilotScreenProbe(uiBackend),
+            new AgentDesktopCopilotScreenProbe(new AgentDesktopClient()),
             killSwitch,
-            screenVisionService: screenVisionService,
-            brainSettingsProvider: () => _brainConfigStore.LoadSettings(),
             sharedKillSwitch: _sharedKillSwitch,
             auditSink: chatStore,
             extraSecretsProvider: CollectActiveLocalSecrets);
@@ -358,7 +340,6 @@ public partial class MainWindow : FluentWindow
             _powerService,
             fileOperationsService,
             webService,
-            screenVisionService,
             maintenanceService,
             _copilotEyesCoordinator,
             _browserCopilotService,
@@ -1894,7 +1875,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.SetCopilotEyesState(snapshot);
         _floatingWidget?.UpdateCopilotEyesVisuals(snapshot);
         GuidedSettingsView.UpdateCopilotEyesSnapshot(snapshot);
-        _trayIcon.UpdateCopilotEyesState(snapshot.IsMonitoringEnabled, snapshot.BadgeText);
+        _trayIcon.UpdateCopilotEyesState(snapshot.IsReadyOnDemand, snapshot.BadgeText);
     }
 
     private void ApplyBrowserCopilotSnapshot(BrowserCopilotStatusSnapshot snapshot)
@@ -1959,7 +1940,7 @@ public partial class MainWindow : FluentWindow
 
         string eyesState = eyes.State switch
         {
-            CopilotEyesState.Watching => "watching",
+            CopilotEyesState.Ready => "ready_on_demand",
             CopilotEyesState.BlockedByKillSwitch => "blocked_killswitch",
             CopilotEyesState.PausedPrivacy => "paused_privacy",
             CopilotEyesState.Off => "off",

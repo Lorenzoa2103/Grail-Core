@@ -3,6 +3,7 @@
 **/bin
 **/obj
 artifacts
+.grail-cache
 src/Grail.Dashboard/node_modules
 src/Grail.Dashboard/dist
 TestResults

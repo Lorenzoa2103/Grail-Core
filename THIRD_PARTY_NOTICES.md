@@ -14,6 +14,7 @@ onesta di cosa è dentro l'exe, cosa è solo dashboard e cosa è esterno.
 | Microsoft.Data.Sqlite e pacchetti `System.*` Microsoft | SQLite e API Windows | MIT |
 | MailKit (`jstedfast/MailKit`) | email IMAP sola lettura | MIT |
 | Ical.Net (`ical-org/ical.net`) | calendario ICS sola lettura | MIT |
+| agent-desktop (`vercel-labs/agent-desktop`, ~29k stelle) | occhi: lettura albero di accessibilità Windows (UI Automation) via binario nativo incluso in `agent-desktop/` accanto all'exe, chiamato in locale; nessun account/Node/setup utente. Binario upstream non firmato (SmartScreen/Smart App Control possono bloccarlo) | Apache-2.0 |
 
 ## Dashboard web
 

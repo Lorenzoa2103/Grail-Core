@@ -8,7 +8,7 @@ namespace Grail.Tools.Vision;
 /// <summary>
 /// Read-only typed tool for Copilot Eyes: returns active app metadata, redacted window title,
 /// primary controls, and optional on-demand visible text. Automatically blocked during privacy pause.
-/// Never saves screenshots to disk.
+/// Task 76: lettura via agent-desktop (albero accessibilita'), nessuna immagine.
 /// </summary>
 public sealed class GetScreenContextTool(CopilotEyesCoordinator coordinator) : IAgentTool
 {
@@ -16,15 +16,15 @@ public sealed class GetScreenContextTool(CopilotEyesCoordinator coordinator) : I
 
     public ToolDefinition Definition { get; } = new(
         Name: "get_screen_context",
-        Description: "Legge in sola lettura il contesto della finestra attiva (app, titolo redatto e controlli principali; " +
-                     "testo visibile solo se include_visible_text=true). Si ferma in automatico su password, carte o codici sensibili.",
+        Description: "Legge in sola lettura, via agent-desktop, il contesto della finestra attiva (app, titolo redatto, controlli principali; " +
+                     "testo dell'editor/documento solo se include_visible_text=true, limite 2048 caratteri per lettura dichiarato). " +
+                     "Nessuna immagine. Si ferma in automatico su password, carte o codici sensibili.",
         RiskLevel: ToolRiskLevel.ReadOnly,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {
               "type": "object",
               "properties": {
-                "include_visible_text": { "type": "boolean", "description": "Se true legge anche il testo visibile redatto (default false)." },
-                "question": { "type": "string", "description": "Domanda opzionale su cosa cercare nella pagina." }
+                "include_visible_text": { "type": "boolean", "description": "Se true legge anche il testo esposto dall'albero di accessibilita' (default false)." }
               }
             }
             """));
@@ -44,13 +44,8 @@ public sealed class GetScreenContextTool(CopilotEyesCoordinator coordinator) : I
             includeVisibleText = ivt.GetBoolean();
         }
 
-        if (!ToolArgumentParser.TryGetOptionalFilter(arguments, "question", 300, out string? question, out string? err))
-        {
-            return new ToolExecutionResult(false, string.Empty, err);
-        }
-
         CopilotOnDemandContextResult res = await _coordinator
-            .ReadScreenContextOnDemandAsync(includeVisibleText, allowVisionIfNeeded: false, question, cancellationToken)
+            .ReadScreenContextOnDemandAsync(includeVisibleText, cancellationToken)
             .ConfigureAwait(false);
 
         string json = JsonSerializer.Serialize(new
@@ -60,7 +55,8 @@ public sealed class GetScreenContextTool(CopilotEyesCoordinator coordinator) : I
             state = res.State.ToString(),
             privacy_paused = res.State == CopilotEyesState.PausedPrivacy,
             privacy_reason = res.PrivacyReason == SensitiveReasonKind.None ? null : res.PrivacyReason.ToString(),
-            saved_to_disk = false,
+            source = "agent-desktop",
+            read_limitation = res.Context?.ReadLimitation,
             app = res.Context?.ProcessName,
             window_title = res.Context?.RedactedTitle,
             window_handle = res.Context?.WindowHandle,

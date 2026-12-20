@@ -79,7 +79,7 @@ public sealed class ChatLightCascadeTests : IDisposable
     [InlineData("Cambia tema in scuro", ChatToolCategory.Settings)]
     [InlineData("Apri calcolatrice", ChatToolCategory.AppsAndStartup)]
     [InlineData("Fai uno snapshot del PC", ChatToolCategory.Snapshot)]
-    [InlineData("Fai uno screenshot", ChatToolCategory.UiAutomation)]
+    [InlineData("Cosa sto guardando?", ChatToolCategory.UiAutomation)]
     [InlineData("Termina processo PID 1234", ChatToolCategory.ProcessesAndServices)]
     public void IntentRouter_PcActions_SelectOnlyMatchingCategory(string prompt, ChatToolCategory expected)
     {

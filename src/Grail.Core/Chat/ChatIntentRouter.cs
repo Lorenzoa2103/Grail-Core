@@ -171,9 +171,7 @@ public static partial class ChatIntentRouter
         ["ui_get_window_controls"] = ChatToolCategory.UiAutomation,
         ["ui_click_control"] = ChatToolCategory.UiAutomation,
         ["ui_set_control_text"] = ChatToolCategory.UiAutomation,
-        ["ui_capture_screenshot_fallback"] = ChatToolCategory.UiAutomation,
         ["ui_computer_use_fallback"] = ChatToolCategory.UiAutomation,
-        ["capture_screen"] = ChatToolCategory.UiAutomation,
         ["get_screen_context"] = ChatToolCategory.UiAutomation,
 
         ["web_search"] = ChatToolCategory.Web,
@@ -705,7 +703,7 @@ public static partial class ChatIntentRouter
     private static partial Regex SettingsRegex();
 
     [GeneratedRegex(
-        @"\b(finestr[ae]\s+apert[ae]|affianca|primo\s+piano|massimizza|minimizza|riduci\s+a\s+icona|ripristina\s+(la\s+)?finestra|clicca\s+(su|il|la|sul|sulla)|premi\s+(il\s+)?(pulsante|bottone|tasto)|screenshot|cattura\s+(lo\s+)?schermo|guarda\s+(lo\s+)?schermo|schermata|scrivi\s+nel\s+campo|controlli\s+(della\s+)?finestra|cosa\s+sto\s+guardando|che\s+sto\s+guardando|cosa\s+c['’]?[eè]\s+sullo\s+schermo|riassumi\s+(questa\s+)?(pagina|schermata|lo\s+schermo|quello\s+che\s+vedo)|dove\s+(devo\s+)?clicc(?:o|are)|qual\s+[eè]\s+il\s+pulsante|ui_list_windows|ui_click_control|ui_capture_screenshot_fallback|capture_screen|get_screen_context|os_list_windows|os_window_action)\b",
+        @"\b(finestr[ae]\s+apert[ae]|affianca|primo\s+piano|massimizza|minimizza|riduci\s+a\s+icona|ripristina\s+(la\s+)?finestra|clicca\s+(su|il|la|sul|sulla)|premi\s+(il\s+)?(pulsante|bottone|tasto)|guarda\s+(lo\s+)?schermo|schermata|scrivi\s+nel\s+campo|controlli\s+(della\s+)?finestra|cosa\s+sto\s+guardando|che\s+sto\s+guardando|cosa\s+c['’]?[eè]\s+sullo\s+schermo|riassumi\s+(questa\s+)?(pagina|schermata|lo\s+schermo|quello\s+che\s+vedo)|dove\s+(devo\s+)?clicc(?:o|are)|qual\s+[eè]\s+il\s+pulsante|ui_list_windows|ui_click_control|get_screen_context|os_list_windows|os_window_action)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UiAutomationRegex();
 

@@ -167,6 +167,15 @@ public static partial class OsCopilotCommandDetector
         {
             string fileTarget = CleanTarget(openNamedAndWrite.Groups["file"].Value);
             string payload = CleanTextPayload(openNamedAndWrite.Groups["text"].Value);
+            // "apri blocco note e scrivi un hello world in rust" e' un'app
+            // nota, non un file nelle cartelle autorizzate: non dirottarlo
+            // nel percorso Modifica file. Resta all'agente (os_open_app +
+            // ui_set_control_text), che genera anche il testo richiesto.
+            if (IsKnownAppTarget(fileTarget))
+            {
+                return OsNaturalCommandMatch.None;
+            }
+
             if (!string.IsNullOrWhiteSpace(fileTarget) && !string.IsNullOrEmpty(payload))
             {
                 bool isLastRef = IsLastFilePronoun(fileTarget);
@@ -413,6 +422,26 @@ public static partial class OsCopilotCommandDetector
 
     private static string CleanTextPayload(string raw) =>
         (raw ?? string.Empty).Trim().Trim('"', '\'');
+
+    private static bool IsKnownAppTarget(string target)
+    {
+        string candidate = (target ?? string.Empty).Trim();
+        foreach (string prefix in new[]
+                 {
+                     "l'app ", "l’applicazione ", "l'applicazione ", "la app ",
+                     "il programma ", "programma ", "app ", "applicazione "
+                 })
+        {
+            if (candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                candidate = candidate[prefix.Length..].Trim();
+                break;
+            }
+        }
+
+        return OsAppCatalog.TryResolve(candidate, out _) ||
+               OsCopilotDefaults.ForbiddenShellNames.Contains(candidate);
+    }
 
     private static bool IsLastFilePronoun(string target) =>
         target.Equals("quel file", StringComparison.OrdinalIgnoreCase) ||

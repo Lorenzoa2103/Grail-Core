@@ -1,12 +1,13 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using Grail.Core.Integrations;
 using Grail.Core.Vision;
+using Grail.Tools.Vision;
 using Wpf.Ui.Controls;
 
 namespace Grail.App.Views;
 
-/// <summary>Occhi sempre attivi e impliciti con Grail aperto: solo stato, nessuna impostazione.</summary>
+/// <summary>Occhi pronti su richiesta con Grail aperto: solo stato, nessuna scansione continua.</summary>
 public partial class CopilotEyesControl : UserControl
 {
     private CopilotEyesCoordinator? _coordinator;
@@ -16,11 +17,13 @@ public partial class CopilotEyesControl : UserControl
     public CopilotEyesControl()
     {
         InitializeComponent();
+        Loaded += (_, _) => RefreshAgentDesktopUi();
     }
 
     public void Initialize(CopilotEyesCoordinator? coordinator)
     {
         _coordinator = coordinator;
+        RefreshAgentDesktopUi();
         RefreshUi();
     }
 
@@ -53,20 +56,16 @@ public partial class CopilotEyesControl : UserControl
         }
         else
         {
-            ContextSummaryText.Text = "Finestra attiva: in attesa del primo rilevamento.";
+            ContextSummaryText.Text = "Finestra attiva: nessuna lettura finché non la chiedi.";
         }
 
-        ResourceMetricText.Text = string.Format(
-            CultureInfo.GetCultureInfo("it-IT"),
-            "CPU occhi co-pilota: {0:0.00}% · Cadenza attuale: {1:0.0} s · Screenshot salvati su disco: MAI",
-            snapshot.EstimatedCpuPercent,
-            snapshot.CurrentIntervalMs / 1000.0);
+        ResourceMetricText.Text = "A riposo: nessuna scansione e nessun tetto CPU · lettura solo su richiesta via agent-desktop, nessuna immagine";
 
         switch (snapshot.State)
         {
-            case CopilotEyesState.Watching:
+            case CopilotEyesState.Ready:
                 StatusIcon.Symbol = SymbolRegular.Eye20;
-                ApplyBadge(UiStatusPalette.AmberBg, UiStatusPalette.AmberBorder, UiStatusPalette.AmberDot, UiStatusPalette.AmberText);
+                ApplyBadge(UiStatusPalette.GrayBg, UiStatusPalette.GrayBorder, UiStatusPalette.GrayDot, UiStatusPalette.GrayText);
                 break;
             case CopilotEyesState.PausedPrivacy:
                 StatusIcon.Symbol = SymbolRegular.ShieldCheckmark20;
@@ -96,6 +95,37 @@ public partial class CopilotEyesControl : UserControl
         StatusBadge.BorderBrush = border;
         StatusIcon.Foreground = iconBrush;
         StatusBadgeText.Foreground = text;
+    }
+
+    private void RefreshAgentDesktopUi()
+    {
+        bool installed = AgentDesktopInstaller.IsInstalled();
+        var health = installed
+            ? new DependencyHealthResult(DependencyInstallState.InstalledOk, AgentDesktopInstaller.Version,
+                "agent-desktop presente accanto a Grail: occhi pronti su richiesta, nessuna immagine.")
+            : new DependencyHealthResult(DependencyInstallState.NotInstalled, null,
+                "agent-desktop assente: Grail lo scarica da solo al primo avvio, oppure premi Installa agent-desktop.");
+        DependencyInstallButtonHelper.Apply(InstallAgentDesktopButton, health, "Installa agent-desktop");
+        AgentDesktopStatusText.Text = health.Reason;
+    }
+
+    private async void InstallAgentDesktop_Click(object sender, RoutedEventArgs e)
+    {
+        InstallAgentDesktopButton.IsEnabled = false;
+        try
+        {
+            FeedbackText.Text = "Download agent-desktop ufficiale in corso (SHA256 verificato)...";
+            (bool ok, string message) = await AgentDesktopInstaller.EnsureInstalledAsync();
+            FeedbackText.Text = message;
+            if (ok)
+            {
+                SettingsChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        finally
+        {
+            RefreshAgentDesktopUi();
+        }
     }
 
     private async void RefreshSample_Click(object sender, RoutedEventArgs e)

@@ -4,9 +4,9 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
         <StackPanel>
-            <TextBlock Text="Occhi co-pilota — sempre attivi con Grail aperto" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Text="Occhi co-pilota — solo su richiesta" FontSize="16" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock Text="Gli occhi capiscono che programma e finestra stai usando, così puoi chiedere in chat o a voce &quot;cosa sto guardando?&quot;, &quot;riassumi questa pagina&quot; o &quot;dove clicco per...?&quot;. Non c'è un interruttore: aprendo Grail gli occhi sono attivi, per fermarli chiudi Grail. Lo Stop emergenza li blocca subito."
+            <TextBlock Text="Gli occhi non guardano in continuo e non consumano CPU a riposo: leggono programma, finestra e testo esposto solo quando lo chiedi in chat, a voce o tramite strumento, ad esempio &quot;cosa sto guardando?&quot;, &quot;riassumi questa pagina&quot; o &quot;dove clicco per...?&quot;. Lo Stop emergenza li blocca subito."
                        FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12" />
             <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
                 <StackPanel>
@@ -15,7 +15,7 @@
                                 Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon x:Name="StatusIcon" Symbol="Eye20" FontSize="13" Foreground="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="StatusBadgeText" Text="Occhi attivi" FontSize="11.5" FontWeight="SemiBold"
+                                <TextBlock x:Name="StatusBadgeText" Text="Occhi pronti su richiesta" FontSize="11.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
@@ -26,13 +26,24 @@
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
                     <TextBlock x:Name="ContextSummaryText" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,8"
-                               Text="Finestra attiva: in attesa del primo rilevamento." />
+                               Text="Finestra attiva: nessuna lettura finché non la chiedi." />
                     <ui:Button x:Name="RefreshSampleButton" Content="Aggiorna contesto ora" Appearance="Secondary"
                                Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,8"
                                Click="RefreshSample_Click" />
+                    <DockPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="InstallAgentDesktopButton" DockPanel.Dock="Right" Content="Installa agent-desktop"
+                                   Appearance="Primary" Padding="12,6" VerticalAlignment="Center"
+                                   Click="InstallAgentDesktop_Click" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock Text="agent-desktop — motore degli occhi (Vercel Labs, Apache-2.0)" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="AgentDesktopStatusText" Text="Verifica in corso..." FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
                     <TextBlock x:Name="ResourceMetricText" FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Screenshot salvati su disco: MAI" />
+                               Text="Lettura: albero di accessibilità via agent-desktop incluso · nessuna immagine" />
                     <TextBlock x:Name="FeedbackText" FontSize="11.5" TextWrapping="Wrap"
                                Foreground="{DynamicResource GrailAccentBrush}" Margin="0,4,0,0" />
                 </StackPanel>
@@ -42,11 +53,11 @@
                     <TextBlock Text="Privacy e limiti" FontSize="14" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" LineHeight="19">
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Sola lettura:" /><Run Text=" gli occhi leggono app attiva, titolo ripulito dai segreti e controlli principali. Per agire Grail usa solo gli strumenti tipizzati (senza conferme, con blocchi sensibili), o il browser Playwright; non esiste un percorso libero occhi → clic." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Sola lettura:" /><Run Text=" gli occhi leggono app attiva, titolo ripulito dai segreti, controlli principali e testo esposto dall'albero di accessibilità (agent-desktop incluso, nessun account o installazione separata). Se un'app non espone testo, Grail dichiara il limite. Per agire Grail usa solo gli strumenti tipizzati (senza conferme, con blocchi sensibili), o il browser Playwright; non esiste un percorso libero occhi → clic." />
                         <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Pausa privacy automatica:" /><Run Text=" davanti a password, carte, codici o gestori password il contesto viene cancellato dalla memoria e non viene letto nulla finché non cambi finestra o campo. Non è un interruttore tuo: è una protezione automatica." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Pausa privacy automatica:" /><Run Text=" a ogni lettura richiesta, davanti a password, carte, codici o gestori password il contesto viene cancellato dalla memoria e non viene letto nulla. La verifica viene ripetuta alla richiesta successiva, così tornando su una finestra normale gli occhi ripartono senza restare bloccati." />
                         <LineBreak />
-                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Cosa esce dal PC:" /><Run Text=" solo quando chiedi qualcosa in chat o a voce, il contesto ripulito (app, titolo ripulito, controlli principali; testo pagina solo se lo chiedi) va al provider AI della cascata attiva. Nessuno screenshot viene salvato su disco." />
+                        <Run Text="• " /><Run FontWeight="SemiBold" Text="Cosa esce dal PC:" /><Run Text=" solo quando chiedi qualcosa in chat o a voce, il contesto ripulito (app, titolo ripulito, controlli principali; testo editor/documento solo se lo chiedi, max 2048 caratteri per lettura) va al provider AI della cascata attiva. Nessuna immagine viene catturata o inviata." />
                     </TextBlock>
                 </StackPanel>
             </Border>
