@@ -3,6 +3,24 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Token voce dashboard rifiutato — schema strumenti (2026-12-20)
+
+- Dopo il fix permessi, Google rifiutava la creazione del token e la
+  dashboard incolpava la chiave. Causa: catalogo strumenti in formato JSON
+  Schema libero dentro `bidiGenerateContentSetup` del POST `auth_tokens`:
+  tipi minuscoli e `additionalProperties` su `browser_fill_fields`, campo
+  estraneo allo Schema Google (proto) e assente nello strumento dell'app.
+- Fix su master autorizzato: tipi proto maiuscoli
+  (`OBJECT`/`STRING`/`INTEGER`/`BOOLEAN`) in catalogo backend e dashboard,
+  `additionalProperties` rimosso (mappa `values` OBJECT come in app), 36
+  strumenti invariati. Errore Google ora visibile in forma sicura: solo
+  `error.status/message` strutturati, chiave/token oscurati, niente corpo
+  grezzo.
+- Test aggiornati: schema senza `additionalProperties`/tipi minuscoli,
+  dettaglio Google visibile con chiave oscurata, spec dashboard allineata.
+  Build/test .NET non eseguiti senza SDK; resta prova live dashboard dopo
+  redeploy automatico backend+frontend.
+
 ## Permessi voce dashboard — fix su master (2026-12-20)
 
 - Causa: il token effimero Gemini Live conteneva una

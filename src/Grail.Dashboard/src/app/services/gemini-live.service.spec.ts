@@ -65,6 +65,13 @@ describe('GeminiLiveService helpers (Task 65)', () => {
       suspend?.parameters as unknown as { properties: { action: { enum: string[] } } }
     ).properties.action;
     expect(action.enum).toEqual(['suspend', 'lock']);
+
+    // Schema Google proto: tipi maiuscoli, niente additionalProperties
+    // (il POST auth_tokens lo rifiuta con 400 incolpando la chiave).
+    const schemaJson = JSON.stringify(GEMINI_LIVE_TOOL_DECLARATIONS);
+    expect(schemaJson).not.toContain('additionalProperties');
+    expect(schemaJson).not.toContain('"type":"object"');
+    expect(schemaJson).toContain('"type":"OBJECT"');
   });
 });
 

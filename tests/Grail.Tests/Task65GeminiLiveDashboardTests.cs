@@ -134,6 +134,37 @@ public sealed class Task65GeminiLiveDashboardTests
             .Select(action => action.GetString()!)
             .ToArray();
         Assert.Equal(new[] { "suspend", "lock" }, suspendActions);
+
+        // Regressione rifiuto token: lo Schema Google nel POST auth_tokens
+        // vuole tipi proto maiuscoli e non conosce additionalProperties;
+        // con quelli Google risponde 400 e la dashboard incolpava la chiave.
+        Assert.DoesNotContain("additionalProperties", capturedBody);
+        Assert.DoesNotContain("\"type\":\"object\"", capturedBody);
+        Assert.DoesNotContain("\"type\":\"string\"", capturedBody);
+        Assert.Contains("\"type\":\"OBJECT\"", capturedBody);
+        Assert.Contains("\"type\":\"STRING\"", capturedBody);
+    }
+
+    [Fact]
+    public async Task TokenService_BadRequest_ShowsGoogleReasonWithKeyRedacted()
+    {
+        string googleBody = "{\"error\":{\"code\":400,\"message\":\"Invalid JSON payload received. "
+            + "Unknown name \\\"additionalProperties\\\"; key " + FakeGeminiKey
+            + " token auth_tokens/segreto-da-oscurare\",\"status\":\"INVALID_ARGUMENT\"}}";
+        var service = CreateService(
+            new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent(googleBody, Encoding.UTF8, "application/json")
+            }),
+            new Dictionary<string, string?> { ["GEMINI_API_KEY"] = FakeGeminiKey });
+
+        GeminiLiveTokenResult result = await service.CreateTokenAsync(CancellationToken.None);
+
+        Assert.Equal("gemini_key_rejected", result.ErrorCode);
+        Assert.Contains("INVALID_ARGUMENT", result.ErrorMessage);
+        Assert.Contains("additionalProperties", result.ErrorMessage);
+        Assert.DoesNotContain(FakeGeminiKey, result.ErrorMessage);
+        Assert.DoesNotContain("segreto-da-oscurare", result.ErrorMessage);
     }
 
     [Fact]

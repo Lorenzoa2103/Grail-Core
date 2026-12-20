@@ -172,13 +172,19 @@ public sealed class GeminiLiveTokenService
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
                 or HttpStatusCode.BadRequest)
             {
-                // Mai rimandare il corpo Google al client: potrebbe citare
-                // dettagli della chiave. Solo motivo dichiarato e passo.
+                // Motivo reale Google visibile ma sicuro: solo error.message/
+                // status dal JSON strutturato, con chiave e token oscurati.
+                // Mai il corpo grezzo: potrebbe citare dettagli della chiave.
+                string? googleDetail = TryReadGoogleErrorDetail(body, apiKey);
+                string detailSuffix = googleDetail is null
+                    ? string.Empty
+                    : $" Motivo Google: {googleDetail}.";
                 return GeminiLiveTokenResult.Failure(
                     "gemini_key_rejected",
                     "Google ha rifiutato la chiave Gemini del backend (chiave errata, modello Live "
                     + "non abilitato o configurazione non valida). Verifica GEMINI_API_KEY sul backend "
-                    + "e il modello in GRAIL_GEMINI_LIVE_MODEL. La chat testuale resta disponibile.",
+                    + "e il modello in GRAIL_GEMINI_LIVE_MODEL." + detailSuffix
+                    + " La chat testuale resta disponibile.",
                     StatusCodes.Status502BadGateway);
             }
 
@@ -202,6 +208,52 @@ public sealed class GeminiLiveTokenService
 
             return GeminiLiveTokenResult.Success(
                 tokenName, model, expireUtc, newSessionExpireUtc, maxSessionMinutes * 60);
+        }
+    }
+
+    /// <summary>
+    /// Estrae il motivo reale da un errore Google strutturato
+    /// ({error:{message,status}}) rendendolo sicuro da mostrare: chiave API
+    /// esatta e valori auth_tokens oscurati, lunghezza limitata. Corpi non
+    /// JSON o senza messaggio danno null (resta il motivo generico).
+    /// </summary>
+    private static string? TryReadGoogleErrorDetail(string json, string apiKey)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("error", out JsonElement error)
+                || error.ValueKind != JsonValueKind.Object
+                || !error.TryGetProperty("message", out JsonElement message)
+                || message.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            string detail = message.GetString()?.Trim() ?? string.Empty;
+            if (detail.Length == 0)
+            {
+                return null;
+            }
+
+            if (error.TryGetProperty("status", out JsonElement status)
+                && status.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(status.GetString()))
+            {
+                detail = $"{status.GetString()!.Trim()}: {detail}";
+            }
+
+            detail = detail.Replace(apiKey, "[chiave oscurata]", StringComparison.Ordinal);
+            detail = System.Text.RegularExpressions.Regex.Replace(
+                detail, @"auth_tokens/[A-Za-z0-9_\-\.]+", "auth_tokens/[oscurato]");
+            detail = System.Text.RegularExpressions.Regex.Replace(
+                detail, @"(?i)(api[_-]?key|access_token|key)=[^\s&""']+", "$1=[oscurato]");
+            return detail.Length <= 300 ? detail : detail[..300] + "…";
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
