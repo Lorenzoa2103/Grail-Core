@@ -1466,11 +1466,16 @@ public sealed class BrowserCopilotService : IDisposable
         IReadOnlyList<BrowserFormFieldProposal> fields,
         CancellationToken cancellationToken)
     {
+        // Snapshot fresco prima di compilare: i ref del piano possono essere
+        // vecchi se la pagina e cambiata; rimappa per etichetta esatta univoca.
+        IReadOnlyList<BrowserFormFieldProposal> freshFields = await RemapFieldRefsFromFreshSnapshotAsync(fields, cancellationToken)
+            .ConfigureAwait(false);
+
         if (_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_fill_form", out McpDiscoveredTool? fillTool) &&
             fillTool is not null)
         {
             bool useTargetProperty = SchemaUsesTargetForFillForm(fillTool.InputSchema);
-            var payloadFields = fields.Select(f =>
+            var payloadFields = freshFields.Select(f =>
             {
                 var obj = new Dictionary<string, object?>
                 {
@@ -1483,40 +1488,107 @@ public sealed class BrowserCopilotService : IDisposable
             }).ToList();
 
             using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(new { fields = payloadFields }));
-            return await InvokePlaywrightToolAsync("browser_fill_form", doc.RootElement, cancellationToken)
+            ToolExecutionResult fillRes = await InvokePlaywrightToolAsync("browser_fill_form", doc.RootElement, cancellationToken)
                 .ConfigureAwait(false);
-        }
-
-        if (_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_type", out McpDiscoveredTool? typeTool) &&
-            typeTool is not null)
-        {
-            bool useTarget = SchemaHasProperty(typeTool.InputSchema, "target");
-            var outputs = new StringBuilder();
-            foreach (BrowserFormFieldProposal f in fields)
+            if (fillRes.IsSuccess)
             {
-                var obj = new Dictionary<string, object?>
-                {
-                    ["element"] = f.FieldLabel,
-                    ["text"] = f.ProposedValue,
-                    ["submit"] = false
-                };
-                obj[useTarget ? "target" : "ref"] = f.FieldRef;
-                using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
-                ToolExecutionResult r = await InvokePlaywrightToolAsync("browser_type", doc.RootElement, cancellationToken)
-                    .ConfigureAwait(false);
-                if (!r.IsSuccess)
-                {
-                    return r;
-                }
-
-                outputs.AppendLine(r.Output);
+                return fillRes;
             }
 
-            return new ToolExecutionResult(true, outputs.ToString());
+            // Ripiego dichiarato: campo per campo con browser_type (solo testo).
+            ToolExecutionResult fallback = await InvokePlaywrightTypeFieldsAsync(freshFields, cancellationToken)
+                .ConfigureAwait(false);
+            if (fallback.IsSuccess)
+            {
+                return new ToolExecutionResult(true,
+                    $"browser_fill_form non riuscito ({fillRes.ErrorMessage}); compilati campo per campo con browser_type.\n{fallback.Output}");
+            }
+
+            return new ToolExecutionResult(false, string.Empty,
+                $"browser_fill_form non riuscito: {fillRes.ErrorMessage} Ripiego campo per campo non riuscito: {fallback.ErrorMessage}");
         }
 
-        return new ToolExecutionResult(false, string.Empty,
-            "Il server Playwright MCP connesso non espone browser_fill_form né browser_type.");
+        return await InvokePlaywrightTypeFieldsAsync(freshFields, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ToolExecutionResult> InvokePlaywrightTypeFieldsAsync(
+        IReadOnlyList<BrowserFormFieldProposal> fields,
+        CancellationToken cancellationToken)
+    {
+        if (!_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_type", out McpDiscoveredTool? typeTool) ||
+            typeTool is null)
+        {
+            return new ToolExecutionResult(false, string.Empty,
+                "Il server Playwright MCP connesso non espone browser_fill_form ne browser_type.");
+        }
+
+        bool useTarget = SchemaHasProperty(typeTool.InputSchema, "target");
+        var outputs = new StringBuilder();
+        int done = 0;
+        foreach (BrowserFormFieldProposal f in fields)
+        {
+            if (MapPlaywrightFieldType(f.FieldType) != "textbox")
+            {
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Campo \"{f.FieldLabel}\" di tipo {f.FieldType}: browser_type compila solo campi testo ({done}/{fields.Count} campi compilati prima di fermarsi).");
+            }
+
+            var obj = new Dictionary<string, object?>
+            {
+                ["element"] = f.FieldLabel,
+                ["text"] = f.ProposedValue,
+                ["submit"] = false
+            };
+            obj[useTarget ? "target" : "ref"] = f.FieldRef;
+            using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
+            ToolExecutionResult r = await InvokePlaywrightToolAsync("browser_type", doc.RootElement, cancellationToken)
+                .ConfigureAwait(false);
+            if (!r.IsSuccess)
+            {
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Campo \"{f.FieldLabel}\" non compilato: {r.ErrorMessage} ({done}/{fields.Count} campi compilati prima di fermarsi).");
+            }
+
+            done++;
+            outputs.AppendLine(r.Output);
+        }
+
+        return new ToolExecutionResult(true, outputs.ToString());
+    }
+
+    private async Task<BrowserPageSnapshot?> TryFreshSnapshotAsync(CancellationToken cancellationToken)
+    {
+        if (!_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_snapshot", out McpDiscoveredTool? snapTool) ||
+            snapTool is null)
+        {
+            return null;
+        }
+
+        using JsonDocument empty = JsonDocument.Parse("{}");
+        ToolExecutionResult res = await InvokePlaywrightToolAsync("browser_snapshot", empty.RootElement, cancellationToken)
+            .ConfigureAwait(false);
+        return res.IsSuccess
+            ? BrowserSnapshotParser.ParseSnapshot(res.Output, extraSecrets: GetExtraSecrets())
+            : null;
+    }
+
+    private async Task<IReadOnlyList<BrowserFormFieldProposal>> RemapFieldRefsFromFreshSnapshotAsync(
+        IReadOnlyList<BrowserFormFieldProposal> fields,
+        CancellationToken cancellationToken)
+    {
+        BrowserPageSnapshot? snapshot = await TryFreshSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (snapshot is null)
+        {
+            return fields;
+        }
+
+        return fields.Select(f =>
+        {
+            var matches = snapshot.Fields
+                .Where(sf => string.Equals(sf.Label, f.FieldLabel, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            return matches.Count == 1 ? f with { FieldRef = matches[0].Ref } : f;
+        }).ToList();
     }
 
     private async Task<ToolExecutionResult> InvokePlaywrightClickAsync(
@@ -1531,6 +1603,59 @@ public sealed class BrowserCopilotService : IDisposable
                 "Strumento Playwright MCP 'browser_click' non disponibile.");
         }
 
+        ToolExecutionResult first = await InvokeClickOnceAsync(clickTool, elementRef, elementLabel, cancellationToken)
+            .ConfigureAwait(false);
+        if (first.IsSuccess)
+        {
+            return first;
+        }
+
+        // Un solo retry con ref fresco: snapshot nuovo, rimappa per etichetta
+        // esatta univoca, hover se disponibile. Etichetta assente/ambigua:
+        // errore originale dichiarato, nessun click a caso.
+        BrowserPageSnapshot? snapshot = await TryFreshSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (snapshot is null)
+        {
+            return first;
+        }
+
+        var refs = snapshot.Buttons
+            .Where(b => string.Equals(b.Label, elementLabel, StringComparison.OrdinalIgnoreCase))
+            .Select(b => b.Ref)
+            .Concat(snapshot.Fields
+                .Where(f => string.Equals(f.Label, elementLabel, StringComparison.OrdinalIgnoreCase))
+                .Select(f => f.Ref))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (refs.Count != 1)
+        {
+            return first;
+        }
+
+        if (_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_hover", out McpDiscoveredTool? hoverTool) &&
+            hoverTool is not null)
+        {
+            bool hoverTarget = SchemaHasProperty(hoverTool.InputSchema, "target");
+            var hoverObj = new Dictionary<string, object?> { ["element"] = elementLabel };
+            hoverObj[hoverTarget ? "target" : "ref"] = refs[0];
+            using JsonDocument hoverDoc = JsonDocument.Parse(JsonSerializer.Serialize(hoverObj));
+            await InvokePlaywrightToolAsync("browser_hover", hoverDoc.RootElement, cancellationToken).ConfigureAwait(false);
+        }
+
+        ToolExecutionResult retry = await InvokeClickOnceAsync(clickTool, refs[0], elementLabel, cancellationToken)
+            .ConfigureAwait(false);
+        return retry.IsSuccess
+            ? new ToolExecutionResult(true, $"Click riuscito al secondo tentativo con ref fresco ({refs[0]}).\n{retry.Output}")
+            : new ToolExecutionResult(false, string.Empty,
+                $"Click non riuscito: {first.ErrorMessage} Retry con ref fresco ({refs[0]}) non riuscito: {retry.ErrorMessage}");
+    }
+
+    private async Task<ToolExecutionResult> InvokeClickOnceAsync(
+        McpDiscoveredTool clickTool,
+        string elementRef,
+        string elementLabel,
+        CancellationToken cancellationToken)
+    {
         bool useTarget = SchemaHasProperty(clickTool.InputSchema, "target");
         var obj = new Dictionary<string, object?>
         {

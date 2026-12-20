@@ -151,8 +151,10 @@ export interface GeminiLiveTranscriptLine {
   text: string;
 }
 
-const LIVE_WS_ENDPOINT =
-  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+// Con token effimero (access_token) Google richiede l'endpoint Constrained:
+// quello normale chiude subito la sessione (WS 1008).
+export const LIVE_WS_ENDPOINT =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
 const INPUT_SAMPLE_RATE = 16000;
 const OUTPUT_SAMPLE_RATE = 24000;
 

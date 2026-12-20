@@ -532,6 +532,43 @@ public sealed class BrowserCopilotTests
         }
     }
 
+
+    [Fact]
+    public async Task FormFill_WhenFillFormFails_FallsBackFieldByFieldWithBrowserType()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+        env.Memory.AddOrUpdateFact("Mi chiamo Lorenzo Rossi", "profilo");
+        env.Memory.AddOrUpdateFact("Email: lorenzo.rossi@example.com", "profilo");
+        env.Memory.AddOrUpdateFact("Città: Bologna", "profilo");
+
+        BrowserActionResult planRes = await env.Service.PrepareFormFillPlanAsync();
+        Assert.True(planRes.IsSuccess);
+
+        env.Transport.FailFillForm = true;
+        BrowserActionResult filled = await env.Service.ExecuteFormFillPlanAsync(planRes.Plan!.PlanId);
+
+        Assert.True(filled.IsSuccess);
+        Assert.Single(env.Transport.FillFormCalls);
+        Assert.True(env.Transport.TypeCalls.Count >= 3);
+        Assert.Empty(env.Transport.ClickCalls);
+    }
+
+    [Fact]
+    public async Task Click_WhenFirstClickFails_RetriesOnceWithFreshRefFromSnapshot()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+
+        env.Transport.FailFirstClick = true;
+        BrowserActionResult clicked = await env.Service.ClickElementAsync("e999", "Invia ordine");
+
+        Assert.True(clicked.IsSuccess);
+        Assert.Equal(2, env.Transport.ClickCalls.Count);
+        Assert.Contains("e999", env.Transport.ClickCalls[0]);
+        Assert.Contains("e31", env.Transport.ClickCalls[1]);
+    }
+
     private sealed class FakePlaywrightMcpTransport : IMcpClientTransport
     {
         private readonly ConcurrentQueue<string> _outbox = new();
@@ -539,6 +576,9 @@ public sealed class BrowserCopilotTests
         public bool IsConnected { get; private set; }
         public List<string> FillFormCalls { get; } = [];
         public List<string> ClickCalls { get; } = [];
+        public List<string> TypeCalls { get; } = [];
+        public bool FailFillForm { get; set; }
+        public bool FailFirstClick { get; set; }
         public int DelayNextNavigateMs { get; set; }
 
         public string NextSnapshot { get; set; } = """
@@ -623,12 +663,15 @@ public sealed class BrowserCopilotTests
                     await Task.Delay(ms, cancellationToken).ConfigureAwait(false);
                 }
 
+                bool isError = (name == "browser_fill_form" && FailFillForm)
+                    || (name == "browser_click" && FailFirstClick && ClickCalls.Count == 0);
                 string text = name switch
                 {
                     "browser_snapshot" => NextSnapshot,
                     "browser_tabs" => "- 0: (current) [Modulo Contatto e Ordine](https://example.com/checkout)\n- 1: [Documentazione](https://example.com/docs)",
-                    "browser_fill_form" => RecordAndReturn(FillFormCalls, argsRaw, "Filled form fields"),
-                    "browser_click" => RecordAndReturn(ClickCalls, argsRaw, "Clicked element"),
+                    "browser_fill_form" => RecordAndReturn(FillFormCalls, argsRaw, isError ? "fill_form exploded" : "Filled form fields"),
+                    "browser_type" => RecordAndReturn(TypeCalls, argsRaw, "Typed text"),
+                    "browser_click" => RecordAndReturn(ClickCalls, argsRaw, isError ? "ref stale" : "Clicked element"),
                     "browser_navigate" => "Navigated OK",
                     "browser_navigate_back" => "Navigated back OK",
                     _ => "OK"
@@ -638,7 +681,7 @@ public sealed class BrowserCopilotTests
                 {
                     jsonrpc = "2.0",
                     id,
-                    result = new { content = new[] { new { type = "text", text } }, isError = false }
+                    result = new { content = new[] { new { type = "text", text } }, isError }
                 }));
             }
         }
