@@ -271,6 +271,8 @@ Un task per ogni audio del maintainer. Via all'implementazione dato dal maintain
 2. Ripetere con un secondo file/app diversa e con una finestra senza testo utile esposto: nel secondo caso deve dichiarare onestamente il limite, senza inventare e senza screenshot.
 3. Verificare che nessuna immagine/screenshot venga catturata o inviata all'API durante le prove.
 
+**Fix da fare (segnalato dal maintainer 2026-12-20):** nella build da Visual Studio agent-desktop non è stato scaricato e gli occhi dichiarano il componente assente. Al **primo avvio di Grail**, se `agent-desktop/agent-desktop.exe` non è presente accanto all'exe, Grail deve scaricarlo/clonarlo automaticamente da solo (release ufficiale verificata, nessuna azione utente), così la strada non dipende solo dal fetch in build. Finché il fix non c'è, workaround manuale: dalla radice del repo `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fetch-agent-desktop.ps1`, poi rebuild; il binario deve finire in `<output>\agent-desktop\agent-desktop.exe` accanto a `Grail.App.exe` (cache sorgente `.grail-cache\agent-desktop\agent-desktop.exe`).
+
 **Criteri di accettazione:** sul branch separato, Grail legge e riassume correttamente il file aperto in Visual Studio Code tramite Agent Desktop integrato silenzioso (nessun account/software/setup utente), screenshot e codice collegato completamente rimossi senza fallback, errori dichiarati onestamente; merge su `master` solo dopo test live e approvazione esplicita del maintainer.
 
 ### Task 77 — Menu slash skill in chat: leggibilità, contrasto e caricamento istruzioni skill
