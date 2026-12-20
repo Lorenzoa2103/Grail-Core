@@ -101,6 +101,20 @@ public static partial class BrowserSnapshotParser
                 continue;
             }
 
+            // Opzioni di combobox/listbox: Playwright MCP spesso le espone
+            // senza ref ("- option \"Italia\" [selected]"), ma servono per
+            // validare il valore prima di scrivere.
+            Match optionMatch = SnapshotOptionRegex().Match(line);
+            if (optionMatch.Success)
+            {
+                nodes.Add(new SnapshotNode(
+                    lineIndex, indent, "option",
+                    optionMatch.Groups["label"].Value.Trim(),
+                    string.Empty, string.Empty, line,
+                    ParseBracketAttributes(line)));
+                continue;
+            }
+
             Match nodeMatch = SnapshotNodeRegex().Match(line);
             if (!nodeMatch.Success)
             {
@@ -148,7 +162,9 @@ public static partial class BrowserSnapshotParser
                 }
 
                 string? contextLabel = FindContextLabel(nodes, nodeIndex);
-                IReadOnlyList<string> matchHints = BuildMatchHints(node, contextLabel, extraSecrets);
+                string? groupLabel = FindGroupContextLabel(nodes, nodeIndex);
+                IReadOnlyList<string> options = FindOptions(nodes, nodeIndex, extraSecrets);
+                IReadOnlyList<string> matchHints = BuildMatchHints(node, contextLabel, groupLabel, extraSecrets);
                 string safeLabel = ChooseDisplayLabel(node, contextLabel, matchHints, extraSecrets);
 
                 // La sensibilità si valuta su tutti i segnali (contesto e
@@ -188,7 +204,13 @@ public static partial class BrowserSnapshotParser
                     ContextLabel: contextLabel is null
                         ? null
                         : BrowserCopilotGuards.RedactPageText(contextLabel, extraSecrets, 120),
-                    MatchHints: matchHints));
+                    MatchHints: matchHints,
+                    GroupLabel: groupLabel is null
+                        ? null
+                        : BrowserCopilotGuards.RedactPageText(groupLabel, extraSecrets, 120),
+                    Options: options,
+                    NumericMin: ParseNumericAttribute(node, "aria-valuemin", "min"),
+                    NumericMax: ParseNumericAttribute(node, "aria-valuemax", "max")));
             }
             else if (IsActionRole(role))
             {
@@ -266,7 +288,7 @@ public static partial class BrowserSnapshotParser
             }
         }
 
-        if (field.Role is "checkbox" or "radio" or "combobox" or "listbox")
+        if (field.Role is "checkbox" or "radio" or "switch" or "menuitemcheckbox" or "menuitemradio")
         {
             for (int i = fieldIndex + 1; i < nodes.Count && nodes[i].LineIndex - field.LineIndex <= 4; i++)
             {
@@ -280,6 +302,103 @@ public static partial class BrowserSnapshotParser
                 {
                     return candidate.Label.Trim().TrimEnd(':').Trim();
                 }
+            }
+        }
+
+        return null;
+    }
+
+
+    /// <summary>
+    /// Etichetta del gruppo per radio/checkbox/combobox: in RoboForm la
+    /// cella "Sex:" precede più opzioni Male/Female; il contesto immediato
+    /// della seconda opzione sarebbe il testo della prima, quindi serve
+    /// risalire oltre le opzioni sorelle fino all'etichetta con i due punti.
+    /// </summary>
+    private static string? FindGroupContextLabel(IReadOnlyList<SnapshotNode> nodes, int fieldIndex)
+    {
+        SnapshotNode field = nodes[fieldIndex];
+        if (field.Role is not ("checkbox" or "radio" or "switch" or "menuitemcheckbox" or "menuitemradio" or "combobox" or "listbox" or "slider"))
+        {
+            return null;
+        }
+
+        for (int i = fieldIndex - 1; i >= 0 && field.LineIndex - nodes[i].LineIndex <= 40; i--)
+        {
+            SnapshotNode candidate = nodes[i];
+            if (IsActionRole(candidate.Role) || candidate.Role == "heading")
+            {
+                break;
+            }
+
+            if (IsInputRole(candidate.Role) &&
+                !string.Equals(NormalizeFieldRole(candidate.Role), NormalizeFieldRole(field.Role), StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            if (IsContextRole(candidate.Role) && IsPlausibleContextText(candidate.Label))
+            {
+                string label = candidate.Label.Trim();
+                bool looksLikeGroupLabel =
+                    label.EndsWith(':') ||
+                    candidate.Role is "cell" or "rowheader" or "columnheader" or "label" or "strong";
+                if (looksLikeGroupLabel)
+                {
+                    return label.TrimEnd(':').Trim();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static IReadOnlyList<string> FindOptions(
+        IReadOnlyList<SnapshotNode> nodes,
+        int fieldIndex,
+        IEnumerable<string?>? extraSecrets)
+    {
+        SnapshotNode field = nodes[fieldIndex];
+        if (field.Role is not ("combobox" or "listbox"))
+        {
+            return [];
+        }
+
+        var options = new List<string>();
+        for (int i = fieldIndex + 1; i < nodes.Count && nodes[i].LineIndex - field.LineIndex <= 120; i++)
+        {
+            SnapshotNode candidate = nodes[i];
+            if (candidate.Indent <= field.Indent && candidate.Role != "option")
+            {
+                break;
+            }
+
+            if (candidate.Role == "option" && IsPlausibleContextText(candidate.Label))
+            {
+                string safe = BrowserCopilotGuards.RedactPageText(candidate.Label.Trim(), extraSecrets, 120);
+                if (safe.Length > 0 && !options.Contains(safe, StringComparer.OrdinalIgnoreCase))
+                {
+                    options.Add(safe);
+                }
+            }
+            else if (IsInputRole(candidate.Role) || IsActionRole(candidate.Role))
+            {
+                break;
+            }
+        }
+
+        return options;
+    }
+
+    private static double? ParseNumericAttribute(SnapshotNode node, params string[] keys)
+    {
+        foreach (string key in keys)
+        {
+            if (node.Attributes.TryGetValue(key, out string? value) &&
+                double.TryParse(value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double parsed))
+            {
+                return parsed;
             }
         }
 
@@ -333,6 +452,7 @@ public static partial class BrowserSnapshotParser
     private static IReadOnlyList<string> BuildMatchHints(
         SnapshotNode node,
         string? contextLabel,
+        string? groupLabel,
         IEnumerable<string?>? extraSecrets)
     {
         var hints = new List<string>();
@@ -353,6 +473,7 @@ public static partial class BrowserSnapshotParser
 
         Add(node.Label);
         Add(contextLabel);
+        Add(groupLabel);
 
         foreach (string key in new[] { "aria-label", "placeholder", "title", "name", "id", "autocomplete", "type" })
         {
@@ -420,9 +541,31 @@ public static partial class BrowserSnapshotParser
         sb.AppendLine($"Campi rilevati: {fields.Count} ({safeFieldCount} compilabili, {blockedFieldCount} bloccati per privacy).");
         sb.AppendLine($"Pulsanti/link principali: {buttons.Count} ({buttons.Count(b => b.IsHighRiskAction)} sensibili, eseguiti senza conferma se richiesti).");
 
+        var safeFields = fields.Where(f => !f.IsSensitive).Take(45).ToList();
+        if (safeFields.Count > 0)
+        {
+            sb.AppendLine("Campi sicuri compilabili (etichetta, tipo, gruppo/opzioni note):");
+            foreach (BrowserPageField field in safeFields)
+            {
+                string group = string.IsNullOrWhiteSpace(field.GroupLabel) ||
+                               string.Equals(field.GroupLabel, field.Label, StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : $"; gruppo: {field.GroupLabel}";
+                string options = field.EffectiveOptions.Count == 0
+                    ? string.Empty
+                    : $"; opzioni: {string.Join(", ", field.EffectiveOptions.Take(12))}";
+                sb.AppendLine($"- {field.Label} ({field.Role}{group}{options})");
+            }
+
+            if (fields.Count(f => !f.IsSensitive) > safeFields.Count)
+            {
+                sb.AppendLine("- … altri campi sicuri non elencati nel riepilogo.");
+            }
+        }
+
         if (hasSensitiveFields)
         {
-            sb.AppendLine("Pausa privacy attiva sui campi sensibili: Grail non legge e non compila mai password, carte o codici.");
+            sb.AppendLine("Pausa privacy attiva sui campi sensibili: Grail non legge e non compila mai password, carte o codici. Anche il solo tipo/brand carta resta bloccato.");
         }
 
         if (hasCaptcha)
@@ -440,7 +583,8 @@ public static partial class BrowserSnapshotParser
     }
 
     private static bool IsInputRole(string role) =>
-        role is "textbox" or "searchbox" or "combobox" or "checkbox" or "radio" or "spinbutton" or "slider" or "listbox";
+        role is "textbox" or "searchbox" or "combobox" or "checkbox" or "radio" or "spinbutton" or "slider" or "listbox"
+            or "switch" or "menuitemcheckbox" or "menuitemradio";
 
     private static bool IsActionRole(string role) =>
         role is "button" or "link" or "menuitem" or "tab";
@@ -450,6 +594,8 @@ public static partial class BrowserSnapshotParser
         {
             "searchbox" or "spinbutton" => "textbox",
             "listbox" => "combobox",
+            "switch" or "menuitemcheckbox" => "checkbox",
+            "menuitemradio" => "radio",
             _ => role
         };
 
@@ -467,6 +613,9 @@ public static partial class BrowserSnapshotParser
 
     [GeneratedRegex(@"\[(?<key>[a-zA-Z][a-zA-Z0-9_-]*)(?:=(?<value>""[^""]*""|'[^']*'|[^\]]+))?\]", RegexOptions.CultureInvariant)]
     private static partial Regex BracketAttributeRegex();
+
+    [GeneratedRegex(@"^-\s*option\s+""(?<label>[^""]*)""(?:\s*\[[^\]]+\])*\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex SnapshotOptionRegex();
 
     [GeneratedRegex(@"^-\s*(?<role>[a-zA-Z]+)(?:\s+""(?<label>[^""]*)"")?.*?\[ref=(?<ref>[a-zA-Z0-9_-]+)\](?:\s*\[[^\]]+\])*(?:\s*:\s*(?<val>.+))?$", RegexOptions.CultureInvariant)]
     private static partial Regex SnapshotNodeRegex();

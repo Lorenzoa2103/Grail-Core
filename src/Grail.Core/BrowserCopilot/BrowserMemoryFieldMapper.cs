@@ -41,6 +41,7 @@ public static partial class BrowserMemoryFieldMapper
                 BrowserPageField? match = BrowserFieldMatcher.FindUniqueMatch(
                     snapshot.Fields.Where(f => !f.IsSensitive && !usedRefs.Contains(f.Ref)),
                     kvp.Key.Trim(),
+                    kvp.Value.Trim(),
                     out _,
                     out _);
                 if (match is not null)
@@ -82,7 +83,8 @@ public static partial class BrowserMemoryFieldMapper
                         IsBlockedSensitive: true,
                         BlockedReason: "il valore sembra una password, carta o segreto",
                         IsApproved: false,
-                        MatchHints: field.EffectiveMatchHints));
+                        MatchHints: field.EffectiveMatchHints,
+                        RequestedLabel: assignment.RequestedKey));
                     continue;
                 }
 
@@ -95,7 +97,8 @@ public static partial class BrowserMemoryFieldMapper
                     IsBlockedSensitive: false,
                     BlockedReason: null,
                     IsApproved: true,
-                    MatchHints: field.EffectiveMatchHints));
+                    MatchHints: field.EffectiveMatchHints,
+                    RequestedLabel: assignment.RequestedKey));
                 continue;
             }
 

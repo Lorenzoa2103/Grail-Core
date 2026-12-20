@@ -706,6 +706,100 @@ public sealed class BrowserCopilotTests
         Assert.Empty(env.Transport.FillFormCalls);
     }
 
+
+    [Fact]
+    public async Task FormFill_LongSnapshot_NonTextSafeFieldsAfterMcpTruncationLimit_AndCardTypeBlocked()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+
+        // Regressione RoboForm: lo snapshot reale supera i 4.000 caratteri
+        // del limite generico MCP. I campi non testuali sicuri sono dopo
+        // quel limite e devono comunque arrivare al parser interno.
+        string filler = string.Join("\n", Enumerable.Range(0, 90).Select(i =>
+            $"            - generic [ref=f{i}]: Testo di riempimento numero {i} per allungare lo snapshot accessibile"));
+        env.Transport.NextSnapshot = $$"""
+            - Page URL: https://www.roboform.com/filling-test-all-fields
+            - Page Title: Form Filler: Test Form - All Fields
+            {{filler}}
+            - row [ref=e200]:
+              - cell "Sex:" [ref=e201]
+              - cell [ref=e202]:
+                - radio "Male" [ref=e203]
+                - text: Male
+                - radio "Female" [ref=e204]
+                - text: Female
+            - row [ref=e210]:
+              - cell "Country:" [ref=e211]
+              - cell [ref=e212]:
+                - combobox [ref=e213]:
+                  - option "Italy" [selected]
+                  - option "France"
+            - row [ref=e220]:
+              - cell "Newsletter:" [ref=e221]
+              - cell [ref=e222]:
+                - checkbox [ref=e223]
+                - text: Iscrivimi
+            - row [ref=e230]:
+              - cell "Volume:" [ref=e231]
+              - cell [ref=e232]:
+                - slider [ref=e233] [aria-valuemin=0] [aria-valuemax=10]
+            - row [ref=e240]:
+              - cell "Credit Card Type (Select Card Type):" [ref=e241]
+              - cell [ref=e242]:
+                - radio "Visa" [ref=e243]
+                - text: Visa
+                - radio "Mastercard" [ref=e244]
+                - text: Mastercard
+            """;
+        Assert.True(env.Transport.NextSnapshot.Length > 4000);
+
+        BrowserActionResult read = await env.Service.ReadActivePageAsync();
+        Assert.True(read.IsSuccess, read.Message);
+        Assert.NotNull(read.Snapshot);
+        BrowserPageField male = read.Snapshot!.Fields.Single(f => f.Ref == "e203");
+        Assert.Equal("Sex", male.GroupLabel);
+        BrowserPageField country = read.Snapshot.Fields.Single(f => f.Ref == "e213");
+        Assert.Equal(["Italy", "France"], country.EffectiveOptions);
+        Assert.Contains("Male (radio; gruppo: Sex)", read.Snapshot.SafeSummaryText);
+        Assert.Contains("Country (combobox", read.Snapshot.SafeSummaryText);
+
+        BrowserActionResult filled = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string>
+            {
+                ["Sex"] = "Male",
+                ["Country"] = "Italia",
+                ["Newsletter"] = "sì",
+                ["Volume"] = "7,5",
+            });
+
+        Assert.True(filled.IsSuccess, filled.Message);
+        Assert.Equal(4, env.Transport.FillFormCalls.Count);
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e203") && c.Contains("\"type\":\"radio\"") && c.Contains("\"value\":\"true\""));
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e213") && c.Contains("\"type\":\"combobox\"") && c.Contains("Italy"));
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e223") && c.Contains("\"type\":\"checkbox\"") && c.Contains("\"value\":\"true\""));
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e233") && c.Contains("\"type\":\"slider\"") && c.Contains("7.5"));
+        Assert.Empty(env.Transport.TypeCalls);
+        Assert.Empty(env.Transport.ClickCalls);
+
+        // Il solo tipo/brand carta resta bloccato per policy, ma l'errore
+        // deve dirlo esplicitamente invece di fingere campo non trovato.
+        BrowserActionResult cardType = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Credit Card Type (Select Card Type)"] = "Visa" });
+        Assert.False(cardType.IsSuccess);
+        Assert.Equal(BrowserCopilotOutcome.BlockedSensitiveField, cardType.Outcome);
+        Assert.Contains("riconosciuto ma resta bloccato", cardType.Message);
+        Assert.Contains("tipo/brand", cardType.Message);
+        Assert.Equal(4, env.Transport.FillFormCalls.Count);
+
+        // Opzione combobox sconosciuta: errore prima di scrivere.
+        BrowserActionResult badOption = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Country"] = "Spagna" });
+        Assert.False(badOption.IsSuccess);
+        Assert.Contains("opzioni note", badOption.Message);
+        Assert.Equal(4, env.Transport.FillFormCalls.Count);
+    }
+
     [Fact]
     public async Task Click_WhenFirstClickFails_RetriesOnceWithFreshRefFromSnapshot()
     {

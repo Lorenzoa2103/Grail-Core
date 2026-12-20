@@ -49,7 +49,7 @@ public sealed class BrowserFillFieldsTool(BrowserCopilotService service) : IAgen
 {
     public ToolDefinition Definition { get; } = new(
         Name: "browser_fill_fields",
-        Description: "Compila direttamente i campi sicuri della pagina aperta nel browser vero tramite Playwright MCP ufficiale. Grail fa uno snapshot fresco e scrive campo per campo con browser_type e riferimenti appena letti; usa browser_fill_form solo per singoli campi non testuali di tipo noto. Non crea un piano persistente, non usa automazione Windows click_at/type_text per le pagine HTML, blocca password/carte/codici/CAPTCHA, non invia il modulo e restituisce l'errore completo di Playwright MCP se una scrittura fallisce.",
+        Description: "Compila direttamente i campi sicuri della pagina aperta nel browser vero tramite Playwright MCP ufficiale, senza plan mode e senza piano persistente. Grail fa uno snapshot fresco e scrive campo per campo con riferimenti appena letti: browser_type per il testo, browser_fill_form solo per singoli campi non testuali di tipo noto. Per i radio usa gruppo=opzione (es. Sex=Male), per combobox/listbox etichetta=opzione nota, per checkbox/switch etichetta=true/false, per slider etichetta=numero. Se l'utente chiede un campo non testuale senza nominarlo, leggi prima la pagina e scegli solo un combobox, checkbox, radio o slider sicuro elencato da browser_read_page. Non usare automazione Windows click_at/type_text per le pagine HTML; blocca password, carte incluso il solo tipo/brand, codici, documenti e CAPTCHA; non invia il modulo e restituisce l'errore completo di Playwright MCP se una scrittura fallisce.",
         RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
         {

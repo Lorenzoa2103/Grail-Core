@@ -146,7 +146,11 @@ public sealed record BrowserPageField(
     bool IsRequired = false,
     string? AccessibleName = null,
     string? ContextLabel = null,
-    IReadOnlyList<string>? MatchHints = null)
+    IReadOnlyList<string>? MatchHints = null,
+    string? GroupLabel = null,
+    IReadOnlyList<string>? Options = null,
+    double? NumericMin = null,
+    double? NumericMax = null)
 {
     /// <summary>
     /// Segnali usati per abbinare il campo a una richiesta: nome
@@ -156,6 +160,9 @@ public sealed record BrowserPageField(
     /// </summary>
     public IReadOnlyList<string> EffectiveMatchHints =>
         MatchHints is { Count: > 0 } ? MatchHints : [Label];
+
+    /// <summary>Opzioni note di combobox/listbox lette nello snapshot fresco.</summary>
+    public IReadOnlyList<string> EffectiveOptions => Options ?? [];
 }
 
 public sealed record BrowserPageButton(
@@ -189,7 +196,8 @@ public sealed record BrowserFormFieldProposal(
     bool IsBlockedSensitive,
     string? BlockedReason,
     bool IsApproved,
-    IReadOnlyList<string>? MatchHints = null);
+    IReadOnlyList<string>? MatchHints = null,
+    string? RequestedLabel = null);
 
 public sealed record BrowserFormFillPlan(
     string PlanId,

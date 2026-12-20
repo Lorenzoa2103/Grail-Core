@@ -3,6 +3,29 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Branch fix/gemini-live-playwright — prova 3 RoboForm (2026-12-20, non mergiato)
+
+- Causa campi non testuali invisibili: lo snapshot Playwright interno passava
+  dal limite generico MCP di 4.000 caratteri; nella pagina RoboForm i campi
+  dopo «User ID» venivano tagliati prima del parser. Ora snapshot interno
+  fino a 250.000 caratteri ed errori Playwright fino a 100.000, sempre
+  parsati/redatti prima del modello; limite generico MCP invariato.
+- Parser/matcher: gruppo radio/checkbox, opzioni combobox/listbox anche senza
+  ref, switch/menu item, min/max slider; `Sex=Male`, combobox per opzione
+  (anche Italia→Italy), checkbox sì/no, slider numerico validati prima di
+  scrivere. Riepilogo pagina elenca campi sicuri con ruolo, gruppo e opzioni.
+- «Credit Card Type» resta bloccato come campo legato alla carta anche senza
+  numero, ma ora l'errore lo dichiara come blocco privacy esplicito. Restano
+  bloccati password, carte, IBAN, OTP, documenti e segreti; niente scritture
+  ambigue, niente ripiego Windows per HTML, nessun invio automatico.
+- Plan mode: richiesta browser diretta e specifica con Playwright/
+  `browser_fill_fields` non distruttiva esegue subito; piano esplicito,
+  plan mode manuale e azioni distruttive restano protetti.
+- Test mirati aggiunti per snapshot lungo, radio/combobox/checkbox/slider,
+  tipo carta bloccato, opzione sconosciuta e plan mode. Build/test .NET non
+  eseguiti in ambiente Linux senza SDK; resta rebuild e prova live Windows.
+  Nessun merge senza approvazione maintainer.
+
 ## Task 72/73 (implementati in locale, review, 2026-12-19)
 
 - **Task 72 causa dimostrata nel codice**: `src/Grail.Dashboard/public/_headers`

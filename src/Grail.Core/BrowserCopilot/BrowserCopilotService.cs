@@ -756,19 +756,89 @@ public sealed class BrowserCopilotService : IDisposable
                         string.Equals(p.SourceLabel, "Valore indicato da te", StringComparison.Ordinal))
             .ToList();
 
+        // Valori espliciti: o vengono assegnati tutti in modo univoco e
+        // sicuro, o Grail si ferma prima di scrivere. In particolare un
+        // campo riconosciuto ma sensibile (per esempio Credit Card Type)
+        // deve essere dichiarato come bloccato, non come "non trovato".
+        if (userProvidedValues is { Count: > 0 })
+        {
+            var assignedRequested = candidates
+                .Select(c => c.RequestedLabel ?? c.FieldLabel)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var problems = new List<string>();
+            bool anyBlockedSensitive = false;
+
+            foreach (KeyValuePair<string, string> requestedValue in userProvidedValues)
+            {
+                if (assignedRequested.Contains(requestedValue.Key.Trim()))
+                {
+                    continue;
+                }
+
+                BrowserPageField? sensitiveMatch = BrowserFieldMatcher.FindUniqueMatch(
+                    read.Snapshot.Fields.Where(f => f.IsSensitive),
+                    requestedValue.Key.Trim(),
+                    requestedValue.Value.Trim(),
+                    out _,
+                    out int sensitiveMatchCount);
+                if (sensitiveMatch is not null || sensitiveMatchCount > 0)
+                {
+                    anyBlockedSensitive = true;
+                    string reason = sensitiveMatch?.SensitiveReason ?? "campo sensibile";
+                    problems.Add(
+                        $"\"{requestedValue.Key}\" è stato riconosciuto ma resta bloccato per privacy ({reason})");
+                    continue;
+                }
+
+                BrowserPageField? safeMatch = BrowserFieldMatcher.FindUniqueMatch(
+                    read.Snapshot.Fields.Where(f => !f.IsSensitive),
+                    requestedValue.Key.Trim(),
+                    requestedValue.Value.Trim(),
+                    out _,
+                    out int safeMatchCount);
+                problems.Add(safeMatch is null && safeMatchCount > 1
+                    ? $"\"{requestedValue.Key}\" è ambiguo: {safeMatchCount} campi sicuri hanno la stessa corrispondenza migliore"
+                    : $"\"{requestedValue.Key}\" non corrisponde in modo univoco a un campo sicuro");
+            }
+
+            if (problems.Count > 0)
+            {
+                return new BrowserActionResult(
+                    false,
+                    anyBlockedSensitive
+                        ? BrowserCopilotOutcome.BlockedSensitiveField
+                        : BrowserCopilotOutcome.BlockedInvalidArguments,
+                    "Compilazione non eseguita: " + string.Join("; ", problems) + ". " +
+                    $"Campi sicuri rilevati nella pagina: {FormatSafeFields(read.Snapshot.Fields)}. " +
+                    "Nessun dato è stato scritto.");
+            }
+        }
+
         if (candidates.Count == 0)
         {
-            string requested = userProvidedValues is { Count: > 0 }
-                ? string.Join(", ", userProvidedValues.Keys)
-                : "nessun valore esplicito";
-            string available = string.Join(", ", read.Snapshot.Fields
-                .Where(f => !f.IsSensitive)
-                .Select(f => f.Label)
-                .Distinct(StringComparer.OrdinalIgnoreCase));
             return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments,
-                $"Nessun campo sicuro corrisponde ai valori richiesti ({requested}). " +
-                $"Campi sicuri rilevati nella pagina: {(string.IsNullOrWhiteSpace(available) ? "nessuno" : available)}. " +
+                "Nessun campo sicuro con valore da compilare. " +
+                $"Campi sicuri rilevati nella pagina: {FormatSafeFields(read.Snapshot.Fields)}. " +
                 "Nessun dato è stato scritto.");
+        }
+
+        // Prevalidazione valori non testuali sullo snapshot iniziale:
+        // se un'opzione/valore non è compatibile, non scrivere nemmeno
+        // i campi precedenti della stessa richiesta.
+        foreach (BrowserFormFieldProposal candidate in candidates)
+        {
+            BrowserPageField? initial = read.Snapshot.Fields.FirstOrDefault(
+                f => string.Equals(f.Ref, candidate.FieldRef, StringComparison.OrdinalIgnoreCase));
+            if (initial is not null &&
+                !string.Equals(initial.Role, "textbox", StringComparison.OrdinalIgnoreCase) &&
+                !BrowserFieldMatcher.TryNormalizeNonTextValue(
+                    initial, candidate.ProposedValue, out _, out string valueError))
+            {
+                return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments,
+                    $"Compilazione non eseguita: campo \"{initial.Label}\" di tipo {initial.Role}: {valueError}. " +
+                    $"Campi sicuri rilevati nella pagina: {FormatSafeFields(read.Snapshot.Fields)}. " +
+                    "Nessun dato è stato scritto.");
+            }
         }
 
         if (!policyAlreadyEvaluated)
@@ -1562,6 +1632,28 @@ public sealed class BrowserCopilotService : IDisposable
         });
     }
 
+
+    private static string FormatSafeFields(IEnumerable<BrowserPageField> fields)
+    {
+        string[] safe = fields
+            .Where(f => !f.IsSensitive)
+            .Select(f =>
+            {
+                string group = string.IsNullOrWhiteSpace(f.GroupLabel) ||
+                               string.Equals(f.GroupLabel, f.Label, StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : $"; gruppo: {f.GroupLabel}";
+                string options = f.EffectiveOptions.Count == 0
+                    ? string.Empty
+                    : $"; opzioni: {string.Join(", ", f.EffectiveOptions.Take(12))}";
+                return $"{f.Label} ({f.Role}{group}{options})";
+            })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(45)
+            .ToArray();
+        return safe.Length == 0 ? "nessuno" : string.Join(", ", safe);
+    }
+
     private async Task<ToolExecutionResult> InvokePlaywrightDirectFillAsync(
         IReadOnlyList<BrowserFormFieldProposal> fields,
         CancellationToken cancellationToken)
@@ -1588,7 +1680,8 @@ public sealed class BrowserCopilotService : IDisposable
             BrowserPageField? fresh = BrowserFieldMatcher.FindUniqueMatch(
                 snapshot.Fields.Where(f =>
                     string.Equals(f.Role, field.FieldType, StringComparison.OrdinalIgnoreCase)),
-                field.FieldLabel,
+                field.RequestedLabel ?? field.FieldLabel,
+                field.ProposedValue,
                 out _,
                 out int matchCount);
             if (fresh is null)
@@ -1697,12 +1790,19 @@ public sealed class BrowserCopilotService : IDisposable
                 $"Il server Playwright MCP connesso non espone browser_fill_form, necessario per il campo noto \"{fresh.Label}\" di tipo {fresh.Role}.");
         }
 
+        if (!BrowserFieldMatcher.TryNormalizeNonTextValue(
+                fresh, field.ProposedValue, out string normalizedValue, out string valueError))
+        {
+            return new ToolExecutionResult(false, string.Empty,
+                $"Campo \"{fresh.Label}\" di tipo {fresh.Role}: {valueError}. Nessun dato è stato scritto in questo campo.");
+        }
+
         bool useTargetProperty = SchemaUsesTargetForFillForm(fillTool.InputSchema);
         var payloadField = new Dictionary<string, object?>
         {
             ["name"] = fresh.Label,
             ["type"] = fresh.Role.ToLowerInvariant(),
-            ["value"] = field.ProposedValue
+            ["value"] = normalizedValue
         };
         payloadField[useTargetProperty ? "target" : "ref"] = fresh.Ref;
 
@@ -1876,8 +1976,22 @@ public sealed class BrowserCopilotService : IDisposable
     private async Task<ToolExecutionResult> InvokePlaywrightToolAsync(
         string remoteToolName, JsonElement arguments, CancellationToken cancellationToken)
     {
+        // Lo snapshot accessibile interno deve essere parsato per intero:
+        // col limite generico MCP di 4.000 caratteri, in una pagina lunga
+        // come RoboForm i campi dopo "User ID" sparivano prima del parser.
+        // L'output grezzo non va al modello: Grail ne restituisce solo il
+        // riepilogo sicuro. Anche gli errori Playwright restano completi.
+        int maxOutputChars = string.Equals(remoteToolName, "browser_snapshot", StringComparison.OrdinalIgnoreCase)
+            ? 250_000
+            : 100_000;
         ToolExecutionResult result = await _mcpClientService
-            .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, remoteToolName, arguments, cancellationToken, bypassInterceptor: true)
+            .InvokeServerToolAsync(
+                BrowserCopilotDefaults.ServerId,
+                remoteToolName,
+                arguments,
+                cancellationToken,
+                bypassInterceptor: true,
+                maxOutputChars: maxOutputChars)
             .ConfigureAwait(false);
         if (!result.IsSuccess && PlaywrightConnectionDiagnostics.IsConnectionFailure(result.ErrorMessage))
         {

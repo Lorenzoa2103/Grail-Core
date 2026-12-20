@@ -34,6 +34,21 @@ public static partial class BrowserCopilotGuards
             return true;
         }
 
+        // Decisione esplicita: anche il solo tipo/brand della carta resta
+        // bloccato. Non contiene il numero, ma è un dato legato al pagamento
+        // e Grail non deve scegliere o impostare strumenti di pagamento.
+        if (PaymentCardTypeFieldRegex().IsMatch(combined))
+        {
+            reason = "campo legato alla carta di pagamento (tipo/brand), bloccato anche senza numero carta";
+            return true;
+        }
+
+        if (SensitiveIdentityFieldRegex().IsMatch(combined))
+        {
+            reason = "campo documento, codice fiscale, patente, passaporto o data di nascita";
+            return true;
+        }
+
         if (PaymentFieldRegex().IsMatch(combined) ||
             (!string.IsNullOrWhiteSpace(valuePreview) && PaymentValueRegex().IsMatch(valuePreview)))
         {
@@ -212,6 +227,16 @@ public static partial class BrowserCopilotGuards
         @"\b(password|passwd|passphrase|pwd|pin\b|codice\s+pin|secret\s+key|parola\s+chiave|chiave\s+privata|master\s+key|current[-_\s]?password|new[-_\s]?password)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PasswordFieldRegex();
+
+    [GeneratedRegex(
+        @"\b((credit|debit|payment)\s*card\s*(type|brand|network)|select\s+card\s+type|card\s*(type|brand|network)|tipo\s+(di\s+)?carta|circuito\s+(di\s+)?pagamento|brand\s+carta)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PaymentCardTypeFieldRegex();
+
+    [GeneratedRegex(
+        @"\b(social\s+security(\s+number)?|ssn|codice\s+fiscale|driver'?s?\s+licen[cs]e(\s+number)?|numero\s+(di\s+)?patente|patente\s+di\s+guida|passport(\s+number)?|numero\s+(di\s+)?passaporto|date\s+of\s+birth|data\s+di\s+nascita|birth\s+date)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SensitiveIdentityFieldRegex();
 
     [GeneratedRegex(
         @"\b(card\s*number|credit\s*card|debit\s*card|numero\s+(di\s+)?carta|carta\s+di\s+(credito|debito)|cvv|cvc|cid|security\s*code|codice\s+di\s+sicurezza|scadenza\s+carta|expiration|expiry|iban|swift|bic|conto\s+corrente|pan\b)\b",
