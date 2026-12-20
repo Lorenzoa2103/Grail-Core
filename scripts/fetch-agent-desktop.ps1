@@ -1,9 +1,11 @@
 <#
 .SYNOPSIS
   Scarica agent-desktop (Vercel Labs, Apache-2.0) da GitHub Releases e lo
-  prepara in artifacts\runtime\agent-desktop\agent-desktop.exe, da includere
-  nel pacchetto Grail accanto a Grail.App.exe. L'utente finale non installa
-  niente: niente account, niente Node/npm, niente setup al primo avvio.
+  prepara in .grail-cache\agent-desktop\agent-desktop.exe (cache fuori da
+  artifacts, che build-exe.ps1 svuota), da includere nel pacchetto Grail
+  accanto a Grail.App.exe. La build Windows lo lancia da sola se manca;
+  l'utente finale non installa niente: niente account, niente Node/npm,
+  niente setup al primo avvio.
 .NOTES
   Il binario upstream e' NON firmato: SmartScreen puo' avvisare e Smart App
   Control su Windows 11 pulito puo' bloccarlo (nessun metodo di download lo
@@ -23,7 +25,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
-    $OutputDir = Join-Path $root 'artifacts\runtime\agent-desktop'
+    $OutputDir = Join-Path $root '.grail-cache\agent-desktop'
 }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 

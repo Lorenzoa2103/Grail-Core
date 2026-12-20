@@ -24,15 +24,55 @@
     <PackageReference Include="Sentry" Version="7.1.0" />
   </ItemGroup>
 
-  <!-- Task 76: agent-desktop incluso (occhi). In dev viene copiato accanto all'exe;
-       nel pacchetto finale lo aggiunge scripts/build-exe.ps1 da artifacts/runtime. -->
-  <ItemGroup Condition="Exists('..\..\artifacts\runtime\agent-desktop\agent-desktop.exe')">
-    <Content Include="..\..\artifacts\runtime\agent-desktop\**\*">
+  <!-- Task 76: agent-desktop incluso (occhi), senza passi manuali.
+       Cache in .grail-cache (fuori da artifacts, che build-exe.ps1 svuota):
+       se manca, la build Windows la scarica una tantum con lo script di
+       fetch (SHA256 verificato) e copia il binario accanto all'exe, in
+       output dev e in publish. Opt-out: -p:GrailSkipAgentDesktopFetch=true -->
+  <PropertyGroup>
+    <GrailAgentDesktopDir>..\..\.grail-cache\agent-desktop</GrailAgentDesktopDir>
+    <GrailAgentDesktopExe>$(GrailAgentDesktopDir)\agent-desktop.exe</GrailAgentDesktopExe>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(GrailAgentDesktopExe)')">
+    <Content Include="$(GrailAgentDesktopDir)\**\*">
       <Link>agent-desktop\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
+
+  <Target Name="FetchAgentDesktop" BeforeTargets="BeforeBuild"
+          Condition="'$(OS)' == 'Windows_NT' and !Exists('$(GrailAgentDesktopExe)') and '$(GrailSkipAgentDesktopFetch)' != 'true'">
+    <Message Importance="high" Text="Occhi: scarico agent-desktop incluso (una tantum, SHA256 verificato)..." />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;..\..\scripts\fetch-agent-desktop.ps1&quot;"
+          ContinueOnError="true" />
+    <Warning Condition="!Exists('$(GrailAgentDesktopExe)')"
+             Text="agent-desktop non scaricato (rete?): gli occhi dichiareranno il componente assente. Rebuild con rete attiva oppure lancia scripts\fetch-agent-desktop.ps1." />
+  </Target>
+
+  <!-- La glob Content e' valutata prima del fetch: copia esplicita a fine
+       build/publish, cosi' anche la prima build dopo il download include
+       agent-desktop accanto a Grail.App.exe. -->
+  <Target Name="CopyAgentDesktopToOutput" AfterTargets="Build"
+          Condition="Exists('$(GrailAgentDesktopExe)')">
+    <ItemGroup>
+      <_AgentDesktopFiles Include="$(GrailAgentDesktopDir)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AgentDesktopFiles)"
+          DestinationFolder="$(TargetDir)agent-desktop\%(_AgentDesktopFiles.RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyAgentDesktopToPublish" AfterTargets="Publish"
+          Condition="Exists('$(GrailAgentDesktopExe)') and '$(PublishDir)' != ''">
+    <ItemGroup>
+      <_AgentDesktopPublishFiles Include="$(GrailAgentDesktopDir)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AgentDesktopPublishFiles)"
+          DestinationFolder="$(PublishDir)agent-desktop\%(_AgentDesktopPublishFiles.RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\Grail.Core\Grail.Core.csproj" />

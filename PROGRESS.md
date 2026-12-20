@@ -22,6 +22,21 @@
   Proiezione dashboard Tailscale/RustDesk separata e mantenuta
   (`CaptureProjectionFrame`); colonna DB storica `sent_screenshot_to_vision`
   resta solo compatibilità schema, sempre 0.
+- Fix prova live 2026-12-20: (1) occhi "agent-desktop non presente nel
+  pacchetto" in run da Visual Studio: il fetch era un passo manuale e la
+  cache stava in `artifacts/runtime`, che `build-exe.ps1` svuota. Ora cache
+  in `.grail-cache/agent-desktop` (gitignored), la build Windows scarica
+  agent-desktop da sola se manca (SHA256 verificato, warning onesto se la
+  rete manca, opt-out `-p:GrailSkipAgentDesktopFetch=true`) e lo copia
+  accanto all'exe in output dev e publish; anche `build-exe.ps1` lo scarica
+  da solo se assente. (2) "apri blocco note e scrivi un hello world in
+  rust" dirottato in Modifica file ("non trovato nelle cartelle
+  autorizzate"): il detector OS ora non intercetta app note + scrivi,
+  resta all'agente (`os_open_app` + `ui_set_control_text`); aprire l'app
+  da sola resta deterministico, file veri invariati. Test regressione
+  `OsCopilotDetectorAppWriteTests`. Build/test .NET NON eseguiti qui
+  (SDK assente in ambiente Linux): maintainer pull branch e rebuild,
+  prima build scarica agent-desktop, poi test occhi VS Code e Blocco note.
 - Fix build 2026-12-20: unico errore vero CS1729 in
   `CopilotEyesCoordinator` (return pausa privacy rimasto a 8 argomenti dopo
   rimozione campi vision dal record, ora 5); gli altri errori screenshot
