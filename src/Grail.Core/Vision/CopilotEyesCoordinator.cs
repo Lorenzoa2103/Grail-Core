@@ -449,8 +449,8 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
             PublishSnapshot(pausedSnap);
 
             return new CopilotOnDemandContextResult(
-                false, CopilotEyesState.PausedPrivacy, sensitivity.Reason, null, false, null, false,
-                $"Pausa privacy automatica attiva ({sensitivity.SafeReasonLabel}): in questo momento non leggo il contenuto né acquisisco schermate.");
+                false, CopilotEyesState.PausedPrivacy, sensitivity.Reason, null,
+                $"Pausa privacy automatica attiva ({sensitivity.SafeReasonLabel}): in questo momento non leggo il contenuto.");
         }
 
         IEnumerable<string?> extraSecrets = CollectExtraSecrets();

@@ -22,8 +22,14 @@
   Proiezione dashboard Tailscale/RustDesk separata e mantenuta
   (`CaptureProjectionFrame`); colonna DB storica `sent_screenshot_to_vision`
   resta solo compatibilità schema, sempre 0.
-- Verifiche: grep statico/triplo controllo file eliminati (codice,
-  csproj/solution/scripts, test/docs/guida). Build/test .NET NON eseguiti:
+- Fix build 2026-12-20: unico errore vero CS1729 in
+  `CopilotEyesCoordinator` (return pausa privacy rimasto a 8 argomenti dopo
+  rimozione campi vision dal record, ora 5); gli altri errori screenshot
+  (tipi AgentDesktop mancanti, interfaccia CaptureScreenshot, argomenti
+  MainWindow scalati) erano cascata da Core non compilato/DLL vecchie.
+  Triplo controllo ripetuto: nessun riferimento vivo ai file/tipi rimossi in
+  codice, csproj/solution/scripts/config, test/docs (solo assert negativi e
+  note storiche). Build/test .NET NON eseguiti:
   installazione SDK bloccata da quota ambiente, Linux/WPF. agent-desktop
   Windows non eseguito live. Prossima mossa: maintainer builda su Windows dal
   branch, prova VS Code («cosa sto guardando? riassumimi cosa fa questo
