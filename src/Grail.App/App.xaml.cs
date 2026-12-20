@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using System.Windows.Interop;
@@ -7,6 +7,7 @@ using Grail.Core;
 using Grail.Core.Integrations;
 using Grail.Core.Security;
 using Grail.Tools.System;
+using Grail.Tools.Vision;
 using Sentry;
 using Wpf.Ui.Appearance;
 
@@ -114,6 +115,14 @@ public partial class App : Application
         {
             mainWindow.Show();
         }
+
+        // Task 76: se agent-desktop (occhi) manca accanto a Grail, lo scarica
+        // da solo al primo avvio, in background, senza bloccare l'apertura.
+        _ = Task.Run(async () =>
+        {
+            try { await AgentDesktopInstaller.EnsureInstalledAsync(); }
+            catch { /* dichiarato in Dipendenze / dagli occhi, nessun ripiego */ }
+        });
     }
 
     public static void ApplyThemePreference(ThemePreference preference)

@@ -52,7 +52,6 @@ public static class ToolsCatalog
         SystemPowerService? powerService = null,
         FileOperationsService? fileOperationsService = null,
         WebService? webService = null,
-        ScreenVisionService? screenVisionService = null,
         MaintenanceService? maintenanceService = null,
         CopilotEyesCoordinator? copilotEyesCoordinator = null,
         BrowserCopilotService? browserCopilotService = null,
@@ -101,7 +100,6 @@ public static class ToolsCatalog
             tools.Add(new UiGetWindowControlsTool(uiAutomationService));
             tools.Add(new UiClickControlTool(uiAutomationService));
             tools.Add(new UiSetControlTextTool(uiAutomationService));
-            tools.Add(new UiCaptureScreenshotFallbackTool(uiAutomationService));
             tools.Add(new UiComputerUseFallbackTool(uiAutomationService));
         }
 
@@ -136,11 +134,6 @@ public static class ToolsCatalog
             tools.Add(new WebSearchTool(webService));
             tools.Add(new WebFetchTool(webService));
             tools.Add(new OpenUrlTool(webService));
-        }
-
-        if (screenVisionService is not null)
-        {
-            tools.Add(new CaptureScreenTool(screenVisionService));
         }
 
         if (copilotEyesCoordinator is not null)

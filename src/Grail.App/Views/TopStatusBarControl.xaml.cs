@@ -17,7 +17,6 @@ public partial class TopStatusBarControl : UserControl
     public event EventHandler? CopilotEyesSettingsRequested;
     public event EventHandler? BrowserCopilotSettingsRequested;
 
-    private bool _onDemandVisionLooking;
     private CopilotEyesSnapshot? _copilotEyesSnapshot;
 
     public TopStatusBarControl()
@@ -42,12 +41,6 @@ public partial class TopStatusBarControl : UserControl
 
     internal void SetAgentLinkStatus(StatusDotTone tone, string tooltip) =>
         ApplyPill(AgentLinkPill, AgentLinkDot, AgentLinkLabel, tone, tooltip);
-
-    public void SetVisionLookingState(bool isLooking)
-    {
-        _onDemandVisionLooking = isLooking;
-        RefreshVisionBadge();
-    }
 
     public void SetCopilotEyesState(CopilotEyesSnapshot snapshot)
     {
@@ -95,19 +88,6 @@ public partial class TopStatusBarControl : UserControl
 
     private void RefreshVisionBadge()
     {
-        if (_onDemandVisionLooking || _copilotEyesSnapshot?.State == CopilotEyesState.Watching)
-        {
-            VisionBadge.Visibility = Visibility.Visible;
-            VisionBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
-            VisionBadgeText.Text = "Sta guardando lo schermo";
-            VisionBadge.Background = UiStatusPalette.AmberBg;
-            VisionBadge.BorderBrush = UiStatusPalette.AmberBorder;
-            VisionBadgeIcon.Foreground = UiStatusPalette.AmberDot;
-            VisionBadgeText.Foreground = UiStatusPalette.AmberText;
-            VisionBadge.ToolTip = (_copilotEyesSnapshot?.StatusMessage ?? "Grail sta guardando lo schermo.") + " (Clicca per impostazioni occhi · Ctrl+Alt+K stop)";
-            return;
-        }
-
         if (_copilotEyesSnapshot?.State == CopilotEyesState.PausedPrivacy)
         {
             VisionBadge.Visibility = Visibility.Visible;
@@ -121,7 +101,7 @@ public partial class TopStatusBarControl : UserControl
             return;
         }
 
-        if (_copilotEyesSnapshot is { ShowAlwaysVisibleBadge: true })
+        if (_copilotEyesSnapshot is { ShowBadge: true })
         {
             VisionBadge.Visibility = Visibility.Visible;
             VisionBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;

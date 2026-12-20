@@ -9,7 +9,7 @@ namespace Grail.Core.Vision;
 /// <summary>
 /// Deterministic fail-closed privacy guard for Copilot Eyes.
 /// Detects passwords, masked controls, payment cards, OTP/verification codes, password managers,
-/// and sensitive window titles BEFORE any control text or in-memory screenshot is read.
+/// and sensitive window titles BEFORE any control/text from the accessibility tree is used.
 /// Also redacts secrets from titles, control names, and optional visible text excerpts.
 /// </summary>
 public static partial class SensitiveScreenGuard

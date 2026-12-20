@@ -49,7 +49,6 @@ public static class AutonomyDefaults
         "undo_windows_setting",
         "antigravity_prompt",
         "antigravity_continue",
-        "capture_screen",
         "ui_click",
         "ui_type_text",
         "send_email",

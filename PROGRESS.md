@@ -69,6 +69,64 @@
   WPF comunque da verificare su Windows). Resta: build/test Windows, prova live
   hold (rilascio/completamento/esito) e menu slash chiaro/scuro + skill slash
   normale/emergency. Muse revisiona e segna `done`.
+## Task 75/76 — occhi agent-desktop (2026-12-19, mergiato su master 2026-12-20)
+
+- Task 75: diagnosi codice AgentLink, causa del salto riportato non dimostrata
+  (nessun log/orario/evento nel clone) → nessuna modifica codice per 75.
+  Plausibili non provati: long poll 20 s vs timeout client 30 s con cold
+  start Render, rete/standby PC, loop fermo dopo 401/disabled senza watchdog,
+  comando lungo in serie nel loop, 429, TTL comandi 120 s. Evidenza mancante
+  elencata in TASKS.md Task 75.
+- Task 76: occhi solo agent-desktop Vercel Labs (Apache-2.0, ~29k stelle)
+  binario nativo incluso `agent-desktop/agent-desktop.exe` (fetch script
+  v1.4.1 + SHA256, build-exe zip, attribuzione THIRD_PARTY_NOTICES), snapshot/
+  get/list-windows invisibili, drill-down, assestamento Electron fino a ~25 s,
+  limite testo 2048 caratteri dichiarato con numeri, campi secure esclusi,
+  pausa privacy invariata. Rimossi screenshot occhi senza fallback:
+  `ScreenVisionService`, `CaptureScreenTool`, `WindowsCopilotScreenProbe`,
+  `ui_capture_screenshot_fallback`, `AnalyzeImageAsync`, fallback vision.
+  Proiezione dashboard Tailscale/RustDesk separata e mantenuta
+  (`CaptureProjectionFrame`); colonna DB storica `sent_screenshot_to_vision`
+  resta solo compatibilità schema, sempre 0.
+- Fix occhi su richiesta 2026-12-20 (decisione maintainer dopo prova live):
+  scansione continua rimossa perché sopra il tetto CPU 3% gli occhi non erano
+  mai attivi; niente tetto CPU alzato. Ora stato `Ready`, lettura solo da
+  domanda chat/voce, strumento `get_screen_context` o pulsante singolo esplicito;
+  nessun contesto schermo iniettato senza richiesta e nessuna lettura per
+  correggere una negazione del modello fuori da una domanda sullo schermo.
+  Pausa privacy riverificata dal vivo a ogni richiesta/azione browser, così non
+  resta bloccata tornando su finestra normale. Osservatore PC separato invariato.
+  Test aggiornati: zero probe a inizializzazione/settings/blocco agente, una
+  lettura per richiesta, recupero dopo pausa privacy. Build/test .NET da
+  verificare su Windows dal maintainer (ambiente Linux senza SDK/WPF).
+- Fix prova live 2026-12-20: (1) occhi "agent-desktop non presente nel
+  pacchetto" in run da Visual Studio: il fetch era un passo manuale e la
+  cache stava in `artifacts/runtime`, che `build-exe.ps1` svuota. Ora cache
+  in `.grail-cache/agent-desktop` (gitignored), la build Windows scarica
+  agent-desktop da sola se manca (SHA256 verificato, warning onesto se la
+  rete manca, opt-out `-p:GrailSkipAgentDesktopFetch=true`) e lo copia
+  accanto all'exe in output dev e publish; anche `build-exe.ps1` lo scarica
+  da solo se assente. (2) "apri blocco note e scrivi un hello world in
+  rust" dirottato in Modifica file ("non trovato nelle cartelle
+  autorizzate"): il detector OS ora non intercetta app note + scrivi,
+  resta all'agente (`os_open_app` + `ui_set_control_text`); aprire l'app
+  da sola resta deterministico, file veri invariati. Test regressione
+  `OsCopilotDetectorAppWriteTests`. Build/test .NET NON eseguiti qui
+  (SDK assente in ambiente Linux): maintainer pull branch e rebuild,
+  prima build scarica agent-desktop, poi test occhi VS Code e Blocco note.
+- Fix build 2026-12-20: unico errore vero CS1729 in
+  `CopilotEyesCoordinator` (return pausa privacy rimasto a 8 argomenti dopo
+  rimozione campi vision dal record, ora 5); gli altri errori screenshot
+  (tipi AgentDesktop mancanti, interfaccia CaptureScreenshot, argomenti
+  MainWindow scalati) erano cascata da Core non compilato/DLL vecchie.
+  Triplo controllo ripetuto: nessun riferimento vivo ai file/tipi rimossi in
+  codice, csproj/solution/scripts/config, test/docs (solo assert negativi e
+  note storiche). Build/test .NET NON eseguiti:
+  installazione SDK bloccata da quota ambiente, Linux/WPF. agent-desktop
+  Windows non eseguito live. Prossima mossa: maintainer builda su Windows dal
+  branch, prova VS Code («cosa sto guardando? riassumimi cosa fa questo
+  file»), Blocco note/Impostazioni, limite onesto e password; merge solo dopo
+  sua approvazione esplicita.
 
 ## Fase fix Task 62–71 mergiata su master (2026-12-19)
 

@@ -13,7 +13,6 @@ public sealed class UiAutomationTests : IDisposable
 {
     private readonly string _tempDir;
     private readonly SqliteChatStore _store;
-    private readonly string _screenshotsDir;
     private readonly string _sharedKillSwitchPath;
 
     public UiAutomationTests()
@@ -21,7 +20,6 @@ public sealed class UiAutomationTests : IDisposable
         _tempDir = Path.Combine(Path.GetTempPath(), "grail-uia-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDir);
         _store = new SqliteChatStore(Path.Combine(_tempDir, "test.db"));
-        _screenshotsDir = Path.Combine(_tempDir, "screenshots");
         _sharedKillSwitchPath = Path.Combine(_tempDir, "kill_switch.engaged");
     }
 
@@ -65,7 +63,6 @@ public sealed class UiAutomationTests : IDisposable
         var service = new UiAutomationService(
             backend, policy, _store,
             activeApiKeyProvider: () => fakeSecret,
-            screenshotsDirectory: _screenshotsDir,
             currentProcessId: 9999);
 
         UiListWindowsResult listResult = service.ListWindows(maxWindows: 10, triggerSource: "test");
@@ -107,7 +104,7 @@ public sealed class UiAutomationTests : IDisposable
             confirmations++;
             return true;
         }));
-        var service = new UiAutomationService(backend, policy, _store, screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
+        var service = new UiAutomationService(backend, policy, _store, currentProcessId: 9999);
 
         // Empty selector
         UiActionResult r1 = await service.ClickControlAsync(2001, new UiControlSelector());
@@ -141,7 +138,7 @@ public sealed class UiAutomationTests : IDisposable
         // 1. No confirmation handler -> click executes immediately
         var noHandlerService = new UiAutomationService(
             backend, new PolicyEngine(killSwitch, confirmationHandler: null), _store,
-            screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
+            currentProcessId: 9999);
         UiActionResult clickedNoHandler = await noHandlerService.ClickControlAsync(2002, new UiControlSelector(AutomationId: "btnSave"));
         Assert.True(clickedNoHandler.IsSuccess);
         Assert.Equal(1, backend.ClickCount);
@@ -150,7 +147,7 @@ public sealed class UiAutomationTests : IDisposable
         int handlerCalls = 0;
         var denyService = new UiAutomationService(
             backend, new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; })), _store,
-            screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
+            currentProcessId: 9999);
         UiActionResult clickedDeny = await denyService.ClickControlAsync(2002, new UiControlSelector(ControlType: "Button", Name: "Salva"));
         Assert.True(clickedDeny.IsSuccess);
         Assert.Equal(0, handlerCalls);
@@ -162,7 +159,6 @@ public sealed class UiAutomationTests : IDisposable
             new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; })),
             _store,
             activeApiKeyProvider: () => fakeSecret,
-            screenshotsDirectory: _screenshotsDir,
             currentProcessId: 9999);
 
         UiActionResult setOk = await allowService.SetControlTextAsync(
@@ -193,7 +189,7 @@ public sealed class UiAutomationTests : IDisposable
             confirmations++;
             return true;
         }));
-        var service = new UiAutomationService(backend, policy, _store, screenshotsDirectory: _screenshotsDir, currentProcessId: 7777);
+        var service = new UiAutomationService(backend, policy, _store, currentProcessId: 7777);
 
         UiActionResult clickSelf = await service.ClickControlAsync(3001, new UiControlSelector(AutomationId: "btnYes"));
         UiActionResult typeSelf = await service.SetControlTextAsync(3001, new UiControlSelector(AutomationId: "txtBox"), "injected");
@@ -218,13 +214,7 @@ public sealed class UiAutomationTests : IDisposable
         using var killSwitch = new KillSwitch();
         int handlerCalls = 0;
         var policy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => { handlerCalls++; return false; }));
-        var service = new UiAutomationService(backend, policy, _store, screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
-
-        // Missing reason -> blocked (reason is the only explicit requirement)
-        UiScreenshotFallbackResult noAckShot = await service.CaptureScreenshotFallbackAsync(4001, "   ");
-        Assert.False(noAckShot.IsSuccess);
-        Assert.Equal(UiAutomationOutcome.BlockedFallbackNotAcknowledged, noAckShot.Outcome);
-        Assert.Equal(0, backend.ScreenshotCount);
+        var service = new UiAutomationService(backend, policy, _store, currentProcessId: 9999);
 
         // Missing reason -> blocked
         UiActionResult noReasonAction = await service.ExecuteComputerUseFallbackAsync(
@@ -232,14 +222,6 @@ public sealed class UiAutomationTests : IDisposable
         Assert.False(noReasonAction.IsSuccess);
         Assert.Equal(UiAutomationOutcome.BlockedFallbackNotAcknowledged, noReasonAction.Outcome);
         Assert.Equal(0, backend.FallbackCount);
-
-        // Approved screenshot fallback -> saves file outside repo, audits metadata only
-        UiScreenshotFallbackResult shotOk = await service.CaptureScreenshotFallbackAsync(4001, "Canvas non esposto a UIA");
-        Assert.True(shotOk.IsSuccess);
-        Assert.NotNull(shotOk.FileName);
-        Assert.NotNull(shotOk.Sha256Prefix);
-        Assert.True(File.Exists(Path.Combine(_screenshotsDir, shotOk.FileName!)));
-        Assert.Equal(0, handlerCalls);
 
         // Approved coordinate fallback -> executes and audits is_fallback=true
         UiActionResult clickOk = await service.ExecuteComputerUseFallbackAsync(
@@ -250,7 +232,6 @@ public sealed class UiAutomationTests : IDisposable
         Assert.Equal(0, handlerCalls);
 
         IReadOnlyList<UiAutomationAuditEntry> audits = _store.GetRecentUiAutomationAuditEntries(10);
-        Assert.Contains(audits, a => a.Operation == "CaptureScreenshotFallback" && a.IsFallback && a.Outcome == "Succeeded");
         Assert.Contains(audits, a => a.Operation == "ComputerUseFallback" && a.IsFallback && a.Outcome == "Succeeded");
     }
 
@@ -264,7 +245,7 @@ public sealed class UiAutomationTests : IDisposable
         var shared = new SharedKillSwitchState(_sharedKillSwitchPath);
         var policy = new PolicyEngine(killSwitch, new DelegateConfirmationHandler(_ => true));
         shared.SetEngaged(true);
-        var service = new UiAutomationService(backend, policy, _store, sharedKillSwitch: shared, screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
+        var service = new UiAutomationService(backend, policy, _store, sharedKillSwitch: shared, currentProcessId: 9999);
 
         // Engaged kill switch -> blocked before backend executes
         UiActionResult blockedDuringConfirm = await service.ClickControlAsync(5001, new UiControlSelector(AutomationId: "btnOk"));
@@ -280,13 +261,14 @@ public sealed class UiAutomationTests : IDisposable
         shared.SetEngaged(false);
         killSwitch.Engage();
 
-        UiScreenshotFallbackResult blockedShot = await service.CaptureScreenshotFallbackAsync(5001, "reason");
-        Assert.Equal(UiAutomationOutcome.BlockedKillSwitch, blockedShot.Outcome);
-        Assert.Equal(0, backend.ScreenshotCount);
+        UiActionResult blockedFallback = await service.ExecuteComputerUseFallbackAsync(
+            new UiFallbackActionRequest(5001, UiFallbackActionKind.ClickAt, 10, 10, null, "reason"));
+        Assert.Equal(UiAutomationOutcome.BlockedKillSwitch, blockedFallback.Outcome);
+        Assert.Equal(0, backend.FallbackCount);
     }
 
     [Fact]
-    public async Task ToolsCatalog_RegistersAllSixUiAutomationTools_WithExpectedRiskLevels()
+    public async Task ToolsCatalog_RegistersUiAutomationTools_NoScreenshotTool_WithExpectedRiskLevels()
     {
         var backend = new FakeUiAutomationBackend();
         backend.AddNotepadWindow(6001, pid: 5700);
@@ -297,7 +279,7 @@ public sealed class UiAutomationTests : IDisposable
 
         using var killSwitch = new KillSwitch();
         var policyFailClosed = new PolicyEngine(killSwitch, confirmationHandler: null);
-        var service = new UiAutomationService(backend, policyFailClosed, _store, screenshotsDirectory: _screenshotsDir, currentProcessId: 9999);
+        var service = new UiAutomationService(backend, policyFailClosed, _store, currentProcessId: 9999);
 
         ToolRegistry registry = ToolsCatalog.CreateDefaultRegistry(uiAutomationService: service);
 
@@ -305,14 +287,13 @@ public sealed class UiAutomationTests : IDisposable
         Assert.True(registry.TryGetTool(UiAutomationService.ToolGetWindowControls, out IAgentTool? treeTool));
         Assert.True(registry.TryGetTool(UiAutomationService.ToolClickControl, out IAgentTool? clickTool));
         Assert.True(registry.TryGetTool(UiAutomationService.ToolSetControlText, out IAgentTool? textTool));
-        Assert.True(registry.TryGetTool(UiAutomationService.ToolCaptureScreenshotFallback, out IAgentTool? shotTool));
+        Assert.False(registry.TryGetTool("ui_capture_screenshot_fallback", out _)); // Task 76
         Assert.True(registry.TryGetTool(UiAutomationService.ToolComputerUseFallback, out IAgentTool? cuTool));
 
         Assert.Equal(ToolRiskLevel.ReadOnly, listTool!.Definition.RiskLevel);
         Assert.Equal(ToolRiskLevel.ReadOnly, treeTool!.Definition.RiskLevel);
         Assert.Equal(ToolRiskLevel.ReversibleWrite, clickTool!.Definition.RiskLevel);
         Assert.Equal(ToolRiskLevel.ReversibleWrite, textTool!.Definition.RiskLevel);
-        Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, shotTool!.Definition.RiskLevel);
         Assert.Equal(ToolRiskLevel.DestructiveOrAdmin, cuTool!.Definition.RiskLevel);
 
         // Read-only allowed via PolicyEngine without confirmation handler
@@ -354,7 +335,7 @@ public sealed class UiAutomationTests : IDisposable
         public Dictionary<long, List<UiControlNode>> ControlsByHandle { get; } = [];
         public int ClickCount { get; private set; }
         public int SetTextCount { get; private set; }
-        public int ScreenshotCount { get; private set; }
+        public int ProjectionFrameCount { get; private set; }
         public int FallbackCount { get; private set; }
 
         public void AddNotepadWindow(long handle, int pid, string processName = "notepad")
@@ -402,12 +383,12 @@ public sealed class UiAutomationTests : IDisposable
             return new UiBackendActionResult(true, UiAutomationOutcome.Succeeded, selector.ControlType ?? "Edit", "OK");
         }
 
-        public UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight)
+        public UiBackendFrameData CaptureProjectionFrame(long? windowHandle, int maxWidth, int maxHeight)
         {
-            ScreenshotCount++;
+            ProjectionFrameCount++;
             // Minimal valid PNG signature bytes for unit test
             byte[] pngStub = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
-            return new UiBackendScreenshotData(true, UiAutomationOutcome.Succeeded, pngStub, 640, 480, "notepad", "OK");
+            return new UiBackendFrameData(true, UiAutomationOutcome.Succeeded, pngStub, 640, 480, "notepad", "OK");
         }
 
         public UiBackendActionResult ExecuteFallbackAction(long windowHandle, UiFallbackActionKind action, int? x, int? y, string? text)

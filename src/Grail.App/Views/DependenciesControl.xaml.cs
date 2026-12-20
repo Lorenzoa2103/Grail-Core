@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using Grail.Core.BrowserCopilot;
 using Grail.Core.DelegatedWorker;
 using Grail.Core.Integrations;
+using Grail.Tools.Vision;
 
 namespace Grail.App.Views;
 
@@ -46,6 +47,7 @@ public partial class DependenciesControl : UserControl
     private DependencyHealthResult _n8nHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
     private DependencyHealthResult _rustDeskHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
     private DependencyHealthResult _tailscaleHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
+    private DependencyHealthResult _agentDesktopHealth = new(DependencyInstallState.NotInstalled, null, string.Empty);
 
     public async Task RefreshAllAsync()
     {
@@ -168,6 +170,9 @@ public partial class DependenciesControl : UserControl
                             : _tailscaleHealth.Reason;
             }
 
+            // 7. agent-desktop (occhi): presente accanto a Grail = spunta, incliccabile.
+            RefreshAgentDesktopUi();
+
             LoadSentryUi();
             StatusBanner.Visibility = Visibility.Collapsed;
         }
@@ -209,6 +214,38 @@ public partial class DependenciesControl : UserControl
 
     private void RefreshAll_Click(object sender, RoutedEventArgs e) =>
         _ = RefreshAllAsync();
+
+    private void RefreshAgentDesktopUi()
+    {
+        bool installed = AgentDesktopInstaller.IsInstalled();
+        _agentDesktopHealth = installed
+            ? new DependencyHealthResult(DependencyInstallState.InstalledOk, AgentDesktopInstaller.Version,
+                "agent-desktop presente accanto a Grail: occhi pronti su richiesta, nessuna immagine.")
+            : new DependencyHealthResult(DependencyInstallState.NotInstalled, null,
+                "agent-desktop assente: Grail lo scarica da solo al primo avvio, oppure premi Installa agent-desktop.");
+        DependencyInstallButtonHelper.Apply(InstallAgentDesktopButton, _agentDesktopHealth, "Installa agent-desktop");
+        AgentDesktopStatusText.Text = _agentDesktopHealth.Reason;
+    }
+
+    private async void InstallAgentDesktop_Click(object sender, RoutedEventArgs e)
+    {
+        InstallAgentDesktopButton.IsEnabled = false;
+        try
+        {
+            SetBanner("Download agent-desktop ufficiale in corso (SHA256 verificato)...");
+            (bool ok, string message) = await AgentDesktopInstaller.EnsureInstalledAsync();
+            SetBanner(message);
+            RefreshAgentDesktopUi();
+            if (ok)
+            {
+                DependencyChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        finally
+        {
+            RefreshAgentDesktopUi();
+        }
+    }
 
     private async void InstallPlaywright_Click(object sender, RoutedEventArgs e)
     {

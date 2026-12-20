@@ -77,8 +77,9 @@
             <!-- Piccolo indicatore occhi co-pilota sull'orbe (zero animazioni) -->
             <Border x:Name="OrbEyesBadge"
                     Visibility="Collapsed"
-                    Width="16" Height="16"
-                    CornerRadius="8"
+                    Width="22" Height="22"
+                    CornerRadius="11"
+                    Panel.ZIndex="10"
                     Background="#F59E0B"
                     BorderBrush="White"
                     BorderThickness="1.5"
@@ -86,7 +87,7 @@
                     VerticalAlignment="Bottom"
                     Margin="1,0,0,1"
                     IsHitTestVisible="False">
-                <ui:SymbolIcon x:Name="OrbEyesBadgeIcon" Symbol="Eye20" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <ui:SymbolIcon x:Name="OrbEyesBadgeIcon" Symbol="Eye20" FontSize="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
         </Grid>
 
@@ -125,6 +126,18 @@
                         MouseLeftButtonDown="MiniChatHeader_MouseLeftButtonDown">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="MiniEyesBadge"
+                                    Visibility="Collapsed"
+                                    Width="22" Height="22"
+                                    CornerRadius="11"
+                                    Background="#F59E0B"
+                                    BorderBrush="White"
+                                    BorderThickness="1.5"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center"
+                                    ToolTip="Grail sta usando gli occhi">
+                                <ui:SymbolIcon x:Name="MiniEyesBadgeIcon" Symbol="Eye20" FontSize="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
                             <ui:Button x:Name="OpenFullWindowButton"
                                        Appearance="Transparent"
                                        Icon="{ui:SymbolIcon ArrowMaximize20}"

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using Grail.Core.Policy;
 using Grail.Core.Security;
@@ -8,9 +7,9 @@ using Grail.Core.Tools;
 namespace Grail.Core.UiAutomation;
 
 /// <summary>
-/// Coordinates read-only UI Automation inspection, policy-gated control interactions (stable selectors only),
-/// and explicit last-resort Computer Use fallback (screenshot / coordinate action) with mandatory confirmation,
-/// kill switch enforcement, output redaction/truncation, self-window protection, and metadata-only audit.
+/// Coordinates read-only UI Automation inspection, policy-gated control interactions (stable selectors only)
+/// and explicit last-resort coordinate fallback. Task 76: nessuno screenshot degli occhi/tool;
+/// i fotogrammi esistono solo per la proiezione dashboard via Tailscale (Pc2ScreenProjectionService).
 /// </summary>
 public sealed class UiAutomationService
 {
@@ -18,7 +17,6 @@ public sealed class UiAutomationService
     public const string ToolGetWindowControls = "ui_get_window_controls";
     public const string ToolClickControl = "ui_click_control";
     public const string ToolSetControlText = "ui_set_control_text";
-    public const string ToolCaptureScreenshotFallback = "ui_capture_screenshot_fallback";
     public const string ToolComputerUseFallback = "ui_computer_use_fallback";
 
     public const int DefaultMaxWindows = 25;
@@ -32,10 +30,6 @@ public sealed class UiAutomationService
     public const int MaxTitleChars = 160;
     public const int MaxControlNameChars = 120;
     public const int MaxValuePreviewChars = 200;
-    public const int DefaultScreenshotMaxWidth = 1280;
-    public const int DefaultScreenshotMaxHeight = 720;
-    public const int MaxScreenshotWidth = 1920;
-    public const int MaxScreenshotHeight = 1080;
     public const string PasswordPlaceholder = "[PASSWORD_REDACTED]";
 
     private readonly IUiAutomationBackend _backend;
@@ -43,7 +37,6 @@ public sealed class UiAutomationService
     private readonly SqliteChatStore _store;
     private readonly SharedKillSwitchState? _sharedKillSwitch;
     private readonly Func<string?>? _activeApiKeyProvider;
-    private readonly string _screenshotsDirectory;
     private readonly int _currentProcessId;
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
 
@@ -53,7 +46,6 @@ public sealed class UiAutomationService
         SqliteChatStore store,
         SharedKillSwitchState? sharedKillSwitch = null,
         Func<string?>? activeApiKeyProvider = null,
-        string? screenshotsDirectory = null,
         int? currentProcessId = null)
     {
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
@@ -61,13 +53,8 @@ public sealed class UiAutomationService
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _sharedKillSwitch = sharedKillSwitch;
         _activeApiKeyProvider = activeApiKeyProvider;
-        _screenshotsDirectory = string.IsNullOrWhiteSpace(screenshotsDirectory)
-            ? GetDefaultScreenshotsDirectory()
-            : screenshotsDirectory;
         _currentProcessId = currentProcessId ?? Environment.ProcessId;
     }
-
-    public string ScreenshotsDirectory => _screenshotsDirectory;
 
     public UiListWindowsResult ListWindows(
         string? titleFilter = null,
@@ -471,165 +458,6 @@ public sealed class UiAutomationService
         }
     }
 
-    public Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackAsync(
-        long? windowHandle,
-        string reason,
-        int maxWidth = DefaultScreenshotMaxWidth,
-        int maxHeight = DefaultScreenshotMaxHeight,
-        string triggerSource = "ui",
-        CancellationToken cancellationToken = default) =>
-        CaptureScreenshotFallbackCoreAsync(windowHandle, reason, maxWidth, maxHeight, triggerSource, evaluatePolicy: true, cancellationToken);
-
-    public Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackAfterPolicyEvaluationAsync(
-        long? windowHandle,
-        string reason,
-        int maxWidth = DefaultScreenshotMaxWidth,
-        int maxHeight = DefaultScreenshotMaxHeight,
-        string triggerSource = "agent_tool",
-        CancellationToken cancellationToken = default) =>
-        CaptureScreenshotFallbackCoreAsync(windowHandle, reason, maxWidth, maxHeight, triggerSource, evaluatePolicy: false, cancellationToken);
-
-    private async Task<UiScreenshotFallbackResult> CaptureScreenshotFallbackCoreAsync(
-        long? windowHandle,
-        string reason,
-        int maxWidth,
-        int maxHeight,
-        string triggerSource,
-        bool evaluatePolicy,
-        CancellationToken cancellationToken)
-    {
-        if (IsKillSwitchEngaged())
-        {
-            RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, null, null, "fallback_screenshot", true,
-                UiAutomationOutcome.BlockedKillSwitch, false, 0);
-            return new UiScreenshotFallbackResult(false, UiAutomationOutcome.BlockedKillSwitch, null, null, 0, 0, 0, null,
-                "Cattura screenshot fallback bloccata dal kill switch globale.");
-        }
-
-        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > MaxReasonChars)
-        {
-            RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, null, null, "fallback_screenshot", true,
-                UiAutomationOutcome.BlockedFallbackNotAcknowledged, false, 0);
-            return new UiScreenshotFallbackResult(false, UiAutomationOutcome.BlockedFallbackNotAcknowledged, null, null, 0, 0, 0, null,
-                "Screenshot Computer Use è solo un fallback esplicito: richiede una motivazione non vuota.");
-        }
-
-        if (windowHandle is <= 0)
-        {
-            RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, null, null, "fallback_screenshot", true,
-                UiAutomationOutcome.BlockedInvalidParameters, false, 0);
-            return new UiScreenshotFallbackResult(false, UiAutomationOutcome.BlockedInvalidParameters, null, null, 0, 0, 0, null,
-                "window_handle deve essere positivo oppure omesso per lo schermo principale.");
-        }
-
-        string? safeProcessName = null;
-        if (windowHandle.HasValue)
-        {
-            UiWindowInfo? targetWindow = SafeGetWindowInfo(windowHandle.Value);
-            if (targetWindow is null)
-            {
-                RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, null, null, "fallback_screenshot", true,
-                    UiAutomationOutcome.BlockedWindowNotFound, false, 0);
-                return new UiScreenshotFallbackResult(false, UiAutomationOutcome.BlockedWindowNotFound, null, null, 0, 0, 0, null,
-                    "Finestra richiesta per lo screenshot non trovata.");
-            }
-
-            safeProcessName = SanitizeProcessName(targetWindow.ProcessName);
-        }
-
-        int clampedW = Math.Clamp(maxWidth, 320, MaxScreenshotWidth);
-        int clampedH = Math.Clamp(maxHeight, 240, MaxScreenshotHeight);
-        string safeReason = ToolOutputSanitizer.Sanitize(reason.Trim(), _activeApiKeyProvider?.Invoke(), MaxReasonChars).Text;
-
-        await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (evaluatePolicy)
-            {
-                string targetDesc = windowHandle.HasValue
-                    ? $"finestra '{safeProcessName}' (handle {windowHandle.Value})"
-                    : "schermo principale";
-                using JsonDocument preview = JsonDocument.Parse(JsonSerializer.Serialize(new
-                {
-                    target = targetDesc,
-                    max_width = clampedW,
-                    max_height = clampedH,
-                    reason = safeReason
-                }));
-                PolicyEvaluation eval = await _policyEngine
-                    .EvaluateAsync(ToolCaptureScreenshotFallback,
-                        new SyntheticToolDescriptor(ToolCaptureScreenshotFallback,
-                            $"FALLBACK Computer Use: cattura singolo screenshot on-demand ({targetDesc}). Motivo: {safeReason}",
-                            ToolRiskLevel.DestructiveOrAdmin),
-                        preview.RootElement,
-                        _activeApiKeyProvider?.Invoke(),
-                        cancellationToken)
-                    .ConfigureAwait(false);
-                _store.AppendPolicyAuditEntry(null, ToolCaptureScreenshotFallback, ToolRiskLevel.DestructiveOrAdmin,
-                    eval.Decision.ToString(), eval.ReasonCode);
-                if (!eval.IsPermitted)
-                {
-                    UiAutomationOutcome deniedOutcome = MapPolicyDecision(eval.Decision);
-                    RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, safeProcessName, null, "fallback_screenshot", true,
-                        deniedOutcome, false, 0);
-                    return new UiScreenshotFallbackResult(false, deniedOutcome, null, null, 0, 0, 0, null, eval.UserFacingMessage);
-                }
-            }
-
-            if (IsKillSwitchEngaged())
-            {
-                RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, safeProcessName, null, "fallback_screenshot", true,
-                    UiAutomationOutcome.BlockedKillSwitch, false, 0);
-                return new UiScreenshotFallbackResult(false, UiAutomationOutcome.BlockedKillSwitch, null, null, 0, 0, 0, null,
-                    "Cattura screenshot fallback bloccata dal kill switch globale.");
-            }
-
-            try
-            {
-                UiBackendScreenshotData shot = _backend.CaptureScreenshot(windowHandle, clampedW, clampedH);
-                if (!shot.IsSuccess || shot.PngBytes is null || shot.PngBytes.Length == 0)
-                {
-                    RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, safeProcessName, null, "fallback_screenshot", true,
-                        shot.Outcome, false, 0);
-                    return new UiScreenshotFallbackResult(false, shot.Outcome, null, null, 0, 0, 0, null, shot.Message);
-                }
-
-                Directory.CreateDirectory(_screenshotsDirectory);
-                string captureId = Guid.NewGuid().ToString("N")[..12];
-                string fileName = $"fallback-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{captureId}.png";
-                string fullPath = Path.Combine(_screenshotsDirectory, fileName);
-                await File.WriteAllBytesAsync(fullPath, shot.PngBytes, cancellationToken).ConfigureAwait(false);
-
-                string sha256Prefix = Convert.ToHexString(SHA256.HashData(shot.PngBytes))[..16].ToLowerInvariant();
-                string? proc = safeProcessName ?? (string.IsNullOrWhiteSpace(shot.TargetProcessName) ? "desktop" : SanitizeProcessName(shot.TargetProcessName));
-
-                RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, proc, null, "fallback_screenshot", true,
-                    UiAutomationOutcome.Succeeded, false, shot.PngBytes.Length);
-                return new UiScreenshotFallbackResult(
-                    IsSuccess: true,
-                    Outcome: UiAutomationOutcome.Succeeded,
-                    CaptureId: captureId,
-                    FileName: fileName,
-                    Width: shot.Width,
-                    Height: shot.Height,
-                    SizeBytes: shot.PngBytes.Length,
-                    Sha256Prefix: sha256Prefix,
-                    Message: $"Screenshot fallback catturato ({shot.Width}x{shot.Height}, {shot.PngBytes.Length} byte).");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                RecordAudit("CaptureScreenshotFallback", triggerSource, ToolRiskLevel.DestructiveOrAdmin, safeProcessName, null, "fallback_screenshot", true,
-                    UiAutomationOutcome.FailedBackendError, false, 0);
-                return new UiScreenshotFallbackResult(false, UiAutomationOutcome.FailedBackendError, null, null, 0, 0, 0, null,
-                    $"Errore cattura screenshot fallback ({ex.GetType().Name}).");
-            }
-        }
-        finally
-        {
-            _mutationGate.Release();
-        }
-    }
-
     public Task<UiActionResult> ExecuteComputerUseFallbackAsync(
         UiFallbackActionRequest request,
         string triggerSource = "ui",
@@ -856,12 +684,6 @@ public sealed class UiAutomationService
 
         string trimmed = Path.GetFileName(processName.Trim());
         return trimmed.Length > 64 ? trimmed[..64] : trimmed;
-    }
-
-    private static string GetDefaultScreenshotsDirectory()
-    {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(localAppData, "Grail", "screenshots");
     }
 
     private sealed class SyntheticToolDescriptor(string name, string description, ToolRiskLevel riskLevel) : IAgentTool

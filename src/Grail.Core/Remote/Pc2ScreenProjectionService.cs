@@ -10,7 +10,7 @@ namespace Grail.Core.Remote;
 /// <summary>
 /// Opt-in, privacy-first remote screen projection service for Dashboard PC2.
 /// - Off by default; captures ONLY when explicitly enabled AND a remote viewer lease is active.
-/// - Strictly in-memory: NEVER saves screenshots to disk.
+/// - Strictly in-memory: NEVER saves projection frames to disk.
 /// - Automatic privacy pause via Task 39 SensitiveScreenDetection (passwords, payment cards, OTP, password managers):
 ///   sends zero pixels and wipes any previous frame on the backend.
 /// - Encrypts every frame end-to-end with AES-256-GCM (Pc2ScreenCrypto) before upload.
@@ -133,7 +133,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     State: _viewerLeaseActive ? Pc2ScreenProjectionState.Streaming : Pc2ScreenProjectionState.StandbyWaitingViewer,
                     Message: _viewerLeaseActive
                         ? "Proiezione schermo attiva via Tailscale diretto (cifrata, solo in RAM)."
-                        : "Pronta: la proiezione parte solo quando la attivi nella Dashboard PC2 (nessuno screenshot salvato)."));
+                        : "Pronta: la proiezione parte solo quando la attivi nella Dashboard PC2 (nessun fotogramma salvato)."));
             }
         }
 
@@ -175,7 +175,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
                     State: active ? Pc2ScreenProjectionState.Streaming : Pc2ScreenProjectionState.StandbyWaitingViewer,
                     Message: active
                         ? "Proiezione schermo attiva via Tailscale diretto (cifrata, solo in RAM)."
-                        : "In attesa di visualizzazione dalla Dashboard PC2 (nessuno screenshot salvato).",
+                        : "In attesa di visualizzazione dalla Dashboard PC2 (nessun fotogramma salvato).",
                     FramesSent: _status.FramesSent,
                     LastFrameUtc: _status.LastFrameUtc));
             }
@@ -309,7 +309,7 @@ public sealed class Pc2ScreenProjectionService : IAsyncDisposable
         }
 
         // 2. Capture screen strictly in memory (never written to disk).
-        UiBackendScreenshotData shot = _uiBackend.CaptureScreenshot(null, DefaultMaxWidth, DefaultMaxHeight);
+        UiBackendFrameData shot = _uiBackend.CaptureProjectionFrame(null, DefaultMaxWidth, DefaultMaxHeight);
         if (!shot.IsSuccess || shot.PngBytes is null || shot.PngBytes.Length == 0)
         {
             PublishAndSetStatus(new Pc2ScreenProjectionStatus(

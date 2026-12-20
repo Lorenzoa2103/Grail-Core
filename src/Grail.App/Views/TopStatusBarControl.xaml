@@ -103,11 +103,11 @@
                         Visibility="Collapsed"
                         Cursor="Hand"
                         Background="#26F59E0B" BorderBrush="#80F59E0B" BorderThickness="1"
-                        ToolTip="Grail sta osservando la finestra attiva su tua richiesta. Nessuno screenshot viene salvato su disco."
+                        ToolTip="Pausa privacy rilevata durante una lettura occhi su richiesta. Nessuna scansione continua, nessuna immagine."
                         MouseLeftButtonUp="VisionBadge_Click">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon x:Name="VisionBadgeIcon" Symbol="Eye20" FontSize="13" Foreground="#F59E0B" Margin="0,0,5,0" />
-                        <TextBlock x:Name="VisionBadgeText" Text="Sta guardando lo schermo" FontSize="11.5" FontWeight="SemiBold" Foreground="#F59E0B" />
+                        <TextBlock x:Name="VisionBadgeText" Text="Pausa privacy" FontSize="11.5" FontWeight="SemiBold" Foreground="#F59E0B" />
                     </StackPanel>
                 </Border>
 

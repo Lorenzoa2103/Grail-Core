@@ -384,3 +384,6 @@ appsettings.Development.json
 # Dati locali
 *.db
 *.sqlite
+
+# Cache build locale (agent-desktop scaricato dalla build, Task 76)
+.grail-cache/

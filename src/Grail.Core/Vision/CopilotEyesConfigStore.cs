@@ -5,7 +5,7 @@ namespace Grail.Core.Vision;
 
 /// <summary>
 /// Persists <see cref="CopilotEyesSettings"/> atomically in %LOCALAPPDATA%\Grail\vision\copilot-eyes.json.
-/// Always defaults to opt-in disabled and never enables silent screenshot saving to disk.
+/// Occhi pronti su richiesta (Task 76): nessuna scansione continua, nessuna impostazione immagine.
 /// </summary>
 public sealed class CopilotEyesConfigStore
 {

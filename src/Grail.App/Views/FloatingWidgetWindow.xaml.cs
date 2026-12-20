@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Grail.Core.Agent;
 using Grail.Core.Chat;
 using Grail.Core.Presence;
@@ -50,6 +51,7 @@ public partial class FloatingWidgetWindow : Window
     private bool _isKillSwitchEngaged;
     private bool _allowClose;
 
+    private readonly DispatcherTimer _eyesBadgeHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _isPointerDown;
     private bool _isDragging;
     private Drawing.Point _dragStartScreenPx;
@@ -77,6 +79,12 @@ public partial class FloatingWidgetWindow : Window
         MiniSessionComboBox.ItemsSource = _sessions;
         MiniSlashCommandList.ItemsSource = _slashSuggestions;
         _chatService.AgentProgressChanged += ChatService_AgentProgressChanged;
+        _eyesBadgeHideTimer.Tick += (_, _) =>
+        {
+            _eyesBadgeHideTimer.Stop();
+            OrbEyesBadge.Visibility = Visibility.Collapsed;
+            MiniEyesBadge.Visibility = Visibility.Collapsed;
+        };
     }
 
     private void ChatService_AgentProgressChanged(object? sender, AgentRunSnapshot snapshot) =>
@@ -291,22 +299,41 @@ public partial class FloatingWidgetWindow : Window
 
     public void UpdateCopilotEyesVisuals(Grail.Core.Vision.CopilotEyesSnapshot snapshot)
     {
+        if (snapshot.IsReading)
+        {
+            // Iconcina occhi su orbe e mini-chat mentre Grail sta leggendo lo schermo.
+            _eyesBadgeHideTimer.Stop();
+            ShowEyesBadges(UiStatusPalette.AmberDot, Wpf.Ui.Controls.SymbolRegular.Eye20, "Grail sta usando gli occhi");
+            return;
+        }
+
         switch (snapshot.State)
         {
-            case Grail.Core.Vision.CopilotEyesState.Watching:
-                OrbEyesBadge.Visibility = Visibility.Visible;
-                OrbEyesBadge.Background = UiStatusPalette.AmberDot;
-                OrbEyesBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
-                break;
             case Grail.Core.Vision.CopilotEyesState.PausedPrivacy:
-                OrbEyesBadge.Visibility = Visibility.Visible;
-                OrbEyesBadge.Background = UiStatusPalette.GreenDot;
-                OrbEyesBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark20;
+                _eyesBadgeHideTimer.Stop();
+                ShowEyesBadges(UiStatusPalette.GreenDot, Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark20, "Occhi in pausa privacy");
                 break;
             default:
-                OrbEyesBadge.Visibility = Visibility.Collapsed;
+                // Permanenza minima: una lettura puo' durare meno di un secondo,
+                // l'iconcina deve restare visibile abbastanza da essere notata.
+                if (OrbEyesBadge.Visibility == Visibility.Visible && !_eyesBadgeHideTimer.IsEnabled)
+                {
+                    _eyesBadgeHideTimer.Start();
+                }
                 break;
         }
+    }
+
+    private void ShowEyesBadges(Brush background, Wpf.Ui.Controls.SymbolRegular symbol, string toolTip)
+    {
+        OrbEyesBadge.Visibility = Visibility.Visible;
+        OrbEyesBadge.Background = background;
+        OrbEyesBadgeIcon.Symbol = symbol;
+        OrbEyesBadge.ToolTip = toolTip;
+        MiniEyesBadge.Visibility = Visibility.Visible;
+        MiniEyesBadge.Background = background;
+        MiniEyesBadgeIcon.Symbol = symbol;
+        MiniEyesBadge.ToolTip = toolTip;
     }
 
     public void RefreshIfExpanded()

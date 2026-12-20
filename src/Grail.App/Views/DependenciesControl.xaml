@@ -90,7 +90,19 @@
                 </DockPanel>
             </Border>
 
-            <!-- 7. Sentry crash report opzionale -->
+            <!-- 7. agent-desktop occhi co-pilota -->
+            <Border Style="{StaticResource GrailCardStyle}" Margin="0,0,0,14">
+                <DockPanel>
+                    <ui:Button x:Name="InstallAgentDesktopButton" DockPanel.Dock="Right" Content="Installa agent-desktop" Appearance="Primary"
+                               Padding="12,6" VerticalAlignment="Center" Click="InstallAgentDesktop_Click" />
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="agent-desktop — Occhi co-pilota (Vercel Labs, Apache-2.0)" FontSize="13.5" FontWeight="SemiBold" />
+                        <TextBlock x:Name="AgentDesktopStatusText" Text="Verifica in corso..." FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- 8. Sentry crash report opzionale -->
             <Border Style="{StaticResource GrailCardStyle}">
                 <StackPanel>
                     <TextBlock Text="Sentry — Segnalazione crash anonima (opzionale)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />

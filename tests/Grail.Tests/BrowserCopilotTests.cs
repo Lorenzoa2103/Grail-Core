@@ -208,6 +208,21 @@ public sealed class BrowserCopilotTests
         BrowserActionResult pausedRead = await env.Service.ReadActivePageAsync();
         Assert.False(pausedRead.IsSuccess);
         Assert.Equal(BrowserCopilotOutcome.BlockedPrivacy, pausedRead.Outcome);
+
+        // Senza scansione continua la pausa non resta bloccata: la prossima azione
+        // esplicita riverifica dal vivo e, su finestra normale, riparte.
+        env.EyesProbe.Sample = new RawForegroundScreenSample(
+            WindowHandle: 101,
+            ProcessId: 9999,
+            ProcessName: "chrome",
+            RawTitle: "Pagina normale",
+            WindowClassName: "Chrome_WidgetWin_1",
+            IsMinimized: false,
+            Controls: [],
+            FocusedControl: null,
+            IdleTimeMs: 0);
+        BrowserActionResult resumedRead = await env.Service.ReadActivePageAsync();
+        Assert.True(resumedRead.IsSuccess, resumedRead.Message);
     }
 
     [Fact]

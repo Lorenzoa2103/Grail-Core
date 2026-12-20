@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -15,20 +14,17 @@ using Grail.Core.UiAutomation;
 using Grail.Core.Vision;
 using Grail.Tools;
 using Grail.Tools.Security;
-using Xunit.Abstractions;
 
 namespace Grail.Tests;
 
 public sealed class CopilotEyesTests : IDisposable
 {
-    private readonly ITestOutputHelper _output;
     private readonly string _tempDir;
     private readonly string _configPath;
     private readonly string _dbPath;
 
-    public CopilotEyesTests(ITestOutputHelper output)
+    public CopilotEyesTests()
     {
-        _output = output;
         _tempDir = Path.Combine(Path.GetTempPath(), $"grail-copilot-eyes-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
         _configPath = Path.Combine(_tempDir, "copilot-eyes.json");
@@ -44,7 +40,7 @@ public sealed class CopilotEyesTests : IDisposable
     }
 
     [Fact]
-    public async Task CopilotEyes_AlwaysOn_SaveScreenshotsForcedFalse_AndConfigRoundTrip()
+    public async Task CopilotEyes_ReadyOnDemand_NoContinuousScan_AndConfigRoundTrip()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var probe = new FakeScreenProbe();
@@ -53,58 +49,49 @@ public sealed class CopilotEyesTests : IDisposable
         await using var eyes = new CopilotEyesCoordinator(store, probe, ks, currentProcessId: 9999);
         CopilotEyesSnapshot snap = eyes.InitializeIfEnabled();
 
-        // Task 61: occhi sempre attivi e impliciti con Grail aperto.
+        // Task 76: pronti su richiesta, nessuna scansione continua né tetto CPU.
         Assert.True(eyes.Settings.Enabled);
-        Assert.False(eyes.Settings.SaveScreenshotsToDisk);
-        Assert.Equal(CopilotEyesState.Watching, snap.State);
-        Assert.True(snap.ShowAlwaysVisibleBadge);
-        Assert.Equal("Sta guardando lo schermo", snap.BadgeText);
+        Assert.Equal(CopilotEyesState.Ready, snap.State);
+        Assert.True(snap.IsReadyOnDemand);
+        Assert.False(snap.ShowBadge);
+        Assert.Equal("Occhi pronti su richiesta", snap.BadgeText);
+        Assert.Equal(0, probe.CallCount);
+
+        eyes.SetEnabled(true);
+        eyes.UpdateSettings(eyes.Settings);
+        Assert.Equal(0, probe.CallCount);
+        Assert.Contains("solo su richiesta", eyes.BuildAgentLoopContextBlock()!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, probe.CallCount);
+
+        probe.NextSample = NormalSample(windowHandle: 99, processName: "Code", title: "calculator.py");
+        CopilotOnDemandContextResult read = await eyes.ReadScreenContextOnDemandAsync(includeVisibleText: false);
+        Assert.True(read.IsSuccess);
+        Assert.Equal(CopilotEyesState.Ready, read.State);
+        Assert.Equal(1, probe.CallCount);
 
         CopilotEyesSettings saved = store.Save(new CopilotEyesSettings(
             Enabled: true,
-            ActiveIntervalMs: 100,       // below min -> clamped to 1000
-            IdleIntervalMs: 999_999,     // above max -> clamped to 60000
-            IdleAfterSeconds: 1,         // clamped to 5
-            CpuCapPercent: 99.0,         // clamped to 10.0
             PauseWhenGrailForeground: true,
-            SaveScreenshotsToDisk: true, // must be forced false
-            MaxPrimaryControls: 200,     // clamped to 40
-            IncludeContextInAgentLoop: true));
+            MaxPrimaryControls: 200)); // clamped to 40
 
         Assert.True(saved.Enabled);
-        Assert.Equal(CopilotEyesSettings.MinActiveIntervalMs, saved.ActiveIntervalMs);
-        Assert.Equal(CopilotEyesSettings.MaxIdleIntervalMs, saved.IdleIntervalMs);
-        Assert.Equal(CopilotEyesSettings.MinIdleAfterSeconds, saved.IdleAfterSeconds);
-        Assert.Equal(CopilotEyesSettings.MaxCpuCapPercent, saved.CpuCapPercent);
-        Assert.False(saved.SaveScreenshotsToDisk);
         Assert.Equal(CopilotEyesSettings.MaxPrimaryControlsLimit, saved.MaxPrimaryControls);
         Assert.Equal(saved, store.Load());
     }
 
     [Fact]
-    public async Task CopilotEyes_SensitiveFields_AutoPausePrivacy_BlockScreenshotAndText_AndAutoResume()
+    public async Task CopilotEyes_SensitiveFields_PrivacyPauseBlocksText_AndNextExplicitRequestRecovers()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var db = new SqliteChatStore(_dbPath);
         var probe = new FakeScreenProbe();
         using var ks = new KillSwitch();
-        var uiBackend = new FakeUiBackend();
         var snapshots = new List<CopilotEyesSnapshot>();
 
-        CopilotEyesCoordinator? eyes = null;
-        var vision = new ScreenVisionService(
-            uiBackend,
-            ks,
-            brainSettingsProvider: () => BrainSettings.Default with { ActiveProviderMode = AiProviderMode.Gemini },
-            visionAnalyzer: (_, _, _) => Task.FromResult<string?>("Dovrebbe essere bloccato."),
-            currentProcessId: 9999,
-            sensitiveScreenChecker: () => eyes?.CheckCurrentSensitivity() ?? SensitiveScreenDetection.None);
-
-        eyes = new CopilotEyesCoordinator(
+        var eyes = new CopilotEyesCoordinator(
             store,
             probe,
             ks,
-            screenVisionService: vision,
             auditSink: db,
             currentProcessId: 9999);
         eyes.StateChanged += (_, s) => snapshots.Add(s);
@@ -113,13 +100,15 @@ public sealed class CopilotEyesTests : IDisposable
         {
             eyes.SetEnabled(true);
 
-            // 1) Normal browser window -> Watching + "Sta guardando lo schermo"
+            // 1) Lettura esplicita normale -> Ready (nessuna scansione continua)
             probe.NextSample = NormalSample(windowHandle: 101, processName: "msedge", title: "Documentazione .NET");
             CopilotEyesSnapshot watching = await eyes.SampleOnceAsync();
-            Assert.Equal(CopilotEyesState.Watching, watching.State);
-            Assert.True(watching.ShowAlwaysVisibleBadge);
-            Assert.Equal("Sta guardando lo schermo", watching.BadgeText);
-            Assert.NotNull(eyes.BuildAgentLoopContextBlock());
+            Assert.Equal(CopilotEyesState.Ready, watching.State);
+            Assert.False(watching.ShowBadge);
+            Assert.Equal("Occhi pronti su richiesta", watching.BadgeText);
+            string agentBlock = eyes.BuildAgentLoopContextBlock()!;
+            Assert.Contains("get_screen_context", agentBlock, StringComparison.Ordinal);
+            Assert.DoesNotContain("Documentazione .NET", agentBlock, StringComparison.Ordinal);
 
             // 2) Password field focused -> PausedPrivacy + "Pausa privacy" + context wiped + vision blocked
             probe.NextSample = new RawForegroundScreenSample(
@@ -140,20 +129,13 @@ public sealed class CopilotEyesTests : IDisposable
             Assert.Equal("Pausa privacy", pausedPwd.BadgeText);
             Assert.Null(pausedPwd.RedactedWindowTitle);
             Assert.Equal(0, pausedPwd.PrimaryControlsCount);
-            Assert.Contains("IN PAUSA PRIVACY", eyes.BuildAgentLoopContextBlock()!, StringComparison.Ordinal);
+            Assert.DoesNotContain("Account personale", eyes.BuildAgentLoopContextBlock()!, StringComparison.Ordinal);
 
-            // On-demand read AND ScreenVisionService capture both blocked!
-            CopilotOnDemandContextResult blockedOnDemand = await eyes.ReadScreenContextOnDemandAsync(true, true, "Cosa vedi?");
+            // Lettura su richiesta bloccata in pausa privacy (nessuna immagine, Task 76).
+            CopilotOnDemandContextResult blockedOnDemand = await eyes.ReadScreenContextOnDemandAsync(true);
             Assert.False(blockedOnDemand.IsSuccess);
             Assert.Equal(CopilotEyesState.PausedPrivacy, blockedOnDemand.State);
             Assert.Null(blockedOnDemand.Context);
-            Assert.False(blockedOnDemand.UsedVision);
-            Assert.False(blockedOnDemand.SavedToDisk);
-
-            ScreenCaptureResult blockedShot = await vision.CaptureAsync(windowHandle: 102, sendToModel: true);
-            Assert.False(blockedShot.IsSuccess);
-            Assert.Equal(ScreenVisionOutcome.BlockedSensitiveScreen, blockedShot.Outcome);
-            Assert.Equal(0, uiBackend.CaptureCalls);
 
             // 3) Masked control (••••) -> PausedPrivacy
             probe.NextSample = new RawForegroundScreenSample(
@@ -185,19 +167,20 @@ public sealed class CopilotEyesTests : IDisposable
             Assert.Equal(CopilotEyesState.PausedPrivacy, procPause.State);
             Assert.Equal(SensitiveReasonKind.SensitiveProcess, procPause.PrivacyReason);
 
-            // 7) Return to normal app -> automatic resume to Watching!
+            // 7) Nuova richiesta su app normale -> la pausa privacy non resta bloccata.
             probe.NextSample = NormalSample(windowHandle: 107, processName: "notepad", title: "Appunti riunione");
-            CopilotEyesSnapshot resumed = await eyes.SampleOnceAsync();
-            Assert.Equal(CopilotEyesState.Watching, resumed.State);
+            CopilotOnDemandContextResult resumedRead = await eyes.ReadScreenContextOnDemandAsync(includeVisibleText: false);
+            Assert.True(resumedRead.IsSuccess);
+            CopilotEyesSnapshot resumed = eyes.CurrentSnapshot;
+            Assert.Equal(CopilotEyesState.Ready, resumed.State);
             Assert.Equal(SensitiveReasonKind.None, resumed.PrivacyReason);
-            Assert.Equal("Sta guardando lo schermo", resumed.BadgeText);
+            Assert.Equal("Occhi pronti su richiesta", resumed.BadgeText);
             Assert.Equal("notepad", resumed.ActiveProcessName);
 
             IReadOnlyList<CopilotEyesAuditEntry> audits = db.GetRecentCopilotEyesAuditEntries(20);
             Assert.Contains(audits, a => a.EventKind == "privacy_pause");
-            Assert.Contains(audits, a => a.EventKind == "privacy_resume");
             Assert.Contains(snapshots, s => s.State == CopilotEyesState.PausedPrivacy);
-            Assert.Contains(snapshots, s => s.State == CopilotEyesState.Watching);
+            Assert.Contains(snapshots, s => s.State == CopilotEyesState.Ready);
         }
         finally
         {
@@ -206,7 +189,7 @@ public sealed class CopilotEyesTests : IDisposable
     }
 
     [Fact]
-    public async Task CopilotEyes_RedactsSecretsInTitle_NoVisibleTextInBackground_MetadataOnlyAudit()
+    public async Task CopilotEyes_RedactsSecretsInTitle_NoVisibleTextOnMetadataRead_MetadataOnlyAudit()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var db = new SqliteChatStore(_dbPath);
@@ -241,19 +224,22 @@ public sealed class CopilotEyesTests : IDisposable
             VisibleTextOnDemand: "TESTO_PAGINA_NON_RICHIESTO");
 
         CopilotEyesSnapshot snap = await eyes.SampleOnceAsync();
-        Assert.Equal(CopilotEyesState.Watching, snap.State);
+        Assert.Equal(CopilotEyesState.Ready, snap.State);
         Assert.NotNull(snap.RedactedWindowTitle);
         Assert.DoesNotContain(localKey, snap.RedactedWindowTitle, StringComparison.Ordinal);
         Assert.DoesNotContain("mySecretToken999", snap.RedactedWindowTitle, StringComparison.Ordinal);
         Assert.Contains(SecretRedactor.Placeholder, snap.RedactedWindowTitle, StringComparison.Ordinal);
         Assert.Equal(1, snap.PrimaryControlsCount); // only "Salva file" (hidden & secretField excluded)
 
-        // Background monitoring MUST NEVER request visible text
+        // La lettura esplicita metadati non deve chiedere testo visibile e il blocco
+        // agente non deve iniettare contesto schermo senza una nuova richiesta.
         Assert.False(probe.LastIncludeVisibleText);
         string? agentBlock = eyes.BuildAgentLoopContextBlock();
         Assert.NotNull(agentBlock);
+        Assert.Contains("nessuna scansione continua", agentBlock, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("TESTO_PAGINA_NON_RICHIESTO", agentBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("contenuto privato", agentBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("readme.md", agentBlock, StringComparison.Ordinal);
 
         // SQLite audit stores strictly metadata (never titles, control labels, or secrets)
         IReadOnlyList<CopilotEyesAuditEntry> audits = db.GetRecentCopilotEyesAuditEntries(10);
@@ -277,18 +263,18 @@ public sealed class CopilotEyesTests : IDisposable
         eyes.SetEnabled(true);
         probe.NextSample = NormalSample(301, "notepad", "Note di lavoro");
         await eyes.SampleOnceAsync();
-        Assert.Equal(CopilotEyesState.Watching, eyes.State);
+        Assert.Equal(CopilotEyesState.Ready, eyes.State);
 
         ks.Engage();
         Assert.Equal(CopilotEyesState.BlockedByKillSwitch, eyes.State);
-        Assert.False(eyes.CurrentSnapshot.ShowAlwaysVisibleBadge);
+        Assert.False(eyes.CurrentSnapshot.ShowBadge);
         Assert.Equal("Occhi bloccati", eyes.CurrentSnapshot.BadgeText);
         Assert.Null(eyes.BuildAgentLoopContextBlock());
 
         // Attempting to enable or read on demand while kill switch is engaged remains blocked.
         CopilotEyesSnapshot blockedEnable = eyes.SetEnabled(true);
         Assert.Equal(CopilotEyesState.BlockedByKillSwitch, blockedEnable.State);
-        CopilotOnDemandContextResult blockedRead = await eyes.ReadScreenContextOnDemandAsync(true, false);
+        CopilotOnDemandContextResult blockedRead = await eyes.ReadScreenContextOnDemandAsync(true);
         Assert.False(blockedRead.IsSuccess);
         Assert.Equal(CopilotEyesState.BlockedByKillSwitch, blockedRead.State);
 
@@ -336,13 +322,13 @@ public sealed class CopilotEyesTests : IDisposable
         var chat = new ChatService(keyStore, geminiClient, db, registry, policyEngine: policy, copilotEyesCoordinator: eyes);
         ChatConversation conv = chat.EnsureActiveConversation();
 
-        // 1) Opt-in OFF -> polite prompt without calling LLM
+        // 1) Domanda esplicita senza finestra leggibile -> risposta onesta, zero LLM.
         ChatTurnResult offReply = await chat.SendMessageAsync(conv.Id, "Cosa sto guardando?");
         Assert.True(offReply.ApiResult.IsSuccess);
         Assert.Empty(promptsSent);
-        Assert.Contains("spenti di default", offReply.AssistantMessage!.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("pronti su richiesta", offReply.AssistantMessage!.Content, StringComparison.OrdinalIgnoreCase);
 
-        // 2) Enable and test "dove clicco per..." + "riassumi questa pagina"
+        // 2) "dove clicco per..." + "riassumi questa pagina": lettura solo dalla domanda.
         eyes.SetEnabled(true);
         probe.NextSample = new RawForegroundScreenSample(
             WindowHandle: 401,
@@ -383,90 +369,43 @@ public sealed class CopilotEyesTests : IDisposable
         Assert.Equal(2, promptsSent.Count); // zero new LLM calls
         Assert.Contains("Pausa privacy", privReply.AssistantMessage!.Content, StringComparison.OrdinalIgnoreCase);
 
-        // 4) Policy + typed tool get_screen_context
+        // 4) Policy + typed tool get_screen_context: nuova richiesta esplicita dopo
+        // pausa privacy, senza lettura preliminare, deve riverificare e ripartire.
         probe.NextSample = NormalSample(403, "notepad", "Appunti");
-        await eyes.SampleOnceAsync();
         Assert.True(registry.TryGetTool("get_screen_context", out IAgentTool? tool));
         Assert.Equal(ToolRiskLevel.ReadOnly, tool!.Definition.RiskLevel);
         using var argsDoc = JsonDocument.Parse("""{"include_visible_text":false}""");
         ToolExecutionResult exec = await tool.ExecuteAsync(argsDoc.RootElement);
         Assert.True(exec.IsSuccess);
-        Assert.Contains("\"saved_to_disk\":false", exec.Output, StringComparison.Ordinal);
+        Assert.Contains("\"source\":\"agent-desktop\"", exec.Output, StringComparison.Ordinal);
+        Assert.Contains("\"state\":\"Ready\"", exec.Output, StringComparison.Ordinal);
         Assert.Contains("\"app\":\"notepad\"", exec.Output, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task CopilotEyes_AdaptiveResources_SelfWindowPause_IdleBackoff_CpuCap_AndMeasuredOverhead()
+    public async Task CopilotEyes_ExplicitSample_SelfWindowAndNoWindow_WithoutCpuCap()
     {
         var store = new CopilotEyesConfigStore(_configPath);
         var probe = new FakeScreenProbe();
         using var ks = new KillSwitch();
-        double simulatedCpu = 0.2;
 
-        await using var eyes = new CopilotEyesCoordinator(
-            store,
-            probe,
-            ks,
-            currentProcessId: 9999,
-            cpuReadingOverride: () => simulatedCpu);
-        eyes.UpdateSettings(new CopilotEyesSettings(
-            Enabled: true,
-            ActiveIntervalMs: 2000,
-            IdleIntervalMs: 8000,
-            IdleAfterSeconds: 10,
-            CpuCapPercent: 3.0,
-            PauseWhenGrailForeground: true));
+        await using var eyes = new CopilotEyesCoordinator(store, probe, ks, currentProcessId: 9999);
+        eyes.InitializeIfEnabled();
+        Assert.Equal(0, probe.CallCount);
 
-        // 1) Self-window foreground -> PausedSelfWindow + idle interval
         probe.NextSample = NormalSample(501, "msedge", "Pagina lavoro");
-        await eyes.SampleOnceAsync();
+        CopilotEyesSnapshot ready = await eyes.SampleOnceAsync();
+        Assert.Equal(CopilotEyesState.Ready, ready.State);
+        Assert.Equal(1, probe.CallCount);
+
         probe.NextSample = new RawForegroundScreenSample(502, ProcessId: 9999, "Grail.App", "Grail", "Window", false, [], null, 100);
         CopilotEyesSnapshot selfSnap = await eyes.SampleOnceAsync();
         Assert.Equal(CopilotEyesState.PausedSelfWindow, selfSnap.State);
-        Assert.Equal(8000, selfSnap.CurrentIntervalMs);
 
-        // 2) Static screen / idle backoff -> PausedIdle + 8000 ms
-        probe.NextSample = NormalSample(503, "notepad", "Statico", idleMs: 15_000);
+        probe.NextSample = null;
         CopilotEyesSnapshot idleSnap = await eyes.SampleOnceAsync();
         Assert.Equal(CopilotEyesState.PausedIdle, idleSnap.State);
-        Assert.Equal(8000, idleSnap.CurrentIntervalMs);
-
-        // 3) CPU cap exceeded -> PausedCpuCap + throttled interval, skips probe
-        int callsBeforeCap = probe.CallCount;
-        simulatedCpu = 5.4;
-        CopilotEyesSnapshot cpuCapSnap = await eyes.SampleOnceAsync();
-        Assert.Equal(CopilotEyesState.PausedCpuCap, cpuCapSnap.State);
-        Assert.Equal(callsBeforeCap, probe.CallCount);
-        Assert.True(cpuCapSnap.CurrentIntervalMs >= 16_000);
-
-        // 4) Real measured CPU/latency benchmark without override (200 ticks simulating 200 * 2s = 400s window)
-        var benchProbe = new FakeScreenProbe
-        {
-            NextSample = NormalSample(600, "msedge", "Docs?token=abc123456 — Edge", idleMs: 100, controlCount: 15)
-        };
-        await using var realCpuEyes = new CopilotEyesCoordinator(store, benchProbe, ks, currentProcessId: 9999);
-        realCpuEyes.SetEnabled(true);
-        await realCpuEyes.SampleOnceAsync(); // warmup JIT
-
-        var sw = Stopwatch.StartNew();
-        for (int i = 0; i < 200; i++)
-        {
-            benchProbe.NextSample = NormalSample(600 + i, "msedge", $"Scheda {i} — Docs", idleMs: 100, controlCount: 15);
-            await realCpuEyes.SampleOnceAsync();
-        }
-        sw.Stop();
-
-        double totalMs = sw.Elapsed.TotalMilliseconds;
-        double avgTickMs = totalMs / 200.0;
-        double simulatedWindowMs = 200.0 * 2000.0;
-        double realCpuPct = (totalMs / simulatedWindowMs) * 100.0;
-        _output.WriteLine(string.Format(
-            System.Globalization.CultureInfo.InvariantCulture,
-            "CopilotEyes benchmark: 200 ticks in {0:0.000} ms ({1:0.0000} ms/tick), CPU equivalente @2s={2:0.0000}%",
-            totalMs,
-            avgTickMs,
-            realCpuPct));
-        Assert.True(realCpuPct < 3.0, $"Expected real CPU % < 3.0%, actual {realCpuPct:0.4}%");
+        Assert.Equal(3, probe.CallCount); // solo le tre letture esplicite sopra
     }
 
     [Fact]
@@ -492,7 +431,8 @@ public sealed class CopilotEyesTests : IDisposable
         }
 
         string topBar = File.ReadAllText(Path.Combine(appDir, "Views", "TopStatusBarControl.xaml"));
-        Assert.Contains("Sta guardando lo schermo", topBar, StringComparison.Ordinal);
+        Assert.Contains("Pausa privacy", topBar, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sta guardando lo schermo", topBar, StringComparison.Ordinal);
 
         string eyesView = File.ReadAllText(Path.Combine(appDir, "Views", "CopilotEyesControl.xaml"));
         Assert.Contains("Pausa privacy", eyesView, StringComparison.Ordinal);
@@ -559,24 +499,6 @@ public sealed class CopilotEyesTests : IDisposable
             LastIncludeVisibleText = includeVisibleText;
             return NextSample;
         }
-    }
-
-    private sealed class FakeUiBackend : IUiAutomationBackend
-    {
-        public int CaptureCalls { get; private set; }
-        public IReadOnlyList<UiWindowInfo> ListWindows(string? titleFilter, string? processFilter, int maxWindows) => [];
-        public UiWindowInfo? GetWindowInfo(long windowHandle) =>
-            new(windowHandle, 2002, "msedge", "Window", "Chrome", true, false, new UiBoundingBox(0, 0, 800, 600));
-        public UiBackendTreeSnapshot InspectWindowTree(long windowHandle, int maxDepth, int maxNodes) => new(null, [], false);
-        public UiBackendActionResult ClickControl(long windowHandle, UiControlSelector selector) => new(true, UiAutomationOutcome.Succeeded, "Button", "OK");
-        public UiBackendActionResult SetControlText(long windowHandle, UiControlSelector selector, string text) => new(true, UiAutomationOutcome.Succeeded, "Edit", "OK");
-        public UiBackendScreenshotData CaptureScreenshot(long? windowHandle, int maxWidth, int maxHeight)
-        {
-            CaptureCalls++;
-            return new(true, UiAutomationOutcome.Succeeded, [0x89, 0x50, 0x4E, 0x47], 640, 360, "msedge", "OK");
-        }
-        public UiBackendActionResult ExecuteFallbackAction(long windowHandle, UiFallbackActionKind action, int? x, int? y, string? text) =>
-            new(true, UiAutomationOutcome.Succeeded, null, "OK");
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
