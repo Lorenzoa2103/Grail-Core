@@ -9,7 +9,7 @@ public sealed class Task57VoiceEyesBrowserTests
     [Theory]
     [InlineData("compila il form su Chrome")]
     [InlineData("Grail, compila questa pagina con Playwright")]
-    [InlineData("browser_execute_form_fill")]
+    [InlineData("browser_fill_fields")]
     public void BrowserRequests_RecognizeWebTools(string message)
     {
         ChatIntentClassification classification = ChatIntentRouter.Classify(message);

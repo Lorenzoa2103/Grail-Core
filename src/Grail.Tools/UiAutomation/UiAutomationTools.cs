@@ -217,7 +217,7 @@ public sealed class UiComputerUseFallbackTool(UiAutomationService service) : IAg
 
     public ToolDefinition Definition { get; } = new(
         Name: UiAutomationService.ToolComputerUseFallback,
-        Description: "FALLBACK ESPLICITO Computer Use (ultima risorsa): click su coordinate relative alla finestra o digitazione tastiera SOLO quando UI Automation non identifica il controllo (mai di default, richiede motivazione; nessuna conferma).",
+        Description: "FALLBACK ESPLICITO Computer Use (ultima risorsa): click su coordinate relative alla finestra o digitazione tastiera SOLO quando UI Automation non identifica il controllo in un'app Windows (mai di default, richiede motivazione; nessuna conferma). Non usarlo mai per compilare pagine HTML o moduli nel browser: per quelli usa browser_fill_fields con Playwright MCP.",
         RiskLevel: ToolRiskLevel.DestructiveOrAdmin,
         ParametersSchema: ToolArgumentParser.ParseSchema("""
             {

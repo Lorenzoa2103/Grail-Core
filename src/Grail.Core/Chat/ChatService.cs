@@ -2368,7 +2368,12 @@ public sealed class ChatService(
                 ? execResult.Output
                 : JsonSerializer.Serialize(new { error = execResult.ErrorMessage ?? "Errore esecuzione strumento." });
 
-            SanitizedToolOutput sanitized = ToolOutputSanitizer.Sanitize(rawPayload, activeApiKey);
+            // Gli errori devono arrivare completi al modello e all'utente:
+            // vengono oscurati i segreti, ma il messaggio non viene tagliato.
+            SanitizedToolOutput sanitized = ToolOutputSanitizer.Sanitize(
+                rawPayload,
+                activeApiKey,
+                maxChars: execResult.IsSuccess ? ToolOutputSanitizer.DefaultMaxChars : int.MaxValue);
             string auditSummary = execResult.IsSuccess
                 ? (sanitized.WasTruncated ? "OK (Truncated)" : "OK")
                 : "ExecutionError";
@@ -2391,7 +2396,12 @@ public sealed class ChatService(
                 stepIdx,
                 execResult.IsSuccess ? AgentStepStatus.Succeeded : AgentStepStatus.Failed,
                 stepSw.ElapsedMilliseconds,
-                execResult.IsSuccess ? (isUndoable ? "Completato (annullabile)" : "Completato") : "Errore esecuzione",
+                execResult.IsSuccess
+                    ? (isUndoable ? "Completato (annullabile)" : "Completato")
+                    : ToolOutputSanitizer.Sanitize(
+                        execResult.ErrorMessage ?? "Errore esecuzione strumento.",
+                        activeApiKey,
+                        maxChars: int.MaxValue).Text,
                 isUndoable);
             PublishRunProgress(runState, null, call.Name);
 

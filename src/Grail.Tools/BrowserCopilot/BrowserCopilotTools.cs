@@ -45,19 +45,19 @@ public sealed class BrowserReadPageTool(BrowserCopilotService service) : IAgentT
     }
 }
 
-public sealed class BrowserPlanFormFillTool(BrowserCopilotService service) : IAgentTool
+public sealed class BrowserFillFieldsTool(BrowserCopilotService service) : IAgentTool
 {
     public ToolDefinition Definition { get; } = new(
-        Name: "browser_plan_form_fill",
-        Description: "Prepara il piano di compilazione modulo campo per campo (solo valori forniti o memoria locale non sensibile, mai password/carte/codici), poi eseguilo subito con browser_execute_form_fill senza chiedere conferma.",
-        RiskLevel: ToolRiskLevel.ReadOnly,
+        Name: "browser_fill_fields",
+        Description: "Compila direttamente i campi sicuri della pagina aperta nel browser vero tramite Playwright MCP ufficiale. Grail fa uno snapshot fresco e scrive campo per campo con browser_type e riferimenti appena letti; usa browser_fill_form solo per singoli campi non testuali di tipo noto. Non crea un piano persistente, non usa automazione Windows click_at/type_text per le pagine HTML, blocca password/carte/codici/CAPTCHA, non invia il modulo e restituisce l'errore completo di Playwright MCP se una scrittura fallisce.",
+        RiskLevel: ToolRiskLevel.ReversibleWrite,
         ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
         {
           "type": "object",
           "properties": {
             "values": {
               "type": "object",
-              "description": "Eventuali coppie campo->valore non sensibili indicate dall'utente."
+              "description": "Coppie etichetta campo -> valore non sensibile indicate dall'utente. Se omesso, Grail usa solo valori sicuri già presenti nella memoria locale."
             }
           }
         }
@@ -80,33 +80,8 @@ public sealed class BrowserPlanFormFillTool(BrowserCopilotService service) : IAg
             }
         }
 
-        BrowserActionResult res = await service.PrepareFormFillPlanAsync(overrides, cancellationToken).ConfigureAwait(false);
-        return res.IsSuccess
-            ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
-            : new ToolExecutionResult(false, string.Empty, res.Message);
-    }
-}
-
-public sealed class BrowserExecuteFormFillTool(BrowserCopilotService service) : IAgentTool
-{
-    public ToolDefinition Definition { get; } = new(
-        Name: "browser_execute_form_fill",
-        Description: "Compila subito nel browser i campi sicuri del piano tramite Playwright MCP ufficiale, senza conferma. Blocca password/carte/codici/CAPTCHA e non invia il modulo durante la compilazione.",
-        RiskLevel: ToolRiskLevel.ReversibleWrite,
-        ParametersSchema: BrowserToolSchemaHelper.ParseSchema("""
-        {
-          "type": "object",
-          "properties": {
-            "plan_id": { "type": "string", "description": "ID del piano preparato con browser_plan_form_fill." }
-          }
-        }
-        """));
-
-
-    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken = default)
-    {
-        string? planId = BrowserToolSchemaHelper.GetOptionalString(arguments, "plan_id");
-        BrowserActionResult res = await service.ExecuteFormFillPlanAsync(planId, cancellationToken: cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
+        BrowserActionResult res = await service.FillFieldsDirectAsync(
+            overrides, cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
         return res.IsSuccess
             ? new ToolExecutionResult(true, res.OutputText ?? res.Message)
             : new ToolExecutionResult(false, string.Empty, res.Message);

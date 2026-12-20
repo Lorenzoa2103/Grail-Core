@@ -718,6 +718,110 @@ public sealed class BrowserCopilotService : IDisposable
             AffectedFieldCount: ready);
     }
 
+    /// <summary>
+    /// Compilazione diretta per chat/voce/agente: legge uno snapshot fresco,
+    /// abbina i valori ai campi sicuri e scrive subito campo per campo.
+    /// Non crea un piano persistente: ogni scrittura usa un riferimento
+    /// preso da uno snapshot nuovo, così una pagina che cambia durante la
+    /// compilazione non lascia riferimenti vecchi in giro.
+    /// </summary>
+    public async Task<BrowserActionResult> FillFieldsDirectAsync(
+        IReadOnlyDictionary<string, string>? userProvidedValues = null,
+        CancellationToken cancellationToken = default,
+        bool policyAlreadyEvaluated = false)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync(
+            "fill_form", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: true, cancellationToken).ConfigureAwait(false);
+        if (preCheck is not null)
+        {
+            return preCheck;
+        }
+
+        BrowserActionResult read = await ReadActivePageAsync(cancellationToken).ConfigureAwait(false);
+        if (!read.IsSuccess || read.Snapshot is null)
+        {
+            return read;
+        }
+
+        IReadOnlyList<MemoryFact> facts = _memoryService?.GetAllFacts() ?? [];
+        BrowserFormFillPlan localPlan = BrowserMemoryFieldMapper.BuildPlan(
+            read.Snapshot, facts, userProvidedValues, GetExtraSecrets(), _timeProvider.GetUtcNow());
+        var candidates = localPlan.Proposals
+            .Where(p => p.IsApproved && !p.IsBlockedSensitive && !string.IsNullOrWhiteSpace(p.ProposedValue))
+            // Se l'utente o il modello indica valori espliciti, compila solo
+            // quelli: niente campi extra presi dalla memoria a sorpresa.
+            .Where(p => userProvidedValues is not { Count: > 0 } ||
+                        string.Equals(p.SourceLabel, "Valore indicato da te", StringComparison.Ordinal))
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            string requested = userProvidedValues is { Count: > 0 }
+                ? string.Join(", ", userProvidedValues.Keys)
+                : "nessun valore esplicito";
+            string available = string.Join(", ", read.Snapshot.Fields
+                .Where(f => !f.IsSensitive)
+                .Select(f => f.Label)
+                .Distinct(StringComparer.OrdinalIgnoreCase));
+            return new BrowserActionResult(false, BrowserCopilotOutcome.BlockedInvalidArguments,
+                $"Nessun campo sicuro corrisponde ai valori richiesti ({requested}). " +
+                $"Campi sicuri rilevati nella pagina: {(string.IsNullOrWhiteSpace(available) ? "nessuno" : available)}. " +
+                "Nessun dato è stato scritto.");
+        }
+
+        if (!policyAlreadyEvaluated)
+        {
+            string previewText = string.Join("; ", candidates.Select(p => $"{p.FieldLabel}=\"{p.ProposedValue}\""));
+            PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
+                "browser_fill_fields",
+                $"Compila {candidates.Count} campi nel browser (nessun invio automatico): {previewText}",
+                ToolRiskLevel.ReversibleWrite,
+                JsonSerializer.Serialize(new { fieldCount = candidates.Count, preview = previewText }),
+                cancellationToken).ConfigureAwait(false);
+            if (!policy.IsPermitted)
+            {
+                return PolicyDeniedResult("fill_form", policy, ToolRiskLevel.ReversibleWrite);
+            }
+        }
+
+        string actionId = AddTimeline("fill_form", $"Compilazione diretta {candidates.Count} campi sicuri",
+            BrowserActionStatus.Running, ToolRiskLevel.ReversibleWrite,
+            "Snapshot fresco e scrittura campo per campo via Playwright MCP");
+        using CancellationTokenSource linked = BeginActiveAction("Compilazione modulo browser", cancellationToken);
+        try
+        {
+            ToolExecutionResult result = await InvokePlaywrightDirectFillAsync(candidates, linked.Token).ConfigureAwait(false);
+            if (!result.IsSuccess)
+            {
+                string safeErr = FormatPlaywrightError(result.ErrorMessage ?? "Errore durante la compilazione.");
+                UpdateTimeline(actionId, BrowserActionStatus.Failed, safeErr);
+                RecordAudit("fill_form", "Failed", 0, candidates.Count, ToolRiskLevel.ReversibleWrite, false,
+                    "McpDirectFillFailed", "Direct fill failed");
+                return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, safeErr);
+            }
+
+            string doneMsg = $"Compilati {candidates.Count} campi sicuri nel browser tramite Playwright MCP, " +
+                             "con snapshot fresco e scrittura diretta campo per campo. " +
+                             "Grail non ha premuto alcun pulsante di invio, pagamento o eliminazione.";
+            UpdateTimeline(actionId, BrowserActionStatus.Completed, $"Compilati {candidates.Count} campi (nessun invio)");
+            RecordAudit("fill_form", "OK", 0, candidates.Count, ToolRiskLevel.ReversibleWrite,
+                localPlan.HasBlockedSensitiveFields, "FormFilledDirect", $"filled={candidates.Count}");
+            PublishStatus();
+            return new BrowserActionResult(true, BrowserCopilotOutcome.Ok, doneMsg,
+                OutputText: doneMsg, AffectedFieldCount: candidates.Count);
+        }
+        catch (OperationCanceledException)
+        {
+            return HandleCancelled("fill_form", actionId, ToolRiskLevel.ReversibleWrite);
+        }
+        finally
+        {
+            EndActiveAction(linked);
+        }
+    }
+
     public async Task<BrowserActionResult> ExecuteFormFillPlanAsync(
         string? planId = null,
         IReadOnlyList<BrowserFormFieldProposal>? editedProposals = null,
@@ -803,7 +907,7 @@ public sealed class BrowserCopilotService : IDisposable
         {
             string previewText = string.Join("; ", safeApproved.Select(p => $"{p.FieldLabel}=\"{p.ProposedValue}\""));
             PolicyEvaluation policy = await EvaluateBrowserPolicyAsync(
-                "browser_execute_form_fill",
+                "browser_fill_fields",
                 $"Compila {safeApproved.Count} campi nel browser (nessun invio automatico): {previewText}",
                 ToolRiskLevel.ReversibleWrite,
                 JsonSerializer.Serialize(new { planId = plan.PlanId, fieldCount = safeApproved.Count, preview = previewText }),
@@ -826,10 +930,10 @@ public sealed class BrowserCopilotService : IDisposable
         using CancellationTokenSource linked = BeginActiveAction("Compilazione modulo browser", cancellationToken);
         try
         {
-            ToolExecutionResult mcpRes = await InvokePlaywrightFillFormAsync(safeApproved, linked.Token).ConfigureAwait(false);
+            ToolExecutionResult mcpRes = await InvokePlaywrightDirectFillAsync(safeApproved, linked.Token).ConfigureAwait(false);
             if (!mcpRes.IsSuccess)
             {
-                string safeErr = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(mcpRes.ErrorMessage ?? "Errore durante la compilazione.", GetExtraSecrets(), 240));
+                string safeErr = FormatPlaywrightError(mcpRes.ErrorMessage ?? "Errore durante la compilazione.");
                 UpdateTimeline(actionId, BrowserActionStatus.Failed, safeErr);
                 RecordAudit("fill_form", "Failed", 0, safeApproved.Count, ToolRiskLevel.ReversibleWrite, false, "McpFillFailed", "Fill failed");
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, safeErr);
@@ -1278,15 +1382,11 @@ public sealed class BrowserCopilotService : IDisposable
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.PlanFormFill)
         {
-            BrowserActionResult planRes = await PrepareFormFillPlanAsync(cmd.InlineFieldValues, cancellationToken).ConfigureAwait(false);
-            if (!planRes.IsSuccess)
-            {
-                return planRes.Message;
-            }
-
-            // Nessuna autorizzazione bloccante: compila subito i campi sicuri, senza inviare il modulo.
-            BrowserActionResult execRes = await ExecuteFormFillPlanAsync(cancellationToken: cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
-            return planRes.Message + "\n\n" + execRes.Message;
+            // Compilazione diretta: snapshot fresco e scrittura campo per
+            // campo, senza piano persistente plan/execute e senza invio.
+            BrowserActionResult directRes = await FillFieldsDirectAsync(
+                cmd.InlineFieldValues, cancellationToken, policyAlreadyEvaluated: true).ConfigureAwait(false);
+            return directRes.Message;
         }
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.ListGrantedTabs)
@@ -1462,133 +1562,171 @@ public sealed class BrowserCopilotService : IDisposable
         });
     }
 
-    private async Task<ToolExecutionResult> InvokePlaywrightFillFormAsync(
+    private async Task<ToolExecutionResult> InvokePlaywrightDirectFillAsync(
         IReadOnlyList<BrowserFormFieldProposal> fields,
         CancellationToken cancellationToken)
     {
-        // Snapshot fresco prima di compilare: i ref del piano possono essere
-        // vecchi se la pagina e cambiata; rimappa per etichetta esatta univoca.
-        IReadOnlyList<BrowserFormFieldProposal> freshFields = await RemapFieldRefsFromFreshSnapshotAsync(fields, cancellationToken)
-            .ConfigureAwait(false);
+        int done = 0;
+        var outputs = new StringBuilder();
 
-        if (_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_fill_form", out McpDiscoveredTool? fillTool) &&
-            fillTool is not null)
+        foreach (BrowserFormFieldProposal field in fields)
         {
-            bool useTargetProperty = SchemaUsesTargetForFillForm(fillTool.InputSchema);
-            var payloadFields = freshFields.Select(f =>
+            // Snapshot nuovo prima di ogni scrittura: il riferimento usato
+            // è sempre quello appena letto, mai quello conservato in un piano.
+            (BrowserPageSnapshot? snapshot, string? snapshotError) =
+                await TryFreshSnapshotWithErrorAsync(cancellationToken).ConfigureAwait(false);
+            if (snapshot is null)
             {
-                var obj = new Dictionary<string, object?>
-                {
-                    ["name"] = f.FieldLabel,
-                    ["type"] = MapPlaywrightFieldType(f.FieldType),
-                    ["value"] = f.ProposedValue
-                };
-                obj[useTargetProperty ? "target" : "ref"] = f.FieldRef;
-                return obj;
-            }).ToList();
-
-            using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(new { fields = payloadFields }));
-            ToolExecutionResult fillRes = await InvokePlaywrightToolAsync("browser_fill_form", doc.RootElement, cancellationToken)
-                .ConfigureAwait(false);
-            if (fillRes.IsSuccess)
-            {
-                return fillRes;
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Snapshot fresco non riuscito prima del campo \"{field.FieldLabel}\": {snapshotError} " +
+                    $"({done}/{fields.Count} campi compilati prima di fermarsi).");
             }
 
-            // Ripiego dichiarato: campo per campo con browser_type (solo testo).
-            ToolExecutionResult fallback = await InvokePlaywrightTypeFieldsAsync(freshFields, cancellationToken)
-                .ConfigureAwait(false);
-            if (fallback.IsSuccess)
+            var matches = snapshot.Fields
+                .Where(f => string.Equals(f.Label, field.FieldLabel, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(f.Role, field.FieldType, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (matches.Count != 1)
             {
-                return new ToolExecutionResult(true,
-                    $"browser_fill_form non riuscito ({fillRes.ErrorMessage}); compilati campo per campo con browser_type.\n{fallback.Output}");
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Campo \"{field.FieldLabel}\" di tipo {field.FieldType}: trovate {matches.Count} corrispondenze esatte " +
+                    $"nello snapshot fresco, quindi Grail si ferma invece di scrivere a caso " +
+                    $"({done}/{fields.Count} campi compilati prima di fermarsi).");
             }
 
-            return new ToolExecutionResult(false, string.Empty,
-                $"browser_fill_form non riuscito: {fillRes.ErrorMessage} Ripiego campo per campo non riuscito: {fallback.ErrorMessage}");
+            BrowserPageField fresh = matches[0];
+            if (fresh.IsSensitive ||
+                BrowserCopilotGuards.IsSensitiveField(fresh.Label, fresh.Role, field.ProposedValue, out string sensitiveReason) ||
+                MemorySecretGuard.ContainsSecret(field.ProposedValue, GetExtraSecrets()))
+            {
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Campo \"{fresh.Label}\" bloccato per privacy ({sensitiveReason}): " +
+                    $"Grail non inserisce mai password, carte, IBAN, codici OTP o segreti " +
+                    $"({done}/{fields.Count} campi compilati prima di fermarsi).");
+            }
+
+            ToolExecutionResult result;
+            if (string.Equals(fresh.Role, "textbox", StringComparison.OrdinalIgnoreCase))
+            {
+                result = await InvokePlaywrightTypeFieldAsync(field, fresh.Ref, cancellationToken).ConfigureAwait(false);
+            }
+            else if (IsKnownFillFormFieldType(fresh.Role))
+            {
+                // browser_fill_form solo per un campo alla volta e solo
+                // quando tipo ed etichetta sono noti dallo snapshot fresco.
+                result = await InvokePlaywrightFillSingleKnownFieldAsync(field, fresh, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Campo \"{fresh.Label}\" di tipo sconosciuto \"{fresh.Role}\": Grail non lo traduce in un tipo inventato " +
+                    $"e non usa automazione Windows per le pagine HTML " +
+                    $"({done}/{fields.Count} campi compilati prima di fermarsi).");
+            }
+
+            if (!result.IsSuccess)
+            {
+                return new ToolExecutionResult(false, string.Empty,
+                    $"Campo \"{fresh.Label}\" non compilato. Errore completo restituito da Playwright MCP: {result.ErrorMessage} " +
+                    $"({done}/{fields.Count} campi compilati prima di fermarsi).");
+            }
+
+            done++;
+            if (!string.IsNullOrWhiteSpace(result.Output))
+            {
+                outputs.AppendLine(result.Output);
+            }
         }
 
-        return await InvokePlaywrightTypeFieldsAsync(freshFields, cancellationToken).ConfigureAwait(false);
+        return new ToolExecutionResult(true, outputs.ToString());
     }
 
-    private async Task<ToolExecutionResult> InvokePlaywrightTypeFieldsAsync(
-        IReadOnlyList<BrowserFormFieldProposal> fields,
+    private async Task<ToolExecutionResult> InvokePlaywrightTypeFieldAsync(
+        BrowserFormFieldProposal field,
+        string freshRef,
         CancellationToken cancellationToken)
     {
         if (!_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_type", out McpDiscoveredTool? typeTool) ||
             typeTool is null)
         {
             return new ToolExecutionResult(false, string.Empty,
-                "Il server Playwright MCP connesso non espone browser_fill_form ne browser_type.");
+                "Il server Playwright MCP connesso non espone browser_type, necessario per scrivere direttamente nei campi di testo.");
         }
 
         bool useTarget = SchemaHasProperty(typeTool.InputSchema, "target");
-        var outputs = new StringBuilder();
-        int done = 0;
-        foreach (BrowserFormFieldProposal f in fields)
+        var obj = new Dictionary<string, object?>
         {
-            if (MapPlaywrightFieldType(f.FieldType) != "textbox")
-            {
-                return new ToolExecutionResult(false, string.Empty,
-                    $"Campo \"{f.FieldLabel}\" di tipo {f.FieldType}: browser_type compila solo campi testo ({done}/{fields.Count} campi compilati prima di fermarsi).");
-            }
-
-            var obj = new Dictionary<string, object?>
-            {
-                ["element"] = f.FieldLabel,
-                ["text"] = f.ProposedValue,
-                ["submit"] = false
-            };
-            obj[useTarget ? "target" : "ref"] = f.FieldRef;
-            using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
-            ToolExecutionResult r = await InvokePlaywrightToolAsync("browser_type", doc.RootElement, cancellationToken)
-                .ConfigureAwait(false);
-            if (!r.IsSuccess)
-            {
-                return new ToolExecutionResult(false, string.Empty,
-                    $"Campo \"{f.FieldLabel}\" non compilato: {r.ErrorMessage} ({done}/{fields.Count} campi compilati prima di fermarsi).");
-            }
-
-            done++;
-            outputs.AppendLine(r.Output);
-        }
-
-        return new ToolExecutionResult(true, outputs.ToString());
+            ["element"] = field.FieldLabel,
+            ["text"] = field.ProposedValue,
+            ["submit"] = false
+        };
+        obj[useTarget ? "target" : "ref"] = freshRef;
+        using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
+        return await InvokePlaywrightToolAsync("browser_type", doc.RootElement, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<BrowserPageSnapshot?> TryFreshSnapshotAsync(CancellationToken cancellationToken)
+    private async Task<ToolExecutionResult> InvokePlaywrightFillSingleKnownFieldAsync(
+        BrowserFormFieldProposal field,
+        BrowserPageField fresh,
+        CancellationToken cancellationToken)
+    {
+        if (!_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_fill_form", out McpDiscoveredTool? fillTool) ||
+            fillTool is null)
+        {
+            return new ToolExecutionResult(false, string.Empty,
+                $"Il server Playwright MCP connesso non espone browser_fill_form, necessario per il campo noto \"{fresh.Label}\" di tipo {fresh.Role}.");
+        }
+
+        bool useTargetProperty = SchemaUsesTargetForFillForm(fillTool.InputSchema);
+        var payloadField = new Dictionary<string, object?>
+        {
+            ["name"] = fresh.Label,
+            ["type"] = fresh.Role.ToLowerInvariant(),
+            ["value"] = field.ProposedValue
+        };
+        payloadField[useTargetProperty ? "target" : "ref"] = fresh.Ref;
+
+        using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(new { fields = new[] { payloadField } }));
+        return await InvokePlaywrightToolAsync("browser_fill_form", doc.RootElement, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsKnownFillFormFieldType(string role) =>
+        role.ToLowerInvariant() is "checkbox" or "radio" or "combobox" or "slider";
+
+    private async Task<(BrowserPageSnapshot? Snapshot, string? Error)> TryFreshSnapshotWithErrorAsync(
+        CancellationToken cancellationToken)
     {
         if (!_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_snapshot", out McpDiscoveredTool? snapTool) ||
             snapTool is null)
         {
-            return null;
+            return (null, "il server Playwright MCP connesso non espone browser_snapshot.");
         }
 
         using JsonDocument empty = JsonDocument.Parse("{}");
         ToolExecutionResult res = await InvokePlaywrightToolAsync("browser_snapshot", empty.RootElement, cancellationToken)
             .ConfigureAwait(false);
         return res.IsSuccess
-            ? BrowserSnapshotParser.ParseSnapshot(res.Output, extraSecrets: GetExtraSecrets())
-            : null;
+            ? (BrowserSnapshotParser.ParseSnapshot(res.Output, extraSecrets: GetExtraSecrets()), null)
+            : (null, res.ErrorMessage ?? "errore sconosciuto durante browser_snapshot.");
     }
 
-    private async Task<IReadOnlyList<BrowserFormFieldProposal>> RemapFieldRefsFromFreshSnapshotAsync(
-        IReadOnlyList<BrowserFormFieldProposal> fields,
-        CancellationToken cancellationToken)
+    private async Task<BrowserPageSnapshot?> TryFreshSnapshotAsync(CancellationToken cancellationToken)
     {
-        BrowserPageSnapshot? snapshot = await TryFreshSnapshotAsync(cancellationToken).ConfigureAwait(false);
-        if (snapshot is null)
-        {
-            return fields;
-        }
+        (BrowserPageSnapshot? snapshot, _) = await TryFreshSnapshotWithErrorAsync(cancellationToken).ConfigureAwait(false);
+        return snapshot;
+    }
 
-        return fields.Select(f =>
-        {
-            var matches = snapshot.Fields
-                .Where(sf => string.Equals(sf.Label, f.FieldLabel, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            return matches.Count == 1 ? f with { FieldRef = matches[0].Ref } : f;
-        }).ToList();
+    /// <summary>
+    /// Errore Playwright completo per l'utente e per il modello: vengono
+    /// oscurati soltanto segreti e dati sensibili, senza tagliare il
+    /// messaggio a poche centinaia di caratteri e senza ridurlo a un
+    /// generico "Errore esecuzione".
+    /// </summary>
+    private string FormatPlaywrightError(string rawMessage)
+    {
+        string redacted = BrowserCopilotGuards.RedactPageText(
+            rawMessage, GetExtraSecrets(), maxChars: int.MaxValue);
+        return MaybeClassifyConnectionError(redacted);
     }
 
     private async Task<ToolExecutionResult> InvokePlaywrightClickAsync(
@@ -1687,16 +1825,6 @@ public sealed class BrowserCopilotService : IDisposable
 
         return false;
     }
-
-    private static string MapPlaywrightFieldType(string role) =>
-        role.ToLowerInvariant() switch
-        {
-            "checkbox" => "checkbox",
-            "radio" => "radio",
-            "combobox" => "combobox",
-            "slider" => "slider",
-            _ => "textbox"
-        };
 
     /// <summary>
     /// Task 73: comando di prova live verso l'estensione (browser_tabs
