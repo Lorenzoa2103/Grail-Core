@@ -322,10 +322,6 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
         {
             sample = await Task.Run(() => _probe.ProbeForeground(settings.MaxPrimaryControls, includeVisibleText, fallbackHandle, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
-        finally
-        {
-            SetReading(false);
-        }
         catch (OperationCanceledException)
         {
             throw;
@@ -341,6 +337,10 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
             return new CopilotOnDemandContextResult(
                 false, CopilotEyesState.Error, SensitiveReasonKind.None, null,
                 "Impossibile leggere il contesto della finestra attiva in questo momento.");
+        }
+        finally
+        {
+            SetReading(false);
         }
 
         if (sample is null)
