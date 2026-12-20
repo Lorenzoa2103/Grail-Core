@@ -48,6 +48,16 @@ describe('GeminiLiveService helpers (Task 65)', () => {
     expect(names).toContain('suspend_pc');
     expect(names).toContain('os_media_control');
     expect(names).toContain('os_open_app');
+    // Stessi strumenti sicuri della voce in app: Fotocamera, occhi e
+    // Playwright devono essere dichiarati, non solo media/sistema.
+    expect(names).toContain('os_close_camera');
+    expect(names).toContain('get_screen_context');
+    expect(names).toContain('browser_read_page');
+    expect(names).toContain('browser_fill_fields');
+    expect(names).toContain('browser_navigate');
+    expect(names).toContain('browser_click');
+    expect(names).toContain('browser_tabs');
+    expect(names).toContain('browser_navigate_back');
     expect(new Set(names).size).toBe(names.length);
 
     const suspend = GEMINI_LIVE_TOOL_DECLARATIONS.find((tool) => tool.name === 'suspend_pc');

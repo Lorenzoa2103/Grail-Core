@@ -3,6 +3,30 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Permessi voce dashboard — fix su master (2026-12-20)
+
+- Causa: il token effimero Gemini Live conteneva una
+  `bidiGenerateContentSetup` parziale senza `fieldMask`; Google usa
+  interamente la setup del token e ignora `systemInstruction`/`tools`
+  inviati dal browser. La voce dashboard partiva senza strumenti e Gemini
+  rispondeva di non avere permessi, mentre la voce in app dichiara tutto il
+  ToolRegistry.
+- Fix: istruzioni e catalogo strumenti sicuri bloccati nella setup del
+  token backend (`GeminiLiveDashboardToolCatalog` in Grail.Core), con gli
+  stessi nomi/argomenti del PC: Fotocamera apri/chiudi, occhi, Playwright
+  leggi/naviga/clicca/compila/schede/indietro, media, sistema, file
+  autorizzati, email/calendario, web. Dashboard TypeScript allineata.
+  Esecuzione invariata via canale comandi dashboard → PC, stessa
+  PolicyEngine: allowlist, blocchi sensibili, sola lettura e kill switch
+  restano; niente conferme locali, ibernazione Windows vera mai da remoto.
+- Attesa esito comandi vocali portata a 25s (massimo canale); stato
+  pending/dispatched dichiarato come ancora in corso, mai come riuscito.
+- Test aggiornati: token con istruzioni/strumenti e senza strumenti Google
+  aggiuntivi, spec dashboard con Fotocamera/occhi/Playwright. Build/test
+  .NET e Angular da verificare nei limiti dell'ambiente; resta prova live
+  dashboard dopo redeploy automatico backend+frontend. Merge su master
+  autorizzato direttamente dal maintainer il 2026-12-20.
+
 ## Branch fix/gemini-live-playwright — prova 3 RoboForm (2026-12-20, non mergiato)
 
 - Causa campi non testuali invisibili: lo snapshot Playwright interno passava
