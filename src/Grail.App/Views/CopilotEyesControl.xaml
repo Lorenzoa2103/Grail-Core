@@ -30,6 +30,17 @@
                     <ui:Button x:Name="RefreshSampleButton" Content="Aggiorna contesto ora" Appearance="Secondary"
                                Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,8"
                                Click="RefreshSample_Click" />
+                    <DockPanel Margin="0,0,0,8">
+                        <ui:Button x:Name="InstallAgentDesktopButton" DockPanel.Dock="Right" Content="Installa agent-desktop"
+                                   Appearance="Primary" Padding="12,6" VerticalAlignment="Center"
+                                   Click="InstallAgentDesktop_Click" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock Text="agent-desktop — motore degli occhi (Vercel Labs, Apache-2.0)" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="AgentDesktopStatusText" Text="Verifica in corso..." FontSize="11.5"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
                     <TextBlock x:Name="ResourceMetricText" FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Lettura: albero di accessibilità via agent-desktop incluso · nessuna immagine" />

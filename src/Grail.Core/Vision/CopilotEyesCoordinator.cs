@@ -251,6 +251,7 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
     {
         // Riverifica sempre dal vivo quando un'azione esplicita lo richiede:
         // senza scansione continua, una vecchia pausa privacy non deve restare bloccata.
+        SetReading(true);
         try
         {
             RawForegroundScreenSample? sample = _probe.ProbeForeground(10, includeVisibleText: false);
@@ -262,6 +263,10 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
         {
             // Fail closed if probing itself fails during a vision capture check.
             return new SensitiveScreenDetection(true, SensitiveReasonKind.SensitiveWindowTitle, "verifica finestra non disponibile");
+        }
+        finally
+        {
+            SetReading(false);
         }
     }
 
@@ -591,6 +596,7 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
         }
 
         RawForegroundScreenSample? sample;
+        SetReading(true);
         try
         {
             // Lettura singola esplicita: mai testo visibile, solo metadati/controlli.
@@ -614,6 +620,10 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
 
             PublishSnapshot(errSnap);
             return errSnap;
+        }
+        finally
+        {
+            SetReading(false);
         }
 
         if (sample is null)

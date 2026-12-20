@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using Grail.Core.Integrations;
 using Grail.Core.Vision;
+using Grail.Tools.Vision;
 using Wpf.Ui.Controls;
 
 namespace Grail.App.Views;
@@ -15,11 +17,13 @@ public partial class CopilotEyesControl : UserControl
     public CopilotEyesControl()
     {
         InitializeComponent();
+        Loaded += (_, _) => RefreshAgentDesktopUi();
     }
 
     public void Initialize(CopilotEyesCoordinator? coordinator)
     {
         _coordinator = coordinator;
+        RefreshAgentDesktopUi();
         RefreshUi();
     }
 
@@ -91,6 +95,37 @@ public partial class CopilotEyesControl : UserControl
         StatusBadge.BorderBrush = border;
         StatusIcon.Foreground = iconBrush;
         StatusBadgeText.Foreground = text;
+    }
+
+    private void RefreshAgentDesktopUi()
+    {
+        bool installed = AgentDesktopInstaller.IsInstalled();
+        var health = installed
+            ? new DependencyHealthResult(DependencyInstallState.InstalledOk, AgentDesktopInstaller.Version,
+                "agent-desktop presente accanto a Grail: occhi pronti su richiesta, nessuna immagine.")
+            : new DependencyHealthResult(DependencyInstallState.NotInstalled, null,
+                "agent-desktop assente: Grail lo scarica da solo al primo avvio, oppure premi Installa agent-desktop.");
+        DependencyInstallButtonHelper.Apply(InstallAgentDesktopButton, health, "Installa agent-desktop");
+        AgentDesktopStatusText.Text = health.Reason;
+    }
+
+    private async void InstallAgentDesktop_Click(object sender, RoutedEventArgs e)
+    {
+        InstallAgentDesktopButton.IsEnabled = false;
+        try
+        {
+            FeedbackText.Text = "Download agent-desktop ufficiale in corso (SHA256 verificato)...";
+            (bool ok, string message) = await AgentDesktopInstaller.EnsureInstalledAsync();
+            FeedbackText.Text = message;
+            if (ok)
+            {
+                SettingsChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        finally
+        {
+            RefreshAgentDesktopUi();
+        }
     }
 
     private async void RefreshSample_Click(object sender, RoutedEventArgs e)
