@@ -81,12 +81,12 @@ public sealed class Task49PruningFixesTests : IDisposable
         Assert.Equal(0, httpCalls);
         Assert.NotNull(res.AssistantMessage);
         Assert.Contains("Occhi co-pilota", res.AssistantMessage!.Content, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("attivi", res.AssistantMessage.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("pronti su richiesta", res.AssistantMessage.Content, StringComparison.OrdinalIgnoreCase);
         Assert.False(ScreenContextCommandDetector.LooksLikeScreenAccessDenial(res.AssistantMessage.Content));
     }
 
     [Fact]
-    public async Task CopilotEyes_EmergencyQuotaMode_AndModelDenial_InjectsContextAndOverridesRefusal()
+    public async Task CopilotEyes_EmergencyQuotaMode_ExplicitScreenRequest_ReadsOnDemandAndOverridesRefusal()
     {
         var db = new SqliteChatStore(Path.Combine(_tempDir, "eyes-refusal.db"));
         var keyStore = new GeminiApiKeyStore(new StubProtector(), Path.Combine(_tempDir, "gem.bin"), _ => "AIzaFakeKey1234567890123456789012345");
@@ -110,7 +110,7 @@ public sealed class Task49PruningFixesTests : IDisposable
         using var ks = new KillSwitch();
         await using var eyes = new CopilotEyesCoordinator(new CopilotEyesConfigStore(Path.Combine(_tempDir, "eyes.json")), probe, ks, currentProcessId: 9999);
         eyes.SetEnabled(true);
-        await eyes.SampleOnceAsync();
+        // Nessuna lettura preliminare: deve partire solo dalla domanda esplicita sotto.
 
         string? capturedBody = null;
         var handler = new FakeHttpHandler(async req =>

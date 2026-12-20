@@ -848,14 +848,6 @@ public sealed class ChatService(
                     return new ChatTurnResult(savedUserMessage, ksMsg, ksApi);
                 }
 
-                if (_copilotEyesCoordinator.State == CopilotEyesState.PausedPrivacy)
-                {
-                    string pauseText = "Pausa privacy attiva: in questo momento sullo schermo è rilevato un campo o una finestra sensibile (password, carta, codice o accesso). Non leggo il contenuto né catturo schermate finché non torni su una finestra normale.";
-                    ChatMessage pauseMsg = _store.AddMessage(conversation.Id, "model", pauseText, "Grail · Occhi co-pilota");
-                    var pauseApi = new GeminiChatResult(true, "Grail · Occhi co-pilota", pauseText, GeminiConnectionErrorKind.None, ReplyText: pauseText);
-                    return new ChatTurnResult(savedUserMessage, pauseMsg, pauseApi);
-                }
-
                 if (!_copilotEyesCoordinator.Settings.Enabled)
                 {
                     string offText = "Gli **Occhi co-pilota** sono spenti di default per tutelare la tua privacy.\n\nPuoi attivarli quando vuoi in **Impostazioni → Occhi co-pilota** (oppure dal menu dell'icona nella barra di sistema) e poi ripetermi la domanda.";
@@ -1102,19 +1094,11 @@ public sealed class ChatService(
                 if (_copilotEyesCoordinator is { Settings.Enabled: true } &&
                     ScreenContextCommandDetector.LooksLikeScreenAccessDenial(finalReplyText))
                 {
-                    CopilotOnDemandContextResult? fallbackCtx = onDemandScreenResult;
-                    if (fallbackCtx is null && detectedScreenCmd.Kind == ScreenCommandKind.None)
+                    if (onDemandScreenResult is not null)
                     {
-                        fallbackCtx = await _copilotEyesCoordinator
-                            .ReadScreenContextOnDemandAsync(includeVisibleText: false, cancellationToken)
-                            .ConfigureAwait(false);
+                        finalReplyText = CopilotEyesCoordinator.FormatDeterministicScreenReply(detectedScreenCmd, onDemandScreenResult);
+                        apiResult = apiResult with { ReplyText = finalReplyText, Message = finalReplyText };
                     }
-
-                    ScreenCommandMatch effectiveCmd = detectedScreenCmd.Kind != ScreenCommandKind.None
-                        ? detectedScreenCmd
-                        : new ScreenCommandMatch(ScreenCommandKind.CheckEyesStatus, null);
-                    finalReplyText = CopilotEyesCoordinator.FormatDeterministicScreenReply(effectiveCmd, fallbackCtx);
-                    apiResult = apiResult with { ReplyText = finalReplyText, Message = finalReplyText };
                 }
 
                 savedAssistantMessage = _store.AddMessage(
@@ -1406,8 +1390,8 @@ public sealed class ChatService(
             }
             else if (_copilotEyesCoordinator is not null)
             {
-                // Always inject compact Copilot Eyes status/context even in emergency quota mode
-                // (e.g. Gemini 3.5 Flash-Lite fallback) so the model never denies screen access.
+                // Istruzione occhi su richiesta anche in emergenza quota: nessun contesto
+                // schermo iniettato senza richiesta, il modello chiama get_screen_context.
                 string? eyesContext = _copilotEyesCoordinator.BuildAgentLoopContextBlock(currentUserMessage);
                 if (!string.IsNullOrWhiteSpace(eyesContext))
                 {

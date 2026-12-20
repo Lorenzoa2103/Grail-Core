@@ -22,6 +22,17 @@
   Proiezione dashboard Tailscale/RustDesk separata e mantenuta
   (`CaptureProjectionFrame`); colonna DB storica `sent_screenshot_to_vision`
   resta solo compatibilità schema, sempre 0.
+- Fix occhi su richiesta 2026-12-20 (decisione maintainer dopo prova live):
+  scansione continua rimossa perché sopra il tetto CPU 3% gli occhi non erano
+  mai attivi; niente tetto CPU alzato. Ora stato `Ready`, lettura solo da
+  domanda chat/voce, strumento `get_screen_context` o pulsante singolo esplicito;
+  nessun contesto schermo iniettato senza richiesta e nessuna lettura per
+  correggere una negazione del modello fuori da una domanda sullo schermo.
+  Pausa privacy riverificata dal vivo a ogni richiesta/azione browser, così non
+  resta bloccata tornando su finestra normale. Osservatore PC separato invariato.
+  Test aggiornati: zero probe a inizializzazione/settings/blocco agente, una
+  lettura per richiesta, recupero dopo pausa privacy. Build/test .NET da
+  verificare su Windows dal maintainer (ambiente Linux senza SDK/WPF).
 - Fix prova live 2026-12-20: (1) occhi "agent-desktop non presente nel
   pacchetto" in run da Visual Studio: il fetch era un passo manuale e la
   cache stava in `artifacts/runtime`, che `build-exe.ps1` svuota. Ora cache

@@ -180,15 +180,15 @@ public sealed class TrayIconController : IDisposable
         RefreshTooltip();
     }
 
-    public void UpdateCopilotEyesState(bool isMonitoringEnabled, string? badgeText)
+    public void UpdateCopilotEyesState(bool isReadyOnDemand, string? badgeText)
     {
         if (_disposed)
         {
             return;
         }
 
-        _eyesTooltipOverride = isMonitoringEnabled && !string.IsNullOrWhiteSpace(badgeText) ? badgeText : null;
-        // Occhi sempre attivi e impliciti con app aperta: nessuna voce di spegnimento.
+        _eyesTooltipOverride = isReadyOnDemand && !string.IsNullOrWhiteSpace(badgeText) ? badgeText : null;
+        // Occhi pronti su richiesta con app aperta: nessuna scansione continua.
         RefreshTooltip();
     }
 

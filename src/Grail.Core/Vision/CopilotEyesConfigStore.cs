@@ -5,7 +5,7 @@ namespace Grail.Core.Vision;
 
 /// <summary>
 /// Persists <see cref="CopilotEyesSettings"/> atomically in %LOCALAPPDATA%\Grail\vision\copilot-eyes.json.
-/// Occhi sempre attivi impliciti (Task 61/76): nessuna impostazione immagine.
+/// Occhi pronti su richiesta (Task 76): nessuna scansione continua, nessuna impostazione immagine.
 /// </summary>
 public sealed class CopilotEyesConfigStore
 {

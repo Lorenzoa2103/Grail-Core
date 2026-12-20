@@ -597,8 +597,8 @@ Da questa versione Grail può compiere azioni concrete sul PC, sempre attraverso
 - Il contenuto web viene sempre trattato come **dato da leggere**, mai come istruzione da eseguire. Le pagine protette da verifiche anti-bot o CAPTCHA non vengono aggirate e gli indirizzi della rete locale restano bloccati.
 
 ### Occhi sullo schermo
-- Gli occhi leggono l'**albero di accessibilità** della finestra attiva tramite agent-desktop incluso nel pacchetto: app, controlli e testo dell'editor/documento, **senza immagini** e senza consumare token immagine.
-- Se l'app non espone testo (contenuto disegnato, canvas) o il testo supera 2048 caratteri per lettura, Grail dichiara il limite con i numeri invece di inventare. Badge **Sta guardando lo schermo** sempre visibile.
+- Gli occhi leggono l'**albero di accessibilità** della finestra attiva tramite agent-desktop incluso nel pacchetto **solo quando lo chiedi** in chat, a voce o tramite strumento: app, controlli e testo dell'editor/documento, **senza immagini** e senza consumare token immagine. A riposo non scansionano lo schermo.
+- Se l'app non espone testo (contenuto disegnato, canvas) o il testo supera 2048 caratteri per lettura, Grail dichiara il limite con i numeri invece di inventare. Nessun badge di scansione continua: compare solo **Pausa privacy** se una lettura richiesta rileva un campo sensibile.
 - Le azioni di click e scrittura su altre finestre continuano a passare da UI Automation con selettori stabili, senza conferma.
 
 ### Manutenzione PC e comandi rapidi
@@ -752,29 +752,29 @@ chiude la sessione subito.
 
 ## 15. Occhi co-pilota (contesto schermo con pausa privacy)
 
-Gli **Occhi co-pilota** sono **sempre attivi finché Grail è aperto**: leggono programma, finestra, controlli e testo esposto dall'albero di accessibilità Windows tramite **agent-desktop incluso** (nessun account, nessuna installazione separata, nessuna immagine). Per fermarli chiudi Grail; lo Stop emergenza li blocca subito.
+Gli **Occhi co-pilota** sono **pronti finché Grail è aperto, ma leggono solo su richiesta**: programma, finestra, controlli e testo esposto dall'albero di accessibilità Windows vengono letti tramite **agent-desktop incluso** solo quando lo chiedi in chat, a voce o tramite strumento (nessun account, nessuna installazione separata, nessuna immagine). A riposo nessuna scansione continua; lo Stop emergenza li blocca subito.
 
 ### Come si attiva
-- **Nessun interruttore**: aprendo Grail gli occhi sono attivi e impliciti; la scheda Occhi mostra solo lo stato e la privacy.
-- Quando è attivo, in alto compare sempre il badge **Sta guardando lo schermo** (e un piccolo indicatore sull'orbe volante).
+- **Nessun interruttore e nessuna scansione continua**: aprendo Grail gli occhi sono pronti su richiesta; la scheda Occhi mostra stato e privacy, con pulsante per una lettura singola esplicita.
+- In alto non compare un badge permanente: compare **Pausa privacy** solo se una lettura richiesta rileva un campo o una finestra sensibile.
 
 ### Pausa privacy automatica (oscuramento su campi sensibili)
-- Appena apri o selezioni un campo **password**, un campo mascherato (`••••`), un campo per **carta di pagamento / CVV / IBAN**, un **codice di verifica / OTP**, un **gestore password** (es. KeePass, Bitwarden, 1Password) o una finestra di accesso/banca/navigazione privata:
-  - Il badge cambia subito in **Pausa privacy** (verde con scudo).
-  - Grail svuota il contesto schermo in memoria e **non legge nessun testo né scatta immagini** finché sei lì.
-  - Appena torni su una finestra o campo normale, gli Occhi co-pilota riprendono da soli.
+- A ogni lettura richiesta, se la finestra attiva contiene un campo **password**, un campo mascherato (`••••`), un campo per **carta di pagamento / CVV / IBAN**, un **codice di verifica / OTP**, un **gestore password** (es. KeePass, Bitwarden, 1Password) o una finestra di accesso/banca/navigazione privata:
+  - Compare il badge **Pausa privacy** (verde con scudo).
+  - Grail svuota il contesto schermo in memoria e **non legge nessun testo né scatta immagini** in quella richiesta.
+  - La verifica viene ripetuta alla richiesta successiva: tornando su una finestra o campo normale e chiedendo di nuovo, gli occhi ripartono senza restare bloccati.
 
 ### Comandi naturali sullo schermo
-Quando gli Occhi co-pilota sono attivi puoi chiedere in **Grail Chat** o a **voce**:
+Puoi chiedere in **Grail Chat** o a **voce** (la lettura parte solo da quella domanda o dallo strumento `get_screen_context` chiamato dal modello):
 - *"Cosa sto guardando?"* — spiega che programma/finestra è aperta e quali controlli principali ci sono.
 - *"Riassumi questa pagina"* / *"cosa sto guardando? riassumimi cosa fa questo file"* (es. file Python in Visual Studio Code) — legge il testo vero esposto dall'editor (max 2048 caratteri per lettura; VS Code a freddo può richiedere 10–25 s) e ne fa un riassunto; se il testo non è esposto o è troppo lungo, dichiara il limite.
 - *"Dove clicco per...?"* — indica il pulsante o controllo esatto da premere tra quelli visibili (i click automatici partono senza conferma, con pausa privacy).
 
 ### Risorse e privacy
 - **Nessuna immagine**: gli occhi non catturano né inviano immagini; solo testo/controlli redatti quando chiedi. Il binario agent-desktop incluso è non firmato: su Windows 11 pulito Smart App Control può bloccarlo e Grail lo dichiara.
-- **Risparmio CPU automatico**: Grail rallenta i controlli quando lo schermo è fermo, mette in pausa quando stai già guardando la finestra di Grail e rispetta un tetto massimo di CPU configurabile (predefinito 3%).
+- **Zero scansione a riposo**: niente loop continuo e niente tetto CPU 3%; agent-desktop viene chiamato solo per la lettura richiesta. L'osservatore PC resta separato e invariato.
 - **Stop immediato**: lo **Stop emergenza (`Ctrl+Alt+K`)** ferma all'istante gli Occhi co-pilota.
-- **Registro solo metadati**: il log locale salva solo orario, nome app, stato, eventuale pausa privacy e consumo CPU, mai titoli completi, testi della pagina o segreti.
+- **Registro solo metadati**: il log locale salva solo orario, nome app, stato ed eventuale pausa privacy, mai titoli completi, testi della pagina o segreti.
 
 ---
 
@@ -959,7 +959,7 @@ In **Impostazioni → 18. Controllo remoto** hai due strumenti opzionali e gratu
 
 ## 23. Potatura, semplificazione, dipendenze automatiche e correzioni (Task 49)
 
-- **Occhi co-pilota più affidabili**: quando gli **Occhi co-pilota** sono attivi, il contesto della finestra viene iniettato **anche** in modalità emergenza quota (es. fallback su Gemini 3.5 Flash-Lite). Prima di chiamare il modello Grail riconosce domande naturali come *"vedi il mio schermo?"*, *"cosa vedi?"*, *"hai gli occhi attivi?"* o *"che app ho aperto?"*: se il contesto è assente o è in primo piano solo Grail, risponde in modo onesto senza mai negare la funzione o attribuirlo alla privacy. Anche in caso di risposta errata del modello, una guardia deterministica la sostituisce con i dati reali letti in memoria.
+- **Occhi co-pilota solo su richiesta**: nessun contesto finestra viene iniettato senza domanda esplicita, nemmeno in modalità emergenza quota. Grail riconosce domande naturali come *"vedi il mio schermo?"*, *"cosa vedi?"*, *"hai gli occhi attivi?"* o *"che app ho aperto?"* e solo allora legge via agent-desktop; negli altri turni il modello riceve solo l'istruzione di chiamare `get_screen_context` se serve davvero lo schermo. Se la lettura è assente o è in primo piano solo Grail, la risposta è onesta senza negare la funzione o attribuirlo alla privacy.
 - **Centro dipendenze automatiche (`Impostazioni → Dipendenze e avvio`)**: raccoglie in un unico posto stato e installazione assistita/automatica di tutti gli strumenti esterni gratuiti e ufficiali: **Playwright MCP + estensione browser**, **Ollama** (pulsante **Scarica e aggiungi** che sceglie il modello consigliato per la RAM e lo configura senza API key), **n8n locale** (preinstallabile con `scripts/prepare-runtime.ps1`), **RustDesk** e **Tailscale**. All'utente restano solo chiavi API e scelte personali.
 - **Segnalazione crash anonima Sentry (opt-in)**: spenta di default (`0 RAM`, `0 rete`). Usa l'SDK ufficiale **Sentry** (`getsentry/sentry-dotnet`, MIT) con `SendDefaultPii = false`, nessun nome PC/IP/utente/file e redazione automatica dei segreti. Si attiva in `Impostazioni → Dipendenze e avvio` o nel primo avvio guidato (con DSN HTTPS opzionale o variabile `GRAIL_SENTRY_DSN`).
 - **Interfaccia semplificata e toggle immediati**:

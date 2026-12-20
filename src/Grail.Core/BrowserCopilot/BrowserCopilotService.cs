@@ -1542,12 +1542,7 @@ public sealed class BrowserCopilotService : IDisposable
             return false;
         }
 
-        if (_copilotEyesCoordinator.State == CopilotEyesState.PausedPrivacy)
-        {
-            reason = _copilotEyesCoordinator.CurrentSnapshot.StatusMessage;
-            return true;
-        }
-
+        // Nessuna scansione continua: riverifica la sensibilità dal vivo a ogni azione esplicita.
         SensitiveScreenDetection live = _copilotEyesCoordinator.CheckCurrentSensitivity();
         if (live.IsSensitive)
         {

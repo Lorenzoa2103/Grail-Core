@@ -6,13 +6,12 @@ namespace Grail.Core.Vision;
 public enum CopilotEyesState
 {
     Off,
-    Watching,
     PausedPrivacy,
     PausedSelfWindow,
     PausedIdle,
-    PausedCpuCap,
     BlockedByKillSwitch,
-    Error
+    Error,
+    Ready
 }
 
 public enum SensitiveReasonKind
@@ -28,22 +27,9 @@ public enum SensitiveReasonKind
 
 public sealed record CopilotEyesSettings(
     [property: JsonPropertyName("enabled")] bool Enabled = true,
-    [property: JsonPropertyName("activeIntervalMs")] int ActiveIntervalMs = 2000,
-    [property: JsonPropertyName("idleIntervalMs")] int IdleIntervalMs = 8000,
-    [property: JsonPropertyName("idleAfterSeconds")] int IdleAfterSeconds = 12,
-    [property: JsonPropertyName("cpuCapPercent")] double CpuCapPercent = 3.0,
     [property: JsonPropertyName("pauseWhenGrailForeground")] bool PauseWhenGrailForeground = true,
-    [property: JsonPropertyName("maxPrimaryControls")] int MaxPrimaryControls = 20,
-    [property: JsonPropertyName("includeContextInAgentLoop")] bool IncludeContextInAgentLoop = true)
+    [property: JsonPropertyName("maxPrimaryControls")] int MaxPrimaryControls = 20)
 {
-    public const int MinActiveIntervalMs = 1000;
-    public const int MaxActiveIntervalMs = 15000;
-    public const int MinIdleIntervalMs = 3000;
-    public const int MaxIdleIntervalMs = 60000;
-    public const int MinIdleAfterSeconds = 5;
-    public const int MaxIdleAfterSeconds = 120;
-    public const double MinCpuCapPercent = 0.5;
-    public const double MaxCpuCapPercent = 10.0;
     public const int MinPrimaryControls = 5;
     public const int MaxPrimaryControlsLimit = 40;
 
@@ -51,23 +37,12 @@ public sealed record CopilotEyesSettings(
 
     public CopilotEyesSettings Normalize()
     {
-        int activeMs = Math.Clamp(ActiveIntervalMs, MinActiveIntervalMs, MaxActiveIntervalMs);
-        int idleMs = Math.Clamp(Math.Max(IdleIntervalMs, activeMs), MinIdleIntervalMs, MaxIdleIntervalMs);
-        int idleAfter = Math.Clamp(IdleAfterSeconds, MinIdleAfterSeconds, MaxIdleAfterSeconds);
-        double cpuCap = double.IsFinite(CpuCapPercent)
-            ? Math.Round(Math.Clamp(CpuCapPercent, MinCpuCapPercent, MaxCpuCapPercent), 1)
-            : Default.CpuCapPercent;
         int maxControls = Math.Clamp(MaxPrimaryControls, MinPrimaryControls, MaxPrimaryControlsLimit);
 
         return new CopilotEyesSettings(
-            Enabled: true, // Task 61: occhi sempre attivi con Grail aperto; per fermarli chiudi Grail.
-            ActiveIntervalMs: activeMs,
-            IdleIntervalMs: idleMs,
-            IdleAfterSeconds: idleAfter,
-            CpuCapPercent: cpuCap,
+            Enabled: true, // Task 76: occhi pronti su richiesta con Grail aperto; nessuna scansione continua.
             PauseWhenGrailForeground: PauseWhenGrailForeground,
-            MaxPrimaryControls: maxControls,
-            IncludeContextInAgentLoop: true);
+            MaxPrimaryControls: maxControls);
     }
 }
 
@@ -121,35 +96,28 @@ public sealed record CopilotScreenContext(
 
 public sealed record CopilotEyesSnapshot(
     CopilotEyesState State,
-    bool IsMonitoringEnabled,
-    bool ShowAlwaysVisibleBadge,
+    bool IsReadyOnDemand,
+    bool ShowBadge,
     string BadgeText,
     string StatusMessage,
     SensitiveReasonKind PrivacyReason,
     string? ActiveProcessName,
     string? RedactedWindowTitle,
     int PrimaryControlsCount,
-    DateTimeOffset? LastSampleUtc,
-    int CurrentIntervalMs,
-    double EstimatedCpuPercent)
+    DateTimeOffset? LastSampleUtc)
 {
     public static string FormatBadgeText(CopilotEyesState state) => state switch
     {
-        CopilotEyesState.Watching => "Sta guardando lo schermo",
+        CopilotEyesState.Ready => "Occhi pronti su richiesta",
         CopilotEyesState.PausedPrivacy => "Pausa privacy",
         CopilotEyesState.PausedSelfWindow => "Occhi in pausa (Grail)",
         CopilotEyesState.PausedIdle => "Occhi in attesa",
-        CopilotEyesState.PausedCpuCap => "Occhi in pausa (CPU)",
         CopilotEyesState.BlockedByKillSwitch => "Occhi bloccati",
-        _ => "Occhi attivi"
+        _ => "Occhi pronti su richiesta"
     };
 
-    public static bool ShouldShowBadge(CopilotEyesState state) => state is
-        CopilotEyesState.Watching or
-        CopilotEyesState.PausedPrivacy or
-        CopilotEyesState.PausedSelfWindow or
-        CopilotEyesState.PausedIdle or
-        CopilotEyesState.PausedCpuCap;
+    public static bool ShouldShowBadge(CopilotEyesState state) =>
+        state == CopilotEyesState.PausedPrivacy;
 }
 
 public sealed record CopilotOnDemandContextResult(

@@ -6,16 +6,16 @@
 ## Cos'è Grail
 
 Assistente «umano» sul PC Windows: app desktop C#/WPF in background all'accensione,
-chat e voce come porta d'ingresso, strumenti PC tipizzati, occhi/osservatore sempre
-attivi impliciti, report unico automatico, ponte AgentLink verso Muse,
+chat e voce come porta d'ingresso, strumenti PC tipizzati, occhi solo su richiesta
+esplicita, osservatore implicito separato, report unico automatico, ponte AgentLink verso Muse,
 dashboard web come finestra remota, RustDesk da telefono.
 
 ## Componenti
 
 - **Grail.App** (WPF): chat cascata AI (Gemini/Groq/OpenRouter/custom+Ollama),
   voce solo Gemini Live (microfono verde/rosso), widget/tray, impostazioni guidate,
-  scheda Strumenti, scheda Report unica, occhi impliciti via agent-desktop incluso
-  (albero accessibilità, nessuna immagine), osservatore implicito.
+  scheda Strumenti, scheda Report unica, occhi su richiesta via agent-desktop incluso
+  (albero accessibilità, nessuna immagine, nessuna scansione continua), osservatore implicito separato.
 - **Grail.Core / Grail.Tools**: motore comandi tipizzati e policy unica per tutti gli
   ingressi (chat, voce, widget, dashboard, AgentLink, Tailscale diretto, automazioni),
   memoria, snapshot/report, backup GitHub cifrato, email IMAP/calendario ICS sola lettura,

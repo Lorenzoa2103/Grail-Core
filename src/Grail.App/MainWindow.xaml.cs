@@ -1875,7 +1875,7 @@ public partial class MainWindow : FluentWindow
         TopStatusBar.SetCopilotEyesState(snapshot);
         _floatingWidget?.UpdateCopilotEyesVisuals(snapshot);
         GuidedSettingsView.UpdateCopilotEyesSnapshot(snapshot);
-        _trayIcon.UpdateCopilotEyesState(snapshot.IsMonitoringEnabled, snapshot.BadgeText);
+        _trayIcon.UpdateCopilotEyesState(snapshot.IsReadyOnDemand, snapshot.BadgeText);
     }
 
     private void ApplyBrowserCopilotSnapshot(BrowserCopilotStatusSnapshot snapshot)
@@ -1940,7 +1940,7 @@ public partial class MainWindow : FluentWindow
 
         string eyesState = eyes.State switch
         {
-            CopilotEyesState.Watching => "watching",
+            CopilotEyesState.Ready => "ready_on_demand",
             CopilotEyesState.BlockedByKillSwitch => "blocked_killswitch",
             CopilotEyesState.PausedPrivacy => "paused_privacy",
             CopilotEyesState.Off => "off",

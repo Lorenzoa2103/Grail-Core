@@ -293,11 +293,6 @@ public partial class FloatingWidgetWindow : Window
     {
         switch (snapshot.State)
         {
-            case Grail.Core.Vision.CopilotEyesState.Watching:
-                OrbEyesBadge.Visibility = Visibility.Visible;
-                OrbEyesBadge.Background = UiStatusPalette.AmberDot;
-                OrbEyesBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
-                break;
             case Grail.Core.Vision.CopilotEyesState.PausedPrivacy:
                 OrbEyesBadge.Visibility = Visibility.Visible;
                 OrbEyesBadge.Background = UiStatusPalette.GreenDot;

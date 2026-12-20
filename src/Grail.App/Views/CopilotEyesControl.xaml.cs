@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using Grail.Core.Vision;
@@ -6,7 +5,7 @@ using Wpf.Ui.Controls;
 
 namespace Grail.App.Views;
 
-/// <summary>Occhi sempre attivi e impliciti con Grail aperto: solo stato, nessuna impostazione.</summary>
+/// <summary>Occhi pronti su richiesta con Grail aperto: solo stato, nessuna scansione continua.</summary>
 public partial class CopilotEyesControl : UserControl
 {
     private CopilotEyesCoordinator? _coordinator;
@@ -53,20 +52,16 @@ public partial class CopilotEyesControl : UserControl
         }
         else
         {
-            ContextSummaryText.Text = "Finestra attiva: in attesa del primo rilevamento.";
+            ContextSummaryText.Text = "Finestra attiva: nessuna lettura finché non la chiedi.";
         }
 
-        ResourceMetricText.Text = string.Format(
-            CultureInfo.GetCultureInfo("it-IT"),
-            "CPU occhi co-pilota: {0:0.00}% · Cadenza attuale: {1:0.0} s · agent-desktop incluso, nessuna immagine",
-            snapshot.EstimatedCpuPercent,
-            snapshot.CurrentIntervalMs / 1000.0);
+        ResourceMetricText.Text = "A riposo: nessuna scansione e nessun tetto CPU · lettura solo su richiesta via agent-desktop, nessuna immagine";
 
         switch (snapshot.State)
         {
-            case CopilotEyesState.Watching:
+            case CopilotEyesState.Ready:
                 StatusIcon.Symbol = SymbolRegular.Eye20;
-                ApplyBadge(UiStatusPalette.AmberBg, UiStatusPalette.AmberBorder, UiStatusPalette.AmberDot, UiStatusPalette.AmberText);
+                ApplyBadge(UiStatusPalette.GrayBg, UiStatusPalette.GrayBorder, UiStatusPalette.GrayDot, UiStatusPalette.GrayText);
                 break;
             case CopilotEyesState.PausedPrivacy:
                 StatusIcon.Symbol = SymbolRegular.ShieldCheckmark20;

@@ -37,11 +37,15 @@
 - Proiezione schermo: solo Tailscale diretto (dashboard) + RustDesk da telefono.
   Niente proiezione via Render; Render resta per dati, comandi e report.
   Senza Tailscale la proiezione è limitata/assente e va dichiarato onestamente.
-- Occhi co-pilota e osservatore PC: sempre attivi e impliciti con Grail aperto,
-  niente toggle/impostazioni/pausa UI. Restano stop emergenza e pausa privacy automatica
-  su password/carte/codici. Occhi sola lettura via agent-desktop incluso (Task 76,
-  albero accessibilità, nessuna immagine/fallback screenshot, limite 2048 dichiarato);
-  azioni solo via strumenti tipizzati o Playwright. Proiezione Tailscale/RustDesk separate.
+- Occhi co-pilota: pronti con Grail aperto ma **solo su richiesta esplicita** di
+  chat/voce/strumento (decisione maintainer 2026-12-20 dopo prova live: scansione
+  continua sopra il tetto CPU 3% e occhi mai davvero attivi). Nessun loop, nessun
+  tetto CPU, nessun contesto schermo iniettato senza richiesta; il modello chiama
+  `get_screen_context` quando serve. Restano stop emergenza e pausa privacy
+  riverificata a ogni richiesta su password/carte/codici. Occhi sola lettura via
+  agent-desktop incluso (Task 76, albero accessibilità, nessuna immagine/fallback
+  screenshot, limite 2048 dichiarato); azioni solo via strumenti tipizzati o
+  Playwright. Osservatore PC separato e invariato. Proiezione Tailscale/RustDesk separate.
 - Report: pipeline unica automatica, stesso snapshot verso backup GitHub cifrato,
   backend/dashboard e riepilogo a Muse, esiti parziali dichiarati.
 - Browser: Playwright MCP ufficiale con estensione sul browser vero già loggato.
