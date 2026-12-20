@@ -136,6 +136,25 @@ public sealed class Task76AgentDesktopTests
         }
     }
 
+    [Fact]
+    public void Installer_IsInstalled_DetectsBundledBinaryNextToGrail()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "grail-ad-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            Assert.False(AgentDesktopInstaller.IsInstalled(dir));
+            string agentDir = Path.Combine(dir, "agent-desktop");
+            Directory.CreateDirectory(agentDir);
+            File.WriteAllBytes(Path.Combine(agentDir, AgentDesktopClient.BinaryFileName), [0x4D, 0x5A]);
+            Assert.True(AgentDesktopInstaller.IsInstalled(dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("cosa sto guardando? riassumimi cosa fa questo file")]
     [InlineData("riassumi questo modulo")]

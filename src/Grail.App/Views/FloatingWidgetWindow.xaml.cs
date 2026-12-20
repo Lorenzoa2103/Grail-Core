@@ -291,6 +291,16 @@ public partial class FloatingWidgetWindow : Window
 
     public void UpdateCopilotEyesVisuals(Grail.Core.Vision.CopilotEyesSnapshot snapshot)
     {
+        if (snapshot.IsReading)
+        {
+            // Iconcina occhi sull'orbe mentre Grail sta leggendo lo schermo.
+            OrbEyesBadge.Visibility = Visibility.Visible;
+            OrbEyesBadge.Background = UiStatusPalette.AmberDot;
+            OrbEyesBadgeIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Eye20;
+            OrbEyesBadge.ToolTip = "Grail sta usando gli occhi";
+            return;
+        }
+
         switch (snapshot.State)
         {
             case Grail.Core.Vision.CopilotEyesState.PausedPrivacy:

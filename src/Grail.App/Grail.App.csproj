@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -33,6 +33,13 @@
     <GrailAgentDesktopDir>..\..\.grail-cache\agent-desktop</GrailAgentDesktopDir>
     <GrailAgentDesktopExe>$(GrailAgentDesktopDir)\agent-desktop.exe</GrailAgentDesktopExe>
   </PropertyGroup>
+
+  <!-- Output controllato da Visual Studio (fast up-to-date check): se la
+       copia in bin manca, la build riparte anche senza sorgenti cambiati
+       e riscarica/ricopia agent-desktop da sola. -->
+  <ItemGroup>
+    <UpToDateCheckOutput Include="$(OutputPath)agent-desktop\agent-desktop.exe" />
+  </ItemGroup>
 
   <ItemGroup Condition="Exists('$(GrailAgentDesktopExe)')">
     <Content Include="$(GrailAgentDesktopDir)\**\*">

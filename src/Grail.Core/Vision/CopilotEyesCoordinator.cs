@@ -37,6 +37,7 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
     private CopilotScreenContext? _lastExternalContext;
     private DateTimeOffset? _lastSampleUtc;
     private string _statusMessage = ReadyStatusMessage;
+    private bool _isReading;
     private bool _disposed;
 
     public event EventHandler<CopilotEyesSnapshot>? StateChanged;
@@ -316,9 +317,14 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
         }
 
         RawForegroundScreenSample? sample;
+        SetReading(true);
         try
         {
             sample = await Task.Run(() => _probe.ProbeForeground(settings.MaxPrimaryControls, includeVisibleText, fallbackHandle, cancellationToken), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            SetReading(false);
         }
         catch (OperationCanceledException)
         {
@@ -770,6 +776,18 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
         _lastExternalContext = null;
     }
 
+    private void SetReading(bool reading)
+    {
+        CopilotEyesSnapshot snapshot;
+        lock (_gate)
+        {
+            _isReading = reading;
+            snapshot = BuildSnapshotLocked();
+        }
+
+        PublishSnapshot(snapshot);
+    }
+
     private CopilotEyesSnapshot BuildSnapshotLocked(string? overrideProcess = null)
     {
         CopilotScreenContext? ctx = _state == CopilotEyesState.PausedPrivacy
@@ -786,7 +804,8 @@ public sealed class CopilotEyesCoordinator : IAsyncDisposable
             ActiveProcessName: overrideProcess ?? ctx?.ProcessName,
             RedactedWindowTitle: _state == CopilotEyesState.PausedPrivacy ? null : ctx?.RedactedTitle,
             PrimaryControlsCount: _state == CopilotEyesState.PausedPrivacy ? 0 : (ctx?.PrimaryControls.Count ?? 0),
-            LastSampleUtc: _lastSampleUtc);
+            LastSampleUtc: _lastSampleUtc,
+            IsReading: _isReading);
     }
 
     private IEnumerable<string?> CollectExtraSecrets()

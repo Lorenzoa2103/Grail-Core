@@ -104,7 +104,8 @@ public sealed record CopilotEyesSnapshot(
     string? ActiveProcessName,
     string? RedactedWindowTitle,
     int PrimaryControlsCount,
-    DateTimeOffset? LastSampleUtc)
+    DateTimeOffset? LastSampleUtc,
+    bool IsReading = false)
 {
     public static string FormatBadgeText(CopilotEyesState state) => state switch
     {
