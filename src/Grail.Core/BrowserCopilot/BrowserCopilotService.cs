@@ -1595,10 +1595,27 @@ public sealed class BrowserCopilotService : IDisposable
             }
 
             BrowserPageField fresh = matches[0];
-            if (fresh.IsSensitive ||
-                BrowserCopilotGuards.IsSensitiveField(fresh.Label, fresh.Role, field.ProposedValue, out string sensitiveReason) ||
-                MemorySecretGuard.ContainsSecret(field.ProposedValue, GetExtraSecrets()))
+            // Controlli in passi separati: con un unico || a cortocircuito,
+            // se fresh.IsSensitive è già vero IsSensitiveField non viene
+            // chiamata e sensitiveReason resterebbe non assegnata (CS0165).
+            bool isSensitive = fresh.IsSensitive;
+            string sensitiveReason = fresh.SensitiveReason ?? string.Empty;
+            if (!isSensitive)
             {
+                isSensitive = BrowserCopilotGuards.IsSensitiveField(
+                    fresh.Label, fresh.Role, field.ProposedValue, out sensitiveReason);
+            }
+            if (!isSensitive && MemorySecretGuard.ContainsSecret(field.ProposedValue, GetExtraSecrets()))
+            {
+                isSensitive = true;
+                sensitiveReason = "valore sensibile o segreto rilevato";
+            }
+            if (isSensitive)
+            {
+                if (string.IsNullOrWhiteSpace(sensitiveReason))
+                {
+                    sensitiveReason = "campo sensibile";
+                }
                 return new ToolExecutionResult(false, string.Empty,
                     $"Campo \"{fresh.Label}\" bloccato per privacy ({sensitiveReason}): " +
                     $"Grail non inserisce mai password, carte, IBAN, codici OTP o segreti " +
