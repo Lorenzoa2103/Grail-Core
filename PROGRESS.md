@@ -3,7 +3,7 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
-## Branch fix/dashboard-voice-tool-permissions — permessi voce dashboard (2026-12-20, non mergiato)
+## Permessi voce dashboard — fix su master (2026-12-20)
 
 - Causa: il token effimero Gemini Live conteneva una
   `bidiGenerateContentSetup` parziale senza `fieldMask`; Google usa
@@ -24,8 +24,8 @@
 - Test aggiornati: token con istruzioni/strumenti e senza strumenti Google
   aggiuntivi, spec dashboard con Fotocamera/occhi/Playwright. Build/test
   .NET e Angular da verificare nei limiti dell'ambiente; resta prova live
-  dashboard dopo merge e redeploy backend+frontend. Nessun merge senza
-  approvazione maintainer.
+  dashboard dopo redeploy automatico backend+frontend. Merge su master
+  autorizzato direttamente dal maintainer il 2026-12-20.
 
 ## Branch fix/gemini-live-playwright — prova 3 RoboForm (2026-12-20, non mergiato)
 
