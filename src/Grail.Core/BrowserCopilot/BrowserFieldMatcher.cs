@@ -270,6 +270,9 @@ public static class BrowserFieldMatcher
         out string error)
     {
         normalizedValue = (proposedValue ?? string.Empty).Trim();
+        // Copia locale: un parametro out non può essere catturato da una
+        // lambda (CS1628); le ricerche tra le opzioni usano questa copia.
+        string proposed = normalizedValue;
         error = string.Empty;
         string role = field.Role.Trim().ToLowerInvariant();
 
@@ -303,7 +306,7 @@ public static class BrowserFieldMatcher
             // il testo dell'opzione precedente (Female con contesto Male).
             if (ValuesEquivalent(normalizedValue, field.Label) ||
                 ValuesEquivalent(normalizedValue, field.AccessibleName) ||
-                field.EffectiveOptions.Any(option => ValuesEquivalent(normalizedValue, option)))
+                field.EffectiveOptions.Any(option => ValuesEquivalent(proposed, option)))
             {
                 normalizedValue = "true";
                 return true;
@@ -321,7 +324,7 @@ public static class BrowserFieldMatcher
             }
 
             string? option = field.EffectiveOptions.FirstOrDefault(
-                candidate => ValuesEquivalent(normalizedValue, candidate));
+                candidate => ValuesEquivalent(proposed, candidate));
             if (option is not null)
             {
                 normalizedValue = option;
