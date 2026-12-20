@@ -34,9 +34,11 @@ $release = Invoke-RestMethod -Headers $headers `
     -Uri "https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/v$Version"
 
 $archPattern = if ($Arch -eq 'x64') { 'x64|x86_64|amd64' } else { 'arm64|aarch64' }
+# Asset CLI Windows upstream: agent-desktop-v<ver>-x86_64-pc-windows-msvc.tar.gz
+# (lo zip esiste solo per la variante ffi, che non usiamo). Accetta entrambi.
 $asset = $release.assets | Where-Object {
     $_.name -match '(?i)windows' -and $_.name -match "(?i)($archPattern)" -and
-    $_.name -match '(?i)\.zip$' -and $_.name -notmatch '(?i)ffi'
+    $_.name -match '(?i)(\.zip|\.tar\.gz)$' -and $_.name -notmatch '(?i)ffi'
 } | Select-Object -First 1
 if (-not $asset) {
     throw "Nessun archivio Windows $Arch nella release v$Version di vercel-labs/agent-desktop. Asset: $($release.assets.name -join ', ')"
@@ -45,9 +47,9 @@ if (-not $asset) {
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "agent-desktop-$Version-$Arch"
 if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-$zip = Join-Path $tmp $asset.name
+$archive = Join-Path $tmp $asset.name
 Write-Host "Scarico $($asset.name) (v$Version)..." -ForegroundColor Cyan
-Invoke-WebRequest -Headers $headers -Uri $asset.browser_download_url -OutFile $zip
+Invoke-WebRequest -Headers $headers -Uri $asset.browser_download_url -OutFile $archive
 
 $checksums = $release.assets | Where-Object { $_.name -eq 'checksums.txt' } | Select-Object -First 1
 if ($checksums) {
@@ -55,7 +57,7 @@ if ($checksums) {
     Invoke-WebRequest -Headers $headers -Uri $checksums.browser_download_url -OutFile $sumsPath
     $expected = (Get-Content $sumsPath | Where-Object { $_ -match [regex]::Escape($asset.name) } |
         Select-Object -First 1) -split '\s+' | Select-Object -First 1
-    $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
     if (-not $expected -or $expected.ToLowerInvariant() -ne $actual) {
         throw "SHA256 non corrisponde per $($asset.name): atteso $expected, ottenuto $actual"
     }
@@ -64,7 +66,15 @@ if ($checksums) {
     Write-Warning 'checksums.txt non presente nella release: verifica SHA256 saltata.'
 }
 
-Expand-Archive -Path $zip -DestinationPath $tmp -Force
+if ($asset.name -match '(?i)\.tar\.gz$') {
+    # tar.exe (bsdtar) e' incluso in Windows 10 1803+/11: niente dipendenze.
+    $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
+    if (-not $tar) { throw 'tar.exe non trovato: impossibile estrarre il .tar.gz di agent-desktop.' }
+    & $tar.Source -xzf $archive -C $tmp
+    if ($LASTEXITCODE -ne 0) { throw "Estrazione tar.gz fallita (exit $LASTEXITCODE) per $($asset.name)" }
+} else {
+    Expand-Archive -Path $archive -DestinationPath $tmp -Force
+}
 $exe = Get-ChildItem $tmp -Recurse -Filter '*.exe' |
     Where-Object { $_.Name -match '(?i)agent-desktop' } | Select-Object -First 1
 if (-not $exe) { throw "agent-desktop.exe non trovato in $($asset.name)" }
