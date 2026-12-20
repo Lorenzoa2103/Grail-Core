@@ -43,6 +43,11 @@ public sealed class BrowserCopilotService : IDisposable
     private BrowserCopilotConnectionState _connectionState = BrowserCopilotConnectionState.Disconnected;
     private string _statusMessage = "Disconnesso. Collega Playwright MCP in modalità estensione per usare il browser co-pilota.";
     private BrowserPageSnapshot? _latestSnapshot;
+    // Task 73: the extension connection is lazy in Playwright MCP --extension
+    // mode: initialize/tools-list succeed with Chrome closed, the extension
+    // is only reached on the first browser tool call. "Connected" therefore
+    // requires a live browser_tabs probe, never the handshake alone.
+    private bool _extensionVerified;
     private BrowserFormFillPlan? _pendingPlan;
     private bool _disposed;
 
@@ -141,8 +146,16 @@ public sealed class BrowserCopilotService : IDisposable
         get { lock (_stateLock) { return _pendingPlan; } }
     }
 
+    /// <summary>
+    /// Task 73: connesso solo se l'estensione ha risposto davvero alla
+    /// prova live (browser_tabs). Un server MCP partito via preset generico
+    /// o handshake riuscito con Chrome chiuso non è "connesso".
+    /// </summary>
     public bool IsConnected =>
-        !IsAnyKillSwitchEngaged() && _mcpClientService.IsServerConnected(BrowserCopilotDefaults.ServerId);
+        !IsAnyKillSwitchEngaged() && _extensionVerified &&
+        _mcpClientService.IsServerConnected(BrowserCopilotDefaults.ServerId);
+
+    public bool IsExtensionVerified => IsConnected;
 
     public IReadOnlyList<BrowserActionTimelineEntry> GetTimeline()
     {
@@ -168,12 +181,12 @@ public sealed class BrowserCopilotService : IDisposable
             };
         }
 
-        if (_mcpClientService.IsServerConnected(BrowserCopilotDefaults.ServerId))
+        if (IsConnected)
         {
             return env with
             {
                 ReadinessState = BrowserCopilotReadinessState.Connected,
-                HonestStatusSummary = $"Connesso a Playwright MCP ufficiale ({env.PlaywrightMcpVersion ?? "attivo"}) in modalità estensione."
+                HonestStatusSummary = $"Connesso a Playwright MCP ufficiale ({env.PlaywrightMcpVersion ?? "attivo"}) in modalità estensione: estensione verificata con comando di prova."
             };
         }
 
@@ -228,7 +241,8 @@ public sealed class BrowserCopilotService : IDisposable
                 StatusMessage: _statusMessage,
                 BadgeText: badgeText,
                 ShowTopBarBadge: showBadge,
-                HasSavedExtensionToken: HasSavedExtensionToken);
+                HasSavedExtensionToken: HasSavedExtensionToken,
+                ExtensionVerified: connected);
         }
     }
 
@@ -314,7 +328,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         if (IsConnected)
         {
-            return new BrowserActionResult(true, BrowserCopilotOutcome.Ok, "Browser già collegato.");
+            return new BrowserActionResult(true, BrowserCopilotOutcome.Ok, "Browser già collegato e verificato (estensione risponde).");
         }
 
         if (!GetSettings().Enabled)
@@ -438,17 +452,47 @@ public sealed class BrowserCopilotService : IDisposable
                 return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, msg);
             }
 
+            // Task 73: prova live obbligatoria prima di dire "connesso".
+            // In modalità --extension il collegamento all'estensione è
+            // pigro: handshake e tools/list riescono anche con Chrome
+            // chiuso/profilo sbagliato/token non valido, e il guasto
+            // esplodeva solo al primo comando ("leggi pagina"). Qui il
+            // primo comando vero (browser_tabs list) lo facciamo noi:
+            // solo se l'estensione risponde dichiariamo connesso.
+            ToolExecutionResult probe = await ProbeExtensionAsync(linked.Token).ConfigureAwait(false);
+            if (!probe.IsSuccess)
+            {
+                _extensionVerified = false;
+                string rawDetail = BrowserCopilotGuards.RedactPageText(
+                    probe.ErrorMessage ?? "prova browser_tabs fallita", GetExtraSecrets(), 200);
+                string classified = ClassifyPlaywrightError(rawDetail, env);
+                string message = classified + $" (Punto di rottura: comando di prova browser_tabs verso l'estensione; dettaglio Playwright: {rawDetail})";
+                // Chiudi il processo MCP residuo: al prossimo comando o
+                // Collega si riparte puliti e ci si ricollega da soli
+                // quando Chrome col profilo giusto è di nuovo disponibile,
+                // senza stato residuo e senza reinserire il token.
+                await _mcpClientService.DisconnectServerAsync(BrowserCopilotDefaults.ServerId).ConfigureAwait(false);
+                SetConnectionState(BrowserCopilotConnectionState.Error, message);
+                UpdateTimeline(actionId, BrowserActionStatus.Failed, message);
+                RecordAudit("connect", "Failed", 0, 0, ToolRiskLevel.ReversibleWrite, false,
+                    "ExtensionProbeFailed:" + PlaywrightConnectionDiagnostics.ClassifyKind(rawDetail, env.ExtensionInstalled, HasSavedExtensionToken),
+                    "browser_tabs probe failed");
+                return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, message);
+            }
+
+            _extensionVerified = true;
+            IReadOnlyList<BrowserGrantedTab> probeTabs = BrowserSnapshotParser.ParseTabs(probe.Output);
             SaveSettings(GetSettings() with { Enabled = true });
             SetConnectionState(BrowserCopilotConnectionState.Connected,
-                $"Connesso a Playwright MCP ufficiale ({env.PlaywrightMcpVersion ?? "attivo"}, {tools.Count} strumenti). Concedi una scheda dall'estensione del browser.");
-            UpdateTimeline(actionId, BrowserActionStatus.Completed, $"Connesso ({tools.Count} strumenti Playwright MCP)");
-            RecordAudit("connect", "OK", 0, 0, ToolRiskLevel.ReversibleWrite, false, "Connected",
-                $"tools={tools.Count},extDetected={env.ExtensionInstalled}");
+                $"Connesso a Playwright MCP ufficiale ({env.PlaywrightMcpVersion ?? "attivo"}, {tools.Count} strumenti): estensione verificata con comando di prova ({probeTabs.Count} schede concesse).");
+            UpdateTimeline(actionId, BrowserActionStatus.Completed, $"Connesso e verificato ({tools.Count} strumenti, {probeTabs.Count} schede)");
+            RecordAudit("connect", "OK", probeTabs.Count, 0, ToolRiskLevel.ReversibleWrite, false, "ConnectedVerified",
+                $"tools={tools.Count},extDetected={env.ExtensionInstalled},tabs={probeTabs.Count}");
 
             return new BrowserActionResult(
                 true,
                 BrowserCopilotOutcome.Ok,
-                $"Browser co-pilota collegato a Playwright MCP ufficiale ({tools.Count} strumenti) col token estensione salvato: non dovrai reinserirlo. Lascia aperta in Chrome la scheda da usare.");
+                $"Browser co-pilota collegato e verificato con Playwright MCP ufficiale ({tools.Count} strumenti, {probeTabs.Count} schede concesse) col token estensione salvato: non dovrai reinserirlo. Lascia aperta in Chrome la scheda da usare.");
         }
         catch (OperationCanceledException)
         {
@@ -479,6 +523,7 @@ public sealed class BrowserCopilotService : IDisposable
         }
 
         CancelActiveAction();
+        _extensionVerified = false;
         await _mcpClientService.DisconnectServerAsync(BrowserCopilotDefaults.ServerId).ConfigureAwait(false);
         lock (_stateLock)
         {
@@ -537,7 +582,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        BrowserActionResult? preCheck = CheckPreconditions("read_page", ToolRiskLevel.ReadOnly, requirePrivacyClear: true);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync("read_page", ToolRiskLevel.ReadOnly, requirePrivacyClear: true, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -551,18 +596,26 @@ public sealed class BrowserCopilotService : IDisposable
             if (_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_tabs", out _))
             {
                 using JsonDocument tabArgs = JsonDocument.Parse("""{"action":"list"}""");
-                ToolExecutionResult tabRes = await _mcpClientService
-                    .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_tabs", tabArgs.RootElement, linked.Token, bypassInterceptor: true)
+                ToolExecutionResult tabRes = await InvokePlaywrightToolAsync("browser_tabs", tabArgs.RootElement, linked.Token)
                     .ConfigureAwait(false);
                 if (tabRes.IsSuccess)
                 {
                     tabs = BrowserSnapshotParser.ParseTabs(tabRes.Output);
                 }
+                else if (PlaywrightConnectionDiagnostics.IsConnectionFailure(tabRes.ErrorMessage))
+                {
+                    // Task 73: il guasto è già al primo contatto con
+                    // l'estensione: dichiaralo subito col punto esatto,
+                    // senza mascherarlo con un secondo errore snapshot.
+                    string err = MaybeClassifyConnectionError(BrowserCopilotGuards.RedactPageText(tabRes.ErrorMessage ?? "Errore schede browser.", GetExtraSecrets(), 240));
+                    UpdateTimeline(actionId, BrowserActionStatus.Failed, err);
+                    RecordAudit("read_page", "Failed", 0, 0, ToolRiskLevel.ReadOnly, false, "TabsProbeFailed", "browser_tabs failed");
+                    return new BrowserActionResult(false, BrowserCopilotOutcome.Failed, err);
+                }
             }
 
             using JsonDocument snapArgs = JsonDocument.Parse("{}");
-            ToolExecutionResult snapRes = await _mcpClientService
-                .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_snapshot", snapArgs.RootElement, linked.Token, bypassInterceptor: true)
+            ToolExecutionResult snapRes = await InvokePlaywrightToolAsync("browser_snapshot", snapArgs.RootElement, linked.Token)
                 .ConfigureAwait(false);
 
             if (!snapRes.IsSuccess)
@@ -673,7 +726,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        BrowserActionResult? preCheck = CheckPreconditions("fill_form", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: true);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync("fill_form", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: true, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -812,7 +865,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        BrowserActionResult? preCheck = CheckPreconditions("navigate", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: false);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync("navigate", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: false, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -845,8 +898,7 @@ public sealed class BrowserCopilotService : IDisposable
         try
         {
             using JsonDocument args = JsonDocument.Parse(JsonSerializer.Serialize(new { url = normalizedUrl }));
-            ToolExecutionResult res = await _mcpClientService
-                .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_navigate", args.RootElement, linked.Token, bypassInterceptor: true)
+            ToolExecutionResult res = await InvokePlaywrightToolAsync("browser_navigate", args.RootElement, linked.Token)
                 .ConfigureAwait(false);
 
             if (!res.IsSuccess)
@@ -880,7 +932,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        BrowserActionResult? preCheck = CheckPreconditions("click", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: true);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync("click", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: true, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -955,7 +1007,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        BrowserActionResult? preCheck = CheckPreconditions("navigate_back", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: false);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync("navigate_back", ToolRiskLevel.ReversibleWrite, requirePrivacyClear: false, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -981,8 +1033,7 @@ public sealed class BrowserCopilotService : IDisposable
         try
         {
             using JsonDocument args = JsonDocument.Parse("{}");
-            ToolExecutionResult res = await _mcpClientService
-                .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_navigate_back", args.RootElement, linked.Token, bypassInterceptor: true)
+            ToolExecutionResult res = await InvokePlaywrightToolAsync("browser_navigate_back", args.RootElement, linked.Token)
                 .ConfigureAwait(false);
 
             if (!res.IsSuccess)
@@ -1025,7 +1076,7 @@ public sealed class BrowserCopilotService : IDisposable
         }
 
         ToolRiskLevel risk = normAction == "list" ? ToolRiskLevel.ReadOnly : ToolRiskLevel.ReversibleWrite;
-        BrowserActionResult? preCheck = CheckPreconditions($"tabs_{normAction}", risk, requirePrivacyClear: false);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync($"tabs_{normAction}", risk, requirePrivacyClear: false, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -1080,8 +1131,7 @@ public sealed class BrowserCopilotService : IDisposable
             };
 
             using JsonDocument args = JsonDocument.Parse(payloadJson);
-            ToolExecutionResult res = await _mcpClientService
-                .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_tabs", args.RootElement, linked.Token, bypassInterceptor: true)
+            ToolExecutionResult res = await InvokePlaywrightToolAsync("browser_tabs", args.RootElement, linked.Token)
                 .ConfigureAwait(false);
 
             if (!res.IsSuccess)
@@ -1121,7 +1171,7 @@ public sealed class BrowserCopilotService : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        BrowserActionResult? preCheck = CheckPreconditions("download_file", ToolRiskLevel.DestructiveOrAdmin, requirePrivacyClear: true);
+        BrowserActionResult? preCheck = await EnsurePreconditionsAsync("download_file", ToolRiskLevel.DestructiveOrAdmin, requirePrivacyClear: true, cancellationToken).ConfigureAwait(false);
         if (preCheck is not null)
         {
             return preCheck;
@@ -1217,12 +1267,14 @@ public sealed class BrowserCopilotService : IDisposable
             return exec.Message;
         }
 
-        if (!IsConnected)
+        if (!IsConnected && !GetSettings().Enabled)
         {
             BrowserEnvironmentStatus env = InspectEnvironment();
             return $"Il browser co-pilota non è ancora collegato.\n\n**Stato attuale:** {env.HonestStatusSummary}\n\n" +
                    "Apri **Impostazioni → Browser co-pilota** per completare l'installazione/collegamento guidato di Playwright MCP ufficiale con estensione e concedere la scheda del tuo browser.";
         }
+        // Task 73: se era già configurato, i comandi sotto si ricollegano
+        // da soli con prova live (EnsurePreconditionsAsync).
 
         if (cmd.Kind == BrowserCopilotChatCommandKind.PlanFormFill)
         {
@@ -1275,6 +1327,24 @@ public sealed class BrowserCopilotService : IDisposable
             SetConnectionState(BrowserCopilotConnectionState.PausedPrivacy, $"Pausa privacy attiva ({privacyReason}).");
             RecordAudit("raw_mcp_guard", "BlockedPrivacy", 0, 0, descriptor.RiskLevel, true, "Task39PrivacyPause", $"tool={descriptor.RemoteName}");
             return new ToolExecutionResult(false, string.Empty, $"Azione browser messa in pausa privacy ({privacyReason}): Grail non legge né scrive su schermate sensibili.");
+        }
+
+        // Task 73: comando grezzo mcp__playwright__* con Browser co-pilota
+        // già configurato ma connessione non verificata (es. server partito
+        // dal preset generico senza token, o caduta dopo Chrome chiuso):
+        // ricollega da solo con token salvato + prova live prima di eseguire.
+        // Preset generico intatto: se il co-pilota non è configurato
+        // (Enabled=false) il percorso preset resta quello di prima.
+        if (!IsConnected && GetSettings().Enabled)
+        {
+            BrowserActionResult reconnect = await ConnectAsync(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!reconnect.IsSuccess)
+            {
+                RecordAudit("raw_mcp_guard", "ReconnectFailed", 0, 0, descriptor.RiskLevel, false,
+                    "AutoReconnectFailed", $"tool={descriptor.RemoteName}");
+                return new ToolExecutionResult(false, string.Empty, reconnect.Message);
+            }
         }
 
         string rawArgs = arguments.ValueKind == JsonValueKind.Undefined ? "{}" : arguments.GetRawText();
@@ -1413,8 +1483,7 @@ public sealed class BrowserCopilotService : IDisposable
             }).ToList();
 
             using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(new { fields = payloadFields }));
-            return await _mcpClientService
-                .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_fill_form", doc.RootElement, cancellationToken, bypassInterceptor: true)
+            return await InvokePlaywrightToolAsync("browser_fill_form", doc.RootElement, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -1433,8 +1502,7 @@ public sealed class BrowserCopilotService : IDisposable
                 };
                 obj[useTarget ? "target" : "ref"] = f.FieldRef;
                 using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
-                ToolExecutionResult r = await _mcpClientService
-                    .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_type", doc.RootElement, cancellationToken, bypassInterceptor: true)
+                ToolExecutionResult r = await InvokePlaywrightToolAsync("browser_type", doc.RootElement, cancellationToken)
                     .ConfigureAwait(false);
                 if (!r.IsSuccess)
                 {
@@ -1471,8 +1539,7 @@ public sealed class BrowserCopilotService : IDisposable
         obj[useTarget ? "target" : "ref"] = elementRef;
 
         using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
-        return await _mcpClientService
-            .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_click", doc.RootElement, cancellationToken, bypassInterceptor: true)
+        return await InvokePlaywrightToolAsync("browser_click", doc.RootElement, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -1505,6 +1572,86 @@ public sealed class BrowserCopilotService : IDisposable
             "slider" => "slider",
             _ => "textbox"
         };
+
+    /// <summary>
+    /// Task 73: comando di prova live verso l'estensione (browser_tabs
+    /// list, sola lettura). È il primo vero contatto con Chrome/estensione/
+    /// token/scheda concessa: se fallisce, il punto di rottura è qui e la
+    /// causa viene classificata distinta, mai un falso "connesso".
+    /// </summary>
+    private async Task<ToolExecutionResult> ProbeExtensionAsync(CancellationToken cancellationToken)
+    {
+        if (!_mcpClientService.TryGetServerTool(BrowserCopilotDefaults.ServerId, "browser_tabs", out _))
+        {
+            return new ToolExecutionResult(false, string.Empty,
+                "Il server Playwright MCP collegato non espone browser_tabs: impossibile verificare l'estensione, connessione non dichiarata.");
+        }
+
+        using JsonDocument args = JsonDocument.Parse("""{"action":"list"}""");
+        return await _mcpClientService
+            .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, "browser_tabs", args.RootElement, cancellationToken, bypassInterceptor: true)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task 73: invoca uno strumento Playwright e, se il guasto è del
+    /// collegamento (estensione/Chrome/token/scheda), invalida la verifica
+    /// e chiude il processo MCP residuo così il prossimo comando si
+    /// ricollega da solo con un collegamento nuovo invece di restare
+    /// bloccato sullo stato residuo. Errori di pagina non toccano nulla.
+    /// </summary>
+    private async Task<ToolExecutionResult> InvokePlaywrightToolAsync(
+        string remoteToolName, JsonElement arguments, CancellationToken cancellationToken)
+    {
+        ToolExecutionResult result = await _mcpClientService
+            .InvokeServerToolAsync(BrowserCopilotDefaults.ServerId, remoteToolName, arguments, cancellationToken, bypassInterceptor: true)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess && PlaywrightConnectionDiagnostics.IsConnectionFailure(result.ErrorMessage))
+        {
+            _extensionVerified = false;
+            // Piano/snapshot della sessione caduta non sono più validi dopo
+            // un ricollegamento: mai eseguire riferimenti vecchi alla cieca.
+            lock (_stateLock) { _pendingPlan = null; }
+            await _mcpClientService.DisconnectServerAsync(BrowserCopilotDefaults.ServerId).ConfigureAwait(false);
+            SetConnectionState(BrowserCopilotConnectionState.Error,
+                ClassifyPlaywrightError(result.ErrorMessage));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Task 73: precondizioni con ricollegamento automatico. Se il browser
+    /// era già configurato (Enabled salvato, nessun Disconnetti manuale) ma
+    /// la connessione verificata è caduta o non è mai partita (Chrome era
+    /// chiuso, profilo sbagliato, processo residuo chiuso dopo un guasto),
+    /// il comando riprova da solo il collegamento completo con prova live:
+    /// aperto Chrome col profilo giusto, "leggi pagina" e gli altri comandi
+    /// ripartono senza reinserire il token e senza premere Collega.
+    /// Mai configurato o disconnesso a mano: resta spento e guidato.
+    /// </summary>
+    private async Task<BrowserActionResult?> EnsurePreconditionsAsync(
+        string operation, ToolRiskLevel riskLevel, bool requirePrivacyClear,
+        CancellationToken cancellationToken = default)
+    {
+        if (IsAnyKillSwitchEngaged())
+        {
+            return CheckPreconditions(operation, riskLevel, requirePrivacyClear);
+        }
+
+        if (!IsConnected && GetSettings().Enabled)
+        {
+            BrowserActionResult reconnect = await ConnectAsync(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (!reconnect.IsSuccess)
+            {
+                RecordAudit(operation, "ReconnectFailed", 0, 0, riskLevel, false,
+                    "AutoReconnectFailed", "Extension probe failed on reconnect");
+                return reconnect;
+            }
+        }
+
+        return CheckPreconditions(operation, riskLevel, requirePrivacyClear);
+    }
 
     private BrowserActionResult? CheckPreconditions(string operation, ToolRiskLevel riskLevel, bool requirePrivacyClear)
     {
@@ -1714,14 +1861,10 @@ public sealed class BrowserCopilotService : IDisposable
         (_extraSecretsProvider?.Invoke() ?? []).Concat(CollectSecrets());
 
     /// <summary>Replaces only connection-level failures; page errors stay as-is (redacted).</summary>
-    private string MaybeClassifyConnectionError(string redacted)
-    {
-        string[] markers = ["extension not found", "extension not installed", "unauthorized", "invalid token",
-            "token mismatch", "browser closed", "target closed", "no browser"];
-        return markers.Any(m => redacted.Contains(m, StringComparison.OrdinalIgnoreCase))
+    private string MaybeClassifyConnectionError(string redacted) =>
+        PlaywrightConnectionDiagnostics.IsConnectionFailure(redacted)
             ? ClassifyPlaywrightError(redacted)
             : redacted;
-    }
 
     private string ClassifyPlaywrightError(string? rawMessage, BrowserEnvironmentStatus? env = null)
     {
@@ -1754,6 +1897,7 @@ public sealed class BrowserCopilotService : IDisposable
 
         if (!_mcpClientService.IsServerConnected(BrowserCopilotDefaults.ServerId))
         {
+            _extensionVerified = false;
             lock (_stateLock)
             {
                 if (_connectionState is BrowserCopilotConnectionState.Connected or BrowserCopilotConnectionState.PausedPrivacy)

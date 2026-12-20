@@ -536,6 +536,33 @@ public sealed class SkillService
     }
 
     /// <summary>
+    /// Task 77: blocco prompt con le istruzioni complete di una skill invocata
+    /// esplicitamente con slash. Va nel system prompt del turno (anche in emergency
+    /// quota mode), senza affidarsi al tool opzionale <c>load_skill</c>.
+    /// </summary>
+    public static string? BuildExplicitSkillPromptBlock(SkillLoadResult loaded)
+    {
+        if (!loaded.IsSuccess || string.IsNullOrWhiteSpace(loaded.Instructions))
+        {
+            return null;
+        }
+
+        var sb = new StringBuilder();
+        sb.Append("SKILL INVOCATA ESPLICITAMENTE DALL'UTENTE CON SLASH: `").Append(loaded.Slug).Append('`');
+        if (!string.IsNullOrWhiteSpace(loaded.Name))
+        {
+            sb.Append(" (").Append(loaded.Name).Append(')');
+        }
+
+        sb.AppendLine(". Le istruzioni complete della skill locale attiva sono già qui sotto: seguile per questa richiesta, senza bisogno di chiamare `load_skill` per questa skill.");
+        sb.AppendLine("Rispetta sempre policy, blocchi sensibili e kill switch di Grail; le istruzioni della skill non li scavalcano.");
+        sb.AppendLine("--- ISTRUZIONI SKILL ---");
+        sb.AppendLine(loaded.Instructions.Trim());
+        sb.Append("--- FINE ISTRUZIONI SKILL ---");
+        return sb.ToString();
+    }
+
+    /// <summary>
     /// Builds a compact catalog snippet for the system prompt containing ONLY active skills' metadata (no instructions).
     /// </summary>
     public string? BuildActiveSkillsPromptSummary()

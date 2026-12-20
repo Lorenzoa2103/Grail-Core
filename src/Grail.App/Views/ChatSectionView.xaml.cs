@@ -924,7 +924,8 @@ public partial class ChatSectionView : UserControl
                 string skillPrompt = string.IsNullOrWhiteSpace(args)
                     ? $"Usa la skill '{command.Target}' e spiegami come procedere."
                     : $"Usa la skill '{command.Target}': {args}";
-                await SendTextMessageCoreAsync(skillPrompt, emitReplyEvent: true, triggerSource: "slash", CancellationToken.None);
+                // Task 77: slug esplicito => istruzioni complete nel prompt, anche emergency quota.
+                await SendTextMessageCoreAsync(skillPrompt, emitReplyEvent: true, triggerSource: "slash", CancellationToken.None, explicitSkillSlug: command.Target);
                 return true;
         }
 
@@ -951,7 +952,7 @@ public partial class ChatSectionView : UserControl
     private Task SendTextMessageAsync(string text) =>
         SendTextMessageCoreAsync(text, emitReplyEvent: true, triggerSource: "chat", CancellationToken.None);
 
-    private async Task<ChatTurnResult?> SendTextMessageCoreAsync(string text, bool emitReplyEvent, string triggerSource, CancellationToken cancellationToken)
+    private async Task<ChatTurnResult?> SendTextMessageCoreAsync(string text, bool emitReplyEvent, string triggerSource, CancellationToken cancellationToken, string? explicitSkillSlug = null)
     {
         if (_chatService is null)
         {
@@ -969,7 +970,7 @@ public partial class ChatSectionView : UserControl
             ChatTurnResult turn = await _chatService.SendMessageAsync(
                 _activeConversationId,
                 text,
-                new ChatSendOptions(TriggerSource: triggerSource),
+                new ChatSendOptions(TriggerSource: triggerSource, ExplicitSkillSlug: explicitSkillSlug),
                 cancellationToken);
             _messages.Add(ChatMessageViewItem.From(turn.UserMessage));
             if (turn.AssistantMessage is not null)

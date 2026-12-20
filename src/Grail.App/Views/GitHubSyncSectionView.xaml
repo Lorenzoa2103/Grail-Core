@@ -49,13 +49,15 @@
                                    Padding="12,6" Margin="0,0,8,6"
                                    ToolTip="Protegge e invia subito l'ultimo report del PC sul tuo spazio GitHub privato."
                                    Click="SyncNow_Click" />
-                        <ui:Button Appearance="Danger" x:Name="RestoreVerifyButton"
-                                                      Content="Verifica ultimo report"
+                        <!-- Task 74: hold-to-confirm ripristinato solo su questo pulsante (codice pre-Task 71); rilascio prima = annulla -->
+                        <controls:HoldToConfirmButton x:Name="RestoreVerifyButton"
+                                                      Content="Verifica ultimo report (tieni premuto 1s)"
+                                                      HoldDuration="0:0:1"
                                                       Background="#6B7280"
                                                       Foreground="White"
                                                       Padding="12,6" Margin="0,0,8,6"
-                                                      ToolTip="Scarica l'ultimo report cifrato da GitHub e verifica in memoria che sia leggibile e integro. Non ripristina il PC e non scrive file in chiaro su disco."
-                                                      Click="RestoreVerify_Click" />
+                                                      ToolTip="Tieni premuto per 1 secondo: scarica l'ultimo report cifrato da GitHub e verifica in memoria che sia leggibile e integro. Rilascia prima per annullare. Non ripristina il PC e non scrive file in chiaro su disco."
+                                                      HoldConfirmed="RestoreVerify_Click" />
                         <ui:Button x:Name="OpenReportSectionButton" Content="Apri scheda Report"
                                    Appearance="Secondary"
                                    Icon="{ui:SymbolIcon DocumentText20}"
@@ -63,7 +65,7 @@
                                    ToolTip="Vai alla scheda unica Report per acquisire un nuovo report e vedere le modifiche."
                                    Click="OpenReportSection_Click" />
                     </WrapPanel>
-                    <TextBlock Text="Cosa fa «Verifica ultimo report»: scarica da GitHub l'ultimo report cifrato, lo decifra solo in memoria e controlla che sia integro e leggibile. Non ripristina lo stato del PC, non reinstalla nulla e non scrive il report in chiaro su disco: serve a provare che il backup si potrebbe davvero recuperare. Se hai già salvato la frase segreta nella configurazione qui sotto, non devi reinserirla; scrivila nel campo dedicato solo se il report è stato cifrato con una frase precedente o sei su un altro PC."
+                    <TextBlock Text="Cosa fa «Verifica ultimo report»: tieni premuto il pulsante per 1 secondo (rilasciandolo prima annulli e non succede nulla); a pressione completata scarica da GitHub l'ultimo report cifrato, lo decifra solo in memoria e controlla che sia integro e leggibile. Non ripristina lo stato del PC, non reinstalla nulla e non scrive il report in chiaro su disco: serve a provare che il backup si potrebbe davvero recuperare. Se hai già salvato la frase segreta nella configurazione qui sotto, non devi reinserirla; scrivila nel campo dedicato solo se il report è stato cifrato con una frase precedente o sei su un altro PC."
                                FontSize="11.5"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"

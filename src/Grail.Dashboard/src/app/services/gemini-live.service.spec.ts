@@ -2,6 +2,7 @@ import {
   GEMINI_LIVE_TOOL_DECLARATIONS,
   base64ToBytes,
   bytesToBase64,
+  classifyMicError,
   downsampleTo16k,
   floatToPcm16,
   formatElapsed,
@@ -49,5 +50,46 @@ describe('GeminiLiveService helpers (Task 65)', () => {
       suspend?.parameters as unknown as { properties: { action: { enum: string[] } } }
     ).properties.action;
     expect(action.enum).toEqual(['suspend', 'lock']);
+  });
+});
+
+describe('Consenso microfono dashboard (Task 72)', () => {
+  it('permesso gia Consenti ma rifiuto browser: errore vero, mai falso "dai il permesso"', () => {
+    const outcome = classifyMicError('NotAllowedError', 'granted');
+    expect(outcome.state).toBe('blocked');
+    expect(outcome.message).toContain('già concesso');
+    expect(outcome.message).toContain('NotAllowedError');
+    expect(outcome.message).not.toContain('consenti il microfono per questa dashboard');
+  });
+
+  it('rifiuto nel popup appena mostrato: stato negato con guida sblocco', () => {
+    const outcome = classifyMicError('NotAllowedError', 'prompt');
+    expect(outcome.state).toBe('denied');
+    expect(outcome.message).toContain('popup Chrome');
+    expect(outcome.message).toContain('Impostazioni sito');
+    expect(outcome.message).toContain('Consenti');
+  });
+
+  it('permesso bloccato nelle impostazioni sito: popup impossibile, guida telefono e PC', () => {
+    const outcome = classifyMicError('NotAllowedError', 'blocked');
+    expect(outcome.state).toBe('blocked');
+    expect(outcome.message).toContain('non può ricomparire');
+    expect(outcome.message).toContain('telefono');
+    expect(outcome.message).toContain('ricarica la dashboard');
+  });
+
+  it('negato senza popup e stato sconosciuto: bloccato con guida, non generico', () => {
+    const outcome = classifyMicError('NotAllowedError', 'unknown');
+    expect(outcome.state).toBe('blocked');
+    expect(outcome.message).toContain('senza mostrare il popup');
+  });
+
+  it('contesto non sicuro, microfono assente e occupato sono stati distinti', () => {
+    expect(classifyMicError('SecurityError', 'prompt').state).toBe('insecure');
+    expect(classifyMicError('SecurityError', 'prompt').message).toContain('HTTPS');
+    expect(classifyMicError('NotFoundError', 'granted').state).toBe('unavailable');
+    expect(classifyMicError('NotFoundError', 'granted').message).toContain('Nessun microfono');
+    expect(classifyMicError('NotReadableError', 'granted').state).toBe('unavailable');
+    expect(classifyMicError('NotReadableError', 'granted').message).toContain('in uso');
   });
 });

@@ -28,6 +28,123 @@ import { BackendApiService } from './backend-api.service';
 
 export type GeminiLiveStatus = 'off' | 'connecting' | 'live' | 'error';
 
+/**
+ * Task 72 — stati distinti del consenso microfono in dashboard.
+ * 'prompt': mai deciso, al clic deve comparire il popup Chrome.
+ * 'requesting': popup in attesa della scelta dell'utente.
+ * 'granted': consenso già dato (anche "Consenti" nelle impostazioni sito):
+ *   la voce parte senza richiedere nulla e senza falso stato negato.
+ * 'denied': l'utente ha rifiutato nel popup appena mostrato.
+ * 'blocked': negato/bloccato da impostazioni sito o dal browser, il popup
+ *   non può ricomparire da solo: serve lo sblocco guidato.
+ * 'unavailable': microfono assente, occupato o non avviabile.
+ * 'insecure': contesto non sicuro (niente HTTPS): il browser non espone
+ *   proprio il microfono, nessun popup possibile.
+ */
+export type MicPermissionState =
+  | 'unknown'
+  | 'prompt'
+  | 'requesting'
+  | 'granted'
+  | 'denied'
+  | 'blocked'
+  | 'unavailable'
+  | 'insecure';
+
+export interface MicPermissionOutcome {
+  state: MicPermissionState;
+  message: string;
+}
+
+/** Passo di sblocco in parole normali, telefono e PC (Task 72). */
+export const MIC_UNLOCK_GUIDE =
+  'Per sbloccarlo: in Chrome tocca/clicca l\u2019icona a sinistra dell\u2019indirizzo ' +
+  '(lucchetto o impostazioni sito) \u2192 Autorizzazioni/Impostazioni sito \u2192 Microfono \u2192 Consenti, ' +
+  'poi ricarica la dashboard e premi di nuovo il microfono. Su telefono lo stesso percorso ' +
+  'sta nel menu \u22ee \u2192 Impostazioni \u2192 Impostazioni sito \u2192 Microfono.';
+
+/**
+ * Classifica l'errore vero di getUserMedia incrociandolo con lo stato del
+ * permesso letto prima della richiesta (Permissions API). In particolare:
+ * permesso già "granted" (Chrome PC con "Consenti" nelle impostazioni sito)
+ * ma richiesta rifiutata = blocco del browser/sistema, NON un permesso da
+ * ridare: il messaggio dichiara l'errore vero invece del falso "consenti".
+ */
+export function classifyMicError(
+  errorName: string,
+  permissionBefore: MicPermissionState,
+): MicPermissionOutcome {
+  switch (errorName) {
+    case 'NotAllowedError':
+      if (permissionBefore === 'granted') {
+        return {
+          state: 'blocked',
+          message:
+            'Il permesso microfono per questa dashboard risulta già concesso ("Consenti"), ' +
+            'ma il browser ha comunque rifiutato l\u2019accesso (NotAllowedError): non è un consenso da ridare. ' +
+            'Controlla che il microfono non sia bloccato dalle impostazioni di sistema/privacy del ' +
+            'dispositivo o in uso esclusivo da un\u2019altra app, ricarica la dashboard e riprova. ' +
+            'La chat testuale resta disponibile.',
+        };
+      }
+      if (permissionBefore === 'denied' || permissionBefore === 'blocked') {
+        return {
+          state: 'blocked',
+          message:
+            'Permesso microfono bloccato nelle impostazioni del sito: il popup di consenso non ' +
+            `può ricomparire da solo. ${MIC_UNLOCK_GUIDE} La chat testuale resta disponibile.`,
+        };
+      }
+      if (permissionBefore === 'prompt' || permissionBefore === 'requesting') {
+        return {
+          state: 'denied',
+          message:
+            'Consenso microfono negato nel popup Chrome: la voce non parte e il microfono resta spento. ' +
+            `Se vuoi riprovare, ${MIC_UNLOCK_GUIDE.charAt(0).toLowerCase()}${MIC_UNLOCK_GUIDE.slice(1)} ` +
+            'La chat testuale resta disponibile.',
+        };
+      }
+      return {
+        state: 'blocked',
+        message:
+          'Il browser ha negato il microfono senza mostrare il popup di consenso (NotAllowedError): ' +
+          `il permesso è bloccato per questo sito. ${MIC_UNLOCK_GUIDE} La chat testuale resta disponibile.`,
+      };
+    case 'SecurityError':
+      return {
+        state: 'insecure',
+        message:
+          'Microfono non consentito in questo contesto (SecurityError): la dashboard va aperta ' +
+          'in HTTPS (o su localhost) perché Chrome mostri il popup di consenso. ' +
+          'La chat testuale resta disponibile.',
+      };
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return {
+        state: 'unavailable',
+        message:
+          'Nessun microfono disponibile su questo dispositivo (o cuffiette non rilevate): ' +
+          'collega un microfono e riprova. La chat testuale resta disponibile.',
+      };
+    case 'NotReadableError':
+    case 'AbortError':
+      return {
+        state: 'unavailable',
+        message:
+          `Microfono presente ma non avviabile (${errorName}): potrebbe essere in uso da ` +
+          'un\u2019altra app o bloccato dal sistema. Chiudi l\u2019altra app, ricarica la dashboard ' +
+          'e riprova. La chat testuale resta disponibile.',
+      };
+    default:
+      return {
+        state: 'unavailable',
+        message:
+          `Avvio microfono non riuscito (${errorName || 'errore sconosciuto'}). ` +
+          'La chat testuale resta disponibile; riprova col microfono.',
+      };
+  }
+}
+
 export interface GeminiLiveTranscriptLine {
   id: number;
   role: 'user' | 'assistant' | 'system';
@@ -265,6 +382,8 @@ export class GeminiLiveService {
 
   readonly status = signal<GeminiLiveStatus>('off');
   readonly errorMessage = signal<string | null>(null);
+  /** Task 72: stato consenso microfono distinto (mai chiesto/popup/consentito/negato/bloccato/assente/non sicuro). */
+  readonly micPermissionState = signal<MicPermissionState>('unknown');
   readonly elapsedSeconds = signal(0);
   readonly maxSessionSeconds = signal(0);
   /** Minuti voce consumati in questa apertura dashboard (contatore costi). */
@@ -308,16 +427,56 @@ export class GeminiLiveService {
     this.status.set('connecting');
 
     try {
-      if (!navigator.mediaDevices?.getUserMedia) {
+      // Task 72: nessuna richiesta senza gesto utente — start() parte solo
+      // dal clic sul microfono, e getUserMedia viene chiamato subito, in
+      // modo sincrono dentro quel gesto, così Chrome mostra il popup di
+      // consenso su telefono e PC quando il permesso non è ancora deciso.
+      if (!window.isSecureContext) {
+        this.micPermissionState.set('insecure');
         throw new Error(
-          'Questo browser non consente il microfono qui (serve HTTPS e un browser aggiornato). La chat testuale resta disponibile.',
+          'Contesto non sicuro: senza HTTPS (o localhost) Chrome non espone il microfono e ' +
+            'non può mostrare il popup di consenso. Apri la dashboard dal suo indirizzo HTTPS. ' +
+            'La chat testuale resta disponibile.',
+        );
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        this.micPermissionState.set('unavailable');
+        throw new Error(
+          'Questo browser non espone il microfono qui (serve un browser aggiornato con accesso ' +
+            'al microfono). La chat testuale resta disponibile.',
         );
       }
 
-      // Permesso microfono: il browser lo chiede una volta e lo ricorda.
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+      // getUserMedia parte subito, dentro il gesto del clic: è questo che
+      // fa comparire il popup Chrome quando il permesso è da decidere.
+      const streamPromise = navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
       });
+      // Evita unhandled rejection mentre leggiamo lo stato del permesso.
+      streamPromise.catch(() => {});
+
+      // Stato permesso (sola lettura, non è una richiesta): distingue
+      // mai-chiesto/consentito/bloccato e impedisce il falso "dai il
+      // permesso" quando Chrome ha già "Consenti" nelle impostazioni sito.
+      const permissionBefore = await this.readMicPermissionState();
+      if (permissionBefore === 'prompt') {
+        // Popup in attesa della scelta dell'utente in Chrome.
+        this.micPermissionState.set('requesting');
+      } else if (permissionBefore !== 'unknown') {
+        this.micPermissionState.set(permissionBefore);
+      }
+
+      try {
+        this.mediaStream = await streamPromise;
+      } catch (micErr) {
+        const outcome = classifyMicError(
+          micErr instanceof DOMException ? micErr.name : '',
+          permissionBefore,
+        );
+        this.micPermissionState.set(outcome.state);
+        throw new Error(outcome.message);
+      }
+      this.micPermissionState.set('granted');
 
       // Token effimero dal backend: se chiave/quota/rete mancano, il
       // backend dichiara il motivo col passo da fare e la voce non parte.
@@ -705,15 +864,37 @@ export class GeminiLiveService {
     ]);
   }
 
-  private describeStartError(err: unknown): string {
-    if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
-      return (
-        'Permesso microfono negato dal browser: consenti il microfono per questa dashboard ' +
-        '(una volta sola, poi il browser lo ricorda). La chat testuale resta disponibile.'
-      );
+  /**
+   * Task 72: legge lo stato del permesso microfono senza richiederlo
+   * (Permissions API). 'prompt' = mai deciso, il popup deve comparire al
+   * clic; 'granted' = già consentito, nessuna richiesta ripetuta;
+   * 'denied' = bloccato nelle impostazioni sito, popup impossibile.
+   * Browser senza Permissions API per il microfono: 'unknown', decide
+   * l'esito vero di getUserMedia.
+   */
+  private async readMicPermissionState(): Promise<MicPermissionState> {
+    try {
+      if (!navigator.permissions?.query) {
+        return 'unknown';
+      }
+      const status = await navigator.permissions.query({
+        name: 'microphone' as PermissionName,
+      });
+      if (status.state === 'granted') return 'granted';
+      if (status.state === 'denied') return 'blocked';
+      return 'prompt';
+    } catch {
+      return 'unknown';
     }
-    if (err instanceof DOMException && err.name === 'NotFoundError') {
-      return 'Nessun microfono trovato su questo dispositivo. La chat testuale resta disponibile.';
+  }
+
+  private describeStartError(err: unknown): string {
+    if (err instanceof DOMException) {
+      // Residuo difensivo: il percorso principale classifica già in start()
+      // con lo stato permesso; qui resta solo la classificazione per nome.
+      const outcome = classifyMicError(err.name, this.micPermissionState());
+      this.micPermissionState.set(outcome.state);
+      return outcome.message;
     }
     const normalized = this.api.normalizeError(err);
     if (normalized.errorCode.startsWith('gemini_') || normalized.kind !== 'unknown') {

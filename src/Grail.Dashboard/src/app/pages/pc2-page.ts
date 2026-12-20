@@ -371,6 +371,12 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                 passano dalla stessa policy del PC. Senza chiave Gemini sul backend, quota o rete
                 la voce non parte e il motivo viene dichiarato qui; la chat testuale resta.
               </p>
+              @if (voice.micPermissionState() === 'requesting') {
+                <div class="alert" role="status">
+                  Chrome sta chiedendo il consenso microfono: scegli <strong>Consenti</strong> nel popup
+                  del browser (telefono e PC) per far partire la voce.
+                </div>
+              }
               @if (voice.errorMessage(); as voiceError) {
                 <div class="alert alert-danger" role="alert">{{ voiceError }}</div>
               }

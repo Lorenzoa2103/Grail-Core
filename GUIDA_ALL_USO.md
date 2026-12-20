@@ -628,7 +628,7 @@ Trovi tutta la gestione in **Impostazioni → 11. Skill, MCP e subagenti** (anch
 - Al primo avvio Grail crea **5 skill di serie**: *Briefing giornaliero*, *Organizzazione file*, *Dottore sistema*, *Ricerca web con fonti* e *Preparazione riunione*.
 - **Sicurezza e attivazione**: tutte le skill partono **disattivate**. Prima di attivarne una, selezionala, leggi il contenuto nell'anteprima e clicca **Ho letto il contenuto — Attiva**. Se qualcuno modifica `SKILL.md` da fuori, Grail la disattiva automaticamente finché non la rivedi. Non inserire mai password, chiavi API o token nelle skill: Grail le blocca.
 - **Gestione**: puoi attivare/disattivare, aprire la cartella in Esplora file, creare una nuova skill da modello oppure importarne una da una cartella locale (con anteprima: viene copiato solo `SKILL.md`, mai script o eseguibili).
-- Grail vede solo l'elenco breve delle skill attive e carica le istruzioni solo quando servono davvero alla richiesta.
+- Grail vede solo l'elenco breve delle skill attive e carica le istruzioni solo quando servono davvero alla richiesta. Se invece invochi una skill con la barra `/` in chat (es. `/briefing-giornaliero`), Grail carica lui le istruzioni complete della skill già nella prima richiesta — anche in modalità emergenza quota — senza dipendere dal modello.
 
 ### Client MCP locale (stdio)
 - Oltre a fare da server MCP per altri programmi, ora Grail può collegarsi come **client** a server MCP locali eseguiti sul tuo PC (solo stdio, nessuna shell libera come `cmd.exe` o `powershell.exe`).
@@ -748,6 +748,23 @@ finita o la rete cade, la voce non parte e il motivo viene dichiarato in dashboa
 la chat testuale resta sempre disponibile. Il microfono rosso (o lo Stop emergenza)
 chiude la sessione subito.
 
+**Consenso microfono (Task 72, telefono e PC):** il permesso viene chiesto
+solo quando tocchi/clicchi il microfono, mai all'apertura della dashboard.
+Se il consenso non è ancora deciso compare il popup Chrome «…vuole usare il
+microfono»: scegli **Consenti** e la voce parte; il browser lo ricorda, alle
+aperture successive non te lo richiede. Se nelle impostazioni del sito il
+microfono è già su **Consenti**, la voce parte subito senza falsa richiesta
+ripetuta. Se invece hai negato o il permesso è bloccato, il popup non può
+ricomparire da solo: Grail te lo dice e ti guida — in Chrome tocca/clicca
+l'icona a sinistra dell'indirizzo (lucchetto/impostazioni sito) →
+Autorizzazioni/Impostazioni sito → Microfono → **Consenti**, poi ricarica la
+dashboard (su telefono: menu ⋮ → Impostazioni → Impostazioni sito →
+Microfono). Stati distinti dichiarati in dashboard: popup in attesa,
+consentito, negato nel popup, bloccato nelle impostazioni, microfono
+assente/occupato, contesto non sicuro (serve l'indirizzo HTTPS della
+dashboard). Finché il consenso non è concesso il microfono resta rosso e la
+sessione voce non parte; la chat testuale resta sempre.
+
 ---
 
 ## 15. Occhi co-pilota (contesto schermo con pausa privacy)
@@ -788,7 +805,8 @@ Apri **Impostazioni → 16. Browser co-pilota** (o **15. Browser co-pilota** dal
 2. **Playwright MCP (Microsoft)**: se non è ancora installato, premi **Installa Playwright MCP** e Grail installa in autonomia il pacchetto ufficiale nella sua cartella locale.
 3. **Estensione browser (Playwright MCP Bridge)**: premi **Installa estensione browser** per aprire la pagina ufficiale sul Chrome Web Store e aggiungerla a Chrome o Edge.
 4. Premi **Collega al browser**: la prima volta Grail chiede **una volta sola il token dell'estensione Chrome**. Apri Chrome col profilo che usi di solito, clicca l'icona **Playwright MCP Bridge**, copia il token mostrato (va bene anche tutta la riga `PLAYWRIGHT_MCP_EXTENSION_TOKEN=...`) e incollalo solo in Grail, mai in chat. Grail lo salva cifrato su questo PC (DPAPI), non lo mostra più e lo riusa da solo a ogni collegamento e riavvio, passandolo a Playwright MCP solo tramite l'ambiente del processo figlio ufficiale: mai in URL, log, report o dashboard.
-5. Lascia aperta in Chrome la scheda da usare: in alto compare il badge **Browser connesso**; puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede. Se reinstalli l'estensione o cambi profilo Chrome il token cambia: sostituiscilo nel riquadro **Token estensione Chrome** (o rimuovilo e Grail te lo richiederà una volta). Se qualcosa manca, Grail dice il motivo separato: estensione non installata, token mancante, token rifiutato/di altro profilo, Chrome chiuso o profilo sbagliato, Playwright MCP non avviato.
+5. Lascia aperta in Chrome la scheda da usare: Grail dichiara **Browser connesso** solo dopo un comando di prova vero verso l'estensione (elenco schede concesse) riuscito — mai per il solo avvio del server Playwright MCP. Puoi premere **Disconnetti subito** in qualsiasi momento senza chiudere le tue schede. Se reinstalli l'estensione o cambi profilo Chrome il token cambia: sostituiscilo nel riquadro **Token estensione Chrome** (o rimuovilo e Grail te lo richiederà una volta). Se qualcosa manca, Grail dice il motivo separato col punto esatto di rottura: estensione non installata, estensione rilevata ma non rispondente, Chrome chiuso o profilo sbagliato, nessuna scheda concessa/approvazione in attesa in Chrome, token mancante, token rifiutato/di altro profilo, timeout in attesa dell'estensione, Playwright MCP non avviato.
+6. **Ricollegamento automatico (Task 73):** se Chrome era chiuso o col profilo sbagliato, apri Chrome col profilo dove hai installato Playwright MCP Bridge e ripeti pure il comando (es. «leggi pagina»): Grail si ricollega da solo con una nuova prova live, senza premere Collega, senza reinstallare e senza reinserire il token. Resta fermo solo se hai premuto **Disconnetti** tu: in quel caso premi **Collega al browser** quando vuoi ripartire.
 
 ### "Grail, compila questa pagina" (sempre con anteprima)
 - Scrivi in Grail Chat (o chiedi a voce): *"Grail, compila questa pagina"* (oppure premi **Prepara anteprima compilazione** nelle impostazioni).
@@ -1055,7 +1073,7 @@ Prima di creare l'eseguibile finale (Task 51), usa questa checklist per provare 
   - **Obbligatori e chat**: `/report` (apre la scheda Report e avvia l'acquisizione), `/plan`, `/new`, `/rename <titolo>`, `/help`.
   - **Manutenzione e autonomia**: `/health`, `/disk [percorso]`, `/clean`, `/diagnosi`, `/away [off]`.
   - **Navigazione rapida**: `/windows`, `/agy` (stato ponte Antigravity, nessuna delega codice da chat), `/muse`, `/github`, `/dashboard`, `/settings`.
-  - **Skill attive**: tutte le skill locali abilitate e revisionate compaiono automaticamente come `/<slug>`.
+  - **Skill attive**: tutte le skill locali abilitate e revisionate compaiono automaticamente come `/<slug>`. Il menu è ben leggibile in tema chiaro e scuro (sfondo pieno, voce selezionata evidenziata); invocando una skill con `/`, le sue istruzioni complete vanno già nella prima richiesta, anche in modalità emergenza quota.
 - **Sessioni intelligenti, rinominabili ed eliminabili**:
   - Il titolo automatico rimuove i saluti iniziali e mappa i comandi rapidi (es. `/health` → *Stato salute PC*).
   - Ogni scheda sessione mostra **titolo**, **anteprima dell'ultimo messaggio con conteggio** e **data/ora**.
@@ -1106,7 +1124,7 @@ L'osservatore PC è sempre attivo e implicito con Grail aperto: niente profili, 
 ## 29. Backup GitHub, agente di coding leggibile e nome generico Muse (Task 56)
 
 - **Tasto indietro da Report**: se apri la scheda **Report** da **Strumenti → Backup GitHub** con **Apri scheda Report**, in alto compare **← Torna a Backup GitHub**. Se invece arrivi a Report dalla barra laterale, il tasto non compare e la scheda resta pulita.
-- **Verifica ultimo report, senza equivoci**: il pulsante grigio **Verifica ultimo report (tieni premuto 1s)** in *Backup GitHub* scarica l'ultimo report cifrato da GitHub, lo decifra **solo in memoria** e controlla integrità e leggibilità. **Non ripristina lo stato del PC**, non reinstalla app o impostazioni e **non scrive il report in chiaro su disco**: è la prova che il backup si potrebbe davvero recuperare.
+- **Verifica ultimo report, senza equivoci**: il pulsante grigio **Verifica ultimo report (tieni premuto 1s)** in *Backup GitHub* va tenuto premuto per 1 secondo: mentre premi vedi l'animazione di avanzamento, se rilasci prima annulli e non succede nulla; a pressione completata scarica l'ultimo report cifrato da GitHub, lo decifra **solo in memoria** e controlla integrità e leggibilità. **Non ripristina lo stato del PC**, non reinstalla app o impostazioni e **non scrive il report in chiaro su disco**: è la prova che il backup si potrebbe davvero recuperare.
 - **Frase segreta salvata una volta**: dopo aver inserito la frase segreta di recupero e premuto **Salva configurazione**, resta protetta su questo PC e la verifica la usa da sola, senza chiedertela di nuovo. Scrivila nel campo dedicato solo se il report è stato cifrato con una **frase precedente** o se sei su un **altro PC**; in quel caso Grail te lo dice con un messaggio chiaro.
 - **agente di coding senza troncamenti**: la tendina **Tipo di richiesta** mostra per intero **Domanda / analisi (solo lettura, plan)** e **Codice (scrivi o modifica, accept-edits)**, con altezza e spaziatura corrette anche a finestra stretta.
 - **Nome generico Muse ovunque**: app, dashboard, guida e documenti della toolchain parlano di **Muse** in modo generico, perché la build finale è pensata per un utente il cui Muse è il suo. Resta solo un identificativo interno invisibile della checklist di collaudo, mantenuto per non perdere lo stato già salvato.

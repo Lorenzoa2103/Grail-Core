@@ -542,7 +542,7 @@ public partial class FloatingWidgetWindow : Window
     private void MiniMicButton_Click(object sender, RoutedEventArgs e) =>
         VoiceToggleRequested?.Invoke(this, EventArgs.Empty);
 
-    private async Task SendMessageAsync(string? overrideText = null)
+    private async Task SendMessageAsync(string? overrideText = null, string? explicitSkillSlug = null)
     {
         if (_isBusy || _isKillSwitchEngaged || _chatService.KillSwitch.IsEngaged)
         {
@@ -575,7 +575,10 @@ public partial class FloatingWidgetWindow : Window
 
         try
         {
-            ChatTurnResult turn = await _chatService.SendMessageAsync(conversationId, text);
+            ChatTurnResult turn = await _chatService.SendMessageAsync(
+                conversationId,
+                text,
+                new ChatSendOptions(TriggerSource: explicitSkillSlug is null ? "widget" : "slash", ExplicitSkillSlug: explicitSkillSlug));
             _messages.Add(ChatSectionView.ChatMessageViewItem.From(turn.UserMessage));
             if (turn.AssistantMessage is not null)
             {
@@ -894,7 +897,8 @@ public partial class FloatingWidgetWindow : Window
                     ? $"Usa la skill '{command.Target}' e spiegami come procedere."
                     : $"Usa la skill '{command.Target}': {args}";
                 MiniInputBox.Clear();
-                await SendMessageAsync(skillPrompt);
+                // Task 77: slug esplicito => istruzioni complete nel prompt, anche emergency quota.
+                await SendMessageAsync(skillPrompt, explicitSkillSlug: command.Target);
                 return true;
         }
 
