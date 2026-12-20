@@ -80,7 +80,8 @@ public sealed partial class McpClientService : IAsyncDisposable
         string remoteToolName,
         JsonElement arguments,
         CancellationToken cancellationToken = default,
-        bool bypassInterceptor = false)
+        bool bypassInterceptor = false,
+        int maxOutputChars = ToolOutputSanitizer.DefaultMaxChars)
     {
         if (!TryGetServerTool(serverId, remoteToolName, out McpDiscoveredTool? descriptor) || descriptor is null)
         {
@@ -90,7 +91,7 @@ public sealed partial class McpClientService : IAsyncDisposable
                 $"Strumento MCP '{remoteToolName}' non disponibile sul server '{serverId}'."));
         }
 
-        return InvokeToolAsync(descriptor, arguments, cancellationToken, bypassInterceptor);
+        return InvokeToolAsync(descriptor, arguments, cancellationToken, bypassInterceptor, maxOutputChars);
     }
 
     public McpClientService(
@@ -408,7 +409,8 @@ public sealed partial class McpClientService : IAsyncDisposable
         McpDiscoveredTool descriptor,
         JsonElement arguments,
         CancellationToken cancellationToken,
-        bool bypassInterceptor = false)
+        bool bypassInterceptor = false,
+        int maxOutputChars = ToolOutputSanitizer.DefaultMaxChars)
     {
         if (IsAnyKillSwitchEngaged())
         {
@@ -465,7 +467,12 @@ public sealed partial class McpClientService : IAsyncDisposable
                 && errEl.ValueKind == JsonValueKind.True;
 
             string text = ExtractToolCallText(result);
-            SanitizedToolOutput sanitized = ToolOutputSanitizer.Sanitize(text, null);
+            // Il limite predefinito protegge il contesto del modello per gli
+            // strumenti MCP generici. I chiamanti interni tipizzati possono
+            // chiedere un limite più alto quando devono parsare l'output
+            // prima di ridurlo a un riepilogo sicuro (snapshot Playwright).
+            int boundedMaxOutputChars = Math.Clamp(maxOutputChars, 1, 1_000_000);
+            SanitizedToolOutput sanitized = ToolOutputSanitizer.Sanitize(text, null, boundedMaxOutputChars);
 
             _auditSink?.RecordAgentAudit(
                 "mcp",

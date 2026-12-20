@@ -183,9 +183,12 @@ public sealed class BrowserCopilotTests
         Assert.Empty(env.ConfirmationRequests);
         Assert.True(filled.IsSuccess);
         Assert.True(filled.AffectedFieldCount >= 3);
-        Assert.Single(env.Transport.FillFormCalls);
+        // Scrittura diretta campo per campo: i campi di testo usano
+        // browser_type con snapshot fresco, non browser_fill_form in blocco.
+        Assert.Empty(env.Transport.FillFormCalls);
+        Assert.True(env.Transport.TypeCalls.Count >= 3);
         Assert.Empty(env.Transport.ClickCalls); // Never auto-submits!
-        string fillJson = env.Transport.FillFormCalls[0];
+        string fillJson = string.Join("\n", env.Transport.TypeCalls);
         Assert.Contains("lorenzo.rossi@example.com", fillJson);
         Assert.DoesNotContain("Password", fillJson, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Numero carta", fillJson, StringComparison.OrdinalIgnoreCase);
@@ -351,8 +354,9 @@ public sealed class BrowserCopilotTests
         using var http = new HttpClient(new ThrowingHandler()); // Zero LLM calls needed for natural form-fill preview/confirm!
         ToolRegistry registry = ToolsCatalog.CreateDefaultRegistry(browserCopilotService: env.Service);
         Assert.True(registry.TryGetTool("browser_read_page", out _));
-        Assert.True(registry.TryGetTool("browser_plan_form_fill", out _));
-        Assert.True(registry.TryGetTool("browser_execute_form_fill", out _));
+        Assert.True(registry.TryGetTool("browser_fill_fields", out _));
+        Assert.False(registry.TryGetTool("browser_plan_form_fill", out _));
+        Assert.False(registry.TryGetTool("browser_execute_form_fill", out _));
         Assert.True(registry.TryGetTool("browser_click", out _));
         Assert.True(registry.TryGetTool("browser_download_file", out _));
 
@@ -368,14 +372,15 @@ public sealed class BrowserCopilotTests
 
         ChatConversation conv = chat.EnsureActiveConversation();
 
-        // Task 57: "Grail, compila questa pagina" compila subito i campi sicuri senza inviare il modulo.
+        // Compilazione diretta: niente piano persistente plan/execute,
+        // snapshot fresco e browser_type campo per campo, senza invio.
         ChatTurnResult previewTurn = await chat.SendMessageAsync(conv.Id, "Grail, compila questa pagina");
         Assert.True(previewTurn.ApiResult.IsSuccess);
         Assert.NotNull(previewTurn.AssistantMessage);
-        Assert.Contains("Anteprima campo per campo", previewTurn.AssistantMessage!.Content);
-        Assert.Contains("lorenzo@example.com", previewTurn.AssistantMessage.Content);
-        Assert.Contains("BLOCCATO", previewTurn.AssistantMessage.Content);
-        Assert.Single(env.Transport.FillFormCalls);
+        Assert.Contains("Compilati", previewTurn.AssistantMessage!.Content);
+        Assert.Contains("snapshot fresco", previewTurn.AssistantMessage.Content);
+        Assert.Empty(env.Transport.FillFormCalls);
+        Assert.True(env.Transport.TypeCalls.Count >= 2);
         Assert.Empty(env.Transport.ClickCalls);
     }
 
@@ -532,6 +537,284 @@ public sealed class BrowserCopilotTests
         }
     }
 
+
+    [Fact]
+    public async Task FormFill_DirectFieldByField_UsesBrowserTypeAndShowsCompletePlaywrightError()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+        env.Memory.AddOrUpdateFact("Mi chiamo Lorenzo Rossi", "profilo");
+        env.Memory.AddOrUpdateFact("Email: lorenzo.rossi@example.com", "profilo");
+        env.Memory.AddOrUpdateFact("Città: Bologna", "profilo");
+
+        BrowserActionResult filled = await env.Service.FillFieldsDirectAsync();
+
+        Assert.True(filled.IsSuccess, filled.Message);
+        Assert.Empty(env.Transport.FillFormCalls);
+        Assert.True(env.Transport.TypeCalls.Count >= 3);
+        Assert.Empty(env.Transport.ClickCalls);
+
+        // Errore completo: un messaggio Playwright lungo non deve essere
+        // tagliato a 240 caratteri né ridotto a "Errore esecuzione".
+        string longTail = new string('x', 600) + " FINE_ERRORE_PLAYWRIGHT";
+        env.Transport.FailType = true;
+        env.Transport.TypeErrorText = "browser_type failed: " + longTail;
+        BrowserActionResult failed = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Nome"] = "Mario Roggero" });
+
+        Assert.False(failed.IsSuccess);
+        Assert.Contains("Errore completo restituito da Playwright MCP", failed.Message);
+        Assert.Contains("FINE_ERRORE_PLAYWRIGHT", failed.Message);
+        Assert.Contains("0/1 campi compilati", failed.Message);
+    }
+
+    [Fact]
+    public async Task FormFill_KnownNonTextField_UsesSingleBrowserFillForm()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+        env.Transport.NextSnapshot = """
+            - Page URL: https://example.com/form
+            - Page Title: Modulo
+            - checkbox "Accetto" [ref=e20]
+            - button "Invia" [ref=e21]
+            """;
+
+        BrowserActionResult filled = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Accetto"] = "true" });
+
+        Assert.True(filled.IsSuccess, filled.Message);
+        Assert.Single(env.Transport.FillFormCalls);
+        Assert.Contains("\"type\":\"checkbox\"", env.Transport.FillFormCalls[0]);
+        Assert.Empty(env.Transport.TypeCalls);
+        Assert.Empty(env.Transport.ClickCalls);
+    }
+
+    [Fact]
+    public async Task FormFill_RoboFormStyleUnlabeledTextboxes_MatchesContextAndAttributes()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+
+        // Stile RoboForm: textbox senza nome accessibile, etichetta visiva
+        // nella cella precedente, più attributi name/autocomplete/placeholder
+        // quando Playwright MCP li espone.
+        env.Transport.NextSnapshot = """
+            - Page URL: https://www.roboform.com/filling-test-all-fields
+            - Page Title: Form Filler: Test Form - All Fields
+            - table [ref=e30]:
+              - row [ref=e31]:
+                - cell "Title:" [ref=e32]
+                - cell [ref=e33]:
+                  - textbox [ref=e37]
+              - row [ref=e38]:
+                - cell [ref=e39]:
+                  - text: First Name:
+                - cell [ref=e40]:
+                  - textbox [ref=e41] [name=firstName] [autocomplete=given-name]
+              - row [ref=e42]:
+                - cell "Last Name:" [ref=e43]
+                - cell [ref=e44]:
+                  - textbox [ref=e45] [placeholder="Cognome"]
+              - row [ref=e46]:
+                - cell "Credit Card Number:" [ref=e47]
+                - cell [ref=e48]:
+                  - textbox [ref=e49]
+              - row [ref=e50]:
+                - cell "Country:" [ref=e51]
+                - cell [ref=e52]:
+                  - combobox [ref=e53]
+            """;
+
+        BrowserActionResult filled = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string>
+            {
+                ["First Name"] = "Mario",
+                ["Last Name"] = "Roggero",
+                ["Title"] = "Vaffanculo",
+            });
+
+        Assert.True(filled.IsSuccess, filled.Message);
+        Assert.Equal(3, env.Transport.TypeCalls.Count);
+        Assert.Contains(env.Transport.TypeCalls, c => c.Contains("e41") && c.Contains("Mario"));
+        Assert.Contains(env.Transport.TypeCalls, c => c.Contains("e45") && c.Contains("Roggero"));
+        Assert.Contains(env.Transport.TypeCalls, c => c.Contains("e37") && c.Contains("Vaffanculo"));
+
+        // Il campo carta, riconosciuto dal contesto, resta bloccato.
+        BrowserActionResult card = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Credit Card Number"] = "4111111111111111" });
+        Assert.False(card.IsSuccess);
+        Assert.Equal(3, env.Transport.TypeCalls.Count);
+
+        // Campo non testuale riconosciuto dal contesto vicino.
+        BrowserActionResult country = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Country"] = "Italia" });
+        Assert.True(country.IsSuccess, country.Message);
+        Assert.Single(env.Transport.FillFormCalls);
+        Assert.Contains("e53", env.Transport.FillFormCalls[0]);
+    }
+
+    [Fact]
+    public void SnapshotParser_UnlabeledFields_UsesContextAttributesAndBlocksSensitiveContext()
+    {
+        BrowserPageSnapshot snapshot = BrowserSnapshotParser.ParseSnapshot("""
+            - Page URL: https://example.com/form
+            - Page Title: Modulo
+            - generic [ref=e1]:
+              - text: Nome:
+              - textbox [ref=e2] [id=given_name]
+              - textbox [ref=e3] [placeholder="Inserisci il cognome"]
+              - checkbox [ref=e4]
+              - text: Accetto le condizioni
+              - cell "Password:" [ref=e5]
+              - textbox [ref=e6]
+            """);
+
+        BrowserPageField firstName = snapshot.Fields.Single(f => f.Ref == "e2");
+        Assert.Equal("Nome", firstName.Label);
+        Assert.Contains(firstName.EffectiveMatchHints, h => h.Contains("given", StringComparison.OrdinalIgnoreCase));
+
+        BrowserPageField lastName = snapshot.Fields.Single(f => f.Ref == "e3");
+        Assert.Equal(lastName, BrowserFieldMatcher.FindUniqueMatch(snapshot.Fields, "Last Name", out _, out _));
+
+        BrowserPageField checkbox = snapshot.Fields.Single(f => f.Ref == "e4");
+        Assert.Equal("Accetto le condizioni", checkbox.Label);
+
+        BrowserPageField password = snapshot.Fields.Single(f => f.Ref == "e6");
+        Assert.True(password.IsSensitive);
+    }
+
+    [Fact]
+    public async Task FormFill_AmbiguousDuplicateLabels_DoesNotWrite()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+        env.Transport.NextSnapshot = """
+            - Page URL: https://example.com/form
+            - Page Title: Modulo
+            - cell "First Name:" [ref=e1]
+            - textbox [ref=e2]
+            - cell "First Name:" [ref=e3]
+            - textbox [ref=e4]
+            """;
+
+        BrowserActionResult result = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["First Name"] = "Mario" });
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty(env.Transport.TypeCalls);
+        Assert.Empty(env.Transport.FillFormCalls);
+    }
+
+
+    [Fact]
+    public async Task FormFill_LongSnapshot_NonTextSafeFieldsAfterMcpTruncationLimit_AndCardTypeBlocked()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+
+        // Regressione RoboForm: lo snapshot reale supera i 4.000 caratteri
+        // del limite generico MCP. I campi non testuali sicuri sono dopo
+        // quel limite e devono comunque arrivare al parser interno.
+        string filler = string.Join("\n", Enumerable.Range(0, 90).Select(i =>
+            $"            - generic [ref=f{i}]: Testo di riempimento numero {i} per allungare lo snapshot accessibile"));
+        env.Transport.NextSnapshot = $$"""
+            - Page URL: https://www.roboform.com/filling-test-all-fields
+            - Page Title: Form Filler: Test Form - All Fields
+            {{filler}}
+            - row [ref=e200]:
+              - cell "Sex:" [ref=e201]
+              - cell [ref=e202]:
+                - radio "Male" [ref=e203]
+                - text: Male
+                - radio "Female" [ref=e204]
+                - text: Female
+            - row [ref=e210]:
+              - cell "Country:" [ref=e211]
+              - cell [ref=e212]:
+                - combobox [ref=e213]:
+                  - option "Italy" [selected]
+                  - option "France"
+            - row [ref=e220]:
+              - cell "Newsletter:" [ref=e221]
+              - cell [ref=e222]:
+                - checkbox [ref=e223]
+                - text: Iscrivimi
+            - row [ref=e230]:
+              - cell "Volume:" [ref=e231]
+              - cell [ref=e232]:
+                - slider [ref=e233] [aria-valuemin=0] [aria-valuemax=10]
+            - row [ref=e240]:
+              - cell "Credit Card Type (Select Card Type):" [ref=e241]
+              - cell [ref=e242]:
+                - radio "Visa" [ref=e243]
+                - text: Visa
+                - radio "Mastercard" [ref=e244]
+                - text: Mastercard
+            """;
+        Assert.True(env.Transport.NextSnapshot.Length > 4000);
+
+        BrowserActionResult read = await env.Service.ReadActivePageAsync();
+        Assert.True(read.IsSuccess, read.Message);
+        Assert.NotNull(read.Snapshot);
+        BrowserPageField male = read.Snapshot!.Fields.Single(f => f.Ref == "e203");
+        Assert.Equal("Sex", male.GroupLabel);
+        BrowserPageField country = read.Snapshot.Fields.Single(f => f.Ref == "e213");
+        Assert.Equal(["Italy", "France"], country.EffectiveOptions);
+        Assert.Contains("Male (radio; gruppo: Sex)", read.Snapshot.SafeSummaryText);
+        Assert.Contains("Country (combobox", read.Snapshot.SafeSummaryText);
+
+        BrowserActionResult filled = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string>
+            {
+                ["Sex"] = "Male",
+                ["Country"] = "Italia",
+                ["Newsletter"] = "sì",
+                ["Volume"] = "7,5",
+            });
+
+        Assert.True(filled.IsSuccess, filled.Message);
+        Assert.Equal(4, env.Transport.FillFormCalls.Count);
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e203") && c.Contains("\"type\":\"radio\"") && c.Contains("\"value\":\"true\""));
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e213") && c.Contains("\"type\":\"combobox\"") && c.Contains("Italy"));
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e223") && c.Contains("\"type\":\"checkbox\"") && c.Contains("\"value\":\"true\""));
+        Assert.Contains(env.Transport.FillFormCalls, c => c.Contains("e233") && c.Contains("\"type\":\"slider\"") && c.Contains("7.5"));
+        Assert.Empty(env.Transport.TypeCalls);
+        Assert.Empty(env.Transport.ClickCalls);
+
+        // Il solo tipo/brand carta resta bloccato per policy, ma l'errore
+        // deve dirlo esplicitamente invece di fingere campo non trovato.
+        BrowserActionResult cardType = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Credit Card Type (Select Card Type)"] = "Visa" });
+        Assert.False(cardType.IsSuccess);
+        Assert.Equal(BrowserCopilotOutcome.BlockedSensitiveField, cardType.Outcome);
+        Assert.Contains("riconosciuto ma resta bloccato", cardType.Message);
+        Assert.Contains("tipo/brand", cardType.Message);
+        Assert.Equal(4, env.Transport.FillFormCalls.Count);
+
+        // Opzione combobox sconosciuta: errore prima di scrivere.
+        BrowserActionResult badOption = await env.Service.FillFieldsDirectAsync(
+            new Dictionary<string, string> { ["Country"] = "Spagna" });
+        Assert.False(badOption.IsSuccess);
+        Assert.Contains("opzioni note", badOption.Message);
+        Assert.Equal(4, env.Transport.FillFormCalls.Count);
+    }
+
+    [Fact]
+    public async Task Click_WhenFirstClickFails_RetriesOnceWithFreshRefFromSnapshot()
+    {
+        using var tmp = new TempDir();
+        using var env = await CreateConnectedTestEnvAsync(tmp);
+
+        env.Transport.FailFirstClick = true;
+        BrowserActionResult clicked = await env.Service.ClickElementAsync("e999", "Invia ordine");
+
+        Assert.True(clicked.IsSuccess);
+        Assert.Equal(2, env.Transport.ClickCalls.Count);
+        Assert.Contains("e999", env.Transport.ClickCalls[0]);
+        Assert.Contains("e31", env.Transport.ClickCalls[1]);
+    }
+
     private sealed class FakePlaywrightMcpTransport : IMcpClientTransport
     {
         private readonly ConcurrentQueue<string> _outbox = new();
@@ -539,6 +822,11 @@ public sealed class BrowserCopilotTests
         public bool IsConnected { get; private set; }
         public List<string> FillFormCalls { get; } = [];
         public List<string> ClickCalls { get; } = [];
+        public List<string> TypeCalls { get; } = [];
+        public bool FailFillForm { get; set; }
+        public bool FailType { get; set; }
+        public string TypeErrorText { get; set; } = "browser_type exploded";
+        public bool FailFirstClick { get; set; }
         public int DelayNextNavigateMs { get; set; }
 
         public string NextSnapshot { get; set; } = """
@@ -623,12 +911,16 @@ public sealed class BrowserCopilotTests
                     await Task.Delay(ms, cancellationToken).ConfigureAwait(false);
                 }
 
+                bool isError = (name == "browser_fill_form" && FailFillForm)
+                    || (name == "browser_type" && FailType)
+                    || (name == "browser_click" && FailFirstClick && ClickCalls.Count == 0);
                 string text = name switch
                 {
                     "browser_snapshot" => NextSnapshot,
                     "browser_tabs" => "- 0: (current) [Modulo Contatto e Ordine](https://example.com/checkout)\n- 1: [Documentazione](https://example.com/docs)",
-                    "browser_fill_form" => RecordAndReturn(FillFormCalls, argsRaw, "Filled form fields"),
-                    "browser_click" => RecordAndReturn(ClickCalls, argsRaw, "Clicked element"),
+                    "browser_fill_form" => RecordAndReturn(FillFormCalls, argsRaw, isError ? "fill_form exploded" : "Filled form fields"),
+                    "browser_type" => RecordAndReturn(TypeCalls, argsRaw, isError ? TypeErrorText : "Typed text"),
+                    "browser_click" => RecordAndReturn(ClickCalls, argsRaw, isError ? "ref stale" : "Clicked element"),
                     "browser_navigate" => "Navigated OK",
                     "browser_navigate_back" => "Navigated back OK",
                     _ => "OK"
@@ -638,7 +930,7 @@ public sealed class BrowserCopilotTests
                 {
                     jsonrpc = "2.0",
                     id,
-                    result = new { content = new[] { new { type = "text", text } }, isError = false }
+                    result = new { content = new[] { new { type = "text", text } }, isError }
                 }));
             }
         }

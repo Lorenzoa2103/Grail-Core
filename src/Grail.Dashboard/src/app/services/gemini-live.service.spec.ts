@@ -1,5 +1,6 @@
 import {
   GEMINI_LIVE_TOOL_DECLARATIONS,
+  LIVE_WS_ENDPOINT,
   base64ToBytes,
   bytesToBase64,
   classifyMicError,
@@ -10,6 +11,10 @@ import {
 } from './gemini-live.service';
 
 describe('GeminiLiveService helpers (Task 65)', () => {
+  it('uses the Constrained endpoint required with ephemeral tokens', () => {
+    expect(LIVE_WS_ENDPOINT.endsWith('BidiGenerateContentConstrained')).toBeTrue();
+  });
+
   it('downsamples browser audio to 16 kHz for Gemini Live input', () => {
     const input = new Float32Array(4800).fill(0.5);
     const output = downsampleTo16k(input, 48000);

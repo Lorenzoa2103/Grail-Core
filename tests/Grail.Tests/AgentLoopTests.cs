@@ -219,6 +219,23 @@ public sealed class AgentLoopTests
 
         ChatIntentClassification explicitPlan = ChatIntentRouter.Classify("Fai un piano per controllare i processi");
         Assert.True(AgentPlanDetector.RequiresPlanMode("Fai un piano per controllare i processi", explicitPlan, manualPlanMode: false, autoPlanForComplex: false, out _));
+
+        const string directBrowserPrompt =
+            "Usa Playwright MCP. Prima apri in Chrome questa pagina: https://www.roboform.com/filling-test-all-fields " +
+            "Poi usa lo strumento browser_fill_fields per impostare un solo campo non testuale, scegliendo una casella di spunta " +
+            "oppure un menu a tendina che riesci a identificare con certezza dallo snapshot fresco della pagina. " +
+            "Non usare l’automazione Windows click_at/type_text e non premere pulsanti di invio.";
+        ChatIntentClassification directBrowser = ChatIntentRouter.Classify(directBrowserPrompt);
+        Assert.False(AgentPlanDetector.RequiresPlanMode(
+            directBrowserPrompt, directBrowser, manualPlanMode: false, autoPlanForComplex: true, out _));
+        Assert.True(AgentPlanDetector.RequiresPlanMode(
+            directBrowserPrompt, directBrowser, manualPlanMode: true, autoPlanForComplex: true, out _));
+
+        const string destructiveBrowserPrompt =
+            "Usa Playwright MCP e browser_click per eliminare l'account sul sito, poi chiudi la scheda.";
+        ChatIntentClassification destructiveBrowser = ChatIntentRouter.Classify(destructiveBrowserPrompt);
+        Assert.True(AgentPlanDetector.RequiresPlanMode(
+            destructiveBrowserPrompt, destructiveBrowser, manualPlanMode: false, autoPlanForComplex: true, out _));
     }
 
     [Fact]

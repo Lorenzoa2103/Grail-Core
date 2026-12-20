@@ -144,8 +144,7 @@ public static class ToolsCatalog
         if (browserCopilotService is not null)
         {
             tools.Add(new BrowserReadPageTool(browserCopilotService));
-            tools.Add(new BrowserPlanFormFillTool(browserCopilotService));
-            tools.Add(new BrowserExecuteFormFillTool(browserCopilotService));
+            tools.Add(new BrowserFillFieldsTool(browserCopilotService));
             tools.Add(new BrowserNavigateTool(browserCopilotService));
             tools.Add(new BrowserClickTool(browserCopilotService));
             tools.Add(new BrowserNavigateBackTool(browserCopilotService));

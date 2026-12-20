@@ -23,6 +23,35 @@ public static partial class BrowserMemoryFieldMapper
         Dictionary<string, string> knownMemoryProfile = ExtractSafeProfileFromMemory(memoryFacts, extraSecrets);
         var proposals = new List<BrowserFormFieldProposal>(snapshot.Fields.Count);
 
+        // Assegnazione globale dei valori espliciti: ogni chiave richiesta
+        // va a un solo campo, scelto con punteggio univoco su tutti i
+        // segnali (nome accessibile, contesto, placeholder, attributi).
+        // Se la corrispondenza è ambigua, nessun campo viene assegnato.
+        var userAssignments = new Dictionary<string, (string RequestedKey, string Value)>(StringComparer.OrdinalIgnoreCase);
+        if (userProvidedValues is { Count: > 0 })
+        {
+            var usedRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, string> kvp in userProvidedValues)
+            {
+                if (string.IsNullOrWhiteSpace(kvp.Key) || string.IsNullOrWhiteSpace(kvp.Value))
+                {
+                    continue;
+                }
+
+                BrowserPageField? match = BrowserFieldMatcher.FindUniqueMatch(
+                    snapshot.Fields.Where(f => !f.IsSensitive && !usedRefs.Contains(f.Ref)),
+                    kvp.Key.Trim(),
+                    kvp.Value.Trim(),
+                    out _,
+                    out _);
+                if (match is not null)
+                {
+                    usedRefs.Add(match.Ref);
+                    userAssignments[match.Ref] = (kvp.Key.Trim(), kvp.Value);
+                }
+            }
+        }
+
         foreach (BrowserPageField field in snapshot.Fields)
         {
             if (field.IsSensitive)
@@ -39,36 +68,41 @@ public static partial class BrowserMemoryFieldMapper
                 continue;
             }
 
-            if (TryMatchUserOverride(field, userProvidedValues, out string userVal))
+            if (userAssignments.TryGetValue(field.Ref, out (string RequestedKey, string Value) assignment))
             {
+                string userVal = assignment.Value;
                 if (MemorySecretGuard.ContainsSecret(userVal, extraSecrets) ||
-                    BrowserCopilotGuards.IsSensitiveField(field.Label, field.Role, userVal, out _))
+                    BrowserCopilotGuards.IsSensitiveField(string.Join(' ', field.EffectiveMatchHints), field.Role, userVal, out _))
                 {
                     proposals.Add(new BrowserFormFieldProposal(
                         FieldRef: field.Ref,
-                        FieldLabel: field.Label,
+                        FieldLabel: DisplayLabel(field, assignment.RequestedKey),
                         FieldType: field.Role,
                         ProposedValue: null,
                         SourceLabel: "Bloccato per privacy",
                         IsBlockedSensitive: true,
                         BlockedReason: "il valore sembra una password, carta o segreto",
-                        IsApproved: false));
+                        IsApproved: false,
+                        MatchHints: field.EffectiveMatchHints,
+                        RequestedLabel: assignment.RequestedKey));
                     continue;
                 }
 
                 proposals.Add(new BrowserFormFieldProposal(
                     FieldRef: field.Ref,
-                    FieldLabel: field.Label,
+                    FieldLabel: DisplayLabel(field, assignment.RequestedKey),
                     FieldType: field.Role,
                     ProposedValue: userVal.Trim(),
                     SourceLabel: "Valore indicato da te",
                     IsBlockedSensitive: false,
                     BlockedReason: null,
-                    IsApproved: true));
+                    IsApproved: true,
+                    MatchHints: field.EffectiveMatchHints,
+                    RequestedLabel: assignment.RequestedKey));
                 continue;
             }
 
-            if (TryMatchMemoryField(field.Label, knownMemoryProfile, out string memVal))
+            if (TryMatchMemoryField(string.Join(' ', field.EffectiveMatchHints), knownMemoryProfile, out string memVal))
             {
                 proposals.Add(new BrowserFormFieldProposal(
                     FieldRef: field.Ref,
@@ -78,7 +112,8 @@ public static partial class BrowserMemoryFieldMapper
                     SourceLabel: "Memoria locale di Grail",
                     IsBlockedSensitive: false,
                     BlockedReason: null,
-                    IsApproved: true));
+                    IsApproved: true,
+                    MatchHints: field.EffectiveMatchHints));
                 continue;
             }
 
@@ -192,39 +227,10 @@ public static partial class BrowserMemoryFieldMapper
         target[key] = val;
     }
 
-    private static bool TryMatchUserOverride(
-        BrowserPageField field,
-        IReadOnlyDictionary<string, string>? overrides,
-        out string value)
-    {
-        value = string.Empty;
-        if (overrides is null || overrides.Count == 0)
-        {
-            return false;
-        }
-
-        if (overrides.TryGetValue(field.Ref, out string? byRef) && !string.IsNullOrWhiteSpace(byRef))
-        {
-            value = byRef;
-            return true;
-        }
-
-        foreach (KeyValuePair<string, string> kvp in overrides)
-        {
-            if (string.IsNullOrWhiteSpace(kvp.Key) || string.IsNullOrWhiteSpace(kvp.Value))
-            {
-                continue;
-            }
-
-            if (field.Label.Contains(kvp.Key.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                value = kvp.Value;
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static string DisplayLabel(BrowserPageField field, string requestedKey) =>
+        field.Label.StartsWith(field.Role + " (", StringComparison.OrdinalIgnoreCase)
+            ? requestedKey
+            : field.Label;
 
     private static bool TryMatchMemoryField(string label, Dictionary<string, string> profile, out string value)
     {

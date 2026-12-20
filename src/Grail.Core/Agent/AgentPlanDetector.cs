@@ -45,6 +45,16 @@ public static partial class AgentPlanDetector
             return false;
         }
 
+        // Richiesta browser già specifica e non distruttiva: deve usare
+        // subito Playwright/browser_fill_fields, non entrare in plan mode
+        // solo perché il prompt contiene parole come "snapshot", "Chrome"
+        // e "poi", che gonfiano categorie e connettori multi-passo.
+        if (IsDirectBrowserRequest(text) && !DestructiveVerbRegex().IsMatch(text))
+        {
+            reason = string.Empty;
+            return false;
+        }
+
         bool hasRiskyVerb = RiskyOrWriteVerbRegex().IsMatch(text);
         bool hasMultiStepCue = MultiStepConnectorRegex().IsMatch(text);
         int categoryCount = BitOperations.PopCount((uint)classification.Categories);
@@ -66,6 +76,11 @@ public static partial class AgentPlanDetector
         reason = string.Empty;
         return false;
     }
+
+
+    private static bool IsDirectBrowserRequest(string text) =>
+        DirectBrowserToolRegex().IsMatch(text) &&
+        DirectBrowserActionRegex().IsMatch(text);
 
     /// <summary>
     /// Extracts a short, redacted target label for timeline display (never leaks secrets or raw full paths).
@@ -213,13 +228,24 @@ public static partial class AgentPlanDetector
         return null;
     }
 
+
+    [GeneratedRegex(
+        @"\b(playwright|browser_fill_fields|browser_navigate|browser_read_page|browser_click|browser_tabs)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DirectBrowserToolRegex();
+
+    [GeneratedRegex(
+        @"\b(compila\w*|imposta\w*|seleziona\w*|apri\w*|leggi\w*|cerca\w*|clicca\w*|campo|modulo|form|pagina|scheda)\b|https?://[^\s]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DirectBrowserActionRegex();
+
     [GeneratedRegex(
         @"\b(fai\s+un\s+piano|prima\s+pianifica|pianifica\s+prima|modalit[aà]\s+piano|plan\s+mode|mostra(mi)?\s+il\s+piano\s+prima)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ExplicitPlanCueRegex();
 
     [GeneratedRegex(
-        @"\b(elimina|cancella|rimuovi|termina|uccidi|kill|formatta|disinstalla|sovrascrivi|riavvia\s+(il\s+)?(servizio|pc|computer)|resetta)\b",
+        @"\b(elimina\w*|cancella\w*|rimuov\w*|termina\w*|uccidi\w*|kill|formatta\w*|disinstalla\w*|sovrascrivi\w*|riavvia\s+(il\s+)?(servizio|pc|computer)|resetta\w*)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DestructiveVerbRegex();
 

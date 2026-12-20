@@ -143,7 +143,27 @@ public sealed record BrowserPageField(
     string? CurrentValueRedacted,
     bool IsSensitive,
     string? SensitiveReason,
-    bool IsRequired = false);
+    bool IsRequired = false,
+    string? AccessibleName = null,
+    string? ContextLabel = null,
+    IReadOnlyList<string>? MatchHints = null,
+    string? GroupLabel = null,
+    IReadOnlyList<string>? Options = null,
+    double? NumericMin = null,
+    double? NumericMax = null)
+{
+    /// <summary>
+    /// Segnali usati per abbinare il campo a una richiesta: nome
+    /// accessibile, testo vicino nello snapshot, placeholder e attributi
+    /// HTML rilevanti quando Playwright MCP li espone. La sola etichetta
+    /// resta il segnale di riserva per snapshot vecchi o minimali.
+    /// </summary>
+    public IReadOnlyList<string> EffectiveMatchHints =>
+        MatchHints is { Count: > 0 } ? MatchHints : [Label];
+
+    /// <summary>Opzioni note di combobox/listbox lette nello snapshot fresco.</summary>
+    public IReadOnlyList<string> EffectiveOptions => Options ?? [];
+}
 
 public sealed record BrowserPageButton(
     string Ref,
@@ -175,7 +195,9 @@ public sealed record BrowserFormFieldProposal(
     string SourceLabel,
     bool IsBlockedSensitive,
     string? BlockedReason,
-    bool IsApproved);
+    bool IsApproved,
+    IReadOnlyList<string>? MatchHints = null,
+    string? RequestedLabel = null);
 
 public sealed record BrowserFormFillPlan(
     string PlanId,
