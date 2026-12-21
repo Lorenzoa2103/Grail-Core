@@ -1,44 +1,176 @@
-# Grail
+<p align="center">
+  <img src="src/Grail.App/Assets/grail-icon.png" alt="Icona di Grail" width="128">
+</p>
 
-**Il tuo assistente personale sul PC Windows**: chat e voce, occhi sullo schermo
-quando li accendi tu, browser co-pilota, email e calendario, controllo remoto
-dal telefono e Muse collegato. Open source, gratuito, chiavi solo tue.
+<h1 align="center">Grail</h1>
 
-## Installazione (persona normale, 2 minuti)
+<p align="center">
+  <strong>Il tuo assistente personale sul PC Windows</strong><br>
+  Chat e voce, occhi sullo schermo quando li accendi tu, browser co-pilota,<br>
+  email e calendario in sola lettura, controllo remoto dal telefono e Muse collegato.
+</p>
 
-1. Scarica `Grail-win-x64.zip` dall'ultima release (o costruisci l'exe tu:
-   vedi sotto) e scompatta `Grail.App.exe` dove vuoi. Niente installer,
-   niente .NET da installare: è tutto dentro l'exe.
-2. Avvia `Grail.App.exe`. Se Windows SmartScreen avvisa (exe non firmato,
-   normale per un progetto open source giovane): **Ulteriori informazioni →
-   Esegui comunque**.
-3. Segui il **primo avvio guidato** (4 passi, tutti saltabili): inserisci una
-   chiave AI gratuita (Gemini consigliata) oppure scarica Ollama locale
-   senza chiave. A te restano solo le chiavi API e le scelte personali.
-4. Gli strumenti opzionali (voce "Hey Grail", browser Playwright, n8n,
-   RustDesk, Tailscale) si installano dai pulsanti **Installa** in
-   Impostazioni → Dipendenze e avvio e restano spenti a 0 RAM finché non
-   li attivi.
+<p align="center">
+  <a href="https://github.com/Lorenzoa2103/Grail-Core/releases/latest"><img alt="Ultima release" src="https://img.shields.io/github/v/release/Lorenzoa2103/Grail-Core"></a>
+  <a href="LICENSE"><img alt="Licenza MIT" src="https://img.shields.io/badge/licenza-MIT-blue.svg"></a>
+  <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6.svg">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4.svg">
+</p>
 
-## Demo in 30 secondi
-
-- «Quanta RAM sto usando?» — risposta con dati veri del PC.
-- «Hey Grail, tra un'ora controlla lo stato del PC» — coda assenza implicita.
-- Apri il widget sopra Chrome: «compila questa pagina» — campi sicuri
-  compilati, invii solo se richiesti, senza conferma.
-- `/report` in chat — report cifrato che arriva alla dashboard web.
-
-## Costruire l'exe da sorgente (Docker)
-
-```powershell
-.\scripts\build-exe.ps1
-```
-
-Guida passo passo, fallback container Windows e prova su PC pulito:
-[docs/BUILD_DOCKER.md](docs/BUILD_DOCKER.md). Guida completa all'uso:
-[GUIDA_ALL_USO.md](GUIDA_ALL_USO.md).
+<p align="center">
+  <a href="https://github.com/Lorenzoa2103/Grail-Core/releases/latest"><strong>⬇ Scarica l'ultima release</strong></a> ·
+  <a href="GUIDA_ALL_USO.md">Guida all'uso</a> ·
+  <a href="docs/release/v1.0.1-note-it.md">Note v1.0.1</a> ·
+  <a href="https://grail-dashboard.lorenzoa2104.workers.dev">Dashboard web</a>
+</p>
 
 ---
+
+Grail è un assistente open source che vive sul tuo PC Windows e ti aiuta a usarlo
+parlando o scrivendo in linguaggio naturale: controlla lo stato del computer, apre e
+chiude applicazioni, legge le finestre quando glielo chiedi, compila i campi sicuri
+nel browser, consulta email e calendario in sola lettura e ti raggiunge anche dal
+telefono tramite una dashboard web. È gratuito, le chiavi AI sono solo tue e nessun
+segreto è incluso nel progetto.
+
+## 📸 Screenshot
+
+![Chat principale di Grail](docs/images/01-chat.svg)
+
+*Grail Chat: conversazioni salvate sul PC, cascata AI e microfono spento finché non lo attivi.*
+
+<p align="center"><img src="docs/images/02-voce.svg" alt="Voce Gemini Live nel widget di Grail" width="420"></p>
+
+*Widget voce: parli con Grail e il microfono attivo è verde e ben visibile.*
+
+![Impostazioni e dipendenze di Grail](docs/images/03-dipendenze.svg)
+
+*Dipendenze e avvio: strumenti opzionali installabili con un pulsante e fermi finché non servono.*
+
+![Dashboard web remota di Grail](docs/images/04-dashboard.svg)
+
+*Dashboard web: stato del PC, proiezione via Tailscale, comandi rapidi e Gemini Live da telefono o browser.*
+
+## ✨ Cosa sa fare
+
+- **Chat e voce** — Conversazione testuale e vocale con Gemini Live (microfono
+  sempre spento finché non lo attivi tu); cascata AI gratuita con riserve, oppure
+  modello locale Ollama senza chiave.
+- **Occhi su richiesta** — Quando glielo chiedi, Grail legge la struttura accessibile
+  delle finestre aperte (app, controlli, testo) per guidarti o agire. Niente
+  screenshot e niente scansione continua.
+- **Browser co-pilota** — Con Playwright compila i campi sicuri delle pagine web,
+  uno alla volta, con etichette in italiano e inglese. Password, carte e campi
+  sensibili restano sempre bloccati.
+- **Strumenti Windows veri** — Stato del PC, processi, servizi, app installate,
+  file autorizzati, manutenzione e impostazioni reversibili con undo: strumenti
+  tipizzati e controllati, mai una shell libera.
+- **Email e calendario** — Consultazione in sola lettura, briefing e promemoria.
+- **Dashboard e controllo remoto** — Stato del PC e report cifrati da browser e
+  telefono; proiezione schermo diretta via Tailscale e controllo remoto con RustDesk.
+- **Muse collegato** — Ponte AgentLink: Grail invia report a Muse e riceve
+  indicazioni, così l'assistente sul telefono e quello sul PC lavorano insieme.
+- **Strumenti opzionali leggeri** — Playwright, n8n, RustDesk, Tailscale e altri si
+  installano dai pulsanti **Installa** dentro Grail e restano fermi a 0 RAM finché
+  non li attivi.
+
+## 🚀 Installazione (2 minuti)
+
+1. Scarica `Grail-win-x64.zip` dall'[ultima release](https://github.com/Lorenzoa2103/Grail-Core/releases/latest)
+   e scompattalo dove vuoi. Niente installer e niente .NET da installare: è tutto
+   dentro l'exe.
+2. Avvia `Grail.App.exe`. Se Windows SmartScreen avvisa (exe non firmato, normale
+   per un progetto open source giovane): **Ulteriori informazioni → Esegui comunque**.
+3. Segui il **primo avvio guidato** (4 passi, tutti saltabili): inserisci una chiave
+   AI gratuita (Gemini consigliata) oppure scarica Ollama locale senza chiave.
+   A te restano solo le chiavi API e le scelte personali.
+4. Gli strumenti opzionali si installano dai pulsanti **Installa** in
+   *Impostazioni → Dipendenze e avvio*.
+
+Verifica facoltativa del download: confronta l'impronta in `SHA256.txt` della
+release con `Get-FileHash .\Grail.App.exe -Algorithm SHA256` in PowerShell.
+
+### Provalo in 30 secondi
+
+- «Quanta RAM sto usando?» — risposta con i dati veri del PC.
+- «Hey Grail, tra un'ora controlla lo stato del PC» — coda assenza implicita.
+- Apri il widget sopra Chrome: «compila questa pagina» — campi sicuri compilati.
+- `/report` in chat — report cifrato che arriva alla dashboard web.
+
+## 🧭 Come funziona, in parole normali
+
+Sul PC gira solo l'app Grail, in background nella tray. Quando parli o scrivi, il
+modello AI scelto da te capisce la richiesta e, se serve agire sul computer, chiama
+uno degli strumenti tipizzati di Grail: ogni strumento sa fare una cosa precisa
+(leggere lo stato del PC, aprire un'app, compilare un campo) entro limiti chiari.
+Fuori dal PC ci sono due pezzi online sempre raggiungibili: un piccolo backend che
+fa da postino per report cifrati e messaggi, e la dashboard web da cui guardi lo
+stato del PC dal telefono. I report viaggiano cifrati dal PC: chi li trasporta o li
+conserva vede solo dati illeggibili, e la passphrase per leggerli resta tua.
+
+```text
+Telefono / browser ──► Dashboard web ──► Backend online ──► Grail sul PC Windows
+        ▲                                                    │  chat · voce · occhi
+        └──────────────── report cifrati ◄───────────────────┘  strumenti tipizzati
+Muse ── AgentLink (report e indicazioni) ─────────────────► Grail
+```
+
+## 🔒 Sicurezza e privacy
+
+- **Chiavi solo tue**: le chiavi API non sono nel repo né nella release; sul PC sono
+  protette con DPAPI di Windows e non finiscono mai in URL o log.
+- **Nessuna shell libera**: Grail agisce solo tramite strumenti tipizzati con
+  allowlist, blocchi per i campi sensibili e redazione dei segreti negli output.
+- **Kill switch sempre disponibile**: pulsante, scorciatoia `Ctrl+Shift+Esc`,
+  hotkey globale `Ctrl+Alt+K` e menu tray fermano subito operazioni, microfono e
+  nuovi turni.
+- **Microfono e occhi spenti di default**: si attivano solo su tua azione o richiesta.
+- **Report cifrati lato client** (AES-256-GCM, passphrase di recovery tua): backend
+  e backup vedono solo blob cifrati.
+- **Audit solo-metadati**: i registri locali salvano timestamp, strumento ed esito,
+  mai contenuti, audio, trascrizioni o segreti.
+- **Niente conferme sì/no** per le azioni normali e remote, entro le protezioni
+  automatiche qui sopra; unica eccezione la vera ibernazione di Windows, solo
+  locale e sempre con conferma.
+
+## ⚠️ Limiti onesti
+
+- Windows 10/11 x64; exe **non firmato digitalmente** (SmartScreen può avvisare).
+- Backend e dashboard online sono componenti separati da configurare con le proprie
+  chiavi; la dashboard linkata qui sopra è l'istanza del maintainer.
+- La proiezione diretta dello schermo richiede Tailscale configurato; senza,
+  resta RustDesk per il controllo remoto.
+- Gli occhi leggono la struttura accessibile delle finestre: su alcune app
+  (per esempio Electron/VS Code a freddo) possono volerci alcuni secondi, e il
+  testo degli editor è letto fino a 2048 caratteri per volta.
+- Alcuni strumenti opzionali sono binari di terzi non firmati: Windows Smart App
+  Control può bloccarli su un PC pulito, e Grail lo dichiara invece di nasconderlo.
+- Progetto giovane e in evoluzione: collaudo su PC pulito ancora in corso.
+
+## 🔗 Link utili
+
+- **Release**: https://github.com/Lorenzoa2103/Grail-Core/releases/latest
+  (note v1.0.1 in [italiano](docs/release/v1.0.1-note-it.md) e
+  [inglese](docs/release/v1.0.1-notes-en.md))
+- **Dashboard web**: https://grail-dashboard.lorenzoa2104.workers.dev
+- **Guida completa all'uso**: [GUIDA_ALL_USO.md](GUIDA_ALL_USO.md)
+- **Costruire l'exe da sorgente**: [docs/BUILD_DOCKER.md](docs/BUILD_DOCKER.md)
+
+  ```powershell
+  .\scripts\build-exe.ps1
+  ```
+- **Componenti di terzi e licenze**: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+## 📄 Licenza
+
+Grail è distribuito con licenza [MIT](LICENSE): puoi usarlo, modificarlo e
+ridistribuirlo liberamente, mantenendo l'avviso di copyright. I componenti di
+terzi restano dei rispettivi progetti e licenze.
+
+---
+
+<details>
+<summary><strong>Documentazione tecnica</strong> — struttura della solution, build, configurazione, backend, dashboard, AgentLink, MCP e sicurezza in dettaglio</summary>
 
 ## Struttura della Solution
 
@@ -275,4 +407,4 @@ Strumenti tipizzati per leggere e interagire con finestre e controlli di altre a
 - **Occhi (Task 76)**: agent-desktop di Vercel Labs (Apache-2.0, ~29k stelle) incluso come binario nativo in `agent-desktop/` accanto all'exe, chiamato in locale in modo invisibile (niente account/Node/setup utente; binario non firmato, Smart App Control può bloccarlo su Windows 11 pulito e Grail lo dichiara). Legge l'albero di accessibilità Windows: app, controlli e testo editor/documento (max 2048 caratteri per lettura, limite dichiarato con i numeri; Electron/VS Code a freddo può richiedere 10–25 s di assestamento). La proiezione dashboard via Tailscale e RustDesk non sono gli occhi e restano separate.
 - **Kill switch e audit**: kill switch in-process e cross-process rispettato sempre; audit SQLite `ui_automation_audit_log` con soli metadati (mai titoli, testo digitato o segreti).
 
-
+</details>
