@@ -24,6 +24,7 @@
                                Padding="0"
                                Margin="0,0,6,0"
                                VerticalAlignment="Center"
+                               AutomationProperties.Name="Nascondi elenco sessioni"
                                ToolTip="Nascondi l'elenco delle conversazioni."
                                Click="ToggleSessions_Click" />
                     <ui:Button x:Name="NewChatButton"
@@ -72,12 +73,14 @@
                                                        Height="24"
                                                        Padding="0"
                                                        Margin="0,0,2,0"
+                                                       AutomationProperties.Name="Rinomina sessione"
                                                        ToolTip="Rinomina sessione"
                                                        Click="RenameSession_Click" />
                                             <ui:Button Appearance="Danger" Tag="{Binding Id}"
                                                                           Width="24"
                                                                           Height="24"
                                                                           Padding="0"
+                                                                          AutomationProperties.Name="Elimina questa chat"
                                                                           ToolTip="Elimina questa chat"
                                                                           Click="DeleteSession_Click">
                                                 <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
@@ -109,8 +112,8 @@
                                                TextTrimming="CharacterEllipsis"
                                                Margin="0,3,0,0" />
                                     <TextBlock Text="{Binding UpdatedLabel}"
-                                               FontSize="10"
-                                               Opacity="0.8"
+                                               FontSize="11"
+                                               Opacity="0.88"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                Margin="0,2,0,0" />
                                 </StackPanel>
@@ -142,6 +145,7 @@
                            Padding="8,0"
                            Margin="0,0,8,6"
                            VerticalAlignment="Center"
+                           AutomationProperties.Name="Mostra elenco sessioni"
                            ToolTip="Mostra l'elenco delle conversazioni."
                            Click="ToggleSessions_Click" />
                 <TextBlock Text="Grail Chat" FontSize="20" FontWeight="Bold"
@@ -265,12 +269,12 @@
                                                     VerticalAlignment="Center"
                                                     ToolTip="Modello AI che ha generato questa risposta.">
                                                 <TextBlock Text="{Binding ModelBadgeText}"
-                                                           FontSize="10.5"
+                                                           FontSize="11"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                             </Border>
                                             <TextBlock Text="{Binding FallbackReasonText}"
                                                        Visibility="{Binding FallbackReasonVisibility}"
-                                                       FontSize="10.5"
+                                                       FontSize="11"
                                                        FontStyle="Italic"
                                                        Margin="8,0,0,0"
                                                        VerticalAlignment="Center"
@@ -391,6 +395,7 @@
                            MinWidth="46"
                            MinHeight="46"
                            Padding="0"
+                           AutomationProperties.Name="Attiva o ferma microfono Gemini Live"
                            ToolTip="Microfono spento (rosso): clicca per avviare Gemini Live. Verde = sessione attiva. (Ctrl+Alt+V)"
                            Click="VoiceToggle_Click" />
                 <ui:Button x:Name="SendButton"

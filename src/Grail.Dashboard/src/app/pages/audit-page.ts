@@ -74,6 +74,7 @@ type StatusFilter = 'all' | 'ok' | 'auth' | 'rate_limit' | 'errors';
               class="grail-input w-full sm:max-w-xs"
               type="search"
               name="auditSearch"
+              aria-label="Cerca nel registro"
               [ngModel]="searchText()"
               (ngModelChange)="searchText.set($event)"
               placeholder="Cerca nel registro..."

@@ -46,10 +46,10 @@
                      IsHitTestVisible="False">
                 <Ellipse.Effect>
                     <DropShadowEffect x:Name="OrbShadow"
-                                      BlurRadius="14"
-                                      ShadowDepth="2"
-                                      Opacity="0.45"
-                                      Color="#0EA5E9" />
+                                      BlurRadius="10"
+                                      ShadowDepth="1"
+                                      Opacity="0.28"
+                                      Color="#000000" />
                 </Ellipse.Effect>
             </Ellipse>
 
@@ -143,12 +143,14 @@
                                        Icon="{ui:SymbolIcon ArrowMaximize20}"
                                        Padding="6"
                                        Margin="0,0,2,0"
+                                       AutomationProperties.Name="Apri finestra completa di Grail"
                                        ToolTip="Apri la finestra completa di Grail"
                                        Click="OpenFullWindow_Click" />
                             <ui:Button x:Name="CloseMiniChatButton"
                                        Appearance="Transparent"
                                        Icon="{ui:SymbolIcon Dismiss20}"
                                        Padding="6"
+                                       AutomationProperties.Name="Chiudi mini-chat"
                                        ToolTip="Chiudi mini-chat e torna all'orbe (Esc)"
                                        Click="CloseMiniChat_Click" />
                         </StackPanel>
@@ -203,6 +205,7 @@
                                    MinHeight="34"
                                    Width="34"
                                    Padding="0"
+                                   AutomationProperties.Name="Nuova conversazione"
                                    ToolTip="Avvia una nuova conversazione"
                                    Click="MiniNewSessionButton_Click" />
                     </Grid>
@@ -229,7 +232,7 @@
                                     <DockPanel Margin="0,0,0,3">
                                         <TextBlock Text="{Binding TimestampText}"
                                                    DockPanel.Dock="Right"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -242,12 +245,12 @@
                                                     CornerRadius="6"
                                                     Padding="5,1"
                                                     Margin="6,0,0,0"
-                                                    Background="#1E94A3B8"
-                                                    BorderBrush="#3D94A3B8"
+                                                    Background="{DynamicResource GrailPillBgBrush}"
+                                                    BorderBrush="{DynamicResource GrailPillBorderBrush}"
                                                     BorderThickness="1"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding ModelBadgeText}"
-                                                           FontSize="9.5"
+                                                           FontSize="11"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                            MaxWidth="140"
                                                            TextTrimming="CharacterEllipsis" />
@@ -340,7 +343,7 @@
                                                             Background="{DynamicResource GrailSlashMenuCategoryBrush}"
                                                             VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Category}"
-                                                                   FontSize="10"
+                                                                   FontSize="11"
                                                                    FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource GrailSlashMenuSecondaryTextBrush}" />
                                                     </Border>
@@ -369,6 +372,7 @@
                                    Width="36"
                                    Padding="0"
                                    VerticalAlignment="Bottom"
+                                   AutomationProperties.Name="Attiva o ferma microfono Gemini Live"
                                    ToolTip="Microfono spento (rosso): avvia Gemini Live (Ctrl+Alt+V)"
                                    Click="MiniMicButton_Click" />
 
@@ -380,6 +384,7 @@
                                    Width="38"
                                    Padding="0"
                                    VerticalAlignment="Bottom"
+                                   AutomationProperties.Name="Invia messaggio"
                                    ToolTip="Invia messaggio (Invio)"
                                    Click="MiniSendButton_Click" />
                     </Grid>

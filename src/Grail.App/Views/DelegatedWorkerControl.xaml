@@ -15,7 +15,7 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <Border x:Name="StatusBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4"
-                                Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
+                                Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
                                 <TextBlock x:Name="StatusBadgeText" Text="Disattivato" FontSize="11.5" FontWeight="SemiBold"
@@ -228,10 +228,10 @@
                                                 <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                                 <Border CornerRadius="6" Padding="6,2" Margin="0,0,6,0" Background="{Binding EngineBadgeBg}">
-                                                    <TextBlock Text="{Binding EngineLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding EngineBadgeFg}" />
+                                                    <TextBlock Text="{Binding EngineLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding EngineBadgeFg}" />
                                                 </Border>
                                                 <Border CornerRadius="6" Padding="6,2" Background="{Binding RiskBadgeBg}">
-                                                    <TextBlock Text="{Binding RiskLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding RiskBadgeFg}" />
+                                                    <TextBlock Text="{Binding RiskLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding RiskBadgeFg}" />
                                                 </Border>
                                             </WrapPanel>
                                             <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap"

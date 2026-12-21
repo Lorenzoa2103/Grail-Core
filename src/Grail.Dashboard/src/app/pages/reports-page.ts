@@ -195,6 +195,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               class="grail-input min-w-0 w-full sm:flex-1"
               type="password"
               name="reportPassphrase"
+              aria-label="Frase segreta di recupero"
               [ngModel]="passphraseInput()"
               (ngModelChange)="passphraseInput.set($event)"
               placeholder="Inserisci la frase segreta di recupero"

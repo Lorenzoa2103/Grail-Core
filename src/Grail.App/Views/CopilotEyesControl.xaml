@@ -12,7 +12,7 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <Border x:Name="StatusBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4"
-                                Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
+                                Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon x:Name="StatusIcon" Symbol="Eye20" FontSize="13" Foreground="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
                                 <TextBlock x:Name="StatusBadgeText" Text="Occhi pronti su richiesta" FontSize="11.5" FontWeight="SemiBold"

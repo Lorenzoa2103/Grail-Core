@@ -74,7 +74,7 @@
                                 <DataTemplate>
                                     <DockPanel Margin="2,3">
                                         <Border DockPanel.Dock="Right" CornerRadius="6" Padding="6,1" Background="{Binding BadgeBg}" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
+                                            <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
                                         </Border>
                                         <StackPanel Margin="0,0,6,0">
                                             <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -149,7 +149,7 @@
                                     <DockPanel>
                                         <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                                             <Border CornerRadius="6" Padding="6,1" Background="{Binding BadgeBg}" Margin="0,0,6,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
+                                                <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding BadgeFg}" />
                                             </Border>
                                             <ui:Button Content="{Binding ToggleApprovalLabel}" Tag="{Binding ServerId}" Padding="7,3" FontSize="11" Margin="0,0,4,0" Click="ToggleMcpServerApproval_Click" />
                                             <ui:Button Content="Connetti" Tag="{Binding ServerId}" Appearance="Primary" Padding="7,3" FontSize="11" Margin="0,0,4,0" Visibility="{Binding ConnectVisibility}" Click="ConnectMcpServer_Click" />

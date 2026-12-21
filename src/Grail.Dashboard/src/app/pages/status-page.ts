@@ -255,6 +255,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               class="grail-input min-w-[240px] flex-1"
               type="password"
               name="passphrase"
+              aria-label="Frase segreta di recupero"
               [ngModel]="passphraseInput()"
               (ngModelChange)="passphraseInput.set($event)"
               placeholder="Inserisci la tua frase segreta di recupero"
@@ -311,7 +312,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
           <article class="grail-card p-5">
             <h3 class="m-0 mb-3 text-base font-semibold text-[var(--fg-primary)]">Riepilogo del PC</h3>
-            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 tabular-nums">
               <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
                 <span class="block text-xl font-bold">{{ snap.disks.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">Dischi</span>
@@ -342,7 +343,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               </div>
             </div>
             <div class="mt-3">
-              <a class="grail-btn" routerLink="/diff">Confronta con un altro report →</a>
+              <a class="grail-btn" routerLink="/diff">Confronta con un altro report</a>
             </div>
           </article>
         </div>
@@ -371,8 +372,8 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                       <td>
                         <div class="mr-2 inline-block h-2 w-28 overflow-hidden rounded-full bg-[var(--surface-alt)] align-middle">
                           <div
-                            class="h-full rounded-full transition-all duration-300"
-                            [style.width.%]="d.used_percent"
+                            class="h-full w-full origin-left rounded-full transition-transform duration-300"
+                            [style.transform]="'scaleX(' + (d.used_percent / 100) + ')'"
                             [style.background]="d.used_percent >= 85 ? 'var(--danger)' : 'var(--accent)'"
                           ></div>
                         </div>

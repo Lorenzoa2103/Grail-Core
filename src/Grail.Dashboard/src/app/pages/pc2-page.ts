@@ -333,7 +333,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                   class="grail-btn min-h-11 px-4"
                   type="button"
                   [disabled]="!session.isConfigured() || voice.status() === 'connecting'"
-                  [style.background]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok)' : 'var(--danger-solid)'"
+                  [style.background]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-solid)' : 'var(--danger-solid)'"
                   [style.border-color]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-border)' : 'var(--danger-border)'"
                   style="color: #fff"
                   [attr.aria-pressed]="voice.status() === 'live'"
@@ -494,9 +494,9 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                     [class.grail-bubble-assistant]="msg.role === 'assistant'"
                     [class.grail-bubble-system]="msg.role === 'system'"
                   >
-                    <div class="mb-1 flex items-center justify-between gap-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-secondary)]">
+                    <div class="mb-1 flex items-center justify-between gap-3 text-[11px] font-semibold text-[var(--fg-secondary)]">
                       <span>{{ msg.role === 'user' ? 'Tu' : (msg.role === 'assistant' ? 'Grail' : 'Avviso') }}</span>
-                      <span>{{ msg.timestampUtc | date: 'HH:mm:ss' : 'UTC' }}</span>
+                      <span class="tabular-nums">{{ msg.timestampUtc | date: 'HH:mm:ss' : 'UTC' }}</span>
                     </div>
                     <div>{{ msg.text }}</div>
                   </div>
@@ -571,7 +571,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                       {{ formatRemoteStatus(cmd.status) }}
                     </span>
                   </div>
-                  <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-secondary)]">
+                  <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-[var(--fg-secondary)]">
                     <span>{{ cmd.created_utc | date: 'dd/MM HH:mm:ss' : 'UTC' }} UTC</span>
                   </div>
                   <p class="m-0 mt-1.5 whitespace-pre-wrap text-[var(--fg-primary)]">
@@ -801,13 +801,13 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               </span>
             </div>
             @if (overview()?.telemetry?.rustdesk_id) {
-              <div class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5">
-                <span class="font-mono text-sm font-semibold text-[var(--fg-primary)]">
+              <div class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-1.5">
+                <span class="font-mono text-sm font-semibold tabular-nums text-[var(--fg-primary)]">
                   ID: {{ overview()?.telemetry?.rustdesk_id }}
                 </span>
                 <button
                   type="button"
-                  class="grail-btn grail-btn-secondary !px-2 !py-1 !text-xs"
+                  class="grail-btn !min-h-8 !px-2.5 !py-1 !text-xs"
                   (click)="copyRustDeskId()"
                 >
                   {{ rustDeskIdCopied() ? 'Copiato' : 'Copia ID' }}

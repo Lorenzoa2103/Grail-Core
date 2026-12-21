@@ -2,10 +2,13 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:Grail.App.Controls">
 
-    <!-- Default Grail semantic resources (allineati all'orbe Grail/JARVIS e alla dashboard) -->
-    <Color x:Key="GrailAccentColor">#0284C7</Color>
-    <SolidColorBrush x:Key="GrailAccentBrush" Color="#0284C7" />
-    <SolidColorBrush x:Key="GrailAccentSoftBrush" Color="#1F0284C7" />
+    <!-- Default Grail semantic resources (allineati all'orbe Grail/JARVIS e alla dashboard, WCAG AA 4.5:1) -->
+    <Color x:Key="GrailAccentColor">#0369A1</Color>
+    <SolidColorBrush x:Key="GrailAccentBrush" Color="#0369A1" />
+    <SolidColorBrush x:Key="GrailAccentSoftBrush" Color="#1A0369A1" />
+    <SolidColorBrush x:Key="GrailWarnTextBrush" Color="#B45309" />
+    <SolidColorBrush x:Key="GrailPillBgBrush" Color="#1A64748B" />
+    <SolidColorBrush x:Key="GrailPillBorderBrush" Color="#4464748B" />
     <SolidColorBrush x:Key="GrailToggleTrackOffBrush" Color="#CBD5E1" />
     <SolidColorBrush x:Key="GrailToggleTrackBorderBrush" Color="#94A3B8" />
     <SolidColorBrush x:Key="GrailDangerBrush" Color="#DC2626" />
@@ -15,8 +18,8 @@
     <SolidColorBrush x:Key="GrailSidebarBackgroundBrush" Color="#CCF1F6FB" />
     <SolidColorBrush x:Key="GrailTopbarBackgroundBrush" Color="#CCF1F6FB" />
     <SolidColorBrush x:Key="GrailPopupBackgroundBrush" Color="#F7FFFFFF" />
-    <SolidColorBrush x:Key="GrailCardHighlightBgBrush" Color="#180284C7" />
-    <SolidColorBrush x:Key="GrailCardHighlightBorderBrush" Color="#550284C7" />
+    <SolidColorBrush x:Key="GrailCardHighlightBgBrush" Color="#140369A1" />
+    <SolidColorBrush x:Key="GrailCardHighlightBorderBrush" Color="#4D0369A1" />
     <Color x:Key="GrailSkeletonBaseColor">#248899AA</Color>
     <Color x:Key="GrailSkeletonHighlightColor">#52AABBCC</Color>
 
@@ -147,8 +150,8 @@
                                 <ContentPresenter VerticalAlignment="Center" />
                                 <TextBlock x:Name="HoldHint"
                                            Text=" (tieni 1s)"
-                                           FontSize="10.5"
-                                           Opacity="0.78"
+                                           FontSize="11"
+                                           Opacity="0.88"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </Grid>

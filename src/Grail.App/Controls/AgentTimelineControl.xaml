@@ -37,6 +37,7 @@
                                Icon="{ui:SymbolIcon Dismiss16}"
                                Padding="4"
                                Margin="4,0,0,0"
+                               AutomationProperties.Name="Chiudi riepilogo timeline"
                                ToolTip="Chiudi riepilogo timeline."
                                Click="Dismiss_Click" />
                 </StackPanel>
@@ -57,7 +58,7 @@
                                VerticalAlignment="Center" />
                     <TextBlock x:Name="HeaderMetaText"
                                Text=""
-                               FontSize="10.5"
+                               FontSize="11"
                                Margin="8,0,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                VerticalAlignment="Center" />
@@ -131,7 +132,7 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding DurationText}"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    Margin="8,0,6,0"
                                                    VerticalAlignment="Center" />
@@ -140,7 +141,7 @@
                                                 Background="{Binding BadgeBackground}"
                                                 VerticalAlignment="Center">
                                             <TextBlock Text="{Binding StatusLabel}"
-                                                       FontSize="10"
+                                                       FontSize="11"
                                                        FontWeight="SemiBold"
                                                        Foreground="{Binding BadgeForeground}" />
                                         </Border>
@@ -148,7 +149,7 @@
 
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding IndexLabel}"
-                                                   FontSize="10.5"
+                                                   FontSize="11"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource GrailAccentBrush}"
                                                    Margin="0,0,5,0"
@@ -175,9 +176,9 @@
 
             <!-- Card stato subagenti paralleli (con stop singolo) -->
             <StackPanel x:Name="SubagentsPanel" Visibility="Collapsed" Margin="0,6,0,0">
-                <TextBlock Text="SUBAGENTI IN PARALLELO"
-                           FontSize="9.5"
-                           FontWeight="Bold"
+                <TextBlock Text="Subagenti in parallelo"
+                           FontSize="11"
+                           FontWeight="SemiBold"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            Margin="2,0,0,4" />
                 <ItemsControl x:Name="SubagentsItemsControl">
@@ -192,7 +193,7 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding MetaText}"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    Margin="8,0,6,0"
                                                    VerticalAlignment="Center" />
@@ -201,7 +202,7 @@
                                                 Background="{Binding BadgeBackground}"
                                                 VerticalAlignment="Center">
                                             <TextBlock Text="{Binding StatusLabel}"
-                                                       FontSize="10"
+                                                       FontSize="11"
                                                        FontWeight="SemiBold"
                                                        Foreground="{Binding BadgeForeground}" />
                                         </Border>
@@ -210,7 +211,7 @@
                                                    Visibility="{Binding StopButtonVisibility}"
                                                    Appearance="Danger"
                                                    Padding="6,1"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Margin="6,0,0,0"
                                                    ToolTip="Ferma solo questo subagente."
                                                    Click="CancelSubagent_Click" />
@@ -223,7 +224,7 @@
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Summary}"
-                                                   FontSize="10.5"
+                                                   FontSize="11"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
@@ -246,7 +247,7 @@
                            FontSize="11"
                            Margin="0,2,0,0"
                            TextWrapping="Wrap"
-                           Foreground="#F59E0B" />
+                           Foreground="{DynamicResource GrailWarnTextBrush}" />
             </StackPanel>
         </StackPanel>
     </Border>

@@ -14,7 +14,7 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <Border x:Name="ConnectionBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4"
-                                Background="#2094A3B8" BorderBrush="#4D94A3B8" BorderThickness="1" VerticalAlignment="Center">
+                                Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse x:Name="ConnectionDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
                                 <TextBlock x:Name="ConnectionBadgeText" Text="Browser disconnesso" FontSize="11.5" FontWeight="SemiBold"
@@ -186,7 +186,7 @@
                                         Background="{DynamicResource SubtleFillColorTertiaryBrush}"
                                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLabel}" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="{Binding StatusBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                         <StackPanel>
                                             <TextBlock Text="{Binding TitleLine}" FontSize="12" FontWeight="SemiBold" />
