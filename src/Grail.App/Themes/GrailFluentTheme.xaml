@@ -6,6 +6,9 @@
     <Color x:Key="GrailAccentColor">#0369A1</Color>
     <SolidColorBrush x:Key="GrailAccentBrush" Color="#0369A1" />
     <SolidColorBrush x:Key="GrailAccentSoftBrush" Color="#1A0369A1" />
+    <SolidColorBrush x:Key="GrailUserBubbleBrush" Color="#160369A1" />
+    <SolidColorBrush x:Key="GrailUserBubbleBorderBrush" Color="#3D0369A1" />
+    <SolidColorBrush x:Key="GrailSurfaceSubtleBrush" Color="#0D0F172A" />
     <SolidColorBrush x:Key="GrailWarnTextBrush" Color="#B45309" />
     <SolidColorBrush x:Key="GrailPillBgBrush" Color="#1A64748B" />
     <SolidColorBrush x:Key="GrailPillBorderBrush" Color="#4464748B" />
@@ -39,8 +42,65 @@
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="14" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <!-- Sezione interna piatta (evita bordi annidati card-dentro-card) -->
+    <Style x:Key="GrailSubtleSectionStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource GrailSurfaceSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,10" />
+    </Style>
+
+    <!-- Messaggi chat: nessun rettangolo di selezione di default attorno alla bolla -->
+    <Style x:Key="GrailChatMessageItemStyle" TargetType="{x:Type ListBoxItem}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                    <ContentPresenter HorizontalAlignment="Stretch" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Riga sessione chat piatta con hover/selezione Windows 11 -->
+    <Style x:Key="GrailSessionItemStyle" TargetType="{x:Type ListBoxItem}">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                    <Border x:Name="RowBorder"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="9,7">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource GrailSurfaceSubtleBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource GrailAccentSoftBrush}" />
+                            <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource GrailUserBubbleBorderBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Evita il troncamento verticale del testo selezionato in ComboBox e campi input -->

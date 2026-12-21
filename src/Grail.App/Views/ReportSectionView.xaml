@@ -182,47 +182,37 @@
                                Text="Non hai ancora acquisito alcun report. Premi Acquisisci report per iniziare." />
 
                     <WrapPanel x:Name="LatestCountsPanel" Visibility="Collapsed" Margin="0,12,0,0">
-                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
-                                Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="14,10" Margin="0,0,8,8" MinWidth="96">
                             <StackPanel>
-                                <TextBlock x:Name="CountAppsText" Text="0" FontSize="18" FontWeight="Bold"
+                                <TextBlock x:Name="CountAppsText" Text="0" FontSize="20" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="App" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
-                                Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="14,10" Margin="0,0,8,8" MinWidth="96">
                             <StackPanel>
-                                <TextBlock x:Name="CountDriversText" Text="0" FontSize="18" FontWeight="Bold"
+                                <TextBlock x:Name="CountDriversText" Text="0" FontSize="20" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="Driver" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
-                                Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="14,10" Margin="0,0,8,8" MinWidth="96">
                             <StackPanel>
-                                <TextBlock x:Name="CountServicesText" Text="0" FontSize="18" FontWeight="Bold"
+                                <TextBlock x:Name="CountServicesText" Text="0" FontSize="20" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="Servizi" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,8,8"
-                                Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="14,10" Margin="0,0,8,8" MinWidth="96">
                             <StackPanel>
-                                <TextBlock x:Name="CountDisksText" Text="0" FontSize="18" FontWeight="Bold"
+                                <TextBlock x:Name="CountDisksText" Text="0" FontSize="20" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="Dischi" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,8"
-                                Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" MinWidth="92">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="14,10" Margin="0,0,0,8" MinWidth="96">
                             <StackPanel>
-                                <TextBlock x:Name="CountErrorsText" Text="0" FontSize="18" FontWeight="Bold"
+                                <TextBlock x:Name="CountErrorsText" Text="0" FontSize="20" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="Errori recenti" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>

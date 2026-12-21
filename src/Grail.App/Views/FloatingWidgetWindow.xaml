@@ -216,18 +216,19 @@
                          Grid.Row="2"
                          BorderThickness="0"
                          Background="Transparent"
+                         ItemContainerStyle="{StaticResource GrailChatMessageItemStyle}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.CanContentScroll="False"
                          HorizontalContentAlignment="Stretch"
                          Padding="10,8">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="9"
-                                    Padding="9,7"
-                                    Margin="0,0,0,6"
-                                    Background="{DynamicResource ControlFillColorDefaultBrush}">
+                            <Border x:Name="MiniMessageBubble"
+                                    BorderThickness="0"
+                                    CornerRadius="9,9,9,3"
+                                    Padding="10,8"
+                                    Margin="0,0,18,7"
+                                    Background="{DynamicResource GrailSurfaceSubtleBrush}">
                                 <StackPanel>
                                     <DockPanel Margin="0,0,0,3">
                                         <TextBlock Text="{Binding TimestampText}"
@@ -236,7 +237,8 @@
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding RoleLabel}"
+                                            <TextBlock x:Name="MiniRoleText"
+                                                       Text="{Binding RoleLabel}"
                                                        FontWeight="SemiBold"
                                                        FontSize="11.5"
                                                        Foreground="{DynamicResource GrailAccentBrush}"
@@ -246,8 +248,7 @@
                                                     Padding="5,1"
                                                     Margin="6,0,0,0"
                                                     Background="{DynamicResource GrailPillBgBrush}"
-                                                    BorderBrush="{DynamicResource GrailPillBorderBrush}"
-                                                    BorderThickness="1"
+                                                    BorderThickness="0"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding ModelBadgeText}"
                                                            FontSize="11"
@@ -262,6 +263,17 @@
                                                                   MaxCollapsedHeight="210" />
                                 </StackPanel>
                             </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding RoleLabel}" Value="Tu">
+                                    <Setter TargetName="MiniMessageBubble" Property="HorizontalAlignment" Value="Right" />
+                                    <Setter TargetName="MiniMessageBubble" Property="Margin" Value="24,0,0,7" />
+                                    <Setter TargetName="MiniMessageBubble" Property="CornerRadius" Value="10,10,3,10" />
+                                    <Setter TargetName="MiniMessageBubble" Property="Background" Value="{DynamicResource GrailUserBubbleBrush}" />
+                                    <Setter TargetName="MiniMessageBubble" Property="BorderBrush" Value="{DynamicResource GrailUserBubbleBorderBrush}" />
+                                    <Setter TargetName="MiniMessageBubble" Property="BorderThickness" Value="1" />
+                                    <Setter TargetName="MiniRoleText" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

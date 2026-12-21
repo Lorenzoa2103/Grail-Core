@@ -162,6 +162,9 @@ public partial class App : Application
         {
             res["GrailAccentBrush"] = Freeze(0x38, 0xBD, 0xF8);
             res["GrailAccentSoftBrush"] = Freeze(0x28, 0x38, 0xBD, 0xF8);
+            res["GrailUserBubbleBrush"] = Freeze(0x26, 0x38, 0xBD, 0xF8);
+            res["GrailUserBubbleBorderBrush"] = Freeze(0x55, 0x38, 0xBD, 0xF8);
+            res["GrailSurfaceSubtleBrush"] = Freeze(0x14, 0xFF, 0xFF, 0xFF);
             res["GrailWarnTextBrush"] = Freeze(0xFB, 0xBF, 0x24);
             res["GrailPillBgBrush"] = Freeze(0x26, 0x94, 0xA3, 0xB8);
             res["GrailPillBorderBrush"] = Freeze(0x52, 0x94, 0xA3, 0xB8);
@@ -192,6 +195,9 @@ public partial class App : Application
         {
             res["GrailAccentBrush"] = Freeze(0x03, 0x69, 0xA1);
             res["GrailAccentSoftBrush"] = Freeze(0x1A, 0x03, 0x69, 0xA1);
+            res["GrailUserBubbleBrush"] = Freeze(0x16, 0x03, 0x69, 0xA1);
+            res["GrailUserBubbleBorderBrush"] = Freeze(0x3D, 0x03, 0x69, 0xA1);
+            res["GrailSurfaceSubtleBrush"] = Freeze(0x0D, 0x0F, 0x17, 0x2A);
             res["GrailWarnTextBrush"] = Freeze(0xB4, 0x53, 0x09);
             res["GrailPillBgBrush"] = Freeze(0x1A, 0x64, 0x74, 0x8B);
             res["GrailPillBorderBrush"] = Freeze(0x44, 0x64, 0x74, 0x8B);

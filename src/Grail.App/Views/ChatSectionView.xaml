@@ -52,6 +52,7 @@
                 <ListBox x:Name="SessionsList"
                          BorderThickness="0"
                          Background="Transparent"
+                         ItemContainerStyle="{StaticResource GrailSessionItemStyle}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.CanContentScroll="False"
                          HorizontalContentAlignment="Stretch"
@@ -59,65 +60,60 @@
                          SelectionChanged="SessionsList_SelectionChanged">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border Padding="8,7" Margin="0,0,0,5" CornerRadius="8"
-                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-                                            <ui:Button Appearance="Transparent"
-                                                       Icon="{ui:SymbolIcon Edit16}"
-                                                       Tag="{Binding Id}"
-                                                       Width="24"
-                                                       Height="24"
-                                                       Padding="0"
-                                                       Margin="0,0,2,0"
-                                                       AutomationProperties.Name="Rinomina sessione"
-                                                       ToolTip="Rinomina sessione"
-                                                       Click="RenameSession_Click" />
-                                            <ui:Button Appearance="Danger" Tag="{Binding Id}"
-                                                                          Width="24"
-                                                                          Height="24"
-                                                                          Padding="0"
-                                                                          AutomationProperties.Name="Elimina questa chat"
-                                                                          ToolTip="Elimina questa chat"
-                                                                          Click="DeleteSession_Click">
-                                                <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
-                                            </ui:Button>
-                                        </StackPanel>
-
-                                        <TextBlock Text="{Binding Title}"
-                                                   Visibility="{Binding TitleVisibility}"
-                                                   FontSize="12.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                        <ui:Button Appearance="Transparent"
+                                                   Icon="{ui:SymbolIcon Edit16}"
                                                    Tag="{Binding Id}"
-                                                   MouseLeftButtonDown="SessionTitle_MouseLeftButtonDown" />
-                                        <TextBox Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}"
-                                                 Visibility="{Binding EditVisibility}"
-                                                 FontSize="12"
-                                                 Padding="4,2"
-                                                 VerticalAlignment="Center"
-                                                 Tag="{Binding Id}"
-                                                 KeyDown="SessionRenameBox_KeyDown"
-                                                 LostFocus="SessionRenameBox_LostFocus"
-                                                 IsVisibleChanged="SessionRenameBox_IsVisibleChanged" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding PreviewLabel}"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Width="24"
+                                                   Height="24"
+                                                   Padding="0"
+                                                   Margin="0,0,2,0"
+                                                   AutomationProperties.Name="Rinomina sessione"
+                                                   ToolTip="Rinomina sessione"
+                                                   Click="RenameSession_Click" />
+                                        <ui:Button Appearance="Danger" Tag="{Binding Id}"
+                                                                      Width="24"
+                                                                      Height="24"
+                                                                      Padding="0"
+                                                                      AutomationProperties.Name="Elimina questa chat"
+                                                                      ToolTip="Elimina questa chat"
+                                                                      Click="DeleteSession_Click">
+                                            <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
+                                        </ui:Button>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Title}"
+                                               Visibility="{Binding TitleVisibility}"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                TextTrimming="CharacterEllipsis"
-                                               Margin="0,3,0,0" />
-                                    <TextBlock Text="{Binding UpdatedLabel}"
-                                               FontSize="11"
-                                               Opacity="0.88"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                               Margin="0,2,0,0" />
-                                </StackPanel>
-                            </Border>
+                                               VerticalAlignment="Center"
+                                               Tag="{Binding Id}"
+                                               MouseLeftButtonDown="SessionTitle_MouseLeftButtonDown" />
+                                    <TextBox Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}"
+                                             Visibility="{Binding EditVisibility}"
+                                             FontSize="12"
+                                             Padding="4,2"
+                                             VerticalAlignment="Center"
+                                             Tag="{Binding Id}"
+                                             KeyDown="SessionRenameBox_KeyDown"
+                                             LostFocus="SessionRenameBox_LostFocus"
+                                             IsVisibleChanged="SessionRenameBox_IsVisibleChanged" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding PreviewLabel}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,3,0,0" />
+                                <TextBlock Text="{Binding UpdatedLabel}"
+                                           FontSize="11"
+                                           Opacity="0.88"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -233,66 +229,78 @@
                 </Border>
             </Expander>
 
-            <!-- Elenco messaggi -->
-            <Border Grid.Row="2" Style="{StaticResource GrailCardStyle}" Padding="6">
-                <ListBox x:Name="MessagesList"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.CanContentScroll="False"
-                         HorizontalContentAlignment="Stretch"
-                         Padding="4">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="12,9"
-                                    Margin="0,0,0,8"
-                                    Background="{DynamicResource ControlFillColorDefaultBrush}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,4">
-                                        <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
-                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+            <!-- Elenco messaggi (bolle distinte utente/Grail senza bordo esterno annidato) -->
+            <ListBox x:Name="MessagesList"
+                     Grid.Row="2"
+                     BorderThickness="0"
+                     Background="Transparent"
+                     ItemContainerStyle="{StaticResource GrailChatMessageItemStyle}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.CanContentScroll="False"
+                     HorizontalContentAlignment="Stretch"
+                     Padding="2,4,6,4">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="MessageBubble"
+                                Background="{DynamicResource GrailSurfaceSubtleBrush}"
+                                BorderThickness="0"
+                                CornerRadius="10,10,10,3"
+                                Padding="14,10"
+                                Margin="0,0,36,10"
+                                HorizontalAlignment="Stretch">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,5">
+                                    <TextBlock Text="{Binding TimestampText}" DockPanel.Dock="Right"
+                                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock x:Name="RoleText" Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="{DynamicResource GrailAccentBrush}"
                                                    VerticalAlignment="Center" />
-                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="12.5"
-                                                       Foreground="{DynamicResource GrailAccentBrush}"
-                                                       VerticalAlignment="Center" />
-                                            <Border Visibility="{Binding ModelBadgeVisibility}"
-                                                    CornerRadius="8"
-                                                    Padding="7,1.5"
-                                                    Margin="8,0,0,0"
-                                                    Background="{DynamicResource GrailSlashMenuCategoryBrush}"
-                                                    BorderBrush="#3D94A3B8"
-                                                    BorderThickness="1"
-                                                    VerticalAlignment="Center"
-                                                    ToolTip="Modello AI che ha generato questa risposta.">
-                                                <TextBlock Text="{Binding ModelBadgeText}"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            </Border>
-                                            <TextBlock Text="{Binding FallbackReasonText}"
-                                                       Visibility="{Binding FallbackReasonVisibility}"
+                                        <Border Visibility="{Binding ModelBadgeVisibility}"
+                                                CornerRadius="6"
+                                                Padding="6,1"
+                                                Margin="8,0,0,0"
+                                                Background="{DynamicResource GrailSlashMenuCategoryBrush}"
+                                                BorderThickness="0"
+                                                VerticalAlignment="Center"
+                                                ToolTip="Modello AI che ha generato questa risposta.">
+                                            <TextBlock Text="{Binding ModelBadgeText}"
                                                        FontSize="11"
-                                                       FontStyle="Italic"
-                                                       Margin="8,0,0,0"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       MaxWidth="340"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       ToolTip="Motivo del passaggio automatico a questo modello." />
-                                        </WrapPanel>
-                                    </DockPanel>
-                                    <controls:MarkdownMessageView Markdown="{Binding Content}"
-                                                                  RenderMarkdown="{Binding RenderMarkdown}"
-                                                                  MaxCollapsedHeight="360" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Border>
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding FallbackReasonText}"
+                                                   Visibility="{Binding FallbackReasonVisibility}"
+                                                   FontSize="11"
+                                                   FontStyle="Italic"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   MaxWidth="340"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="Motivo del passaggio automatico a questo modello." />
+                                    </WrapPanel>
+                                </DockPanel>
+                                <controls:MarkdownMessageView Markdown="{Binding Content}"
+                                                              RenderMarkdown="{Binding RenderMarkdown}"
+                                                              MaxCollapsedHeight="360" />
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding RoleLabel}" Value="Tu">
+                                <Setter TargetName="MessageBubble" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="MessageBubble" Property="MaxWidth" Value="620" />
+                                <Setter TargetName="MessageBubble" Property="Margin" Value="56,0,0,10" />
+                                <Setter TargetName="MessageBubble" Property="CornerRadius" Value="12,12,3,12" />
+                                <Setter TargetName="MessageBubble" Property="Background" Value="{DynamicResource GrailUserBubbleBrush}" />
+                                <Setter TargetName="MessageBubble" Property="BorderBrush" Value="{DynamicResource GrailUserBubbleBorderBrush}" />
+                                <Setter TargetName="MessageBubble" Property="BorderThickness" Value="1" />
+                                <Setter TargetName="RoleText" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
 
             <!-- Timeline agente multi-passo + skeleton animato di attesa risposta (Task 70: niente progresso AGY in chat) -->
             <StackPanel Grid.Row="3" Margin="0,8,0,0">

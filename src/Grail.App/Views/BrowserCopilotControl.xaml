@@ -31,27 +31,21 @@
 
                     <!-- 3 indicatori onesti: Node.js, Playwright MCP, Estensione -->
                     <UniformGrid Columns="3" Margin="0,0,0,10">
-                        <Border CornerRadius="8" Padding="9,7" Margin="0,0,6,0"
-                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="10,8" Margin="0,0,6,0">
                             <StackPanel>
                                 <TextBlock Text="1. Motore Node.js" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock x:Name="NodeStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="8" Padding="9,7" Margin="3,0"
-                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="10,8" Margin="3,0">
                             <StackPanel>
                                 <TextBlock Text="2. Playwright MCP (Microsoft)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock x:Name="PlaywrightStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="8" Padding="9,7" Margin="6,0,0,0"
-                                Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Border Style="{StaticResource GrailSubtleSectionStyle}" Padding="10,8" Margin="6,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="3. Estensione browser" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBlock x:Name="ExtensionStatusText" Text="Controllo…" FontSize="11" TextWrapping="Wrap"
@@ -84,9 +78,7 @@
                     <!-- Task 67: token estensione chiesto una volta, salvato cifrato, riusato.
                          Task 68: la scheda semplificata in Strumenti riusa gli stessi
                          metodi del servizio (HasSavedExtensionToken/Save/Remove/Connect). -->
-                    <Border x:Name="ExtensionTokenPanel" CornerRadius="8" Padding="10" Margin="0,2,0,10"
-                            Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <Border x:Name="ExtensionTokenPanel" Style="{StaticResource GrailSubtleSectionStyle}" Margin="0,2,0,10">
                         <StackPanel>
                             <TextBlock Text="Token estensione Chrome (una volta sola)" FontSize="12.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4" />

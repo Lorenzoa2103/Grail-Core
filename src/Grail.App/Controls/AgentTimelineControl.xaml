@@ -123,12 +123,11 @@
                 <ItemsControl x:Name="StepsItemsControl">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="7"
-                                    Padding="8,4.5"
+                            <Border CornerRadius="6"
+                                    Padding="8,5"
                                     Margin="0,0,0,4"
-                                    Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1">
+                                    Background="{DynamicResource GrailSurfaceSubtleBrush}"
+                                    BorderThickness="0">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding DurationText}"
@@ -184,12 +183,11 @@
                 <ItemsControl x:Name="SubagentsItemsControl">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="7"
-                                    Padding="8,5"
+                            <Border CornerRadius="6"
+                                    Padding="8,6"
                                     Margin="0,0,0,4"
-                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1">
+                                    Background="{DynamicResource GrailSurfaceSubtleBrush}"
+                                    BorderThickness="0">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding MetaText}"

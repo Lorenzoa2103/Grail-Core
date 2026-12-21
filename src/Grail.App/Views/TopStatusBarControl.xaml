@@ -19,7 +19,13 @@
                         Margin="0,0,8,0"
                         Cursor="Hand"
                         ToolTip="Ferma subito tutte le operazioni di Grail e la voce (scorciatoie: Ctrl+Alt+K oppure Ctrl+Shift+Esc)."
-                        Click="KillSwitchButton_Click" />
+                        Click="KillSwitchButton_Click">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="6" />
+                        </Style>
+                    </Button.Resources>
+                </Button>
                 <ui:Button x:Name="QuickSettingsButton"
                            Appearance="Secondary"
                            Icon="{ui:SymbolIcon Settings20}"
@@ -53,48 +59,48 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
 
-                <Border x:Name="AppPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
-                        Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1">
+                <Border x:Name="AppPill" CornerRadius="6" Padding="6,3" Margin="0,2,8,2"
+                        Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="AppDot" Width="8" Height="8" Fill="#22C55E" Margin="0,0,6,0" />
                         <TextBlock x:Name="AppLabel" Text="App" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="BackendPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
-                        Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1">
+                <Border x:Name="BackendPill" CornerRadius="6" Padding="6,3" Margin="0,2,8,2"
+                        Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="BackendDot" Width="8" Height="8" Fill="#F59E0B" Margin="0,0,6,0" />
                         <TextBlock x:Name="BackendLabel" Text="Backend online" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="GeminiPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
-                        Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1">
+                <Border x:Name="GeminiPill" CornerRadius="6" Padding="6,3" Margin="0,2,8,2"
+                        Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="GeminiDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
                         <TextBlock x:Name="GeminiLabel" Text="Gemini" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="GitHubSyncPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
-                        Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1">
+                <Border x:Name="GitHubSyncPill" CornerRadius="6" Padding="6,3" Margin="0,2,8,2"
+                        Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="GitHubSyncDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
                         <TextBlock x:Name="GitHubSyncLabel" Text="Backup GitHub" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="AgyPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
-                        Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1">
+                <Border x:Name="AgyPill" CornerRadius="6" Padding="6,3" Margin="0,2,8,2"
+                        Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="AgyDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
                         <TextBlock x:Name="AgyLabel" Text="AGY" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="AgentLinkPill" CornerRadius="12" Padding="9,3.5" Margin="0,2,6,2"
-                        Background="{DynamicResource GrailPillBgBrush}" BorderBrush="{DynamicResource GrailPillBorderBrush}" BorderThickness="1">
+                <Border x:Name="AgentLinkPill" CornerRadius="6" Padding="6,3" Margin="0,2,10,2"
+                        Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="AgentLinkDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" />
                         <TextBlock x:Name="AgentLinkLabel" Text="Muse" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

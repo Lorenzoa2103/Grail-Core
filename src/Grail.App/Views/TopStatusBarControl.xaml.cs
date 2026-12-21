@@ -141,29 +141,62 @@ public partial class TopStatusBarControl : UserControl
     private static void ApplyPill(Border pill, Ellipse dot, TextBlock label, StatusDotTone tone, string tooltip)
     {
         pill.ToolTip = tooltip;
+        bool isAlertBadge = pill.BorderThickness.Top > 0;
         switch (tone)
         {
             case StatusDotTone.Green:
-                pill.Background = UiStatusPalette.GreenBg;
-                pill.BorderBrush = UiStatusPalette.GreenBorder;
+                if (isAlertBadge)
+                {
+                    pill.Background = UiStatusPalette.GreenBg;
+                    pill.BorderBrush = UiStatusPalette.GreenBorder;
+                }
+                else
+                {
+                    pill.Background = System.Windows.Media.Brushes.Transparent;
+                    pill.BorderBrush = System.Windows.Media.Brushes.Transparent;
+                }
                 dot.Fill = UiStatusPalette.GreenDot;
                 label.Foreground = UiStatusPalette.GreenText;
                 break;
             case StatusDotTone.Amber:
-                pill.Background = UiStatusPalette.AmberBg;
-                pill.BorderBrush = UiStatusPalette.AmberBorder;
+                if (isAlertBadge)
+                {
+                    pill.Background = UiStatusPalette.AmberBg;
+                    pill.BorderBrush = UiStatusPalette.AmberBorder;
+                }
+                else
+                {
+                    pill.Background = System.Windows.Media.Brushes.Transparent;
+                    pill.BorderBrush = System.Windows.Media.Brushes.Transparent;
+                }
                 dot.Fill = UiStatusPalette.AmberDot;
                 label.Foreground = UiStatusPalette.AmberText;
                 break;
             case StatusDotTone.Red:
-                pill.Background = UiStatusPalette.RedBg;
-                pill.BorderBrush = UiStatusPalette.RedBorder;
+                if (isAlertBadge)
+                {
+                    pill.Background = UiStatusPalette.RedBg;
+                    pill.BorderBrush = UiStatusPalette.RedBorder;
+                }
+                else
+                {
+                    pill.Background = System.Windows.Media.Brushes.Transparent;
+                    pill.BorderBrush = System.Windows.Media.Brushes.Transparent;
+                }
                 dot.Fill = UiStatusPalette.RedDot;
                 label.Foreground = UiStatusPalette.RedText;
                 break;
             default:
-                pill.Background = UiStatusPalette.GrayBg;
-                pill.BorderBrush = UiStatusPalette.GrayBorder;
+                if (isAlertBadge)
+                {
+                    pill.Background = UiStatusPalette.GrayBg;
+                    pill.BorderBrush = UiStatusPalette.GrayBorder;
+                }
+                else
+                {
+                    pill.Background = System.Windows.Media.Brushes.Transparent;
+                    pill.BorderBrush = System.Windows.Media.Brushes.Transparent;
+                }
                 dot.Fill = UiStatusPalette.GrayDot;
                 label.Foreground = UiStatusPalette.GrayText;
                 break;
