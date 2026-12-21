@@ -41,15 +41,15 @@
 
             <Ellipse x:Name="OrbHalo"
                      Stroke="{DynamicResource GrailAccentBrush}"
-                     StrokeThickness="1.5"
-                     Opacity="0.55"
+                     StrokeThickness="2"
+                     Opacity="0.72"
                      IsHitTestVisible="False">
                 <Ellipse.Effect>
                     <DropShadowEffect x:Name="OrbShadow"
-                                      BlurRadius="10"
-                                      ShadowDepth="1"
-                                      Opacity="0.28"
-                                      Color="#000000" />
+                                      BlurRadius="14"
+                                      ShadowDepth="0"
+                                      Opacity="0.48"
+                                      Color="#38BDF8" />
                 </Ellipse.Effect>
             </Ellipse>
 
@@ -59,19 +59,19 @@
                    RenderOptions.BitmapScalingMode="HighQuality"
                    IsHitTestVisible="False" />
 
-            <!-- Piccolo indicatore microfono attivo sull'orbe (zero animazioni) -->
+            <!-- Piccolo indicatore microfono attivo/spento sull'orbe (verde attivo / rosso spento, zero animazioni) -->
             <Border x:Name="OrbMicBadge"
                     Visibility="Collapsed"
-                    Width="16" Height="16"
-                    CornerRadius="8"
-                    Background="#EF4444"
+                    Width="18" Height="18"
+                    CornerRadius="9"
+                    Background="#DC2626"
                     BorderBrush="White"
                     BorderThickness="1.5"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
                     Margin="0,0,1,1"
                     IsHitTestVisible="False">
-                <ui:SymbolIcon Symbol="Mic20" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <ui:SymbolIcon Symbol="Mic20" FontSize="10" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
 
             <!-- Piccolo indicatore occhi co-pilota sull'orbe (zero animazioni) -->
@@ -91,17 +91,18 @@
             </Border>
         </Grid>
 
-        <!-- Stato espanso: mini-chat compatta collegata alla stessa Grail Chat -->
+        <!-- Stato espanso: pannello voce/mini-chat Liquid Glass JARVIS collegato alla stessa Grail Chat -->
         <Border x:Name="MiniChatView"
                 Visibility="Collapsed"
                 Margin="14"
-                Background="{DynamicResource GrailPopupBackgroundBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Background="{DynamicResource GrailGlassPanelBrush}"
+                BorderBrush="{DynamicResource GrailGlassBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="14"
+                CornerRadius="16"
+                ClipToBounds="True"
                 RenderTransformOrigin="1,1">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="22" ShadowDepth="6" Opacity="0.28" Color="#000000" />
+                <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.38" Color="#020817" />
             </Border.Effect>
             <Border.RenderTransform>
                 <ScaleTransform x:Name="MiniChatScale" ScaleX="1" ScaleY="1" />
@@ -109,6 +110,7 @@
 
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="2" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -116,13 +118,17 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Intestazione trascinabile con freccia apertura completa e chiusura -->
+                <!-- Sottile riflesso speculare azzurro/viola Liquid Glass sul bordo superiore -->
                 <Border Grid.Row="0"
-                        Padding="12,9,8,9"
+                        Background="{DynamicResource GrailGlassTopHighlightBrush}"
+                        IsHitTestVisible="False" />
+
+                <!-- Intestazione trascinabile con freccia apertura completa e chiusura -->
+                <Border Grid.Row="1"
+                        Padding="12,10,8,10"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         BorderThickness="0,0,0,1"
                         Background="Transparent"
-                        CornerRadius="14,14,0,0"
                         MouseLeftButtonDown="MiniChatHeader_MouseLeftButtonDown">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -178,7 +184,7 @@
                 </Border>
 
                 <!-- Selettore sessione compatto (switch o nuova chat) -->
-                <Border Grid.Row="1"
+                <Border Grid.Row="2"
                         Padding="10,6,10,6"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         BorderThickness="0,0,0,1"
@@ -213,7 +219,7 @@
 
                 <!-- Messaggi recenti della conversazione attiva -->
                 <ListBox x:Name="MiniMessagesList"
-                         Grid.Row="2"
+                         Grid.Row="3"
                          BorderThickness="0"
                          Background="Transparent"
                          ItemContainerStyle="{StaticResource GrailChatMessageItemStyle}"
@@ -279,7 +285,7 @@
                 </ListBox>
 
                 <!-- Timeline agente compatta + skeleton di attesa risposta -->
-                <StackPanel Grid.Row="3" Margin="10,0,10,6">
+                <StackPanel Grid.Row="4" Margin="10,0,10,6">
                     <controls:AgentTimelineControl x:Name="MiniAgentTimeline"
                                                    IsCompact="True"
                                                    Margin="0,0,0,6"
@@ -296,7 +302,7 @@
                 </StackPanel>
 
                 <!-- Casella di invio compatta -->
-                <Border Grid.Row="4"
+                <Border Grid.Row="5"
                         Padding="10,8,10,10"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         BorderThickness="0,1,0,0">
@@ -378,10 +384,10 @@
 
                         <ui:Button x:Name="MiniMicButton"
                                    Grid.Column="2"
-                                   Appearance="Secondary"
+                                   Appearance="Danger"
                                    Icon="{ui:SymbolIcon MicOff20}"
-                                   Height="34"
-                                   Width="36"
+                                   Height="36"
+                                   Width="38"
                                    Padding="0"
                                    VerticalAlignment="Bottom"
                                    AutomationProperties.Name="Attiva o ferma microfono Gemini Live"
@@ -392,7 +398,7 @@
                                    Grid.Column="4"
                                    Appearance="Primary"
                                    Icon="{ui:SymbolIcon Send20}"
-                                   Height="34"
+                                   Height="36"
                                    Width="38"
                                    Padding="0"
                                    VerticalAlignment="Bottom"

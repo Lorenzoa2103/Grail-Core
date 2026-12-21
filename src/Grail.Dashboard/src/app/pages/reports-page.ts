@@ -63,13 +63,13 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               </p>
             </div>
             <div class="grid gap-2.5 text-xs sm:grid-cols-2">
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+              <div class="grail-bento-stat p-3">
                 <span class="block font-semibold text-[var(--fg-primary)]">Cosa include</span>
                 <p class="m-0 mt-1 leading-relaxed text-[var(--fg-secondary)]">
                   Versione di Windows, processore, dischi, app installate, driver, servizi, errori recenti e modifiche rispetto al report precedente.
                 </p>
               </div>
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+              <div class="grail-bento-stat p-3">
                 <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--fg-primary)]">
                   <ng-icon name="lucideShieldCheck" size="14" class="text-[var(--ok)]" aria-hidden="true" />
                   <span>Cosa non include mai</span>

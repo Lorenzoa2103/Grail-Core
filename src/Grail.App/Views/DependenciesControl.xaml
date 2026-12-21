@@ -4,7 +4,7 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:controls="clr-namespace:Grail.App.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
-        <StackPanel>
+        <StackPanel MaxWidth="940" HorizontalAlignment="Left">
             <DockPanel Margin="0,0,0,6">
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                     <ui:Button Content="Riapri primo avvio guidato" Appearance="Secondary" Padding="10,5" Margin="0,0,8,0"

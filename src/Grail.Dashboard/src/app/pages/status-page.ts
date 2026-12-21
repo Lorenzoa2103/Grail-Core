@@ -313,30 +313,29 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           <article class="grail-card p-5">
             <h3 class="m-0 mb-3 text-base font-semibold text-[var(--fg-primary)]">Riepilogo del PC</h3>
             <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 tabular-nums">
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+              <div class="grail-bento-stat p-3 text-center">
                 <span class="block text-xl font-bold">{{ snap.disks.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">Dischi</span>
               </div>
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+              <div class="grail-bento-stat p-3 text-center">
                 <span class="block text-xl font-bold">{{ snap.installed_apps.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">App installate</span>
               </div>
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+              <div class="grail-bento-stat p-3 text-center">
                 <span class="block text-xl font-bold">{{ snap.services.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">Servizi</span>
               </div>
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+              <div class="grail-bento-stat p-3 text-center">
                 <span class="block text-xl font-bold">{{ snap.drivers.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">Driver</span>
               </div>
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center">
+              <div class="grail-bento-stat p-3 text-center">
                 <span class="block text-xl font-bold">{{ snap.network.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">Schede di rete</span>
               </div>
               <div
-                class="rounded-xl border bg-[var(--surface-alt)] p-3 text-center"
+                class="grail-bento-stat p-3 text-center"
                 [class.border-red-500/60]="snap.recent_errors.length > 0"
-                [class.border-[var(--border)]]="snap.recent_errors.length === 0"
               >
                 <span class="block text-xl font-bold">{{ snap.recent_errors.length }}</span>
                 <span class="text-xs text-[var(--fg-secondary)]">Errori recenti</span>

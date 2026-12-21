@@ -173,12 +173,12 @@
                           Checked="PlanModeCheckBox_Changed"
                           Unchecked="PlanModeCheckBox_Changed" />
                 <Border x:Name="MicIndicatorBorder" CornerRadius="12" Padding="9,3.5" Margin="0,0,0,6"
-                        Background="#20EF4444" BorderBrush="#4DEF4444" BorderThickness="1" VerticalAlignment="Center"
+                        Background="{DynamicResource GrailDangerSoftBrush}" BorderBrush="{DynamicResource GrailDangerBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
                         ToolTip="Indica se il microfono è acceso o spento. Usa l'icona microfono accanto a Invia (o Ctrl+Alt+V).">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="MicIndicatorDot" Width="8" Height="8" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="MicIndicatorText" Text="Microfono spento" FontSize="11.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource GrailDangerBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
             </WrapPanel>
@@ -244,8 +244,8 @@
                         <Border x:Name="MessageBubble"
                                 Background="{DynamicResource GrailSurfaceSubtleBrush}"
                                 BorderThickness="0"
-                                CornerRadius="10,10,10,3"
-                                Padding="14,10"
+                                CornerRadius="12,12,12,4"
+                                Padding="14,11"
                                 Margin="0,0,36,10"
                                 HorizontalAlignment="Stretch">
                             <StackPanel>

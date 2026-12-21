@@ -78,7 +78,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
   template: `
     <div class="page-enter space-y-4">
       <!-- Barra stato PC2 + Stop emergenza sempre visibile -->
-      <section class="grail-card-hero flex flex-col gap-3.5 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
+      <section class="grail-card-hero flex flex-col gap-3 p-4 sm:px-5 sm:py-4 md:flex-row md:items-center md:justify-between">
         <div class="flex items-start gap-3.5">
           <app-grail-orb size="md" [state]="heroOrbState()" />
           <div class="min-w-0">
@@ -103,7 +103,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                 }
               }
             </div>
-            <p class="m-0 mt-1 text-sm text-[var(--fg-secondary)]">
+            <p class="m-0 mt-0.5 text-sm text-[var(--fg-secondary)]">
               Il tuo PC da telefono o browser: schermo protetto con pausa privacy, Grail Chat, comandi rapidi e cronologia.
             </p>
           </div>
@@ -111,7 +111,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
         <div class="flex flex-wrap items-center gap-2 md:shrink-0">
           <button
-            class="grail-btn flex-1 sm:flex-none"
+            class="grail-btn flex-1 whitespace-nowrap sm:flex-none"
             type="button"
             (click)="refreshOverview()"
             [disabled]="loading() || !session.isConfigured()"
@@ -120,7 +120,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
             <span>{{ loading() ? 'Aggiornamento...' : 'Aggiorna tutto' }}</span>
           </button>
           <button
-            class="grail-btn grail-emergency-btn flex-1 sm:flex-none"
+            class="grail-btn grail-emergency-btn flex-1 whitespace-nowrap sm:flex-none"
             type="button"
             [disabled]="killSwitchBusy() || !session.isConfigured()"
             (click)="triggerKillSwitch()"
@@ -237,7 +237,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
             <!-- Area visualizzazione schermo -->
             <div
-              class="grail-screen-frame flex-1 p-3"
+              class="grail-screen-frame grail-hud-reticle flex-1 p-3"
               [class.grail-screen-frame-live]="screenWatching() && !!screenImageUrl() && !screenPrivacyPaused()"
               [class.grail-screen-frame-privacy]="screenPrivacyPaused()"
               [class.grail-screen-frame-danger]="screenKillSwitchActive()"
@@ -323,19 +323,20 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
               </div>
             </div>
 
-            <!-- Voce Gemini Live in dashboard (Task 65): microfono unico
-                 verde acceso / rosso spento, come nell'app. Audio in
-                 streaming a Google solo a microfono verde; nessuna
-                 registrazione salvata; comandi sulla stessa policy del PC. -->
-            <div class="flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+            <!-- Voce Gemini Live in dashboard (Task 65): capsula Liquid Glass JARVIS,
+                 microfono unico verde acceso / rosso spento come nell'app. Audio in
+                 streaming a Google solo a microfono verde; nessuna registrazione salvata. -->
+            <div
+              class="grail-voice-panel flex flex-col gap-2.5 p-3.5"
+              [class.grail-voice-panel-live]="voice.status() === 'live'"
+            >
               <div class="flex flex-wrap items-center gap-2.5">
                 <button
-                  class="grail-btn min-h-11 px-4"
+                  class="grail-mic-btn"
                   type="button"
                   [disabled]="!session.isConfigured() || voice.status() === 'connecting'"
-                  [style.background]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-solid)' : 'var(--danger-solid)'"
-                  [style.border-color]="voice.status() === 'live' || voice.status() === 'connecting' ? 'var(--ok-border)' : 'var(--danger-border)'"
-                  style="color: #fff"
+                  [class.grail-mic-btn-on]="voice.status() === 'live' || voice.status() === 'connecting'"
+                  [class.grail-mic-btn-off]="voice.status() !== 'live' && voice.status() !== 'connecting'"
                   [attr.aria-pressed]="voice.status() === 'live'"
                   [attr.aria-label]="voice.status() === 'live' ? 'Spegni microfono Gemini Live' : 'Accendi microfono Gemini Live'"
                   (click)="toggleVoice()"
@@ -356,6 +357,11 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
                     <span class="grail-dot" aria-hidden="true"></span>
                     In ascolto {{ formatVoiceElapsed(voice.elapsedSeconds()) }} / tetto
                     {{ formatVoiceElapsed(voice.maxSessionSeconds()) }}
+                  </span>
+                } @else {
+                  <span class="badge badge-danger">
+                    <span class="grail-dot" aria-hidden="true"></span>
+                    Microfono spento
                   </span>
                 }
                 @if (voice.totalVoiceSeconds() > 0) {
@@ -622,10 +628,10 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           }
         </article>
 
-        <!-- 4. Stato Completo PC2: Salute, Osservatore, Percezione, Occhi, Tailscale, Report -->
-        <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <!-- 4. Stato Completo PC2 (Bento Glow asimmetrico): Salute, Osservatore, Promemoria, Occhi, Rete, RustDesk, Report -->
+        <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-12">
           <!-- Salute PC -->
-          <article class="grail-card p-4">
+          <article class="grail-card p-4 lg:col-span-4">
             <div class="mb-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span
@@ -660,7 +666,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           </article>
 
           <!-- Osservatore automatico -->
-          <article class="grail-card p-4">
+          <article class="grail-card p-4 lg:col-span-4">
             <div class="mb-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span
@@ -688,7 +694,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           </article>
 
           <!-- Percezione e promemoria -->
-          <article class="grail-card p-4">
+          <article class="grail-card p-4 lg:col-span-4">
             <div class="mb-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span
@@ -715,7 +721,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
 
           <!-- Occhi co-pilota e Privacy -->
           <article
-            class="grail-card p-4"
+            class="grail-card p-4 lg:col-span-6"
             [class.border-[var(--warn-border)]]="overview()?.telemetry?.eyes_state === 'paused_privacy'"
           >
             <div class="mb-2.5 flex items-center justify-between gap-2">
@@ -747,7 +753,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           </article>
 
           <!-- Rete privata Tailscale (stato onesto) -->
-          <article class="grail-card p-4">
+          <article class="grail-card p-4 lg:col-span-6">
             <div class="mb-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span
@@ -778,7 +784,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           </article>
 
           <!-- Controllo remoto vero (RustDesk) -->
-          <article class="grail-card p-4">
+          <article class="grail-card p-4 sm:col-span-2 lg:col-span-8">
             <div class="mb-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span
@@ -879,7 +885,7 @@ import { SkeletonCardComponent } from '../ui/skeleton-card.component';
           </article>
 
           <!-- Ultimo Report Cifrato & Collegamenti -->
-          <article class="grail-card p-4">
+          <article class="grail-card p-4 lg:col-span-4">
             <div class="mb-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="grail-icon-pill">

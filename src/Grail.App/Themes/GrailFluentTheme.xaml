@@ -10,19 +10,31 @@
     <SolidColorBrush x:Key="GrailUserBubbleBorderBrush" Color="#3D0369A1" />
     <SolidColorBrush x:Key="GrailSurfaceSubtleBrush" Color="#0D0F172A" />
     <SolidColorBrush x:Key="GrailWarnTextBrush" Color="#B45309" />
-    <SolidColorBrush x:Key="GrailPillBgBrush" Color="#1A64748B" />
-    <SolidColorBrush x:Key="GrailPillBorderBrush" Color="#4464748B" />
+    <SolidColorBrush x:Key="GrailOkSolidBrush" Color="#047857" />
+    <SolidColorBrush x:Key="GrailOkSoftBrush" Color="#1F059669" />
+    <SolidColorBrush x:Key="GrailOkBorderBrush" Color="#59059669" />
+    <SolidColorBrush x:Key="GrailOkTextBrush" Color="#047857" />
+    <SolidColorBrush x:Key="GrailPillBgBrush" Color="#1864748B" />
+    <SolidColorBrush x:Key="GrailPillBorderBrush" Color="#3D64748B" />
     <SolidColorBrush x:Key="GrailToggleTrackOffBrush" Color="#CBD5E1" />
     <SolidColorBrush x:Key="GrailToggleTrackBorderBrush" Color="#94A3B8" />
     <SolidColorBrush x:Key="GrailDangerBrush" Color="#DC2626" />
-    <SolidColorBrush x:Key="GrailDangerSoftBrush" Color="#22DC2626" />
-    <SolidColorBrush x:Key="GrailDangerBorderBrush" Color="#66DC2626" />
+    <SolidColorBrush x:Key="GrailDangerSolidBrush" Color="#DC2626" />
+    <SolidColorBrush x:Key="GrailDangerSoftBrush" Color="#1EDC2626" />
+    <SolidColorBrush x:Key="GrailDangerBorderBrush" Color="#59DC2626" />
     <SolidColorBrush x:Key="GrailDangerFillBrush" Color="#55DC2626" />
-    <SolidColorBrush x:Key="GrailSidebarBackgroundBrush" Color="#CCF1F6FB" />
+    <SolidColorBrush x:Key="GrailSidebarBackgroundBrush" Color="#B8F3F7FC" />
     <SolidColorBrush x:Key="GrailTopbarBackgroundBrush" Color="#CCF1F6FB" />
     <SolidColorBrush x:Key="GrailPopupBackgroundBrush" Color="#F7FFFFFF" />
-    <SolidColorBrush x:Key="GrailCardHighlightBgBrush" Color="#140369A1" />
-    <SolidColorBrush x:Key="GrailCardHighlightBorderBrush" Color="#4D0369A1" />
+    <SolidColorBrush x:Key="GrailGlassPanelBrush" Color="#EBEEF5FC" />
+    <SolidColorBrush x:Key="GrailGlassBorderBrush" Color="#660369A1" />
+    <LinearGradientBrush x:Key="GrailGlassTopHighlightBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#000369A1" Offset="0" />
+        <GradientStop Color="#7A0284C7" Offset="0.5" />
+        <GradientStop Color="#006D28D9" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GrailCardHighlightBgBrush" Color="#120369A1" />
+    <SolidColorBrush x:Key="GrailCardHighlightBorderBrush" Color="#470369A1" />
     <Color x:Key="GrailSkeletonBaseColor">#248899AA</Color>
     <Color x:Key="GrailSkeletonHighlightColor">#52AABBCC</Color>
 
@@ -37,12 +49,12 @@
     <SolidColorBrush x:Key="GrailSlashMenuSelectedBorderBrush" Color="#0284C7" />
     <SolidColorBrush x:Key="GrailSlashMenuCategoryBrush" Color="#E2E8F0" />
 
-    <!-- Card Fluent riutilizzabile -->
+    <!-- Card Fluent riutilizzabile (Windows 11 Mica surface) -->
     <Style x:Key="GrailCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="16" />
     </Style>
 

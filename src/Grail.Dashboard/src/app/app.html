@@ -5,8 +5,8 @@
   Salta al contenuto principale
 </a>
 
-<div class="mx-auto flex min-h-screen max-w-7xl flex-col gap-3.5 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
-  <header class="grail-card sticky top-2 z-20 flex flex-col gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3 lg:flex-row lg:items-center lg:justify-between">
+<div class="mx-auto flex min-h-screen max-w-7xl flex-col gap-3 px-3 py-2.5 sm:gap-3.5 sm:px-5 sm:py-3.5">
+  <header class="grail-header-glass sticky top-2 z-20 flex flex-col gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 lg:flex-row lg:items-center lg:justify-between">
     <div class="flex items-center justify-between gap-3">
       <a routerLink="/pc2" class="flex items-center gap-2.5 no-underline">
         <app-grail-orb size="sm" [state]="headerOrbState()" />
@@ -42,7 +42,7 @@
 
     <div class="flex min-w-0 items-center justify-between gap-2 lg:justify-end">
       <nav
-        class="nav-tabs flex w-full items-center gap-1 overflow-x-auto pb-0.5 lg:w-auto lg:overflow-visible lg:pb-0"
+        class="nav-tabs flex w-full flex-wrap items-center gap-1 lg:w-auto lg:flex-nowrap"
         aria-label="Sezioni dashboard"
       >
         <a
@@ -50,31 +50,31 @@
           routerLinkActive="grail-nav-link-active"
           class="grail-nav-link"
         >
-          <ng-icon name="lucideMonitor" size="15" aria-hidden="true" />PC2 Remoto</a>
+          <ng-icon name="lucideMonitor" size="14" aria-hidden="true" />PC2</a>
         <a
           routerLink="/status"
           routerLinkActive="grail-nav-link-active"
           class="grail-nav-link"
         >
-          <ng-icon name="lucideActivity" size="15" aria-hidden="true" />Stato PC</a>
+          <ng-icon name="lucideActivity" size="14" aria-hidden="true" />Stato PC</a>
         <a
           routerLink="/reports"
           routerLinkActive="grail-nav-link-active"
           class="grail-nav-link"
         >
-          <ng-icon name="lucideFileText" size="15" aria-hidden="true" />Report</a>
+          <ng-icon name="lucideFileText" size="14" aria-hidden="true" />Report</a>
         <a
           routerLink="/diff"
           routerLinkActive="grail-nav-link-active"
           class="grail-nav-link"
         >
-          <ng-icon name="lucideGitCompareArrows" size="15" aria-hidden="true" />Diff</a>
+          <ng-icon name="lucideGitCompareArrows" size="14" aria-hidden="true" />Diff</a>
         <a
           routerLink="/audit"
           routerLinkActive="grail-nav-link-active"
           class="grail-nav-link"
         >
-          <ng-icon name="lucideScrollText" size="15" aria-hidden="true" />Audit</a>
+          <ng-icon name="lucideScrollText" size="14" aria-hidden="true" />Audit</a>
       </nav>
 
       <!-- Azioni rapide desktop -->
@@ -166,7 +166,7 @@
   </header>
 
   <!-- Pannello collegamento: compatto quando connesso, aperto quando serve accedere -->
-  <section class="grail-card px-4 py-3 sm:px-5 sm:py-3.5" aria-label="Collegamento al server">
+  <section class="grail-card px-3.5 py-2.5 sm:px-4 sm:py-3" aria-label="Collegamento al server">
     @if (session.isConfigured() && !connectionPanelOpen()) {
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
@@ -203,7 +203,7 @@
         </div>
       </div>
     } @else {
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="grail-icon-pill">
             <ng-icon name="lucideKeyRound" size="15" aria-hidden="true" />
@@ -211,7 +211,7 @@
           <div>
             <h2 class="m-0 text-sm font-semibold text-[var(--fg-primary)]">Accesso al tuo PC</h2>
             <p class="m-0 text-xs text-[var(--fg-secondary)]">
-              La chiave viene inserita solo qui e non finisce mai nell'indirizzo della pagina.
+              La chiave resta solo qui e non finisce mai nell'indirizzo web.
             </p>
           </div>
         </div>
@@ -228,8 +228,8 @@
         }
       </div>
 
-      <form class="grid gap-3 md:grid-cols-12 md:items-end" (ngSubmit)="applyAndVerify()">
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
+      <form class="grid gap-2.5 md:grid-cols-12 md:items-end" (ngSubmit)="applyAndVerify()">
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-3">
           <span>Indirizzo server</span>
           <input
             class="grail-input"
@@ -242,7 +242,7 @@
           />
         </label>
 
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-3">
           <span>Chiave di accesso dashboard</span>
           <input
             class="grail-input"
@@ -255,8 +255,8 @@
           />
         </label>
 
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
-          <span>Nome PC (facoltativo)</span>
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-2">
+          <span>Nome PC</span>
           <input
             class="grail-input"
             type="text"
@@ -268,8 +268,8 @@
           />
         </label>
 
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-12">
-          <span>Indirizzo Tailscale diretto, obbligatorio per la proiezione schermo (nome MagicDNS anche senza https:// e senza porta: Grail attiva HTTPS da solo; senza, lo schermo non parte)</span>
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--fg-secondary)] md:col-span-4">
+          <span>Tailscale diretto (MagicDNS, obbligatorio per lo schermo)</span>
           <input
             class="grail-input"
             type="url"

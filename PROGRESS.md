@@ -3,6 +3,17 @@
 > Riordino 2026-12-19: diario completo Task 1–61 in `docs/PROGRESS_old.md`.
 > Qui solo lo stato da cui ripartire. Voci nuove in alto, esiti e numeri, niente log lunghi.
 
+## Branch fix/unslop — restyling UI Liquid Glass JARVIS + Fluent Mica (2026-12-21, non mergiato)
+
+- Solo grafica/layout/token, zero modifiche a logica, API, policy, strumenti, AgentLink, Playwright, occhi, voce o flussi.
+- **Dashboard (`src/Grail.Dashboard`)**: Liquid Glass JARVIS + Dark Bento Glow, tema scuro di default (`#050a14` con mesh statica ciano/viola sobria, zero animazioni continue a riposo), card vetro liquido (`backdrop-filter: blur(18px)`), accenti HUD ad angolo solo su hero e cornice schermo, capsula voce verde/rossa leggibile (`#047857` / `#dc2626`), griglia Bento asimmetrica (Salute/Osservatore/Promemoria + Occhi/Rete + RustDesk 8 col / Report 4 col), header compatto e nav mobile 5 tab senza clipping né wrap su `STOP EMERGENZA`. Tema chiaro mantenuto.
+- **Widget voce (`FloatingWidgetWindow`)**: Liquid Glass JARVIS con riflesso speculare superiore, alone orbe dinamico (ciano riposo / verde voce attiva / rosso kill switch), pulsante e badge microfono verde/rosso ben visibili.
+- **App WPF (`src/Grail.App`)**: Windows 11 Fluent Mica pulito (`WindowBackdropType="Mica"`), `GrailCardStyle` arrotondato `10`, `UiStatusPalette` ora adattiva chiaro/scuro (contrasto leggibile su Mica scura), `TopStatusBarControl`, `ChatSectionView`, `GeminiLiveControl` e `DependenciesControl` (`MaxWidth="940"`) ripuliti.
+- **Librerie riusate (1000+ stelle, zero nuove dipendenze)**: Angular 22 (MIT), Tailwind CSS 4 (MIT), Lucide Icons via `@ng-icons/lucide` (ISC), Spartan UI Brain (MIT), WPF-UI 4.3.0 (MIT).
+- **Verifiche**: `npm run build` ok (warning budget bundle preesistente 539.69 kB vs 500 kB); `dotnet build Grail.App.csproj -c Release --no-restore` ok (0 warning, 0 errori); `dotnet test` (`Task7477HoldSlashSkillTests` + `Task6869AutoSettingsTests`) 12/12 verdi; `record.js --check` 19/19 link, 11/11 campi, 64/64 handler, 6/6 route, 24/24 file preservati; screenshot headless Edge prima/dopo su PC2 desktop scuro/chiaro, mobile 390px, Report e Stato PC.
+- **Problemi aperti / non eseguiti**: `ng test` bloccato da errore TS2339 preesistente in `gemini-live.service.spec.ts:15` (`toBeTrue` non presente in Vitest, file non toccato); screenshot runtime reali WPF/widget non catturati (nessuna sessione UI interattiva).
+- **Prossima mossa**: prova visiva WPF su desktop Windows e review maintainer su `fix/unslop` prima di eventuale merge.
+
 ## Token voce dashboard rifiutato — schema strumenti (2026-12-20)
 
 - Dopo il fix permessi, Google rifiutava la creazione del token e la

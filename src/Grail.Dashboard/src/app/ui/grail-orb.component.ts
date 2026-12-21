@@ -17,6 +17,8 @@ export type GrailOrbState = 'idle' | 'online' | 'busy' | 'privacy' | 'danger';
       [class]="containerClass()"
       [class.grail-orb-online]="state() === 'online'"
       [class.grail-orb-busy]="state() === 'busy'"
+      [class.grail-orb-glow]="state() === 'online' || state() === 'busy'"
+      [class.grail-orb-glow-danger]="state() === 'danger'"
       [attr.data-orb-state]="state()"
       [attr.aria-hidden]="decorative() ? 'true' : null"
       [attr.role]="decorative() ? null : 'img'"

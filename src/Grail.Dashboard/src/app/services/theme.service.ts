@@ -5,7 +5,7 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly systemDark = signal(this.detectSystemDark());
-  readonly mode = signal<ThemeMode>('system');
+  readonly mode = signal<ThemeMode>('dark');
 
   readonly isDark = computed(() => {
     const m = this.mode();

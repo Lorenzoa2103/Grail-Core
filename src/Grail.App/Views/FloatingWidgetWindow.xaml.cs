@@ -551,7 +551,18 @@ public partial class FloatingWidgetWindow : Window
     {
         bool on = snapshot.State is VoiceSessionState.Connecting or VoiceSessionState.Listening;
         OrbMicBadge.Visibility = Visibility.Visible;
-        OrbMicBadge.Background = on ? UiStatusPalette.GreenDot : UiStatusPalette.RedDot;
+        OrbMicBadge.SetResourceReference(
+            System.Windows.Controls.Border.BackgroundProperty,
+            on ? "GrailOkSolidBrush" : "GrailDangerSolidBrush");
+        if (!_isKillSwitchEngaged)
+        {
+            OrbHalo.SetResourceReference(
+                System.Windows.Shapes.Shape.StrokeProperty,
+                on ? "GrailOkTextBrush" : "GrailAccentBrush");
+            OrbShadow.Color = on
+                ? Color.FromRgb(0x10, 0xB9, 0x81)
+                : Color.FromRgb(0x38, 0xBD, 0xF8);
+        }
         MiniMicButton.Appearance = on
             ? Wpf.Ui.Controls.ControlAppearance.Success
             : Wpf.Ui.Controls.ControlAppearance.Danger;
